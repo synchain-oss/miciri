@@ -57,8 +57,13 @@ const DIRECTION_HINT = ["flow.rm.dir.d1", "flow.rm.dir.d2", "flow.rm.dir.d3", "f
  * 不写累计的角度（“转 270°”会被读成再转 270°）。按开始时的方向起第几个排，雷达、卡片、详情与方向步共用。
  */
 export const DIR_NAMES = ["flow.dir.front", "flow.dir.side", "flow.dir.back", "flow.dir.other"];
-/** 录音顺序里第 i 个方向（0 起）的叫法：从开始时的方向 cur 数起。 */
-export const dirNameOf = (i, cur = 0) => DIR_NAMES[(((i - cur) % 4) + 4) % 4];
+/**
+ * 录音顺序里第 i 个方向（0 起）的叫法：跟着录音的先后走，和测试中说的一致（第 1 个方向是正面朝你）。
+ * 当前方向（currentIndex）不是第 1 个时也不重新数，只是雷达把它转到最上面。
+ */
+export const dirNameOf = (i) => DIR_NAMES[i] || null;
+/** 别的方向更响时卡上的说明：确认了的直说哪一面更响；没确认的是第一遍的结果，差别小的说略响。 */
+const OTHER_NOTE = { uncertain: "flow.cd.dir.other.first", "small-difference": "flow.cd.dir.other.small" };
 
 /**
  * 位置步的子步骤，按先后。`id` 对应桥契约的 ENUM_STEP_PHASE；`n` 是准备页写的次数或遍数（测试中以 live.rounds 为准）；
@@ -562,8 +567,8 @@ export function remoteModel(state, o = {}) {
             // 两个方向按叫法写（正面朝你、背面朝你……），不写编号
             const pair = confirmPair(state);
             const names = {
-                a: { word: dirNameOf(pair.a - 1, pair.a - 1) },
-                b: pair.b ? { word: dirNameOf(pair.b - 1, pair.a - 1) } : null,
+                a: { word: dirNameOf(pair.a - 1) },
+                b: pair.b ? { word: dirNameOf(pair.b - 1) } : null,
             };
             Object.assign(m, {
                 cmd: {
@@ -834,7 +839,7 @@ export function louderOther(d) {
     let i = Number.isInteger(d.repeatIndex) && d.repeatIndex >= 0 && d.repeatIndex !== cur ? d.repeatIndex : -1;
     if (i < 0)
         for (let k = 0; k < lv.length; k++) if (k !== cur && Number.isFinite(lv[k]) && (i < 0 || lv[k] > lv[i])) i = k;
-    return i < 0 ? null : dirNameOf(i, cur);
+    return i < 0 ? null : dirNameOf(i);
 }
 
 /** 没有电流声结果（噪声步做了、电流声分析没给）时按“没检出”画一张卡。 */
@@ -994,7 +999,7 @@ export const resultCards = {
                     : advantage === 0
                       ? act("flow.cd.dir.tie")
                       : other
-                        ? act("flow.cd.dir.other", { d: { word: other } })
+                        ? act(OTHER_NOTE[d.kind] || "flow.cd.dir.other", { d: { word: other } })
                         : null,
             cmp: { by, v: text },
             ...sec(d),
@@ -1188,17 +1193,21 @@ export function resultModel(state, id) {
     if (id === "direction" && r.direction) {
         const d = r.direction;
         const advantage = directionAdvantage(d);
+        const cur = Number.isInteger(d.currentIndex) && d.currentIndex >= 0 ? d.currentIndex : 0;
+        const louder = louderOther(d);
         const by = {
             "maybe-reversed": {
-                e: act("flow.dr1.e", { v: fmtDb(advantage), d: { word: louderOther(d) || DIR_NAMES[2] } }),
+                // 找不到更响的是哪一面时（电平不全）不编一个，写“另一个方向”
+                e: louder
+                    ? act("flow.dr1.e", { v: fmtDb(advantage), d: { word: louder }, c: { word: dirNameOf(cur) } })
+                    : act("flow.dr1.e.gen", { v: fmtDb(advantage), c: { word: dirNameOf(cur) } }),
                 a: [act("flow.dr1.a1"), act("flow.dr1.a2")],
             },
             "small-difference": { e: act("flow.dr2.e"), a: [act("flow.dr2.a1")] },
             best: { e: act("flow.dr.best.e"), a: [] },
             uncertain: { e: act("flow.dr.unsure.e"), a: [] },
         }[d.kind] || { e: act("flow.dr.unsure.e"), a: [] };
-        // 雷达的顺序是正面、侧面、背面、另一侧朝你（DIR_NAMES）：把开始时的方向转到第一位
-        const cur = Number.isInteger(d.currentIndex) && d.currentIndex >= 0 ? d.currentIndex : 0;
+        // 雷达把当前方向转到最上面；每个点的叫法跟着原下标走（names），和测试中说的一致
         const level = d.levelDb.map((_, k) => d.levelDb[(cur + k) % d.levelDb.length]);
         const top = Math.max(...level);
         return {
@@ -1207,7 +1216,11 @@ export function resultModel(state, id) {
             side: false,
             expl: by.e,
             acts: by.a,
-            viz: { kind: "radar", rel: level.map((v) => v - top) },
+            viz: {
+                kind: "radar",
+                rel: level.map((v) => v - top),
+                names: level.map((_, k) => dirNameOf((cur + k) % level.length)),
+            },
             ctas: [{ ...goNext, primary: true }, retest("dir")],
         };
     }

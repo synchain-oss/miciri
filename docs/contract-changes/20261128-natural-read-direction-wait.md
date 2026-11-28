@@ -37,7 +37,9 @@ Result 的字段与分析算法都没有变。
   这时如果 `canEnd` 为真，下面加一行“拍不出来也可以现在点‘结束’”。这一条取代 `20261128-soft-taps-count.md` 里“进行中只写有效 n / 总数”的写法。
   其余按时间结束的段仍倒数，够了时说“够了”。
 - 方向的叫法：按话筒哪一面朝你，开始时朝你的一面算正面，之后每次沿同一个方向再转四分之一圈，依次是侧面、背面、另一侧朝你，不写累计角度。
-  雷达图、卡和详情用同一套叫法。
+  雷达图、卡和详情用同一套叫法。叫法跟着录音的先后（`levelDb` 的下标 0 是正面朝你），`currentIndex` 不是 0 时也不重新数，
+  只是雷达把当前方向转到最上面。
 - 方向卡的数总是正的。当前方向最响时，是它比其他方向里最响的还响多少（`bestOtherAdvantageDb` 取反）；别的方向更响时，写是哪一面朝你时更响、
-  响多少（那一面取 `repeatIndex`，没有时取 `levelDb` 里最响的另一个）。“可能放反了”用 `confirmedAdvantageDb`，其余用 `bestOtherAdvantageDb`：
+  响多少（那一面取 `repeatIndex`，没有时取 `levelDb` 里最响的另一个；`uncertain` 写“第一遍里”，`small-difference` 写“略响”；
+  一个也找不到时不编，说明写“另一个方向”）。“可能放反了”用 `confirmedAdvantageDb`，其余用 `bestOtherAdvantageDb`：
   重测没确认时 `confirmedAdvantageDb` 是 0，原来卡上会写 0。报告里“上次 → 现在”只在两次的数意思相同（都是当前最响，或都是同一面更响）时才比。

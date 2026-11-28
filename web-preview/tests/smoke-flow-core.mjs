@@ -473,8 +473,15 @@ run.eq(dirRes.viz.rel, [-2, 0, -3, -6], "方向雷达：把当前方向转到第
     );
     const unsure = card({ kind: "uncertain", bestOtherAdvantageDb: 4.1, confirmedAdvantageDb: 0, repeatIndex: 1 });
     run.check(
-        unsure.nums[0].text === "+4.1" && unsure.note.vars.d.word === "flow.dir.side",
-        "没确认成立：不用原生写的 0，仍是第一遍的 4.1 dB，侧面朝你时更响",
+        unsure.nums[0].text === "+4.1" &&
+            unsure.note.key === "flow.cd.dir.other.first" &&
+            unsure.note.vars.d.word === "flow.dir.side",
+        "没确认成立：不用原生写的 0，仍是第一遍的 4.1 dB，说明写“第一遍里侧面朝你时更响”",
+    );
+    run.eq(
+        card({ kind: "small-difference", bestOtherAdvantageDb: 1.2, repeatIndex: 2 }).note.key,
+        "flow.cd.dir.other.small",
+        "差别小：说明写“略响”",
     );
     run.eq(
         card({
@@ -484,8 +491,8 @@ run.eq(dirRes.viz.rel, [-2, 0, -3, -6], "方向雷达：把当前方向转到第
             currentIndex: 1,
             levelDb: [-4, -7, -9, -8],
         }).note.vars.d.word,
-        "flow.dir.other",
-        "没有 repeatIndex 时按电平找最响的其他方向，叫法从开始时的方向数起",
+        "flow.dir.front",
+        "没有 repeatIndex 时按电平找最响的其他方向；叫法跟着录音的先后（第 1 个方向是正面朝你），不按当前方向重数",
     );
     run.eq(card({ kind: "small-difference", bestOtherAdvantageDb: 0.02 }).note.key, "flow.cd.dir.tie", "一样响");
     run.check(
@@ -503,7 +510,34 @@ run.eq(dirRes.viz.rel, [-2, 0, -3, -6], "方向雷达：把当前方向转到第
             confirmedAdvantageDb: 5.5,
         };
     });
-    run.eq(dr.expl.vars.d, { word: "flow.dir.back" }, "可能放反的说明用叫法写是哪一面更响，不写方向编号");
+    run.eq(
+        [dr.expl.key, dr.expl.vars.d, dr.expl.vars.c],
+        ["flow.dr1.e", { word: "flow.dir.back" }, { word: "flow.dir.front" }],
+        "可能放反的说明用叫法写是哪一面更响、比哪一面响，不写方向编号",
+    );
+    const gen = R("direction", ["direction"], (s) => {
+        s.results.direction = {
+            ...s.results.direction,
+            kind: "maybe-reversed",
+            levelDb: [-9, null, null, null],
+            currentIndex: 0,
+            repeatIndex: -1,
+            bestOtherAdvantageDb: 6,
+            confirmedAdvantageDb: 5.5,
+        };
+    });
+    run.eq(gen.expl.key, "flow.dr1.e.gen", "找不到更响的是哪一面时不编一个，写“另一个方向”");
+    const turned = R("direction", ["direction"], (s) => {
+        s.results.direction = { ...s.results.direction, levelDb: [-6, -2, -9, -8], currentIndex: 1 };
+    });
+    run.eq(
+        [turned.viz.rel, turned.viz.names],
+        [
+            [0, -7, -6, -4],
+            ["flow.dir.side", "flow.dir.back", "flow.dir.other", "flow.dir.front"],
+        ],
+        "当前方向不是第 1 个时：雷达把它转到最上面，每个点的叫法仍跟着录音的先后",
+    );
 }
 run.eq(R("position", ["position"]).cards.length, 4, "位置：四张结果卡");
 

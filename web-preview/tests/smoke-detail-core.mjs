@@ -115,6 +115,16 @@ for (const id of CARD_ORDER) {
         ["flow.dir.front", "flow.dir.side", "flow.dir.back", "flow.dir.other"],
         "方向：按话筒哪一面朝你叫，第一行是开始时的方向（正面朝你），不写角度",
     );
+    {
+        const turned = structuredClone(base);
+        turned.results.direction = { ...turned.results.direction, currentIndex: 2 };
+        const rows = detailOf("dir", turned).rows.map((r) => r.label.key);
+        run.eq(
+            rows,
+            ["flow.dir.back", "flow.dir.other", "flow.dir.front", "flow.dir.side"],
+            "方向：当前方向排第一行，叫法跟着录音的先后，不按当前方向重数",
+        );
+    }
     // 并列最响：只亮原下标最小的那一行（turn 把当前方向转到了第一位，所以要在原下标上比较）
     const tie = (levelDb, currentIndex) =>
         detailOf(

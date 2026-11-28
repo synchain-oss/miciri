@@ -161,7 +161,7 @@ export function createDetail(o) {
                   )
                 : null,
             el("p", { class: "dt__expl", text: t(d.expl.key, tv(t, d.expl.vars)) }),
-            d.radar ? el("div", { class: "dt__radar" }, radar({ rel: d.radar.rel }, ctx)) : null,
+            d.radar ? el("div", { class: "dt__radar" }, radar({ rel: d.radar.rel, names: d.radar.names }, ctx)) : null,
             table(d),
             ev ? ev.el : null,
             d.notes.length

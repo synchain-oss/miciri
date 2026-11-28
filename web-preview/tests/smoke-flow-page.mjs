@@ -51,6 +51,21 @@ try {
     const mode = () => page.eval(`${FD}.getElementById("shell").dataset.remote`);
     const fontPx = (sel) => page.eval(`parseFloat(getComputedStyle(${q(sel)}).fontSize)`);
     const focused = () => page.eval(`${FD}.activeElement?.dataset.part ?? null`);
+    // 自然念的整段用 --fs-remote-passage，整窗横向、纵向都不溢出（改文案、改字号时会变红）
+    const passageFits = async (lang) => {
+        const r = await page.eval(`(() => {
+            const w = ${q(".rm__words--passage")};
+            const rm = ${q(".rm")};
+            if (!w || !rm) return null;
+            const probe = ${FD}.createElement("span");
+            probe.style.fontSize = "var(--fs-remote-passage)";
+            rm.append(probe);
+            const want = getComputedStyle(probe).fontSize;
+            probe.remove();
+            return [getComputedStyle(w).fontSize === want, rm.scrollWidth <= rm.clientWidth + 1, rm.scrollHeight <= rm.clientHeight + 1];
+        })()`);
+        run.eq(r, [true, true, true], `${lang}：自然念的整段用小一号的字，整窗不溢出`);
+    };
     const phaseCalls = async () =>
         (await page.eval(`${M}.calls.map((c) => c.name)`)).filter((n) => n === "startPhase" || n === "endPhase");
     // 真的按键（经浏览器的输入管线），落在页面里有焦点的元素上：按钮按 Enter 会触发 click
@@ -362,6 +377,7 @@ try {
     await page.waitFor(`${q(".rm")}?.dataset.struct === "position:sibilant"`, { label: "开始齿音字表" });
     await call(`sim.advance(20)`);
     await page.waitFor(`${q(".rm")}?.dataset.struct === "position:natural:wait"`, { label: "到上限自动结束" });
+    await passageFits("zh");
     // 重来：退回待开始，不倒数，提示留到再点“开始”
     await call(`mutate((s) => { s.live.notice = "too-quiet"; s.live.noticeSec = 0; })`);
     await page.waitFor(`${q(".rm")}?.dataset.rtone === "red"`, { label: "声音太轻：整窗换成红色重来" });
@@ -565,6 +581,24 @@ try {
     await loadPage("?lang=en");
     run.eq(await page.eval(`${FD}.documentElement.lang`), "en", "英文开窗");
     await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
+    // 英文走到自然念的待开始，看整段放不放得下
+    await call(`sim.setTaps(["valid", "valid", "valid"])`);
+    await goStep("position");
+    await click('[data-part="cta"]');
+    const atPlosive = `${q(".rm")}?.dataset.struct === "position:plosive:wait"`;
+    for (let i = 0; i < 20 && !(await page.eval(atPlosive)); i++) await call(`sim.advance(1)`);
+    await page.waitFor(atPlosive, { label: "英文：轻拍凑够进字表" });
+    for (const list of ["plosive", "sibilant"]) {
+        await page.waitFor(`${q(".rm")}?.dataset.struct === "position:${list}:wait"`, {
+            label: `英文：${list} 待开始`,
+        });
+        await click('[data-part="start"]');
+        await call(`sim.advance(20)`);
+    }
+    await page.waitFor(`${q(".rm")}?.dataset.struct === "position:natural:wait"`, { label: "英文：自然念待开始" });
+    await passageFits("en");
+    await click('[data-part="cancel"]');
+    await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "英文：取消" });
     await call(`sim.complete(["gain", "quiet", "room", "position", "direction"])`);
     for (const id of ["gain", "quiet", "room", "position", "direction"]) {
         await goStep(id);

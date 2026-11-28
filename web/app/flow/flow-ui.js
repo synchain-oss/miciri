@@ -609,7 +609,7 @@ export function radar(v, ctx) {
         el(
             "div",
             { class: "radar__lb", data: { [POS[i]]: "1" } },
-            el("span", { text: t(DIR_NAMES[i]) }),
+            el("span", { text: t((v.names || DIR_NAMES)[i]) }),
             el("b", { class: "sc-num", text: `${fmtDb(v.rel[i])} dB` }),
         );
     return [

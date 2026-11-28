@@ -212,16 +212,16 @@ const BODY = {
         if (!four(d.levelDb) || !four(d.brightnessDb)) return { expl: A("detail.dir.none") };
         const cur = Number.isInteger(d.currentIndex) && d.currentIndex >= 0 ? d.currentIndex : 0;
         const turn = d.levelDb.map((_, k) => (cur + k) % d.levelDb.length);
-        // 并列最响时只亮第一个；turn 把当前方向转到了第一位，所以这里比较的是原下标
+        // 并列最响时只亮第一个；turn 把当前方向转到了第一位，所以这里比较的是原下标，叫法也跟着原下标走
         const top = d.levelDb.indexOf(Math.max(...d.levelDb));
         const m = resultModel(state, "direction");
         return {
             expl: m ? m.expl : A("detail.dir.none"),
             cols: ["detail.col.loud", "detail.col.bright"],
-            rows: turn.map((i, k) =>
-                row(DIR_NAMES[k], level(d.levelDb[i]), cell(fmtDb(d.brightnessDb[i]), "dB"), i === top),
+            rows: turn.map((i) =>
+                row(DIR_NAMES[i], level(d.levelDb[i]), cell(fmtDb(d.brightnessDb[i]), "dB"), i === top),
             ),
-            radar: m && m.viz && m.viz.kind === "radar" ? { rel: m.viz.rel } : null,
+            radar: m && m.viz && m.viz.kind === "radar" ? { rel: m.viz.rel, names: m.viz.names } : null,
         };
     },
 };
