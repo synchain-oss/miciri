@@ -105,15 +105,18 @@
 - `at`：**插件已处理的样本秒**，从探针看到的第一个有样本的块起算（样本数除以收到它们时的采样率；宿主中途换采样率重新准备时，
   之前的样本仍按旧采样率算，时钟不跳），不是墙钟。渲染里样本流是确定的，
   墙钟会被宿主启动、打开工程带偏。还没收到有样本的块时时钟没开始，`at` 为 0 的动作也要等第一块。`at` 不得小于前一个动作的 `at`。
-- `do`：只认桥上已有的函数 `setMicType`、`startStep`、`cancelStep`、`reportChange`、`dismissChannelPrompt`、`startPhase`、`endPhase`。
+- `do`：只认桥上已有的函数 `setMicType`、`startStep`、`cancelStep`、`reportChange`、`dismissChannelPrompt`、`startPhase`、`endPhase`、`backPhase`、`redoPhase`、`finishPhase`。
   带参数的三个（`setMicType`、`startStep`、`reportChange`）必须给字符串 `arg`，取值同桥契约的枚举；其余不带 `arg`。
 - `phases`（可选）：`"auto"`（缺省）或 `"manual"`，决定之后开始的步骤怎样分段，取值以外的一律判脚本不合规。
-  缺省的自动推进里各段首尾相接、按时长推进，下面“拼时间轴”的表照用，`startPhase`、`endPhase` 回 `no-phase`。
+  缺省的自动推进里各段首尾相接、按时长推进，下面“拼时间轴”的表照用，五个分段函数（`startPhase` 到 `finishPhase`）都回 `no-phase`。
   关编辑器窗口时，正在跑的若是接通就取消，不管是界面开的还是脚本开的；脚本开 `connect` 时不要同时开关插件窗口。
   `manual` 时同界面一样：第一段随 `startStep` 开始（方向步的第一个方向也待开始），之后每一段待开始，等脚本的 `startPhase`；
   收够最低量后 `endPhase` 可以提前结束，
   没收够回 `not-enough`（记下，接着往下走）。`startPhase` 在上一段还在进行时回 `busy`、每一拍重试，所以可以写在上一段收完之前；
   这一步已经结束时回 `no-phase`。规则与各段的最低量见 `docs/contracts/BRIDGE.md` 的“一段的开始与结束”。
+  方向步收完第 4 个方向（确认收完第 2 遍）先停住，要脚本的 `finishPhase` 才分析、往下走，`redoPhase` 重收最后一个方向；
+  这两个和 `startPhase` 一样，这一步还在跑、还没停住时回 `busy`、每一拍重试，可以写在最后一段收完之前。`backPhase` 不重试：
+  做不到（第 1 个方向、确认的第 1 遍、停住时）当场回 `no-phase`。规则见桥契约的“回到上一段与收完停住”。
 - 动作按顺序执行。到了 `at` 时若回执是 `busy`（上一步还在跑或还在收尾，比如阶段自动重来拖长了；探针最近一眼还看到有一步在跑时也直接回 `busy`，
   保证上一步的 step 文件先写），这个动作每一拍重试，
   直到不是 `busy`；它后面的动作都等它。其余回执（`bad-step`、`bad-arg`、`disabled`、`no-phase`、`not-enough`）原样记下，接着往下走。

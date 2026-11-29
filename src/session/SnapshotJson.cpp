@@ -425,6 +425,7 @@ void putLive(Json& j, const Live& l)
         j.wire(t);
     j.closeArray();
     j.key("tapsNeeded").integer(std::lround(thr::session::soft_claps));
+    j.key("held").boolean(l.held).key("canBack").boolean(l.canBack).key("again").wire(l.again);
     j.close();
 }
 

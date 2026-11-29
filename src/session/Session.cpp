@@ -245,6 +245,9 @@ struct Session::Worker
     std::atomic<bool> exited{false}; // run() 已经返回：之后不再碰采集环与状态，join 不会等
     std::atomic<bool> begin{false}; // 用户要开始在等开始的那一段，工作线程喂下一块之前执行
     std::atomic<bool> end{false}; // 用户要结束正在进行的那一段
+    std::atomic<bool> back{false}; // 用户要回到上一段
+    std::atomic<bool> redo{false}; // 用户要重测收完停住的最后一段
+    std::atomic<bool> accept{false}; // 用户要完成收完停住的这一阶段
     std::thread thread;
 };
 
@@ -433,6 +436,36 @@ Session::Phase Session::endPhase()
     return Phase::Ok;
 }
 
+Session::Phase Session::backPhase()
+{
+    const std::lock_guard<std::mutex> control(control_);
+    const std::lock_guard<std::mutex> lock(state_);
+    if (!current_ || worker_ == nullptr || !live_.canBack)
+        return Phase::NoPhase;
+    worker_->back.store(true, std::memory_order_release);
+    return Phase::Ok;
+}
+
+Session::Phase Session::redoPhase()
+{
+    const std::lock_guard<std::mutex> control(control_);
+    const std::lock_guard<std::mutex> lock(state_);
+    if (!current_ || worker_ == nullptr || !live_.held)
+        return Phase::NoPhase;
+    worker_->redo.store(true, std::memory_order_release);
+    return Phase::Ok;
+}
+
+Session::Phase Session::finishPhase()
+{
+    const std::lock_guard<std::mutex> control(control_);
+    const std::lock_guard<std::mutex> lock(state_);
+    if (!current_ || worker_ == nullptr || !live_.held)
+        return Phase::NoPhase;
+    worker_->accept.store(true, std::memory_order_release);
+    return Phase::Ok;
+}
+
 void Session::cancelStep()
 {
     const std::lock_guard<std::mutex> control(control_);
@@ -553,11 +586,20 @@ void Session::run(Worker& w)
             fail = RetestReason::LayoutChanged;
         if (fail)
             break;
-        // 用户的开始、结束：在喂下一块之前执行。结束可能让这一步收完
+        // 用户的意图：在喂下一块之前执行。回到上一段、重测与完成先于开始（先回去再开始）；结束、完成可能让这一步收完
+        const bool back = w.back.exchange(false, std::memory_order_acq_rel);
+        const bool redo = w.redo.exchange(false, std::memory_order_acq_rel);
+        const bool accept = w.accept.exchange(false, std::memory_order_acq_rel);
         const bool begin = w.begin.exchange(false, std::memory_order_acq_rel);
         const bool end = w.end.exchange(false, std::memory_order_acq_rel);
-        if (begin || end)
+        if (back || redo || accept || begin || end)
         {
+            if (back)
+                w.script->back();
+            if (redo)
+                w.script->redo();
+            if (accept)
+                w.script->accept();
             if (begin)
                 w.script->begin();
             if (end)

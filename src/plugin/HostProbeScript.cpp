@@ -16,8 +16,9 @@ namespace miciri::probe
 {
 namespace
 {
-constexpr std::array<std::string_view, 7> kOpNames{"setMicType",           "startStep",  "cancelStep", "reportChange",
-                                                   "dismissChannelPrompt", "startPhase", "endPhase"};
+constexpr std::array<std::string_view, 10> kOpNames{
+    "setMicType", "startStep", "cancelStep", "reportChange", "dismissChannelPrompt",
+    "startPhase", "endPhase",  "backPhase",  "redoPhase",    "finishPhase"};
 
 constexpr bool isBridgeFunction(std::string_view name)
 {

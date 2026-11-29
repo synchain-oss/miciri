@@ -52,18 +52,6 @@ struct EvidencePack
 
 class EnvelopeRecorder
 {
-public:
-    explicit EnvelopeRecorder(double sampleRate);
-
-    void push(const double* x, std::size_t frames);
-    // 阶段从这里开始；rewind() 回到最近一次 mark()，之后收到的样本不算（阶段重来）
-    void mark() { saved_ = now_; }
-    void rewind();
-    std::size_t frames() const { return now_.frames; }
-    // 合并成不超过 evidence_cells_max 格，填 pack 的 durationSec、hopSec、min、max
-    void finish(EvidencePack& pack) const;
-
-private:
     struct Cursor
     {
         std::size_t cells = 0; // 已经收满的基础格
@@ -72,6 +60,24 @@ private:
         double lo = 0.0, hi = 0.0; // 当前未收满那一格的最小、最大
         bool any = false; // 当前那一格有没有不是 NaN 的样本
     };
+
+public:
+    explicit EnvelopeRecorder(double sampleRate);
+
+    void push(const double* x, std::size_t frames);
+    // 阶段从这里开始；rewind() 回到最近一次 mark()，之后收到的样本不算（阶段重来）
+    void mark() { saved_ = now_; }
+    void rewind();
+    // 任意多个位置：here() 记下此刻，rewindTo() 回到那里，之后收到的样本不算（方向步回到上一个、重测最后一个）。
+    // 只能回到更早的位置
+    using Mark = Cursor;
+    Mark here() const { return now_; }
+    void rewindTo(const Mark& m);
+    std::size_t frames() const { return now_.frames; }
+    // 合并成不超过 evidence_cells_max 格，填 pack 的 durationSec、hopSec、min、max
+    void finish(EvidencePack& pack) const;
+
+private:
     void flush();
 
     double sampleRate_;

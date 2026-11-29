@@ -178,7 +178,14 @@ Speak toward the microphone for a few seconds in each of four directions, one pa
 press Finish when you have enough, then turn to the next one. The first direction works the same way: after the Start button on
 the preparation page, sit back, set the microphone, then press Start. Directions are named by which side of the microphone faces
 you: the side facing you at the start is the front, and each later direction is another quarter turn the same way, giving the
-side, the back and the other side. Miciri only answers one question: is the current
+side, the back and the other side.
+Keep the same distance from your mouth and the same voice level as in the first direction: the step compares the four
+directions with each other, so leaning in or speaking louder would show up as a difference that is not the microphone's.
+From the second direction on, a Back one button sits next to Start. Press it if a take went wrong or you turned the wrong way,
+even halfway through: that take and the previous direction are both thrown away, and you go back to the previous direction,
+turn that side towards you as shown, and press Start. After the fourth direction the step stops: press Done to see the result,
+or Redo the last one to say it again in place, without turning. The confirming pair works the same way.
+Miciri only answers one question: is the current
 direction the loudest and brightest one? If another direction is clearly louder it repeats that pair to be sure, and only then
 says the microphone may be the wrong way round. It does not guess your microphone model. If you chose "headset" as the microphone
 type, this step is hidden.

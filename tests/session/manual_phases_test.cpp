@@ -448,7 +448,12 @@ TEST_CASE("manual: each direction is started and ended on its own")
         CHECK(s->live().phaseElapsedSec < take);
         REQUIRE(s->end());
     }
+    // 四个方向收完先停住：用户点“完成”才分析，这时才知道要不要确认
     REQUIRE_FALSE(s->done());
+    CHECK(s->live().held);
+    CHECK(s->live().phase == StepPhase::Direction);
+    REQUIRE(s->accept());
+    CHECK_FALSE(s->live().held);
     CHECK(s->live().phase == StepPhase::Confirm);
     CHECK(s->live().waiting);
     CHECK(s->live().directionIndex == 0); // 待开始时就说清先转回当前方向
@@ -459,6 +464,155 @@ TEST_CASE("manual: each direction is started and ended on its own")
         REQUIRE(s->begin());
         feedAll(*s, voice(kFs, kGuard + take + 0.5, r == 0 ? 0.05 : 0.2, 20 + static_cast<std::uint64_t>(r), kGuard));
     }
+    REQUIRE_FALSE(s->done()); // 两遍收完同样先停住
+    CHECK(s->live().held);
+    CHECK(s->live().phase == StepPhase::Confirm);
+    REQUIRE(s->accept());
+    REQUIRE(s->done());
+    const auto out = s->finish();
+    REQUIRE(out.results.direction.has_value());
+    CHECK(out.results.direction->verdict.kind == core::DirectionCase::MaybeReversed);
+}
+
+namespace
+{
+// 一个方向：点开始，一口气数数到能结束，再点结束
+void sayDirection(session::StepScript& s, double level)
+{
+    REQUIRE(s.live().waiting);
+    REQUIRE(s.begin());
+    feedUntil(
+        s, counting(kGuard + thr::session::direction_take_s, level, kGuard), [&] { return s.live().canEnd; }, 480);
+    REQUIRE(s.live().canEnd);
+    REQUIRE(s.end());
+}
+} // namespace
+
+TEST_CASE("manual: going back to the previous direction drops both takes and waits there")
+{
+    auto s = session::makeScript(StepId::Direction, manual(), nullptr);
+    CHECK_FALSE(s->live().canBack); // 第一个方向没有上一个
+    CHECK_FALSE(s->back());
+    sayDirection(*s, 0.2); // 第一遍念得太响，回头重念
+    CHECK(s->live().directionIndex == 1);
+    CHECK(s->live().waiting);
+    CHECK(s->live().canBack);
+    CHECK(s->live().again == core::TakeAgain::None);
+    // 待开始时回到上一个：上一个方向收到的丢掉，进度回到它的起点
+    REQUIRE(s->back());
+    CHECK(s->live().directionIndex == 0);
+    CHECK(s->live().waiting);
+    CHECK(s->live().again == core::TakeAgain::Back);
+    CHECK_FALSE(s->live().canBack);
+    CHECK(s->progressSec() == 0.0);
+    CHECK(s->evidence({}).durationSec == 0.0);
+    sayDirection(*s, 0.05);
+    CHECK(s->live().again == core::TakeAgain::None); // 换到下一段就不再是“回来的”
+    const double afterFirst = s->progressSec();
+    // 收到一半时也能回去：正在收的这一段一起丢掉
+    REQUIRE(s->begin());
+    feedAll(*s, counting(kGuard + 1.0, 0.05, kGuard));
+    CHECK(s->live().canBack);
+    CHECK(s->progressSec() > afterFirst);
+    REQUIRE(s->back());
+    CHECK(s->live().directionIndex == 0);
+    CHECK(s->live().waiting);
+    CHECK_FALSE(s->live().canEnd);
+    CHECK(s->live().heard == 0.0);
+    CHECK(s->progressSec() == 0.0);
+    // 待开始与回去之后收到的音频都不算，直到点开始
+    feedAll(*s, voice(kFs, 1.0, 0.3, 40));
+    CHECK(s->progressSec() == 0.0);
+    for (int d = 0; d < 4; ++d)
+        sayDirection(*s, 0.05);
+    REQUIRE(s->live().held);
+    CHECK(s->evidence({}).durationSec == Catch::Approx(s->progressSec()).margin(0.01));
+    REQUIRE(s->accept());
+    REQUIRE(s->done()); // 四个方向一样响，不用确认
+    const auto out = s->finish();
+    REQUIRE(out.direction.has_value());
+    const auto& level = out.direction->result.measures.levelDb;
+    // 丢掉的那遍响的不在第一个方向的读数里
+    CHECK(std::abs(level[0] - level[1]) < 1.0);
+
+    // 别的步骤没有回到上一段
+    auto pos = session::makeScript(StepId::Position, manual(), nullptr);
+    CHECK_FALSE(pos->live().canBack);
+    CHECK_FALSE(pos->back());
+}
+
+TEST_CASE("manual: after the last direction the step holds; redo retakes it in place and finish analyses")
+{
+    auto s = session::makeScript(StepId::Direction, manual(), nullptr);
+    for (int d = 0; d < 3; ++d)
+        sayDirection(*s, 0.05);
+    const double beforeLast = s->progressSec();
+    sayDirection(*s, 0.2); // 最后一个念得太响
+    REQUIRE(s->live().held);
+    CHECK_FALSE(s->done());
+    CHECK_FALSE(s->live().waiting);
+    CHECK_FALSE(s->live().canEnd);
+    CHECK_FALSE(s->live().canBack);
+    CHECK(s->live().directionIndex == 3);
+    // 停住时收到的音频丢掉，开始、结束、回到上一个都不起作用
+    const double held = s->progressSec();
+    feedAll(*s, voice(kFs, 2.0, 0.2, 41));
+    CHECK(s->progressSec() == held);
+    CHECK_FALSE(s->begin());
+    CHECK_FALSE(s->end());
+    CHECK_FALSE(s->back());
+    // 重测最后一个：原地再念，丢掉刚才那遍
+    REQUIRE(s->redo());
+    CHECK_FALSE(s->live().held);
+    CHECK(s->live().waiting);
+    CHECK(s->live().directionIndex == 3);
+    CHECK(s->live().again == core::TakeAgain::Redo);
+    CHECK(s->live().canBack); // 重测时也能回到上一个
+    CHECK(s->progressSec() == Catch::Approx(beforeLast).margin(1e-9));
+    CHECK_FALSE(s->redo());
+    CHECK_FALSE(s->accept());
+    sayDirection(*s, 0.05);
+    REQUIRE(s->live().held);
+    CHECK(s->live().again == core::TakeAgain::Redo);
+    REQUIRE(s->accept());
+    REQUIRE(s->done());
+    CHECK_FALSE(s->live().held);
+    const auto out = s->finish();
+    REQUIRE(out.direction.has_value());
+    const auto& level = out.direction->result.measures.levelDb;
+    CHECK(std::abs(level[3] - level[0]) < 1.0); // 太响的那遍丢掉了
+    CHECK(out.results.direction->verdict.kind != core::DirectionCase::MaybeReversed);
+}
+
+TEST_CASE("manual: the confirming pair can go back to its first take and holds after both")
+{
+    auto s = session::makeScript(StepId::Direction, manual(), nullptr);
+    for (int d = 0; d < 4; ++d)
+        sayDirection(*s, d == 2 ? 0.2 : 0.05); // 背面明显更响，要确认
+    REQUIRE(s->accept());
+    REQUIRE(s->live().phase == StepPhase::Confirm);
+    CHECK(s->live().round == 1);
+    CHECK_FALSE(s->live().canBack); // 不退回四个方向
+    CHECK_FALSE(s->back());
+    sayDirection(*s, 0.05);
+    CHECK(s->live().round == 2);
+    CHECK(s->live().directionIndex == 2);
+    CHECK(s->live().canBack);
+    REQUIRE(s->back());
+    CHECK(s->live().round == 1);
+    CHECK(s->live().directionIndex == 0); // 回到第一遍：当前方向朝你
+    CHECK(s->live().again == core::TakeAgain::Back);
+    sayDirection(*s, 0.05);
+    sayDirection(*s, 0.05); // 第二遍念轻了，回头重测
+    REQUIRE(s->live().held);
+    CHECK(s->live().phase == StepPhase::Confirm);
+    REQUIRE(s->redo());
+    CHECK(s->live().round == 2);
+    CHECK(s->live().directionIndex == 2);
+    CHECK(s->live().again == core::TakeAgain::Redo);
+    sayDirection(*s, 0.2);
+    REQUIRE(s->live().held);
+    REQUIRE(s->accept());
     REQUIRE(s->done());
     const auto out = s->finish();
     REQUIRE(out.results.direction.has_value());
@@ -493,6 +647,12 @@ TEST_CASE("automatic phases ignore start and end, and report no minimum")
     auto dir = session::makeScript(StepId::Direction, c, nullptr);
     CHECK_FALSE(dir->live().waiting);
     CHECK_FALSE(dir->begin());
+    // 也不回到上一段、不停住：时间轴和以前一样
+    CHECK_FALSE(dir->back());
+    CHECK_FALSE(dir->redo());
+    CHECK_FALSE(dir->accept());
+    CHECK_FALSE(dir->live().canBack);
+    CHECK_FALSE(dir->live().held);
 
     // 接通步总是自动推进，Manual 也一样
     auto connect = session::makeScript(StepId::Connect, manual(), nullptr);

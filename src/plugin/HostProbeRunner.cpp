@@ -256,6 +256,17 @@ probe::Reply ProbeRunner::execute(const probe::Action& a)
             break;
         }
         return {false, kNoPhase};
+    case probe::Op::BackPhase:
+        // 回到上一段只在此刻能回时有效，不等：回 no-phase 记下，接着往下走
+        return s.backPhase() == session::Session::Phase::Ok ? probe::Reply{} : probe::Reply{false, kNoPhase};
+    case probe::Op::RedoPhase:
+    case probe::Op::FinishPhase: {
+        // 重测与完成只在收完停住时有效；最后一段还在收时回 busy、每一拍重试，脚本可以写在收完之前
+        const auto r = a.op == probe::Op::RedoPhase ? s.redoPhase() : s.finishPhase();
+        if (r == session::Session::Phase::Ok)
+            return {};
+        return {false, manualPhases_ && s.running() ? kBusy : kNoPhase};
+    }
     }
     return {false, kBadArg};
 }

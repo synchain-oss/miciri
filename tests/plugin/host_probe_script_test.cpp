@@ -88,6 +88,22 @@ TEST_CASE("a script may ask for manual phases and start and end them", "[plugin]
     CHECK(probe::opName(Op::StartPhase) == "startPhase");
     CHECK(probe::opName(Op::EndPhase) == "endPhase");
 
+    // 方向步的回到上一个、重测最后一个与完成：同样不带参数
+    const auto dir = parse(R"({"schema":1,"phases":"manual","actions":[
+        {"at":0,"do":"startStep","arg":"direction"},
+        {"at":5,"do":"backPhase"},
+        {"at":6,"do":"redoPhase"},
+        {"at":7,"do":"finishPhase"}]})");
+    REQUIRE(dir.ok());
+    REQUIRE(dir.actions.size() == 4);
+    CHECK(dir.actions[1].op == Op::BackPhase);
+    CHECK(dir.actions[2].op == Op::RedoPhase);
+    CHECK(dir.actions[3].op == Op::FinishPhase);
+    CHECK(probe::opName(Op::BackPhase) == "backPhase");
+    CHECK(probe::opName(Op::RedoPhase) == "redoPhase");
+    CHECK(probe::opName(Op::FinishPhase) == "finishPhase");
+    CHECK_FALSE(probe::opTakesArg(Op::FinishPhase));
+
     const auto automatic = parse(R"({"schema":1,"phases":"auto","actions":[]})");
     REQUIRE(automatic.ok());
     CHECK_FALSE(automatic.manualPhases);

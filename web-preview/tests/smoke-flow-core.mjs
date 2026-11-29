@@ -276,6 +276,92 @@ run.check(
     "方向·确认阶段",
 );
 
+// ---- 方向步：回到上一个、收完停住、重测最后一个、距离和音量的提醒 ----
+{
+    const dir = (extra) =>
+        flow.remoteModel(
+            running("direction", {
+                phase: "direction",
+                round: 1,
+                rounds: 4,
+                directionIndex: 0,
+                phaseDurationSec: 3,
+                phaseElapsedSec: 0,
+                need: "voice-seconds",
+                needLeft: 1.5,
+                ...extra,
+            }),
+        );
+    const first = dir({ waiting: true });
+    run.eq(first.keep, { key: "flow.rm.dir.keep.first" }, "方向 1：提醒记住现在的距离和音量");
+    run.check(!first.back, "方向 1：没有“回到上一个”");
+    const second = dir({ round: 2, directionIndex: 1, waiting: true, canBack: true });
+    run.eq(second.keep, { key: "flow.rm.dir.keep" }, "方向 2：提醒距离和音量与第一个方向一样");
+    run.check(second.back === true && second.go === true, "方向 2 待开始：“开始”旁边有“回到上一个”");
+    const rec = dir({ round: 2, directionIndex: 1, canBack: true, phaseElapsedSec: 1 });
+    run.check(rec.back === true && !!rec.end, "录音中也能回到上一个");
+    run.eq(
+        rec.cmd,
+        { key: "flow.rm.dir.at", vars: { d: { word: "flow.dir.side" }, sec: 3 } },
+        "念的时候只说哪一面朝你、念几秒，不再说转",
+    );
+    const back = dir({ waiting: true, again: "back" });
+    run.eq(back.struct, "direction:direction:back:wait", "回到上一个：结构里带 back，换结构时焦点回到“开始”");
+    run.eq(
+        back.cmd,
+        { key: "flow.rm.dir.back", vars: { d: { word: "flow.dir.front" } } },
+        "回到上一个：只说哪一面朝你，不说怎么转",
+    );
+    run.eq(
+        dir({ again: "back", phaseElapsedSec: 1 }).cmd,
+        { key: "flow.rm.dir.at", vars: { d: { word: "flow.dir.front" }, sec: 3 } },
+        "回到上一个之后开始了：仍按叫法写，不写转动",
+    );
+    const redo = dir({ round: 4, directionIndex: 3, waiting: true, again: "redo", canBack: true });
+    run.eq(
+        redo.cmd,
+        { key: "flow.rm.dir.redo", vars: { d: { word: "flow.dir.other" } } },
+        "重测最后一个：原地再念，不用转",
+    );
+    run.eq(redo.keep, { key: "flow.rm.dir.keep" }, "重测最后一个也提醒距离和音量");
+    const held = dir({ round: 4, directionIndex: 3, held: true, canEnd: false, need: "voice-seconds", needLeft: 0 });
+    run.check(
+        held.struct === "direction:direction:held" &&
+            held.finish === true &&
+            held.redo === true &&
+            !held.go &&
+            !held.end &&
+            !held.back &&
+            held.count === null &&
+            held.bar === false,
+        "收完停住：只有“完成”和“重测最后一个”，不倒数、不画电平条",
+    );
+    run.eq(held.cmd, { key: "flow.rm.dir.held" }, "收完停住：四个方向都念完了");
+    run.eq(held.dots, { total: 4, on: 4, cur: 0 }, "收完停住：四个点都勾上");
+    const confirmHeld = flow.remoteModel(
+        running("direction", { phase: "confirm", round: 2, rounds: 2, directionIndex: 2, held: true }),
+    );
+    run.eq(confirmHeld.cmd, { key: "flow.rm.dir.held.confirm" }, "确认的两遍念完同样停住");
+    const confirmBack = flow.remoteModel(
+        running("direction", {
+            phase: "confirm",
+            round: 1,
+            rounds: 2,
+            directionIndex: 0,
+            waiting: true,
+            again: "back",
+            need: "voice-seconds",
+            needLeft: 1.5,
+        }),
+    );
+    run.eq(confirmBack.cmd.key, "flow.rm.dir.back", "确认的第二遍可以回到第一遍");
+    run.eq(confirmBack.keep, { key: "flow.rm.dir.keep" }, "确认的那一对也提醒距离和音量");
+    run.check(!confirmBack.back, "确认的第一遍不回到四个方向（快照说不能回）");
+    // 自动推进（宿主测试的探针）：没有这三样，照旧倒数
+    const auto = dir({ need: "none", needLeft: 0, phaseElapsedSec: 1 });
+    run.check(!auto.back && !auto.finish && !auto.redo && auto.count === 2, "自动推进：没有回到上一个和停住");
+}
+
 // ---- 手动分段：待开始给“开始”、不倒数；进行中给“结束”和还差什么；够了写“够了”；重来退回待开始 ----
 {
     const wait = flow.remoteModel(
@@ -1074,6 +1160,11 @@ run.eq(meter.markList(snap()), [], "没有结果时没有标记");
     const auto = createFlowSim(a, { push: () => {} }, { phases: "auto" });
     auto.begin("position");
     run.eq(auto.endPhase(), "no-phase", "模拟·自动：没有可以结束的段");
+    run.eq(
+        [auto.backPhase(), auto.redoPhase(), auto.finishPhase()],
+        ["no-phase", "no-phase", "no-phase"],
+        "模拟·自动：不能回到上一段、没有停住",
+    );
     auto.advance(6);
     run.check(!a.live.waiting && a.live.phase === "plosive" && a.live.need === "none", "模拟·自动：段与段首尾相接");
     // 接通是一轮观察窗：按时长结束；setInput 给了信号状态才写进快照

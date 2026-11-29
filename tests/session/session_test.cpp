@@ -397,6 +397,9 @@ TEST_CASE("with manual phases, start and end are taken only when they apply, and
     s.prepare(fs, 1);
     CHECK(s.startPhase() == Phase::NoPhase); // 没有步骤在跑
     CHECK(s.endPhase() == Phase::NoPhase);
+    CHECK(s.backPhase() == Phase::NoPhase);
+    CHECK(s.redoPhase() == Phase::NoPhase);
+    CHECK(s.finishPhase() == Phase::NoPhase);
 
     // 缺省是自动推进：两个意图都不收
     REQUIRE(s.startStep(StepId::Gain) == session::Session::Start::Ok);
@@ -445,6 +448,16 @@ TEST_CASE("with manual phases, start and end are taken only when they apply, and
     CHECK(s.view().live.directionIndex == 1);
     CHECK(s.startPhase() == Phase::NoPhase);
     CHECK(s.endPhase() == Phase::NotEnough); // 这个方向只收到底噪
+    // 没有收完停住：重测与完成不收；收到一半可以回到上一个，回到第一个方向的待开始
+    CHECK(s.view().live.canBack);
+    CHECK(s.redoPhase() == Phase::NoPhase);
+    CHECK(s.finishPhase() == Phase::NoPhase);
+    CHECK(s.backPhase() == Phase::Ok);
+    REQUIRE(waitFor([&] { return s.view().live.waiting && s.view().live.directionIndex == 0; }));
+    CHECK(s.view().live.again == core::TakeAgain::Back);
+    CHECK_FALSE(s.view().live.canBack);
+    CHECK(s.backPhase() == Phase::NoPhase);
+    CHECK(stepOf(s, StepId::Direction).progressSec == 0.0);
     CHECK(s.running());
     s.cancelStep();
     stop = true;

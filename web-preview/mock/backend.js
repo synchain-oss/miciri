@@ -125,6 +125,19 @@ export function createMockBackend(o = {}) {
             const r = sim.endPhase();
             return r === "ok" ? OK : fail(r);
         },
+        // 方向步的回到上一个、重测最后一个与完成：回执同上（ok、no-phase）
+        backPhase() {
+            const r = sim.backPhase();
+            return r === "ok" ? OK : fail(r);
+        },
+        redoPhase() {
+            const r = sim.redoPhase();
+            return r === "ok" ? OK : fail(r);
+        },
+        finishPhase() {
+            const r = sim.finishPhase();
+            return r === "ok" ? OK : fail(r);
+        },
         reportChange(kind) {
             if (!ENUM_CHANGE_KIND.includes(kind)) return fail("bad-arg");
             // 过期按区段标；一步里有任何一个区段过期，这一步就是 stale（契约）

@@ -8,7 +8,7 @@
 // 或 `export const 名字 = 整数;`；字符串只含字母、数字、点、减号；不写表达式、展开、模板串；注释只用整行 // 。
 // 扩展方式：同一版本内只追加（函数、事件、字段、枚举值只加在末尾）；改名、删除、调换顺序要升 BRIDGE_API_VERSION。
 
-export const BRIDGE_API_VERSION = 3;
+export const BRIDGE_API_VERSION = 4;
 
 // 界面调原生
 export const BRIDGE_FUNCTIONS = [
@@ -28,6 +28,9 @@ export const BRIDGE_FUNCTIONS = [
     "getEvidence",
     "startPhase",
     "endPhase",
+    "backPhase",
+    "redoPhase",
+    "finishPhase",
 ];
 
 // 原生推给界面（纯下行，界面只订阅）
@@ -290,6 +293,9 @@ export const SNAPSHOT_LIVE = [
     "heard",
     "taps",
     "tapsNeeded",
+    "held",
+    "canBack",
+    "again",
 ];
 export const ENUM_STEP_PHASE = ["none", "soft-clap", "plosive", "sibilant", "natural", "direction", "confirm"];
 export const ENUM_CLAP_STATE = ["valid", "too-soft", "noisy", "truncated"];
@@ -326,3 +332,5 @@ export const ENUM_CLICK_ADVICE = ["none", "back-off-a-little", "drink-water"];
 export const ENUM_PHASE_NEED = ["none", "seconds", "voice-seconds", "claps", "syllables"];
 // 追加（轻拍逐下）：手动开始时位置步每一下轻拍的判定（live.taps）
 export const ENUM_TAP_STATE = ["valid", "clipped", "unmeasured"];
+// 版本 4（回到上一个、重测最后一个）：手动开始时这一段是怎么来的（live.again）
+export const ENUM_TAKE_AGAIN = ["none", "back", "redo"];

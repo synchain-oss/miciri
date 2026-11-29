@@ -111,7 +111,7 @@ void StepScript::feed(const double* left, const double* right, std::size_t frame
             updateLive();
             continue;
         }
-        if (waiting_) // 待开始：整块丢掉
+        if (waiting_ || held_) // 待开始、收完停住：整块丢掉
             return;
         if (guardLeft_ > 0) // 刚开始：丢掉点击声
         {
@@ -154,12 +154,82 @@ bool StepScript::begin()
 
 bool StepScript::end()
 {
-    if (!manual() || done_ || waiting_ || segment_ >= plan_.size() || !reached_)
+    if (!manual() || done_ || waiting_ || held_ || segment_ >= plan_.size() || !reached_)
         return false;
     const Segment seg = plan_[segment_];
     closeSegment(seg, false, false);
     updateLive();
     return true;
+}
+
+bool StepScript::backAllowed() const
+{
+    if (!manual() || done_ || held_ || segment_ == 0 || segment_ >= plan_.size())
+        return false;
+    const Segment& seg = plan_[segment_];
+    return plan_[segment_ - 1].phase == seg.phase && canGoBack(seg);
+}
+
+// 回到上一段：正在收的这一段（不管是待开始还是收到一半）和上一段收到的都丢掉，回到上一段的待开始
+bool StepScript::back()
+{
+    if (!backAllowed())
+        return false;
+    dropSegment(plan_[segment_]);
+    retake(segment_ - 1, core::TakeAgain::Back);
+    return true;
+}
+
+// 收完停住时重测最后一段：丢掉它，回到它的待开始
+bool StepScript::redo()
+{
+    if (!manual() || done_ || !held_ || segment_ >= plan_.size())
+        return false;
+    held_ = false;
+    retake(segment_, core::TakeAgain::Redo);
+    return true;
+}
+
+// 收完停住时完成：照常做这一阶段的分析，进下一段（方向步可能追加确认的那一对）或收完这一步
+bool StepScript::accept()
+{
+    if (!manual() || done_ || !held_ || segment_ >= plan_.size())
+        return false;
+    held_ = false;
+    const Segment seg = plan_[segment_]; // 复制：这一阶段的分析可能往计划里追加段
+    advance(seg, true, false);
+    updateLive();
+    return true;
+}
+
+void StepScript::markSegment()
+{
+    if (marks_.size() <= segment_)
+        marks_.resize(segment_ + 1);
+    marks_[segment_] = {consumed_, envelope_.here()};
+}
+
+// 第一段的起点没有记：它从这一步的开头收，就是默认的零位置
+void StepScript::retake(std::size_t index, core::TakeAgain again)
+{
+    delayL_.clear();
+    delayR_.clear();
+    delayHead_ = 0;
+    segment_ = index;
+    const Segment& seg = plan_[segment_];
+    dropSegment(seg);
+    const SegmentMark m = index < marks_.size() ? marks_[index] : SegmentMark{};
+    consumed_ = m.consumed;
+    envelope_.rewindTo(m.envelope);
+    inSegment_ = 0;
+    segmentForwarded_ = 0;
+    reached_ = false;
+    segmentBegins(seg);
+    waiting_ = true;
+    guardLeft_ = 0; // 点“开始”时 begin() 再放点击保护
+    live_.notice = FlowNotice::None;
+    live_.again = again;
+    updateLive();
 }
 
 // 点击保护的延迟：样本先在这里放 guardFrames_ 帧，再送去分析。Auto 下没有延迟
@@ -208,6 +278,16 @@ void StepScript::closeSegment(const Segment& seg, bool keep, bool early)
     delayR_.clear();
     delayHead_ = 0;
     const bool phaseEnds = early || segment_ + 1 == plan_.size() || plan_[segment_ + 1].phase != seg.phase;
+    if (phaseEnds && !early && manual() && holdsAtEnd(seg.phase))
+    {
+        held_ = true; // 先停住：用户完成（accept）才做这一阶段的分析，也可以重测最后一段（redo）
+        return;
+    }
+    advance(seg, phaseEnds, early);
+}
+
+void StepScript::advance(const Segment& seg, bool phaseEnds, bool early)
+{
     if (phaseEnds)
     {
         // 重来有上限：一直重来不成，就按收到的音频往下走，由分析给出再测与原因
@@ -231,6 +311,8 @@ void StepScript::closeSegment(const Segment& seg, bool keep, bool early)
         envelope_.mark(); // 新阶段从这里开始：这一阶段重来时证据波形与进度退回这里
         phaseStart_ = consumed_;
     }
+    live_.again = core::TakeAgain::None;
+    markSegment();
     segmentBegins(plan_[segment_]);
     waiting_ = manual();
 }
@@ -268,6 +350,8 @@ void StepScript::updateLive()
         // 最后一段已经结束：没有可以开始或结束的段了
         live_.waiting = false;
         live_.canEnd = false;
+        live_.held = false;
+        live_.canBack = false;
         live_.need = core::PhaseNeed::None;
         live_.needLeft = 0.0;
         live_.heard = 0.0;
@@ -293,7 +377,9 @@ void StepScript::updateLive()
         live_.needLeft = reached_ ? 0.0 : std::max(0.0, n.left);
         live_.heard = n.heard;
     }
-    live_.canEnd = manual() && !waiting_ && reached_;
+    live_.canEnd = manual() && !waiting_ && !held_ && reached_;
+    live_.held = held_;
+    live_.canBack = backAllowed();
 }
 
 namespace
@@ -812,7 +898,9 @@ public:
     static constexpr int kCurrent = 0; // 用户开始时面对的方向就是当前方向
     static constexpr int kConfirmTakes = 2; // 确认重唱的那一对：当前方向、更响的那个方向
 
-    // Manual 下第一个方向也等用户点“开始”：按下这一步的“开始”时用户还在电脑前，要先坐回去、摆好话筒
+    // Manual 下第一个方向也等用户点“开始”：按下这一步的“开始”时用户还在电脑前，要先坐回去、摆好话筒。
+    // Manual 下第 2 个方向起（确认的第 2 遍）可以回到上一个；四个方向（确认的两遍）收完先停住，用户完成才分析，
+    // 也可以原地重测最后一个
     DirectionStep(const StepContext& ctx, AnalysisHook hook) : StepScript(ctx, hook), voice_(ctx.sampleRate)
     {
         addPhase(StepPhase::Direction, static_cast<int>(takes_.size()), thr::session::direction_take_s);
@@ -855,6 +943,18 @@ private:
         voice_ = core::SpeechLevelAnalyser(ctx_.sampleRate);
         if (manual() && seg.phase == StepPhase::Confirm)
             live_.directionIndex = seg.round == 1 ? kCurrent : analysis_.repeatIndex;
+    }
+
+    bool canGoBack(const Segment& seg) const override { return seg.round > 1; }
+    bool holdsAtEnd(StepPhase) const override { return true; }
+
+    void dropSegment(const Segment& seg) override
+    {
+        const auto i = static_cast<std::size_t>(seg.round - 1);
+        if (seg.phase == StepPhase::Confirm)
+            confirm_[std::min<std::size_t>(i, 1)].clear();
+        else
+            audio_[std::min(i, audio_.size() - 1)].clear();
     }
 
     FlowNotice endOfPhase(StepPhase phase) override
