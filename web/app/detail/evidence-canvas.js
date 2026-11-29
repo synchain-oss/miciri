@@ -127,7 +127,7 @@ export function createEvidence(o) {
     const root = el(
         "div",
         { class: "dt__ev", data: { part: "evidence" } },
-        el("div", { class: "dt__evh" }, title, legend, vzoom, zoom, reset),
+        el("div", { class: "dt__evh" }, title, legend, el("div", { class: "dt__evr" }, vzoom, zoom, reset)),
         el("div", { class: "dt__cv" }, cv),
         axis,
         hint,
