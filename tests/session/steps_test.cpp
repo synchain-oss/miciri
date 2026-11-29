@@ -202,6 +202,97 @@ TEST_CASE("room step reports each clap and stops once enough are valid")
     CHECK(out.results.reverb->confidence.level == core::Reliability::Trusted);
 }
 
+// 第一下拍手之前先有点“开始”的鼠标声（约 -30 dBFS）和走到 1 米时的脚步声（约 -38 dBFS），然后是用力的拍手（直达 -6
+// dBFS）
+std::vector<double> clapsAfterSmallSounds(double fs)
+{
+    ClapTrain c;
+    c.fs = fs;
+    c.claps = static_cast<int>(thr::session::room_claps_needed);
+    c.leadSec = 4.0;
+    c.noiseRms = 3e-4;
+    std::vector<double> x = makeClaps(c);
+    addBurst(x, fs, 0.4, 0.03, 0.05, 21);
+    addBurst(x, fs, 1.6, 0.012, 0.3, 22);
+    return x;
+}
+
+// 按宿主的节奏喂，每块之后核对：已经显示的标记原样留在前面，计数和自动结束都按显示出来的这几下
+std::vector<core::ReverbClap> feedWatchingMarks(session::StepScript& s, const std::vector<double>& x)
+{
+    std::vector<core::ClapState> states;
+    std::vector<core::ReverbClap> shown;
+    for (std::size_t i = 0; i < x.size() && !s.done(); i += 480)
+    {
+        s.feed(x.data() + i, nullptr, std::min<std::size_t>(480, x.size() - i));
+        const auto& live = s.live();
+        REQUIRE(live.claps.size() == live.clapDetails.size());
+        REQUIRE(live.claps.size() >= states.size());
+        CHECK(std::equal(states.begin(), states.end(), live.claps.begin()));
+        for (std::size_t k = 0; k < shown.size(); ++k)
+            CHECK(live.clapDetails[k].timeSec == shown[k].timeSec);
+        const auto valid = std::count(live.claps.begin(), live.claps.end(), core::ClapState::Valid);
+        CHECK(s.done() == (valid >= static_cast<long>(thr::session::room_claps_needed) ||
+                           live.claps.size() >= static_cast<std::size_t>(thr::session::room_claps_max)));
+        states = live.claps;
+        shown = live.clapDetails;
+    }
+    return shown;
+}
+
+TEST_CASE("room step: with the gain step's speech level, small sounds before the first clap get no mark")
+{
+    const double fs = 48000.0;
+    auto ctx = mono(fs);
+    ctx.speechLevelDbfsA = -20.0; // 线在说话电平加 clap.voice_rel_db：鼠标声、脚步声在下面，拍手在上面
+    auto s = session::makeScript(StepId::Room, ctx, nullptr);
+    const auto shown = feedWatchingMarks(*s, clapsAfterSmallSounds(fs));
+    REQUIRE(s->done());
+    REQUIRE(shown.size() == static_cast<std::size_t>(thr::session::room_claps_needed));
+    CHECK(shown.front().timeSec > 3.9);
+    CHECK(std::count(s->live().claps.begin(), s->live().claps.end(), core::ClapState::Valid) ==
+          static_cast<long>(thr::session::room_claps_needed));
+}
+
+TEST_CASE("room step: without a speech level, a mark once shown stays as it was when louder claps follow")
+{
+    // 没有增益结果时按原来的线找：拍手前的两下小声音会被当成太轻的拍手，但真拍手来了以后不再收回
+    const double fs = 48000.0;
+    auto s = session::makeScript(StepId::Room, mono(fs), nullptr);
+    const auto shown = feedWatchingMarks(*s, clapsAfterSmallSounds(fs));
+    REQUIRE(s->done());
+    REQUIRE(shown.size() == static_cast<std::size_t>(thr::session::room_claps_needed) + 2);
+    CHECK(s->live().claps[0] == core::ClapState::TooSoft);
+    CHECK(s->live().claps[1] == core::ClapState::TooSoft);
+    CHECK(shown[1].timeSec < 2.0);
+    const auto out = s->finish();
+    REQUIRE(out.results.reverb.has_value());
+    CHECK(out.results.reverb->confidence.level == core::Reliability::Trusted);
+}
+
+TEST_CASE("room step: a real clap that is too soft still shows amber with a speech level")
+{
+    // 拍得轻、房间又不够安静：峰值在说话电平那条线以上，带内峰噪比不够，仍是“拍重一点”
+    const double fs = 48000.0;
+    auto ctx = mono(fs);
+    ctx.speechLevelDbfsA = -30.0;
+    auto s = session::makeScript(StepId::Room, ctx, nullptr);
+    ClapTrain c;
+    c.fs = fs;
+    c.claps = 2;
+    c.direct = 0.03;
+    c.tailGain = 0.02 * c.direct / 0.5;
+    c.noiseRms = 1e-3;
+    REQUIRE(20.0 * std::log10(c.direct) > *ctx.speechLevelDbfsA + thr::clap::voice_rel_db);
+    std::vector<double> x = makeClaps(c);
+    const auto tail = whiteNoise(static_cast<std::size_t>(thr::reverb::segment_after_s * fs), c.noiseRms, 31);
+    x.insert(x.end(), tail.begin(), tail.end()); // 最后一下的尾巴收完再看
+    feedWatchingMarks(*s, x);
+    REQUIRE(s->live().claps.size() == 2);
+    CHECK(s->live().claps[0] == core::ClapState::TooSoft);
+    CHECK(s->live().claps[1] == core::ClapState::TooSoft);
+}
+
 TEST_CASE("room step voids a gated set and restarts after the countdown")
 {
     const double fs = 48000.0;

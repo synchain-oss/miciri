@@ -396,6 +396,35 @@ TEST_CASE("manual: soft taps are judged one by one, and enough clean ones move o
     CHECK(s->progressSec() < static_cast<double>(taps.size()) / kFs); // 没等上限，也没等这串音频喂完
 }
 
+TEST_CASE("manual: with a speech level, a small sound before the first soft tap gets no mark, and shown taps stay")
+{
+    // 点完“开始”走回唱歌的位置：先有一下点鼠标（约 -40 dBFS），再是几下轻拍（直达约 -14 dBFS）。
+    // 没有这条线时它在第一下轻拍之前会被当成一下，真轻拍来了又被丢掉
+    auto ctx = manual();
+    ctx.speechLevelDbfsA = -25.0;
+    auto s = session::makeScript(StepId::Position, ctx, nullptr);
+    std::vector<double> x = whiteNoise(static_cast<std::size_t>(2.0 * kFs), 1e-5, 9);
+    addBurst(x, kFs, 0.4, 0.01, 0.05, 21);
+    const auto taps = softTaps(static_cast<int>(thr::session::soft_claps) + 1);
+    x.insert(x.end(), taps.begin(), taps.end());
+    std::vector<core::TapState> seen;
+    feedUntil(
+        *s, x,
+        [&] {
+            if (s->live().phase != StepPhase::SoftClap)
+                return true;
+            const auto& now = s->live().taps;
+            REQUIRE(now.size() >= seen.size());
+            CHECK(std::equal(seen.begin(), seen.end(), now.begin()));
+            seen = now;
+            return false;
+        },
+        480);
+    CHECK(s->live().phase == StepPhase::Plosive);
+    REQUIRE(seen.size() == static_cast<std::size_t>(thr::session::soft_claps) - 1); // 凑够的那一下当场进字表
+    CHECK(std::all_of(seen.begin(), seen.end(), [](core::TapState t) { return t == core::TapState::Valid; }));
+}
+
 TEST_CASE("manual: soft taps that run out of time carry on with enough clean ones and are redone with too few")
 {
     const auto cap = static_cast<std::size_t>((kGuard + thr::session::soft_clap_max_s) * kFs) + 1;
