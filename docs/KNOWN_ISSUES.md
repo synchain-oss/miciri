@@ -174,15 +174,16 @@ happens, re-test the position to see whether it was a one-off.
 ## 口水音的档位只是粗提示
 
 口水音的检测会把 t、k 的送气音误算进去，所以读数会偏高；有的说话人刻意咂嘴时，读数仍到不了较差，所以没有提示不等于没有口水音。
-次数按说话时长折算成每分钟，字表念得短时读数会高一点。读数在线附近时，档位可能时有时无。把它当作“可能有”的粗提示，不要当作结论，
-也不要拿它和别人的读数比。
+次数按录音时长（两张字表加自然念的总长，含停顿）折算成每分钟，字表念得短时读数会高一点。读数在线附近时，档位可能时有时无。
+把它当作“可能有”的粗提示，不要当作结论，也不要拿它和别人的读数比。
 
 ## The mouth-noise grade is only a rough hint
 
 The mouth-noise detector also counts the aspiration of t and k, so its count reads high. Some speakers who smack their lips on
 purpose still do not reach poor, so no hint does not mean no mouth noise. The count is turned into a rate per minute of recording
-(both word lists and the natural reading, pauses included), and short word lists make it read a little higher. Near a line the grade can come and go. Treat it as a rough "possibly", not as
-a conclusion, and do not compare your reading with other people's.
+(both word lists and the natural reading, pauses included), and short word lists make it read a little higher. Near a line the
+grade can come and go. Treat it as a rough "possibly", not as a conclusion, and do not compare your reading with other
+people's.
 
 ## 支持的平台和声道布局
 
