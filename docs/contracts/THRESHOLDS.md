@@ -43,13 +43,14 @@ double w = miciri::thr::noise::frame_ms;  // 数值一律 double
 `slight_below_dbfs` 已按实录标成 `calibrated`（2026-11-21，值不变）；啸叫的两项和 `slight_below_dbfs` 只有不触发一侧的录音。
 `clap`：拍手的检测、分段、噪声窗、削波与截断，房间与位置共用，值来自合成验证。
 `reverb`、`direct_ratio`、`direction`：规格里的档界与判据是起始值，标 `pending`；实现用的窗长与块长来自合成验证。
-`plosive`、`sibilance`、`click`：规格里的起始值，全部 `pending`；口水音的残差倍数、高频背景门限是按实录调整过的起始值，仍未标定；齿音、口水音的档界和喷麦的低基频界还没有值（`null`）。喷麦不分档，没有档界。
-三项各有一个参考值（经验值，不是档界）：`plosive.reference_max_db`、`sibilance.reference_max_db`（6-12 kHz 对元音的比值）、
-`click.reference_max_per_min`（每分钟次数）；齿音对元音比值的取法（`sibilance.vowel_*`）与实录分析用的同一种。
+`plosive`、`sibilance`、`click`：规格里的起始值，全部 `pending`；口水音的残差倍数、高频背景门限是按实录调整过的起始值，仍未标定；喷麦的低基频界还没有值（`null`）。
+三项各有两条档界（经验值，未验证为质量界线）：`plosive.moderate_above_db`、`heavy_above_db`（最重的一下的瞬态比）、
+`sibilance.moderate_above_db`、`heavy_above_db`（6-12 kHz 对元音的比值）、`click.moderate_per_min`、`heavy_per_min`（每分钟次数）；
+齿音对元音比值的取法（`sibilance.vowel_*`）与实录分析用的同一种。
 元音参考最少要留多长按毫秒给（`plosive.vowel_kept_min_ms`、`sibilance.vowel_kept_min_ms`），代码按实际帧距换成帧数，帧距改了不用跟着改。
 有效带宽（`sibilance.bandwidth_*`）每 500 Hz 一个频点、看 1 kHz 宽的频带，底噪取带内帧功率的第 2 百分位（数字静音的帧不算），连续 2 个频点不满足才停。
 `recommended_distance`：推荐距离，静态的常见做法（电容、USB、不确定一组，动圈一组，耳机麦不给），全部 `pending`。
-`direct_ratio`：只有测量用的窗、频带与判据，没有档界（D/R 不分档）。
+`direct_ratio`：测量用的窗、频带与判据，加两条档界 `moderate_below_db`、`heavy_below_db`（经验值，越高越好；只有下限且低于优秀的线时不分档）。
 `distance`：距离标尺的前后对比与弱提示。三个分辨力（`dr_resolution_db`、`plosive_resolution_db`、`sibilance_resolution_db`）是“现在减上次”要超过多少才算一个方向的迹象，
 依据实录的同一位置散布与 A/B 能分辨的差（来源里写了数和还缺什么）；经验距离上限的临界距离系数、典型房间体积、声源指向性与比例是工程起始值。全部 `pending`。
 房间建议只看 T20 的档位，没有自己的阈值。

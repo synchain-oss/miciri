@@ -34,7 +34,7 @@ export default {
         "detail.r.avg": "平均 T20",
         "detail.r.band": "{hz} 频段",
         "detail.r.dr": "D/R",
-        "detail.r.pmax": "最强一次，比平时说话高",
+        "detail.r.pmax": "最重的一下，比同一个字的元音高",
         "detail.r.count": "检测到的次数",
         "detail.r.vowel": "{b} 比元音",
         "detail.r.lv": "{b} 电平（减去底噪）",
@@ -51,12 +51,16 @@ export default {
         "detail.room.e": "声音落下去要 {v} s，这是中频几个频段 T20 的平均。",
         "detail.room.none": "这一遍没有给出可用的 T20，原因写在下面。",
         "detail.dr.e": "直达声比房间声高 {v} dB。数值越大，离话筒越近，或者房间越干。",
-        "detail.plosive.e": "念爆破音字时，低频最强的一次冲击比平时说话高 {v} dB。",
+        "detail.plosive.e": "取最重的一下：念爆破音字时，低频最强的一次冲击比同一个字的元音高 {v} dB。",
+        "detail.plosive.over": "{n} 个字里 {k} 下超过 {v} dB",
+        "detail.plosive.over0": "{n} 个字里没有一下超过 {v} dB",
         "detail.sib.e":
             "念齿音字时，s、sh 这类嘶声在 {b} 的能量和紧跟着的元音比，是 {v} dB（{n} 处齿音的中位数）。数越大，齿音相对元音越突出；0 dB 是一样响。",
         "detail.sib.n": "这条录音链路的有效带宽只有 {bw} kHz，{b} 没法测，也就没法和元音比，只给 {a} 的电平。",
         "detail.sib.v0": "这一遍没找到后面跟着元音的齿音，没法和元音比，只给两个频段的电平。",
         "detail.sib.lv": "频段的电平会随增益和距离变，单看没有好坏，只用来和同一增益下的上次比。",
+        "detail.sib.dist":
+            "重测位置后的距离对比里，齿音一行比的是同一增益下的电平，不是这里的“比元音”：离话筒越近，元音涨得比齿音多，挪远时比元音反而可能变大，说明不了距离。",
         "detail.mouth.e": "按 {s} 秒说话（两张字表加自然念）算，口水音折算每分钟 {n} 次。",
         "detail.mouth.e0": "折算下来口水音每分钟 {n} 次。",
         "detail.mouth.0": "{s} 秒说话（两张字表加自然念）里没有检出口水音。",
@@ -69,8 +73,10 @@ export default {
         "detail.n.hum": "50 Hz 或 60 Hz（及整数倍）常见于电源干扰；房间里有稳定的音乐或机器声时也可能这样。",
         "detail.n.t20": "T20 取衰减曲线的前一段拟合，再外推到 60 dB。",
         "detail.n.sens": "低音调时灵敏度会下降，读数可能偏小。",
-        "detail.n.ungraded": "这一项不分档，数值主要用来对比前后两次，不表示好坏。",
-        "detail.n.ungraded.ref": "这一项不分档。参考值是经验值，只作提示，不是标准；数值主要用来对比前后两次。",
+        "detail.n.graded": "三档的线是经验值，不是标准，也没有验证为质量界线；数值也用来对比前后两次。",
+        "detail.n.nograde": "这一次比不了，所以不分档；数值仍可以用来对比前后两次。",
+        "detail.n.dr.lower":
+            "只知道下限，而且下限低于优秀的线：真值可能在任何一档，所以不分档；数值仍可以用来对比前后两次。",
         "detail.ev.title": "证据波形",
         "detail.ev.zoom": "缩放 {z}×",
         "detail.ev.reset": "复位",
@@ -108,7 +114,7 @@ export default {
         "detail.r.avg": "Mean T20",
         "detail.r.band": "{hz} band",
         "detail.r.dr": "D/R",
-        "detail.r.pmax": "Strongest one, above normal speech",
+        "detail.r.pmax": "Heaviest pop, above the vowel of the same word",
         "detail.r.count": "Detected",
         "detail.r.vowel": "{b} vs vowel",
         "detail.r.lv": "{b} level (noise floor removed)",
@@ -126,7 +132,10 @@ export default {
         "detail.room.none": "This take gave no usable T20. The reason is below.",
         "detail.dr.e":
             "The direct sound is {v} dB above the room sound. A bigger number means you are closer or the room is drier.",
-        "detail.plosive.e": "On plosive words the strongest low-frequency thump is {v} dB above normal speech.",
+        "detail.plosive.e":
+            "The heaviest single pop: on plosive words the strongest low-frequency thump is {v} dB above the vowel of the same word.",
+        "detail.plosive.over": "{k} of {n} words went over {v} dB",
+        "detail.plosive.over0": "None of {n} words went over {v} dB",
         "detail.sib.e":
             "On the sibilant words, the hiss of s and sh in the {b} band is {v} dB against the vowel right after it (the median of {n} sibilants). The higher the number, the more the sibilance stands out from the vowel; 0 dB means equally loud.",
         "detail.sib.n":
@@ -135,6 +144,8 @@ export default {
             "No sibilant in this take had a vowel right after it, so there is no vowel comparison. Only the two band levels are given.",
         "detail.sib.lv":
             "Band levels move with gain and distance, so on their own they are neither good nor bad. They are only for comparing with last time at the same gain.",
+        "detail.sib.dist":
+            "After a position re-test, the sibilance row of the distance comparison uses the level at the same gain, not the “vs vowel” number here: closer to the mic the vowel grows more than the sibilance, so the vowel ratio can even rise when you move back and says nothing about distance.",
         "detail.mouth.e":
             "{n} mouth clicks per minute, counted over {s} s of speech (both word lists and the natural reading).",
         "detail.mouth.e0": "That comes to {n} mouth clicks per minute.",
@@ -151,10 +162,12 @@ export default {
             "50 Hz or 60 Hz (and multiples) is common with mains interference; steady music or machine noise in the room can look the same.",
         "detail.n.t20": "T20 is fitted on the early part of the decay curve and extrapolated to 60 dB.",
         "detail.n.sens": "Sensitivity drops for low-pitched voices, so the reading may be low.",
-        "detail.n.ungraded":
-            "This item is not graded. Its numbers are mainly for comparing one take with the next, and do not say good or bad.",
-        "detail.n.ungraded.ref":
-            "This item is not graded. The reference is a rule of thumb that only prompts you, not a standard; the numbers are mainly for comparing one take with the next.",
+        "detail.n.graded":
+            "The grade lines are rules of thumb, not a standard, and have not been validated as quality limits. The number is also used to compare one take with the next.",
+        "detail.n.nograde":
+            "This take cannot be compared against the lines, so it is not graded. The number can still be compared with the next take.",
+        "detail.n.dr.lower":
+            "Only a lower bound is known, and it is below the good line: the true value could be in any grade, so it is not graded. The number can still be compared with the next take.",
         "detail.ev.title": "Evidence waveform",
         "detail.ev.zoom": "Zoom {z}×",
         "detail.ev.reset": "Reset",

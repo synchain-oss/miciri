@@ -418,9 +418,21 @@ DirectRatioAnalysis ClapAnalyser::finishDirectRatio() const
     }
     DirectRatioMeasures& m = out.result.measures;
     m.drDb = dsp::median(clean);
-    // 只知道下限的一下也算进中位数，结果就只当下限用：D/R 不分档，下限在前后对比里只排除一个方向（见 decide）
+    // 只知道下限的一下也算进中位数，结果就只当下限用：下限在前后对比里只排除一个方向（见 decide）；
+    // 分档时下限达到优秀的线才算优秀，低于它就不分档（真值可能在任何一档）
     m.lowerBoundOnly = lowerBound;
+    out.result.verdict = gradeDirectRatio(m);
     return out;
+}
+
+DirectRatioVerdict gradeDirectRatio(const DirectRatioMeasures& m)
+{
+    namespace d = thr::direct_ratio;
+    DirectRatioVerdict v;
+    v.graded = !m.lowerBoundOnly || m.drDb >= d::moderate_below_db;
+    if (v.graded)
+        v.severity = gradeBelow(m.drDb, d::moderate_below_db, d::heavy_below_db);
+    return v;
 }
 
 ReverbAnalysis analyseReverb(const std::vector<double>& samples, double sampleRate)

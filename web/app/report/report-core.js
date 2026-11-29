@@ -10,7 +10,10 @@
 //   3. 有读数要再测：灰，先重测它们（要再测的结果没有结论，也不进 fixes）；
 //   4. fixes 有第一项：照 fixes 与 advice 来；
 //   5. fixes 为空：四步都做过是绿的“可以录”，否则灰的“还没测完”。
-// 距离与喷麦都不进 fixes：距离只有第一次的弱提示和重测后的前后对比，放在距离卡上。
+// 距离与位置步四项（D/R、喷麦、齿音、口水音）都不进 fixes：距离只有第一次的弱提示和重测后的前后对比，放在距离卡上；
+// 四项分三档、档界是经验值，所以不占“最该改”。但结论不能和它们矛盾：第 5 条里四项有较差（原生给红）的卡时，
+// 顶部卡不写“可以开始录音了”，也不写“已测的几项没有要改的”，改成琥珀的“现在的结论”：增益、安静和房间合格，
+// 位置有几项较差，动作是那几张卡的提示，主按钮重测位置。
 
 import {
     cardExtras,
@@ -64,7 +67,7 @@ export function cardOf(id, state, from = results(state)) {
             return r.hum ? c : { ...c, stale: !!r.noise.stale };
         },
         room: () => r.reverb && resultCards.room(state, r.reverb),
-        dr: () => r.directRatio && resultCards.dr(r.directRatio),
+        dr: () => r.directRatio && resultCards.dr(r.directRatio, x),
         plosive: () => r.plosive && resultCards.plosive(r.plosive, x),
         sib: () => r.sibilance && resultCards.sib(r.sibilance, x),
         mouth: () => r.click && resultCards.mouth(r.click, x),
@@ -75,6 +78,11 @@ export function cardOf(id, state, from = results(state)) {
 
 /** 卡是否有结论：未测、过期、要再测的都没有。 */
 const conclusive = (c) => !c.missing && !c.stale && !c.retest && !c.none;
+
+/** 位置步四项里有结论、较差（原生给红）的卡，按卡的顺序。 */
+const VOICE_CARDS = ["dr", "plosive", "sib", "mouth"];
+const poorVoiceCards = (state) =>
+    VOICE_CARDS.map((id) => cardOf(id, state)).filter((c) => conclusive(c) && c.tone === "red");
 
 /** 每张卡在 previous 里对应的区段（previous 只含被重测换掉的区段）；电流声跟着噪声一起测，两个都算。 */
 const PREVIOUS_OF = {
@@ -158,11 +166,20 @@ export function distanceModel(state) {
             : shown === "no-change"
               ? POS_MID
               : null;
+    // 齿音这一行比的是同一增益下的电平（6-12 kHz；有一次关了高频项时两次都用 3-6 kHz），不是卡上的比元音；
+    // 为什么不比元音写在齿音的详情里（这张卡在顶部一行，高度固定，放不下说明）
+    const mid = [results(state).sibilance, (state.previous || {}).sibilance].some((s) => s && s.highBandDisabled);
+    const label = {
+        dr: "report.ev.dr",
+        plosive: "report.ev.plosive",
+        sib: mid ? "report.ev.sib.mid" : "report.ev.sib",
+    };
     const signs = SIGN_FIELDS.map(([key, sk, dk]) => {
         const sign = d && SIGN_KINDS.includes(d[sk]) ? d[sk] : "not-compared";
         const directional = sign === "closer" || sign === "farther" || sign === "no-change";
-        return { key, sign, delta: directional && Number.isFinite(d[dk]) ? signed(d[dk]) : null };
+        return { key, label: label[key], sign, delta: directional && Number.isFinite(d[dk]) ? signed(d[dk]) : null };
     });
+
     return {
         st,
         kind: shown,
@@ -363,27 +380,51 @@ export function fixModel(state) {
             acts: [act("report.fx.none.a1")],
             cta: { key: "report.fx.none.cta", kind: "go", to: "connect" },
         });
+    const poor = poorVoiceCards(state);
     if (miss.length)
         return out({
             tone: "gray",
-            head: act("report.fx.part.h"),
-            acts: [act("report.fx.part.a1", { steps: miss })],
+            // 已测的位置里有较差的卡时不说“已测的几项没有要改的”
+            head: poor.length ? act("report.fx.partvoice.h", { n: poor.length }) : act("report.fx.part.h"),
+            acts: [act("report.fx.part.a1", { steps: miss }), ...poorActs(poor).slice(0, 1)],
             cta: { key: "report.fx.part.cta", kind: "go", to: miss[0] },
         });
     const dirDone = results(state).direction && statusOf(state, "direction") === "done";
     const dirOpen = !dirDone && visibleSteps(state).includes("direction");
+    // 几项读数指向不同的方向（说不准）时，方向提示是“动作加按钮”：结论下面给一个次要按钮，不改结论
+    const dirSec =
+        dirOpen && p === "action-with-button"
+            ? { key: "report.dir.go", kind: "go", to: "direction", prep: true }
+            : null;
+    if (poor.length)
+        return out({
+            tone: "amber",
+            eyebrow: "report.fix.ok",
+            head: act("report.fx.voice.h", { n: poor.length }),
+            acts: [...poorActs(poor), ...(dirOpen ? [act("report.fx.ok.a2")] : [])],
+            cta: { ...retestCta(["position"]), key: "flow.btn.retest.pos" },
+            sec: dirSec,
+        });
     return out({
         tone: "green",
         head: act("report.fx.ok.h"),
         acts: [act("report.fx.ok.a1"), ...(dirOpen ? [act("report.fx.ok.a2")] : [])],
         cta: COPY,
-        // 几项读数指向不同的方向（说不准）时，方向提示是“动作加按钮”：绿的结论下面给一个次要按钮，不改结论
-        sec:
-            dirOpen && p === "action-with-button"
-                ? { key: "report.dir.go", kind: "go", to: "direction", prep: true }
-                : null,
+        sec: dirSec,
     });
 }
+
+/**
+ * 较差的卡各一条动作，用卡上提示的短句（完整的在详情里）；顶部卡最多三条，方向那条要留位置，所以最多两条。
+ * 没有提示（原生没给建议键）时请用户点开那张卡。
+ */
+const POOR_ACTS_MAX = 2;
+const poorActs = (poor) =>
+    poor
+        .slice(0, POOR_ACTS_MAX)
+        .map((c) =>
+            c.tip ? act(`flow.tip.s.${c.tip.id}`) : act("report.fx.voice.see", { c: { word: `flow.card.${c.id}` } }),
+        );
 
 /**
  * 方向提示放进顶部卡：main-button 已在 fixFor 里换了主按钮；action-with-button 在动作最后加一条，再给次要按钮。
@@ -410,7 +451,10 @@ export function directionSlot(state) {
 // ---------------------------------------------------------------------------------------------------------------------
 // 复制结果
 
-/** 一句话结果的组成：有结论的卡各一小段，最后接最该改的那句（灰色的不接）。 */
+/**
+ * 一句话结果的组成：有结论的卡各一小段，最后接顶部卡的那句（灰色的不接）。
+ * 顶部卡是“现在的结论”（可以录，或位置有几项较差）时不写成“最该改”。
+ */
 export function copyParts(state, cards = cardsOf(state), fix = fixModel(state)) {
     const num = (id) => {
         const c = cards.find((x) => x.id === id);
@@ -424,7 +468,7 @@ export function copyParts(state, cards = cardsOf(state), fix = fixModel(state)) 
     ]
         .map(([key, id]) => ({ key, v: num(id) }))
         .filter((p) => p.v !== null);
-    return { parts, fix: fix.tone === "gray" ? null : fix.head };
+    return { parts, fix: fix.tone === "gray" ? null : fix.head, ok: fix.eyebrow === "report.fix.ok" };
 }
 
 export { STEP_IDS };

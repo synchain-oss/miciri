@@ -78,7 +78,7 @@ Obj directRatioJson(const std::vector<double>& x, double sr)
     const DirectRatioAnalysis a = analyseDirectRatio(x, sr);
     Obj out = envelope(
         a.result, Obj().add("drDb", a.result.measures.drDb).add("lowerBoundOnly", a.result.measures.lowerBoundOnly),
-        Obj());
+        Obj().add("severity", toString(a.result.verdict.severity)).add("graded", a.result.verdict.graded));
     out.add("clapCount", count(a.claps.size())).addRaw("claps", listOf(a.claps, [](const DirectRatioClap& c) {
                                                            return Obj()
                                                                .add("timeSec", c.timeSec)
@@ -101,7 +101,8 @@ Obj plosiveJson(const std::vector<double>& x, double sr)
                        Obj()
                            .add("severity", toString(r.verdict.severity))
                            .add("lowSensitivity", r.verdict.lowSensitivity)
-                           .add("overReference", r.verdict.overReference));
+                           .add("eventsOverModerate", r.verdict.eventsOverModerate)
+                           .add("eventsOverHeavy", r.verdict.eventsOverHeavy));
     out.addRaw("eventList", listOf(plosiveEvents(x, sr), [](const PlosiveEvent& e) {
                    return Obj().add("startSec", e.startSec).add("endSec", e.endSec).add("ratioDb", e.ratioDb).str();
                }));
@@ -123,7 +124,7 @@ Obj sibilanceJson(const std::vector<double>& x, double sr)
                        Obj()
                            .add("severity", toString(r.verdict.severity))
                            .add("highBandDisabled", r.verdict.highBandDisabled)
-                           .add("overReference", r.verdict.overReference));
+                           .add("graded", r.verdict.graded));
     out.addRaw("eventList", listOf(sibilantEvents(x, sr), [](const SibilantEvent& e) {
                    return Obj()
                        .add("startSec", e.startSec)
@@ -148,7 +149,7 @@ Obj clicksJson(const std::vector<double>& x, double sr)
                         .add("loudestDbfs", m.loudestDbfs)
                         .add("analysedSeconds", m.analysedSeconds)
                         .add("count", m.count),
-                    Obj().add("severity", toString(r.verdict.severity)).add("overReference", r.verdict.overReference));
+                    Obj().add("severity", toString(r.verdict.severity)));
 }
 
 // 方向只给单段的读数：四个方向的比较与判定由会话做，这里不做

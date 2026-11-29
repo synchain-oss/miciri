@@ -146,7 +146,8 @@ signal was there and then turned exactly zero, the case is clear and the button 
 现有的实录样本是 2026 年 11 月的一批录音：3 间房、2 位说话人、2 支话筒。说话人和话筒是一一绑定的，分不开“人的差别”和“话筒的差别”；
 房间里没有很干的，也没有很大的空间。样本能说明什么、不能说明什么，见 [ALGORITHMS.md](ALGORITHMS.md)。
 
-D/R、喷麦、齿音、口水音不分档，卡片无色，只给读数、参考值和重测后的“上次 → 现在”。参考值是经验值，不是档界，也不是合格线。
+D/R、喷麦、齿音、口水音按两条线分成优秀、一般、较差。这几条线是经验值，不是标准，也没有验证为质量界线：落在较差不等于录不了，
+落在优秀也不保证没有问题。喷麦取一遍字表里最重的一下，一下重喷就会到较差。
 
 ## Most thresholds are not yet calibrated on real recordings
 
@@ -161,19 +162,22 @@ The real recordings so far are one batch from November 2026: 3 rooms, 2 speakers
 so the difference between people cannot be told from the difference between microphones; there is no very dry room and no very
 large space. What the batch does and does not show is written in [ALGORITHMS.md](ALGORITHMS.md).
 
-The direct-to-room ratio, plosives, sibilance and mouth noise are not graded: their cards have no colour and show the reading, a
-reference value and, after a retest, "last time → now". The reference values are rules of thumb, not band limits and not a pass mark.
+The direct-to-room ratio, plosives, sibilance and mouth noise are graded good, fair or poor against two lines each. The lines
+are rules of thumb, not a standard, and have not been validated as quality limits: poor does not mean you cannot record, and good
+does not promise there is no problem. Plosives take the heaviest single pop of a word list, so one hard pop is enough for poor.
 
-## 口水音的参考值只是粗提示
+## 口水音的档位只是粗提示
 
-口水音的检测会把 t、k 的送气音误算进去，所以读数会偏高；有的说话人刻意咂嘴时，读数仍低于参考值，所以没有提示不等于没有口水音。
-读数在参考值附近时，提示可能时有时无。把它当作“可能有”的粗提示，不要当作结论，也不要拿它和别人的读数比。
+口水音的检测会把 t、k 的送气音误算进去，所以读数会偏高；有的说话人刻意咂嘴时，读数仍到不了较差，所以没有提示不等于没有口水音。
+次数按说话时长折算成每分钟，字表念得短时读数会高一点。读数在线附近时，档位可能时有时无。把它当作“可能有”的粗提示，不要当作结论，
+也不要拿它和别人的读数比。
 
-## The mouth-noise reference is only a rough hint
+## The mouth-noise grade is only a rough hint
 
 The mouth-noise detector also counts the aspiration of t and k, so its count reads high. Some speakers who smack their lips on
-purpose still read below the reference value, so no hint does not mean no mouth noise. Near the reference value the hint can come
-and go. Treat it as a rough "possibly", not as a conclusion, and do not compare your reading with other people's.
+purpose still do not reach poor, so no hint does not mean no mouth noise. The count is turned into a rate per minute of speech,
+and short word lists make it read a little higher. Near a line the grade can come and go. Treat it as a rough "possibly", not as
+a conclusion, and do not compare your reading with other people's.
 
 ## 支持的平台和声道布局
 

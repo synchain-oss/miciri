@@ -279,7 +279,9 @@ TEST_CASE("plosive prints the worst transient ratio of the pass and one ratio pe
     for (std::size_t at = list; (at = popped.out.find("\"ratioDb\":", at)) != std::string::npos; at += 10)
         biggest = std::max(biggest, numberAt(popped.out, "ratioDb", at));
     CHECK(worst == within(biggest, 1e-6));
-    CHECK(contains(popped.out, "\"severity\":\"light\"")); // 不分档
+    // 喷的那一下超过一般的线：分了档，也数出了超过线的音节
+    CHECK_FALSE(contains(popped.out, "\"severity\":\"light\""));
+    CHECK(contains(popped.out, "\"eventsOverModerate\":1"));
 }
 
 TEST_CASE("sibilance prints the two band levels, the vowel reference and the bandwidth")

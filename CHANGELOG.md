@@ -16,10 +16,11 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   stereo tracks; room reverberation (T20); direct-to-room ratio at the singing position; direction check; plosives,
   sibilance and mouth noise; and the choice of "the one thing worth changing first".
 - Distance is a before/after comparison, not a scale: the first time there is only a weak "maybe too far" hint, and after a retest
-  at another position the direct-to-room ratio, plosives and sibilance are compared with last time. The direct-to-room ratio,
-  plosives, sibilance and mouth noise are not graded.
-- Reference values (rules of thumb, not band limits) for plosives, sibilance and mouth noise, with a short hint on the card when
-  one is exceeded, and a recommended distance by microphone type.
+  at another position the direct-to-room ratio, plosives and sibilance are compared with last time.
+- Three grades (good, fair, poor) for the direct-to-room ratio, plosives, sibilance and mouth noise, each against two lines that
+  are rules of thumb, not a standard. A poor card gives a short tip, and the top of the report no longer says you are ready to
+  record while one is poor; these four never become the one thing to change first. Plosives are graded on the heaviest single
+  pop, and the details count the words over the line. A recommended distance by microphone type.
 - Readings that no longer depend on where the analysis window starts: mouth noise, plosives, sibilance and the direction levels.
   A plosive needs a real vowel after its onset, so a low thump with only room noise behind it is not counted as a syllable.
 - Every threshold carries a state (pending, synthetic, calibrated) and its evidence; `docs/ALGORITHMS.md` explains each reading,
@@ -58,12 +59,17 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   sends the whole part back at the end: it just does not count. Only if there are still fewer than two valid claps after
   20 seconds (`session.soft_clap_max_s`, new) does the part go back to waiting. The room claps and the light claps now only show
   "valid n of N" while they run, instead of saying "that is enough, press Finish" one clap before they end by themselves.
-- Sibilance card: its number is now "6–12 kHz vs vowel", the value that is compared with the reference. The absolute levels of
+- Sibilance card: its number is now "6–12 kHz vs vowel", the value it is graded on. The absolute levels of
   the 3–6 kHz and 6–12 kHz bands, which only compare with an earlier test at the same gain, are now only in the details, and
   "last time → now" on the card compares the same number as the card shows.
 - Mouth-click card: it says how many seconds of speech the rate per minute was counted over (both word lists and the natural
   reading). The loudest click, measured above 2 kHz, is now only in the details, where it is given against your average speech
-  level; the details used to call that level the speech peak. Readings, references and thresholds are unchanged.
+  level; the details used to call that level the speech peak.
+- The distance card names what each reading compares: plosives take the heaviest pop, and sibilance compares the 6–12 kHz level
+  (3–6 kHz when the high band is off) at the same gain, not the ratio to the vowel. The sibilance details say why: closer to the
+  mic the vowel grows more than the hiss, so the ratio can even rise when you move back.
+- Bridge API version 3: the position readings carry their grade, the old reference flags and reference values are gone, and the
+  snapshot gives the two lines of each grade instead.
 
 ### Fixed
 

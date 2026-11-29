@@ -510,7 +510,21 @@
       "date": "2026-11-12",
       "note": "below this the tail is not measurable and only a lower bound is reported"
     },
-    "min_clean_claps": { "value": 2, "state": "pending", "source": "待实录标定", "date": null }
+    "min_clean_claps": { "value": 2, "state": "pending", "source": "待实录标定", "date": null },
+    "moderate_below_db": {
+      "value": 12.0,
+      "state": "pending",
+      "source": "经验值（规格起始值），不是由实录分档得出：3 间房、2 位说话人、2 支话筒（2026-11）在唱歌位置（约 15 cm）的读数为 +9.4 到 +19.5 dB，两间卧室在它以上，一间很混的小房间在它以下；未验证为质量界线",
+      "date": null,
+      "note": "D/R at or above this is good (优秀), below it fair (一般); a lower-bound-only reading below it is not graded"
+    },
+    "heavy_below_db": {
+      "value": 5.0,
+      "state": "pending",
+      "source": "经验值（规格起始值），不是由实录分档得出：同一批录音里只有那间很混的小房间在 60 cm 与 1.5 m 处低于它（+3.3、−3.3 dB）；未验证为质量界线",
+      "date": null,
+      "note": "D/R below this is poor (较差)"
+    }
   },
   "plosive": {
     "event_band_hz": { "value": [20.0, 200.0], "state": "pending", "source": "规格起始值", "date": null },
@@ -589,12 +603,19 @@
     },
     "reference_floor_margin_db": { "value": 3.0, "state": "pending", "source": "规格起始值", "date": null },
     "evidence_max_marks": { "value": 40, "state": "pending", "source": "规格起始值", "date": null },
-    "reference_max_db": {
+    "moderate_above_db": {
       "value": 9.0,
       "state": "pending",
-      "source": "经验值，依据实录标定：3 间房、2 位说话人、2 支话筒（2026-11）：两位说话人 5 cm 时每遍字表的最大值都超过它，60 cm 时都低于它；一位在 15 cm 处有一遍超过",
+      "source": "经验值，原为参考值，依据实录（3 间房、2 位说话人、2 支话筒，2026-11）：两位说话人 5 cm 时每遍字表的最大值都超过它，60 cm 时都低于它；一位在约 15 cm 处有一遍超过；未验证为质量界线",
       "date": null,
-      "note": "reference shown next to the worst syllable of each pass; above it the card gives a light hint, no grade"
+      "note": "the heaviest syllable at or below this is good (优秀), above it fair (一般)"
+    },
+    "heavy_above_db": {
+      "value": 15.0,
+      "state": "pending",
+      "source": "经验值：约 15 cm 处一位说话人三遍字表里最重的一下为 17.3 dB、另两遍约 5–6 dB，另一位约 7 dB；5 cm 处一位约 14 dB，另一位削波后超过 40 dB。读数取最重的一下，一下重喷就会从优秀直接到较差；未验证为质量界线",
+      "date": null,
+      "note": "the heaviest syllable above this is poor (较差)"
     }
   },
   "sibilance": {
@@ -608,8 +629,20 @@
       "date": null,
       "note": "below this the high band is switched off"
     },
-    "moderate_above_db": { "value": null, "state": "pending", "source": "待实录标定", "date": null },
-    "heavy_above_db": { "value": null, "state": "pending", "source": "待实录标定", "date": null },
+    "moderate_above_db": {
+      "value": -3.0,
+      "state": "pending",
+      "source": "经验值（常见做法的默认），原为参考值：3 间房、2 位说话人、2 支话筒（2026-11）在唱歌位置（约 15 cm）6–12 kHz 对元音的中位比值为 −6.0、−8.4 dB，偏开话筒正前方时为 −5.7、−9.3 dB，各距离都低于它（最高 −4.1 dB）；未验证为质量界线",
+      "date": null,
+      "note": "6-12 kHz over the following vowel at or below this is good (优秀), above it fair (一般); not graded when the high band is off or no sibilant has a vowel after it"
+    },
+    "heavy_above_db": {
+      "value": 2.0,
+      "state": "pending",
+      "source": "经验值：一般档宽 5 dB，约为一次手测里同一个人同一天读数标准差（2.6 dB）的 2 倍；录音里没有读数高于 −3 dB；未验证为质量界线",
+      "date": null,
+      "note": "6-12 kHz over the following vowel above this is poor (较差)"
+    },
     "analysis_rate_max_hz": { "value": 48000.0, "state": "pending", "source": "规格起始值", "date": null },
     "frame_ms": { "value": 10.0, "state": "pending", "source": "规格起始值", "date": null },
     "hop_ms": {
@@ -728,13 +761,6 @@
       "source": "规格起始值：与实录分析同一种取法",
       "date": null,
       "note": "the vowel level is the mean of this share of the loudest kept frames"
-    },
-    "reference_max_db": {
-      "value": -3.0,
-      "state": "pending",
-      "source": "经验值（常见做法的默认），依据实录标定：3 间房、2 位说话人、2 支话筒（2026-11）：两位说话人在唱歌位置（约 15 cm）6–12 kHz 对元音的中位比值分别为 −6.8、−8.4 dB，都低于它；一位挪到 60 cm 后升到 −4.1 dB，比值随距离的方向不稳，只作参考",
-      "date": null,
-      "note": "reference for the 6-12 kHz over vowel ratio; not shown when the high band is off"
     }
   },
   "click": {
@@ -755,16 +781,18 @@
       "note": "LPC residual over its local scale; starting range 15-20 adjusted on real recordings, uncalibrated"
     },
     "moderate_per_min": {
-      "value": null,
+      "value": 45.0,
       "state": "pending",
-      "source": "待定：口水音只作提示、不分档；缺第二位说话人的试听标签和安静段每分钟的误报率",
-      "date": null
+      "source": "经验值：按两张字表加 30 s 自然念的材料，2 位说话人（2026-11）在约 15 cm 处的自然读数为 34、62 次/分，60 cm 处为 17、32 次/分；字表各只念约 10 s 时（材料约 50 s）读数往各人自然念的速率靠，约 15 cm 处为 36、66 次/分，都不变档；检出里仍有送气音（t、k）的误报；未验证为质量界线",
+      "date": null,
+      "note": "clicks per minute at or below this is good (优秀), above it fair (一般)"
     },
     "heavy_per_min": {
-      "value": null,
+      "value": 75.0,
       "state": "pending",
-      "source": "待定：口水音只作提示、不分档；缺第二位说话人的试听标签和安静段每分钟的误报率",
-      "date": null
+      "source": "经验值，原为参考值：同一材料下一位说话人刻意咂嘴为 134 次/分（字表各约 10 s 时 152），另一位刻意咂嘴只有 44 次/分（字表各约 10 s 时 52），到不了它；一位在 5 cm 处自然念为 80 次/分，主要是送气音被算进去；未验证为质量界线",
+      "date": null,
+      "note": "clicks per minute above this is poor (较差)"
     },
     "analysis_rate_max_hz": { "value": 48000.0, "state": "pending", "source": "规格起始值", "date": null },
     "filter_order": { "value": 4, "state": "pending", "source": "规格起始值", "date": null },
@@ -859,14 +887,7 @@
       "note": "high-frequency background around the spike, relative to the speech; louder backgrounds are sibilant onsets or aspiration; adjusted on real recordings, uncalibrated"
     },
     "cluster_gap_ms": { "value": 100.0, "state": "pending", "source": "规格起始值", "date": null },
-    "evidence_max_marks": { "value": 40, "state": "pending", "source": "规格起始值", "date": null },
-    "reference_max_per_min": {
-      "value": 75.0,
-      "state": "pending",
-      "source": "经验值，依据实录（3 间房、2 位说话人、2 支话筒，2026-11）：两位说话人在约 15 cm 处的自然读数都低于它，一位刻意咂嘴时高于它，另一位刻意咂嘴时与正常读数相近；检出里仍有送气音（t、k）的误报，只作参考",
-      "date": null,
-      "note": "reference for clicks per minute; above it the card gives a light hint, no grade"
-    }
+    "evidence_max_marks": { "value": 40, "state": "pending", "source": "规格起始值", "date": null }
   },
   "direction": {
     "repeat_trigger_db": { "value": 6.0, "state": "pending", "source": "规格起始值", "date": null },

@@ -106,8 +106,8 @@ try {
 
     // ---- ② 色调与未测 ----
     const tone = (id) => page.eval(`${q(`.rp .rc[data-card="${id}"]`)}.dataset.tone`);
-    run.check((await tone("sib")) !== "green" && (await tone("mouth")) !== "green", "齿音与口水音不着绿色（未分档）");
-    run.eq(await text('.rp .rc[data-card="sib"] .rc__word'), "未分档", "齿音卡的词是“未分档”，不是“正常”");
+    run.check((await tone("sib")) === "green" && (await tone("mouth")) === "green", "齿音与口水音优秀：绿色");
+    run.eq(await text('.rp .rc[data-card="sib"] .rc__word'), "优秀", "齿音卡的词是三档的词“优秀”，不是“正常”");
     run.eq(await page.eval(`${q('.rp .rc[data-card="dir"]')}.dataset.st`), "none", "方向没测：灰色未测卡");
     run.check((await text('.rp .rc[data-card="dir"]')).includes("未测"), "未测卡写“未测”，不写“可信”");
     run.eq(await page.eval(`${qa(".ev")}.length`), 0, "第一次测位置：没有前后对比，不列三项读数");
@@ -497,50 +497,63 @@ try {
         run.eq(await exists(".dt__ev"), true, `getEvidence ${label}：恢复后下一版证据能画出来`);
         await esc();
     }
-    // ---- ⑪ 参考值、轻提示、推荐距离 ----
+    // ---- ⑪ 三档、较差时的提示、推荐距离 ----
     const goPos = async (part) => {
         await page.eval(`${q('.step[data-step="position"]')}.click()`);
         await page.waitFor(`!!${q(`[data-part="${part}"]`)}`, { label: `位置步的${part}页` });
     };
     for (const lang of ["zh", "en"]) {
         const en = lang === "en";
-        await load(en ? "?lang=en" : "", "overReference");
+        await load(en ? "?lang=en" : "", "voicePoor");
         const cardText = (id) => text(`.rp .rc[data-card="${id}"]`);
         run.eq(
             [
                 await text('.rp .rc[data-card="sib"] .rc__band'),
                 await page.eval(`${qa('.rp .rc[data-card="sib"] .rc__num')}.length`),
                 await text('.rp .rc[data-card="mouth"] .rc__note'),
+                await text('.rp .rc[data-card="plosive"] .rc__note'),
             ],
-            en ? ["6–12 kHz vs vowel", 1, "Based on 20 s of speech"] : ["6–12 kHz 比元音", 1, "基于 20 秒说话"],
-            `${lang}：齿音卡只有一个数，标着“6-12 kHz 比元音”；口水音卡写按多少秒说话算的`,
+            en
+                ? ["6–12 kHz vs vowel", 1, "Based on 40 s of speech", "Heaviest single pop"]
+                : ["6–12 kHz 比元音", 1, "基于 40 秒说话", "取最重的一下"],
+            `${lang}：齿音卡只有一个数，标着“6-12 kHz 比元音”；口水音卡写按多少秒说话算的；喷麦卡写“取最重的一下”`,
         );
-        run.eq(
-            await page.eval(`${qa('.rp .rc .rc__ref[data-over="1"]')}.length`),
-            3,
-            `${lang}：喷麦、齿音、口水音三张卡的参考行都标出“超过”`,
-        );
-        const TIP_WORDS = en ? /pop filter|de-ess|step back|water/i : /防喷罩|齿音消除|退后一点|喝点水/;
-        run.check(
-            !TIP_WORDS.test(await page.eval(`[...${qa(".rp .rc")}].map((c) => c.textContent).join(" ")`)),
-            `${lang}：报告页的卡很窄，只画参考行与“超过参考”标记，提示的话在详情窗里，不在卡上`,
-        );
+        const VOICE = ["dr", "plosive", "sib", "mouth"];
         run.eq(
             await page.eval(
-                `${qa(".rp .rc:not([data-card=plosive]):not([data-card=sib]):not([data-card=mouth]) .rc__ref")}.length`,
+                `${JSON.stringify(VOICE)}.map((id) => { const c = ${FD}.querySelector('.rp .rc[data-card="' + id + '"]'); return [c.dataset.tone, c.querySelector(".rc__word").textContent]; })`,
             ),
-            0,
-            `${lang}：其余的卡没有参考行`,
+            VOICE.map(() => ["red", en ? "Poor" : "较差"]),
+            `${lang}：位置四张卡都是红色的“较差”`,
         );
-        // 完整提示在详情窗里：喷麦（防喷罩、推荐距离）与齿音（偏轴、齿音消除）
+        const TIP_WORDS = en
+            ? /pop filter|de-ess|step back|water|move a little closer/i
+            : /防喷罩|齿音消除|退后一点|喝点水|靠近话筒/;
+        const cardsText = await page.eval(`[...${qa(".rp .rc")}].map((c) => c.textContent).join(" ")`);
+        run.check(
+            !TIP_WORDS.test(cardsText) && !(en ? /rule of thumb|Grade lines/ : /经验值|三档的线/).test(cardsText),
+            `${lang}：报告页的卡很窄，卡上只有词和数，三档的线与提示的话在详情窗里`,
+        );
+        run.eq(
+            await page.eval(`${qa(".rp .rc__ref, .rp .rc__over")}.length`),
+            0,
+            `${lang}：卡上不再有参考行与“超过参考”标签`,
+        );
+        // 线、超过线的字数与完整提示在详情窗里：喷麦（防喷罩、推荐距离）与齿音（偏轴、齿音消除）
         await page.eval(`${q('[data-part="card-open"][data-card="plosive"]')}.click()`);
         await page.waitFor(`!!${q('[data-part="detail"] .dt__notes')}`, { label: "喷麦详情" });
         const pn = await text('[data-part="detail"] .dt__notes');
         run.check(
             pn.includes(en ? "pop filter" : "防喷罩") &&
                 pn.includes("15 cm") &&
-                pn.includes(en ? "rule of thumb" : "经验值"),
-            `${lang}：喷麦详情写参考、完整提示与推荐距离`,
+                pn.includes(en ? "rule of thumb" : "经验值") &&
+                pn.includes(en ? "poor > +15 dB" : "较差 > +15 dB") &&
+                pn.includes(en ? "3 of 18 words went over +15 dB" : "18 个字里 3 下超过 +15 dB"),
+            `${lang}：喷麦详情写三档的线、超过线的字数、完整提示与推荐距离`,
+        );
+        run.check(
+            (await text('[data-part="detail"]')).includes(en ? "heaviest single pop" : "取最重的一下"),
+            `${lang}：喷麦详情的解释句写明取最重的一下`,
         );
         await page.eval(
             `${FD}.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`,
@@ -558,13 +571,18 @@ try {
             `${FD}.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`,
         );
         run.check(
-            (await cardText("plosive")).includes(en ? "under 9 dB" : "9 dB 以下") &&
-                (await cardText("sib")).includes(en ? "under −3 dB" : "−3 dB 以下") &&
-                (await cardText("mouth")).includes(en ? "under 6 per minute" : "每分钟 6 次以下"),
-            `${lang}：参考行写出 bands 里的数（9、−3、6）`,
+            (await cardText("plosive")).includes("+21.4") && (await cardText("mouth")).includes("96"),
+            `${lang}：卡上的数照原生给的读数写`,
         );
-        run.eq(await fitReport(), [], `${lang}：带参考行与提示的报告也不溢出（卡内不滚动）`);
-        run.eq(await page.eval(`${q(".fix")}.dataset.tone`), "green", `${lang}：三条提示都不进“最该改”，顶部仍是绿色`);
+        run.eq(await fitReport(), [], `${lang}：四张较差的卡也不溢出（卡内不滚动）`);
+        const fixText = await text(".fix");
+        run.check(
+            (await page.eval(`${q(".fix")}.dataset.tone`)) === "amber" &&
+                fixText.includes(en ? "Where things stand" : "现在的结论") &&
+                !fixText.includes(en ? "ready to record" : "可以开始录音了") &&
+                fixText.includes(en ? "4 of the position readings are poor" : "位置有 4 项较差"),
+            `${lang}：位置有较差：顶部是琥珀的“现在的结论”，不写“可以开始录音了”`,
+        );
         const body = await plain(".rp");
         run.check(!/[{}]|undefined|null|NaN/.test(body), `${lang}：报告没有占位符残留`);
         run.check(
@@ -588,15 +606,16 @@ try {
         );
         run.check(
             !TIP_WORDS.test(await page.eval(`[...${qa(".res .rc")}].map((c) => c.textContent).join(" ")`)),
-            `${lang}：卡片很窄，位置结果页的卡上也只有参考行与“超过参考”标记，提示的话只在右侧动作里`,
+            `${lang}：卡片很窄，位置结果页的卡上只有词和数，提示的话只在右侧动作里`,
         );
         const acts = await page.eval(`[...${qa(".res__acts li")}].map((li) => li.textContent)`);
         run.check(
-            acts.length === 3 &&
-                acts[0].includes(en ? "pop filter" : "防喷罩") &&
-                acts[1].includes(en ? "de-ess" : "齿音消除") &&
-                acts[2].includes(en ? "step back" : "退后一点"),
-            `${lang}：位置结果页右侧按卡的顺序列出三条轻提示（喷麦、齿音、口水音）`,
+            acts.length === 4 &&
+                acts[0].includes(en ? "closer" : "靠近") &&
+                acts[1].includes(en ? "pop filter" : "防喷罩") &&
+                acts[2].includes("15–30°") &&
+                acts[3].includes(en ? "step back" : "退后一点"),
+            `${lang}：位置结果页右侧按卡的顺序列出四条较差时的短提示（D/R、喷麦、齿音、口水音）`,
         );
         run.eq(
             await page.eval(`(() => {
@@ -649,8 +668,10 @@ try {
             "noChange",
             "retestedQuiet",
             "evidence",
-            "overReference",
-            "overReferenceHeadset",
+            "voiceMixed",
+            "voicePoor",
+            "voiceFair",
+            "voiceMixedHeadset",
             "sibNarrow",
         ]) {
             await load(lang === "en" ? "?lang=en" : "", scene);
@@ -658,22 +679,22 @@ try {
         }
     }
     // 动圈：约一段，没有范围句；耳机麦：不显示，卡片提示不涉及距离
-    await load("", "overReference");
+    await load("", "voicePoor");
     await page.eval(
         `${M}.mutate((s) => { s.micType = "dynamic"; s.recommendedDistance = { aroundLowCm: 5, aroundHighCm: 10, minCm: 5, maxCm: 10 }; })`,
     );
     await goPos("result");
     run.eq((await text('[data-part="rec-dist"] b')).replace(/\s/g, ""), "推荐距离约5–10cm", "动圈：推荐约 5–10 cm");
-    await load("", "overReferenceHeadset");
+    await load("", "voiceMixedHeadset");
     await goPos("result");
     const headActs = await page.eval(`[...${qa(".res__acts li")}].map((li) => li.textContent)`);
     run.check(
-        headActs.length === 3 && headActs[0].includes("防喷罩") && !headActs[0].includes("退后"),
+        headActs.length === 2 && headActs[0].includes("防喷罩") && !headActs[0].includes("退后"),
         "耳机麦：喷麦提示只说防喷罩，不说退后",
     );
-    run.check(headActs[2].includes("喝点水") && !headActs[2].includes("退后"), "耳机麦：口水音提示不说退后");
+    run.check(headActs[1].includes("喝点水") && !headActs[1].includes("退后"), "耳机麦：口水音提示不说退后");
     run.eq(await exists('[data-part="rec-dist"]'), false, "耳机麦：位置结果页不显示推荐距离");
-    await load("", "overReference");
+    await load("", "voicePoor");
     await page.eval(
         `${M}.mutate((s) => { s.steps.position.status = "idle"; s.micType = "headset"; s.recommendedDistance = null; })`,
     );
@@ -753,7 +774,7 @@ try {
             `${lang}：位置过期：距离卡标过期`,
         );
         run.eq(await exists(".dist__mk"), false, `${lang}：过期的距离卡不画标记`);
-        await load(qs, "overReferenceHeadset");
+        await load(qs, "voiceMixedHeadset");
         run.eq(await exists('.dist [data-part="rec-dist"]'), false, `${lang}：耳机麦：距离卡不写推荐距离`);
     }
     void settle;

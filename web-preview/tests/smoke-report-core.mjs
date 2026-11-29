@@ -90,8 +90,8 @@ const stepsOf = (m) => m.cta.steps;
     run.eq(core.fixModel(tested).acts.length, 1, "方向测过：不再提方向");
 }
 {
-    // 距离与喷麦不进“最该改”：重测后更近、更远、说不准，顶部都还是绿的
-    for (const name of ["closer", "farther", "noChange", "overReference"]) {
+    // 距离与位置四项不进“最该改”：重测后更近、更远、说不准，四项都是一般，顶部都还是绿的
+    for (const name of ["closer", "farther", "noChange", "voiceFair"]) {
         const m = core.fixModel(SCENES[name]());
         run.eq([m.tone, m.head.key], ["green", "report.fx.ok.h"], `${name}：顶部仍是“可以开始录音了”`);
     }
@@ -205,8 +205,8 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     const mouth = cards.find((c) => c.id === "mouth");
     run.eq(
         [sib.word, sib.tone, mouth.word, mouth.tone],
-        ["flow.w.ungraded", "none", "flow.w.ungraded", "none"],
-        "齿音、口水音不分档：词是“未分档”，卡片无色",
+        ["flow.w.v.good", "green", "flow.w.v.good", "green"],
+        "齿音、口水音分三档：优秀写“优秀”，绿色",
     );
     run.eq(
         sib.nums.map((n) => [n.text, n.unit, n.label]),
@@ -244,17 +244,22 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         ],
         "没有带元音参考的擦音：卡上退回 6-12 kHz 的电平，写明没法和元音比",
     );
-    // 不分档是契约：原生即使给了档位与色调（旧的原生端），这四张卡也不按档写词、不着色
+    // 三档的词按原生的 severity 写，颜色用原生给的 tone（界面不按数值自己分档）
     const graded = (id, section, patch) => core.cardsOf(withSection(s, section, patch)).find((c) => c.id === id);
     run.eq(
         [
             graded("sib", "sibilance", { severity: "moderate", tone: "amber" }),
             graded("plosive", "plosive", { severity: "heavy", tone: "red", worstRatioDb: 12 }),
             graded("mouth", "click", { severity: "heavy", tone: "red" }),
-            graded("dr", "directRatio", { tone: "green" }),
+            graded("dr", "directRatio", { severity: "moderate", tone: "amber" }),
         ].map((c) => [c.word, c.tone]),
-        Array(4).fill(["flow.w.ungraded", "none"]),
-        "原生给了档位与色调：D/R、喷麦、齿音、口水音仍写“未分档”、无色",
+        [
+            ["flow.w.v.fair", "amber"],
+            ["flow.w.v.poor", "red"],
+            ["flow.w.v.poor", "red"],
+            ["flow.w.v.fair", "amber"],
+        ],
+        "D/R、喷麦、齿音、口水音：词跟着原生的 severity，颜色跟着原生的 tone",
     );
     run.eq(
         graded("plosive", "plosive", { worstRatioDb: 10.3 }).nums[0].text,
@@ -263,78 +268,82 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     );
 }
 
-// 参考值与轻提示：数值取自快照的 bands；超过参考值时只在各自的卡上给提示，不进“最该改”
+// 三档的线与较差时的提示：线取自快照的 bands；较差时提示在各自的卡上，不进“最该改”
 {
     const by = (s) => Object.fromEntries(core.cardsOf(s).map((c) => [c.id, c]));
     const base = by(SCENES.ready());
     run.eq(
-        [base.plosive.ref, base.plosive.tip],
-        [{ key: "flow.ref.plosive", vars: { v: "9" }, over: false }, null],
-        "喷麦：参考 9 dB 以下，取自 bands.plosiveReferenceDb；没超过不提示",
+        [base.dr.lines, base.plosive.lines, base.plosive.tip],
+        [
+            { key: "flow.lines.dr", vars: { a: "+12", b: "+5" } },
+            { key: "flow.lines.db", vars: { a: "+9", b: "+15" } },
+            null,
+        ],
+        "D/R 与喷麦的线取自 bands（12/5、9/15）；优秀不提示",
     );
     run.eq(
-        base.sib.ref,
-        { key: "flow.ref.sib", vars: { v: "−3" }, over: false },
-        "齿音：比值就是主数字，参考行只写参考 −3 dB，取自 bands.sibilanceReferenceDb",
+        [base.sib.lines, base.mouth.lines],
+        [
+            { key: "flow.lines.db", vars: { a: "−3", b: "+2" } },
+            { key: "flow.lines.mouth", vars: { a: "45", b: "75" } },
+        ],
+        "齿音按比元音，线是 −3/+2 dB；口水音每分钟 45/75 次；都取自 bands",
     );
-    // 假数据里已有口水音参考值，这里显式去掉，测 null 的分支
-    const noClickRef = { ...SCENES.ready(), bands: { ...SCENES.ready().bands, clickReferencePerMin: null } };
-    run.eq(by(noClickRef).mouth.ref, null, "口水音：参考值是 null 时不显示参考");
-    const moved = { ...SCENES.ready(), bands: { ...SCENES.ready().bands, plosiveReferenceDb: 7.5 } };
-    run.eq(by(moved).plosive.ref.vars.v, "7.5", "参考值不写在界面里：bands 变了，显示跟着变");
+    // 假数据里已有口水音的线，这里显式去掉一条，测缺线的分支
+    const noClickRef = { ...SCENES.ready(), bands: { ...SCENES.ready().bands, clickHeavyPerMin: null } };
+    run.eq(by(noClickRef).mouth.lines, null, "口水音：线缺一条时不写线");
+    const moved = { ...SCENES.ready(), bands: { ...SCENES.ready().bands, plosiveModerateAboveDb: 7.5 } };
+    run.eq(by(moved).plosive.lines.vars.a, "+7.5", "线不写死在界面里：bands 变了，显示跟着变");
     const noBands = SCENES.ready();
     delete noBands.bands;
     run.eq(
-        [by(noBands).plosive.ref, by(noBands).sib.ref, by(noBands).mouth.ref],
-        [null, null, null],
-        "旧的原生端没有 bands：不显示参考，也不写 undefined",
+        ["dr", "plosive", "sib", "mouth"].map((id) => by(noBands)[id].lines),
+        [null, null, null, null],
+        "旧的原生端没有 bands：不写线，也不写 undefined",
     );
-    const narrow = withSection(SCENES.overReference(), "sibilance", {
-        highBandDisabled: true,
-        effectiveBandwidthHz: 8000,
-    });
+    const narrow = by(SCENES.sibNarrow());
     run.eq(
-        [by(narrow).sib.ref, by(narrow).sib.tip && by(narrow).sib.tip.id],
-        [null, "angle-soften-de-ess"],
-        "高频项关闭：齿音不显示参考（建议键由原生侧决定，卡片照给）",
+        [narrow.sib.lines, narrow.sib.word, narrow.sib.tone],
+        [null, "flow.w.ungraded", "none"],
+        "高频项关闭：齿音没法和元音比，不分档、不写线、无色",
     );
-    const noVowel = withSection(SCENES.ready(), "sibilance", { vowelEvents: 0 });
-    run.eq(by(noVowel).sib.ref, null, "没有元音可比（vowelEvents 为 0）：不显示参考，比值也不是测量值");
+    const noVowel = by(withSection(SCENES.ready(), "sibilance", { vowelEvents: 0, graded: false, tone: "none" }));
+    run.eq([noVowel.sib.lines, noVowel.sib.word], [null, "flow.w.ungraded"], "没有元音可比：不分档，不写线");
 
-    const over = by(SCENES.overReference());
+    const over = by(SCENES.voicePoor());
     run.eq(
-        [over.plosive.ref.over, over.plosive.tip, over.sib.ref.over, over.sib.tip, over.mouth.ref.over, over.mouth.tip],
+        [over.dr.tip, over.plosive.tip, over.sib.tip, over.mouth.tip],
         [
-            true,
+            { id: "dr", needsRec: false },
             { id: "pop-filter-or-back-off", needsRec: true },
-            true,
             { id: "angle-soften-de-ess", needsRec: false },
-            true,
             { id: "back-off-a-little", needsRec: true },
         ],
-        "超过参考值：各自的卡上有提示，建议键取自 advice",
+        "较差：各自的卡上有提示；喷麦、齿音、口水音的建议键取自 advice，D/R 的由界面给",
     );
-    run.eq(over.mouth.ref.vars.v, "6", "口水音有参考值时显示每分钟次数的参考");
-    run.eq(headKey(SCENES.overReference()), "report.fx.ok.h", "三条提示都不进“最该改”：顶部仍是“可以开始录音了”");
+    run.eq(by(SCENES.voiceMixed()).sib.tip, null, "齿音一般：不提示");
     run.eq(
-        by(SCENES.overReferenceHeadset()).plosive.tip.id + "|" + by(SCENES.overReferenceHeadset()).mouth.tip.id,
+        by(SCENES.voiceMixedHeadset()).plosive.tip.id + "|" + by(SCENES.voiceMixedHeadset()).mouth.tip.id,
         "pop-filter|back-off-a-little.nodist",
         "耳机麦没有推荐距离：带“退后一点”的提示只说不涉及距离的部分",
     );
-    const water = { ...SCENES.overReference(), advice: { ...SCENES.overReference().advice, click: "drink-water" } };
+    const water = { ...SCENES.voiceMixed(), advice: { ...SCENES.voiceMixed().advice, click: "drink-water" } };
     run.eq(by(water).mouth.tip, { id: "drink-water", needsRec: false }, "口水音：喝点水");
-    const stale = by(staled(SCENES.overReference(), "position"));
+    const stale = by(staled(SCENES.voicePoor(), "position"));
     run.eq(
-        [stale.plosive.tip, stale.plosive.ref.over, stale.sib.tip],
-        [null, false, null],
-        "过期的结果：不比、不提示（建议只看当前的结果）",
+        [stale.dr.tip, stale.plosive.tip, stale.sib.tip, stale.mouth.tip],
+        [null, null, null, null],
+        "过期的结果：不提示（建议只看当前的结果）",
     );
     const retest = by(
-        withSection(SCENES.overReference(), "plosive", { reliability: "retest", retestReason: "too-short" }),
+        withSection(SCENES.voicePoor(), "plosive", { reliability: "retest", retestReason: "too-short", tone: "none" }),
     );
-    run.eq([retest.plosive.tip, retest.plosive.ref.over], [null, false], "要再测的结果：不提示");
-    const o = SCENES.overReference();
-    const withPrev = { ...o, previous: { plosive: withResult("plosive", { worstRatioDb: 11, overReference: true }) } };
+    run.eq([retest.plosive.tip, retest.plosive.word], [null, "flow.w.unk"], "要再测的结果：不提示，词是“无法判断”");
+    const o = SCENES.voiceMixed();
+    const withPrev = {
+        ...o,
+        previous: { plosive: withResult("plosive", { worstRatioDb: 11, severity: "moderate" }) },
+    };
     run.eq(
         core.cardOf("plosive", withPrev, withPrev.previous).tip,
         null,
@@ -342,7 +351,7 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     );
     run.eq(
         core.cardsOf(withPrev).find((c) => c.id === "plosive").prev,
-        { a: "+11.0", b: "+10.3" },
+        { a: "+11.0", b: "+17.3" },
         "喷麦：上次 → 现在，只显示数值",
     );
     const sibPrev = (patch) => ({
@@ -367,6 +376,78 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         effectiveBandwidthHz: 8000,
     });
     run.eq(sibCard(bothNarrow).prev, { a: "−15.0", b: "−12.0" }, "齿音：两次都只有 3-6 kHz，比 3-6 kHz 的电平");
+}
+
+// 顶部卡与位置四项：四项不占“最该改”，但有较差的卡时不写“可以开始录音了”
+{
+    const mixed = core.fixModel(SCENES.voiceMixed());
+    run.eq(
+        [mixed.tone, mixed.eyebrow, mixed.head, mixed.cta],
+        [
+            "amber",
+            "report.fix.ok",
+            { key: "report.fx.voice.h", vars: { n: 2 } },
+            { key: "flow.btn.retest.pos", kind: "retest", steps: ["position"] },
+        ],
+        "位置有两项较差：琥珀的“现在的结论”，写几项较差，主按钮重测位置",
+    );
+    run.eq(
+        mixed.acts.map((a) => a.key),
+        ["flow.tip.s.pop-filter-or-back-off", "flow.tip.s.back-off-a-little", "report.fx.ok.a2"],
+        "动作是较差的卡上提示的短句（按卡的顺序），方向检查是可选的那句接在后面",
+    );
+    const poor = core.fixModel(SCENES.voicePoor());
+    run.eq(
+        [poor.head.vars.n, poor.acts.map((a) => a.key)],
+        [4, ["flow.tip.s.dr", "flow.tip.s.pop-filter-or-back-off", "report.fx.ok.a2"]],
+        "四项都较差：头一句写 4 项，动作只放前两张卡的提示，顶部卡最多三条",
+    );
+    const head = core.fixModel(SCENES.voiceMixedHeadset());
+    run.eq(
+        head.acts.map((a) => a.key),
+        ["flow.tip.s.pop-filter", "flow.tip.s.back-off-a-little.nodist"],
+        "耳机麦：没有方向那句，提示只说不涉及距离的部分",
+    );
+    const noTip = core.fixModel({ ...SCENES.voiceMixed(), advice: { ...SCENES.voiceMixed().advice, click: "none" } });
+    run.eq(
+        noTip.acts[1],
+        { key: "report.fx.voice.see", vars: { c: { word: "flow.card.mouth" } } },
+        "较差的卡没有提示（原生没给建议键）：请用户点开那张卡",
+    );
+    const conflict = core.fixModel({
+        ...SCENES.voiceMixed(),
+        advice: { ...SCENES.voiceMixed().advice, directionPrompt: "action-with-button" },
+    });
+    run.eq(
+        [conflict.tone, conflict.sec && conflict.sec.to],
+        ["amber", "direction"],
+        "位置有较差且方向提示是动作加按钮：结论不变，多一个去方向准备页的次要按钮",
+    );
+    const fair = core.fixModel(SCENES.voiceFair());
+    run.eq(
+        [fair.tone, fair.head.key, fair.acts[0].key],
+        ["green", "report.fx.ok.h", "report.fx.ok.a1"],
+        "四项都是一般：仍可以开始录音",
+    );
+    const partial = SCENES.voiceMixed();
+    delete partial.results.reverb;
+    partial.steps.room.status = "idle";
+    const pm = core.fixModel(partial);
+    run.eq(
+        [pm.tone, pm.head, pm.acts.map((a) => a.key)],
+        [
+            "gray",
+            { key: "report.fx.partvoice.h", vars: { n: 2 } },
+            ["report.fx.part.a1", "flow.tip.s.pop-filter-or-back-off"],
+        ],
+        "还有步骤没测、已测的位置有较差：不说“已测的几项没有要改的”，接第一张较差卡的提示",
+    );
+    const st = core.fixModel(staled(SCENES.voicePoor(), "position"));
+    run.eq([st.tone, st.head.key.startsWith("report.fx.voice")], ["gray", false], "位置过期：照过期写，不按较差写");
+    const fixFirst = core.fixModel({ ...SCENES.voicePoor(), fixes: ["noise"] });
+    run.eq(fixFirst.head.key.startsWith("report.fx.voice"), false, "fixes 有项：照“最该改”写，四项不抢");
+    const cp = core.copyParts(SCENES.voiceMixed());
+    run.eq([cp.fix.key, cp.ok], ["report.fx.voice.h", true], "复制结果：接“现在的结论”那句，不写成“最该改”");
 }
 {
     const s = staled(SCENES.ready(), "gain");
@@ -424,6 +505,21 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         ],
         "三项读数各写自己的变化：D/R、喷麦、齿音；比得出来的带“现在减上次”，调过增益的齿音不比、不带数",
     );
+    run.eq(
+        near.signs.map((x) => x.label),
+        ["report.ev.dr", "report.ev.plosive", "report.ev.sib"],
+        "三项的标签：喷麦写“最重的一下”，齿音写 6-12 kHz 电平（为什么比电平写在齿音详情里）",
+    );
+    const midNow = core.distanceModel(withSection(SCENES.closer(), "sibilance", { highBandDisabled: true }));
+    const midPrev = core.distanceModel({
+        ...SCENES.closer(),
+        previous: { sibilance: withResult("sibilance", { highBandDisabled: true }) },
+    });
+    run.eq(
+        [midNow.signs[2].label, midPrev.signs[2].label],
+        ["report.ev.sib.mid", "report.ev.sib.mid"],
+        "这次或上次关了高频项：齿音一行写 3-6 kHz 电平",
+    );
     const noDelta = core.distanceModel(
         withSection(SCENES.closer(), "distance", { drDeltaDb: Number.NaN, plosiveDeltaDb: undefined }),
     );
@@ -463,7 +559,7 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     const old = core.distanceModel(withSection(SCENES.closer(), "distance", { kind: "too-close" }));
     run.eq([old.kind, old.pos], ["unknown", null], "旧的原生端的 too-close：不认识，按还不够判断写");
     run.eq(JSON.stringify(core.distanceModel(SCENES.closer())).match(/厘米/), null, "距离卡的标尺与读数不写距离数值");
-    run.eq([m("closer").rec.vars.a, m("overReferenceHeadset").rec], ["15", null], "推荐距离取自快照；耳机麦没有");
+    run.eq([m("closer").rec.vars.a, m("voiceMixedHeadset").rec], ["15", null], "推荐距离取自快照；耳机麦没有");
     // 房间读数要再测：原生的 band 仍可能写着 normal，卡上不写档位也不写数
     const room = core.cardsOf(SCENES.lowConfidence()).find((c) => c.id === "room");
     run.eq(
@@ -481,7 +577,7 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         ["report.cp.level", "report.cp.snr", "report.cp.t20", "report.cp.dr"],
         "复制结果：有结论的卡各一小段",
     );
-    run.check(c.fix && c.fix.key === "report.fx.ok.h", "绿色时接最该改的那句");
+    run.check(c.fix && c.fix.key === "report.fx.ok.h" && c.ok, "绿色时接“现在的结论”那句，不写成“最该改”");
     const st = core.copyParts(SCENES.staleGain());
     run.eq(
         [st.parts.map((p) => p.key), st.fix],
@@ -618,16 +714,18 @@ run.eq(flow.CLICK_HIGHPASS_HZ, thresholds.click.highpass_hz.value, "口水音高
 
 // ---- ⑦ 反例：检查要能变红 ----
 {
-    const UNGRADED = ["dr", "plosive", "sib", "mouth"];
-    const greenUngraded = (c) => UNGRADED.includes(c.id) && (c.tone === "green" || c.word !== "flow.w.ungraded");
+    const VOICE = ["dr", "plosive", "sib", "mouth"];
+    const TONE_OF = { "flow.w.v.good": "green", "flow.w.v.fair": "amber", "flow.w.v.poor": "red" };
+    const mismatch = (c) => VOICE.includes(c.id) && (TONE_OF[c.word] || "none") !== c.tone;
+    for (const name of ["ready", "voiceMixed", "voicePoor", "voiceFair", "sibNarrow"])
+        run.eq(core.cardsOf(SCENES[name]()).some(mismatch), false, `正例：${name} 的位置四张卡词与颜色一致`);
     const good = core.cardsOf(SCENES.ready());
-    run.eq(good.some(greenUngraded), false, "正例：未分档的卡不是绿色，词也不是档位词");
-    for (const id of UNGRADED) {
-        const colored = good.map((c) => (c.id === id ? { ...c, tone: "green" } : c));
-        run.eq(colored.some(greenUngraded), true, `反例：把${id}卡着成绿色会被查出`);
+    for (const id of VOICE) {
+        const colored = good.map((c) => (c.id === id ? { ...c, tone: "red" } : c));
+        run.eq(colored.some(mismatch), true, `反例：把${id}卡的颜色改得和词不一致会被查出`);
     }
-    const worded = good.map((c) => (c.id === "plosive" ? { ...c, word: "flow.w.untested" } : c));
-    run.eq(worded.some(greenUngraded), true, "反例：喷麦卡写了别的词（档位词）会被查出");
+    const worded = good.map((c) => (c.id === "plosive" ? { ...c, word: "flow.w.ungraded" } : c));
+    run.eq(worded.some(mismatch), true, "反例：优秀的喷麦卡写成“未分档”会被查出");
     const wrongRoom = {
         ...SCENES.veryBoomy(),
         advice: { room: "unknown", distance: "none", directionPrompt: "none" },
