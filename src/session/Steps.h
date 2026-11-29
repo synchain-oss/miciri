@@ -66,7 +66,8 @@ struct StepContext
     bool stereo = false;
     core::AnalysedChannel channel = core::AnalysedChannel::Left; // 单声道分析用哪一路（声道检查给出）
     bool signalSeenBefore = false; // 之前的接通里听到过信号
-    std::optional<double> speechLevelDbfsA; // 增益步说话的 A 加权活跃电平，安静步算 SNR 用
+    std::optional<double> speechLevelDbfsA; // 增益步说话的 A 加权活跃电平：安静步算
+                                            // SNR；房间步和轻拍找拍手时加一条线（clap.voice_rel_db）
     double noiseFloorRms = 0.0; // 接通步的底噪（线性），增益步的平顶容差用；读不到为 0
     PhaseControl control = PhaseControl::Auto; // 接通步总是 Auto
 };
