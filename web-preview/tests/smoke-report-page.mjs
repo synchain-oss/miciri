@@ -409,28 +409,30 @@ try {
         !(await page.eval(
             `${q(EV)}.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, ...${JSON.stringify(init)} }))`,
         ));
+    // 红线像素：包络区第一行起三行里偏红的点数。1× 时包络不超出画框，必须是 0；放大到超出才有
+    const clipPx = () =>
+        page.eval(`(() => {
+            const c = ${q(EV)}; const k = c.width / c.clientWidth; const g = c.getContext("2d");
+            const d = g.getImageData(0, Math.round(26 * k), c.width, Math.max(1, Math.round(3 * k))).data;
+            let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] < 120 && d[i + 2] < 120 && d[i + 3] > 200) n++;
+            return n;
+        })()`);
     run.eq([await vzoom(), await resetOff()], ["纵向 1×", "true"], "纵向读数 1×，复位按钮此时不可用");
+    run.eq(await clipPx(), 0, "1×：包络没有超出画框，边缘没有红线");
     run.eq(await taken({ altKey: true, deltaY: -100 }), true, "Alt+滚轮拦截：页面不跟着滚");
     run.eq(
         [await vzoom(), await zoom(), await resetOff()],
         ["纵向 2×", "缩放 1.00×", "false"],
         "Alt+滚轮向上一格：纵向 2×，横向不动，复位可用",
     );
-    const cutA = await paint();
     await wheel({ altKey: true, deltaY: -100 });
     await wheel({ altKey: true, deltaY: -100 });
     await wheel({ altKey: true, deltaY: -100 });
     run.eq(await vzoom(), "纵向 16×", "再放大三档到 16×");
     await wheel({ altKey: true, deltaY: -100 });
     run.eq(await vzoom(), "纵向 16×", "最多 16×");
-    run.check(cutA.body && (await paint()).body, "纵向放大后包络仍在画");
-    const clipPx = await page.eval(`(() => {
-        const c = ${q(EV)}; const k = c.width / c.clientWidth; const g = c.getContext("2d");
-        const d = g.getImageData(0, Math.round(26 * k), c.width, Math.max(1, Math.round(3 * k))).data;
-        let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] < 120 && d[i + 2] < 120 && d[i + 3] > 200) n++;
-        return n;
-    })()`);
-    run.check(clipPx > 0, "放大到 16× 后，超出画框的列在边缘画了红线");
+    run.check((await paint()).body, "纵向放大后包络仍在画");
+    run.check((await clipPx()) > 0, "放大到 16× 后画面重画了：超出画框的列在边缘画了红线（1× 时是 0）");
     await wheel({ altKey: true, deltaY: 100 });
     run.eq(await vzoom(), "纵向 8×", "Alt+滚轮向下一格：缩小一档");
     await wheel({ ctrlKey: true, deltaY: -100 });
@@ -443,6 +445,7 @@ try {
         ["缩放 1.00×", "纵向 1×", "true"],
         "键盘 0：横向纵向一起复位",
     );
+    run.eq(await clipPx(), 0, "复位后画面重画：红线没了");
     await key("ArrowUp");
     await key("ArrowUp");
     run.eq([await vzoom(), await zoom()], ["纵向 4×", "缩放 1.00×"], "键盘 ↑ ↑：纵向 4×，不动横向");
