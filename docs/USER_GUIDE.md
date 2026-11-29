@@ -182,7 +182,8 @@ direction the loudest and brightest one? If another direction is clearly louder 
 says the microphone may be the wrong way round. It does not guess your microphone model. If you chose "headset" as the microphone
 type, this step is hidden.
 The number on the direction card is always positive: when the direction is right, it is how much louder it is than the loudest
-other direction; when another direction is louder, the card says which side and by how much.
+other direction; when another direction is louder, the card says which side and by how much. It is the same difference the
+radar shows, both from the first pass; when a repeat confirmed it, the card also says so.
 Not testing direction never stops the report from saying you are ready to record.
 
 ## The report and retesting
