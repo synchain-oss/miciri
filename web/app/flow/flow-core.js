@@ -759,9 +759,10 @@ const LINES = {
 
 /**
  * 喷麦卡上主数字下面的个数：较差时数超过较差线的字，否则数超过一般线的字（优秀时是 0）；和详情同一个口径。
- * 计数不是数（旧的原生端）时不写。
+ * 这张卡下不了结论（要再测，或 severity 不在三档里）时不写，免得和卡上的词对不上；计数不是数（旧的原生端）时也不写。
  */
 function plosiveCount(p) {
+    if (p.reliability === "retest" || !Object.hasOwn(VOICE_WORD, p.severity)) return null;
     const heavy = p.severity === "heavy";
     const k = heavy ? p.eventsOverHeavy : p.eventsOverModerate;
     if (!Number.isFinite(k) || !Number.isFinite(p.events) || p.events <= 0) return null;
@@ -787,6 +788,7 @@ const TIP_NEEDS_REC = new Set(["pop-filter-or-back-off", "back-off-a-little"]);
  * @param {boolean} [current] 画的是当前结果（不是 previous）
  */
 export const cardExtras = (state, current = true) => ({
+    current,
     bands: state && state.bands,
     advice: (current && state && state.advice) || {},
     noDistance: !recDistance(state),
@@ -798,7 +800,8 @@ export const cardExtras = (state, current = true) => ({
  */
 function voiceExtras(id, r, advice, x) {
     // 提示只在较差（原生给红）时给：残留或旧的建议键不让一般、优秀的卡也带提示
-    const poor = !r.stale && r.reliability !== "retest" && r.tone === "red";
+    // 上次（previous）的卡不带提示：D/R 的提示不靠建议键，所以这里也要看是不是当前结果
+    const poor = x.current !== false && !r.stale && r.reliability !== "retest" && r.tone === "red";
     // advice 来自原生端：只认自己的键（不认 constructor、__proto__ 这类原型上的名字）
     const mapTip = poor && advice && Object.hasOwn(TIP_ID, advice) ? TIP_ID[advice] : null;
     const tipId = id === "dr" ? (poor ? "dr" : null) : mapTip ? mapTip(x.noDistance) : null;

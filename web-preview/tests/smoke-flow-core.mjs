@@ -798,14 +798,18 @@ run.eq(R("position", ["position"]).cards.length, 4, "位置：四张结果卡");
             card("plosive", "plosive", { severity: "moderate", eventsOverModerate: 2, eventsOverHeavy: 0 }).count,
             card("plosive", "plosive", { severity: "heavy", eventsOverModerate: 4, eventsOverHeavy: 1 }).count,
             card("plosive", "plosive", { eventsOverModerate: undefined }).count,
+            card("plosive", "plosive", { reliability: "retest", retestReason: "too-short", tone: "none" }).count,
+            card("plosive", "plosive", { severity: "constructor" }).count,
         ],
         [
             { key: "flow.cd.plosive.over.m", vars: { k: 0, n: 6 } },
             { key: "flow.cd.plosive.over.m", vars: { k: 2, n: 6 } },
             { key: "flow.cd.plosive.over.h", vars: { k: 1, n: 6 } },
             null,
+            null,
+            null,
         ],
-        "喷麦卡上的个数：较差数超过较差线的字，其余数超过一般线的字；计数缺了不写",
+        "喷麦卡上的个数：较差数超过较差线的字，其余数超过一般线的字；计数缺了、要再测或没分档时不写",
     );
 }
 

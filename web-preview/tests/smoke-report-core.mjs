@@ -349,6 +349,15 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         null,
         "上次（previous）的卡不带建议，建议只属于当前结果",
     );
+    const drPrev = {
+        ...o,
+        previous: { directRatio: withResult("directRatio", { drDb: 3, severity: "heavy", tone: "red" }) },
+    };
+    run.eq(
+        [core.cardOf("dr", drPrev, drPrev.previous).tip, core.cardOf("dr", SCENES.voicePoor()).tip.id],
+        [null, "dr"],
+        "D/R 的提示不靠建议键：上次较差的 D/R 卡也不带提示，当前较差的才带",
+    );
     run.eq(
         core.cardsOf(withPrev).find((c) => c.id === "plosive").prev,
         { a: "+11.0", b: "+17.3" },
