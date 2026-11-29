@@ -217,10 +217,10 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     run.eq(
         [mouth.note.key, mouth.note.vars],
         ["flow.cd.mouth.note", { s: "20" }],
-        "口水音卡写“基于 N 秒说话”，秒数取自 analysedSeconds；不写“高通后最响一次”",
+        "口水音卡写“基于 N 秒录音”，秒数取自 analysedSeconds；不写“高通后最响一次”",
     );
     const zero = withSection(s, "click", { count: 0, perMinute: 0, loudestRelDb: 0, loudestDbfs: 0 });
-    run.eq(core.cardsOf(zero).find((c) => c.id === "mouth").note.vars.s, "20", "口水音 0 次：照样写按多少秒说话算的");
+    run.eq(core.cardsOf(zero).find((c) => c.id === "mouth").note.vars.s, "20", "口水音 0 次：照样写按多少秒录音算的");
     const noSecs = withSection(s, "click", { analysedSeconds: 0 });
     run.eq(core.cardsOf(noSecs).find((c) => c.id === "mouth").note, null, "说话时长为 0：不写秒数");
     const tiny = withSection(s, "click", { analysedSeconds: 0.4 });

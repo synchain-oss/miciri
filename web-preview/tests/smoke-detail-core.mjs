@@ -174,7 +174,7 @@ function buildMissingRoom() {
             { key: "detail.mouth.e", vars: { n: 6, s: "20" } },
             { text: "20", unit: "s", unitKey: undefined },
         ],
-        "口水音：解释句与表里写按多少秒说话算的",
+        "口水音：解释句与表里写按多少秒录音算的",
     );
     const noSecs = detailOf("mouth", withSection(measured(), "click", { count: 0, perMinute: 0, analysedSeconds: 0 }));
     run.eq(
@@ -182,7 +182,7 @@ function buildMissingRoom() {
         ["detail.mouth.none", false],
         "说话时长为 0：不写秒数",
     );
-    run.eq([m.expl.key, m.expl.vars.s], ["detail.mouth.0", "20"], "口水音 0 次：写多少秒说话里没有检出");
+    run.eq([m.expl.key, m.expl.vars.s], ["detail.mouth.0", "20"], "口水音 0 次：写多少秒录音里没有检出");
     const hitNoSecs = detailOf(
         "mouth",
         withSection(measured(), "click", { count: 2, perMinute: 6, analysedSeconds: 0 }),

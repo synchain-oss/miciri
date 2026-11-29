@@ -9,7 +9,7 @@
 //   ⑥ 滚轮不会从报告翻回前一步；英文下没有占位符残留与汉字；
 //   ⑦ 详情面板：点卡打开、Esc 与遮罩关闭、焦点还回去；过期卡写明已过期并能重测它所属的步骤；方向有雷达与四行表。
 //   ⑧ 按钮措辞（重测这一步、去测方向）、首次测量、电流声写“高出本底”；
-//   ⑨ 证据画布：按 evidenceRev 取数、图例、Ctrl+滚轮缩放与复位、键盘、快照更新后缩放与焦点不丢、没有证据时整块不渲染；
+//   ⑨ 证据画布：按 evidenceRev 取数、图例、Ctrl+滚轮横向缩放、Alt+滚轮与 ↑ ↓ 纵向放大（读数、截断红线、复位）、键盘、快照更新后缩放与焦点不丢、没有证据时整块不渲染；
 //   ⑩ getEvidence 回 no-evidence、回 null、抛错：详情窗照常，没有画布与空框，页面不报错，恢复后能画出来。
 // 没有浏览器时整套跳过（退出码 2），不是通过。
 //
@@ -339,6 +339,11 @@ try {
         );
     const axis = () => page.eval(`[...${qa(".dt__ax span")}].map((s) => s.textContent).join("|")`);
     const zoom = () => text('[data-part="evidence-zoom"]');
+    const vzoom = () => text('[data-part="evidence-vzoom"]');
+    const keyWith = (k, mods) =>
+        page.eval(
+            `${q(EV)}.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true, ...${JSON.stringify(mods)} }))`,
+        );
     const resetOff = () => page.eval(`${q('[data-part="evidence-reset"]')}.getAttribute("aria-disabled")`);
     const paint = () =>
         page.eval(`(() => {
@@ -399,6 +404,74 @@ try {
     run.check((await axis()) !== a0, "键盘 → 平移");
     await key("0");
     run.eq([await zoom(), await axis()], ["缩放 1.00×", a0], "键盘 0 复位");
+    // 纵向放大：Alt+滚轮、↑ ↓；Ctrl+滚轮与普通滚轮不受影响；读数、复位、拦截
+    const taken = async (init) =>
+        !(await page.eval(
+            `${q(EV)}.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, ...${JSON.stringify(init)} }))`,
+        ));
+    // 红线像素：包络区第一行起三行里偏红的点数。1× 时包络不超出画框，必须是 0；放大到超出才有
+    const clipPx = () =>
+        page.eval(`(() => {
+            const c = ${q(EV)}; const k = c.width / c.clientWidth; const g = c.getContext("2d");
+            const d = g.getImageData(0, Math.round(26 * k), c.width, Math.max(1, Math.round(3 * k))).data;
+            let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] < 120 && d[i + 2] < 120 && d[i + 3] > 200) n++;
+            return n;
+        })()`);
+    run.eq([await vzoom(), await resetOff()], ["纵向 1×", "true"], "纵向读数 1×，复位按钮此时不可用");
+    run.eq(await clipPx(), 0, "1×：包络没有超出画框，边缘没有红线");
+    run.eq(await taken({ altKey: true, deltaY: -100 }), true, "Alt+滚轮拦截：页面不跟着滚");
+    run.eq(
+        [await vzoom(), await zoom(), await resetOff()],
+        ["纵向 2×", "缩放 1.00×", "false"],
+        "Alt+滚轮向上一格：纵向 2×，横向不动，复位可用",
+    );
+    await wheel({ altKey: true, deltaY: -100 });
+    await wheel({ altKey: true, deltaY: -100 });
+    await wheel({ altKey: true, deltaY: -100 });
+    run.eq(await vzoom(), "纵向 16×", "再放大三档到 16×");
+    await wheel({ altKey: true, deltaY: -100 });
+    run.eq(await vzoom(), "纵向 16×", "最多 16×");
+    run.check((await paint()).body, "纵向放大后包络仍在画");
+    run.check((await clipPx()) > 0, "放大到 16× 后画面重画了：超出画框的列在边缘画了红线（1× 时是 0）");
+    await wheel({ altKey: true, deltaY: 100 });
+    run.eq(await vzoom(), "纵向 8×", "Alt+滚轮向下一格：缩小一档");
+    await wheel({ ctrlKey: true, deltaY: -100 });
+    run.eq([await zoom(), await vzoom()], ["缩放 1.25×", "纵向 8×"], "Ctrl+滚轮只动横向，纵向保留");
+    run.eq(await taken({ altKey: true, ctrlKey: true, deltaY: -100 }), true, "Ctrl 与 Alt 一起按：算横向缩放，仍拦截");
+    run.eq(await vzoom(), "纵向 8×", "Ctrl 与 Alt 一起按：纵向不动");
+    await key("0");
+    run.eq(
+        [await zoom(), await vzoom(), await resetOff()],
+        ["缩放 1.00×", "纵向 1×", "true"],
+        "键盘 0：横向纵向一起复位",
+    );
+    run.eq(await clipPx(), 0, "复位后画面重画：红线没了");
+    await key("ArrowUp");
+    await key("ArrowUp");
+    run.eq([await vzoom(), await zoom()], ["纵向 4×", "缩放 1.00×"], "键盘 ↑ ↑：纵向 4×，不动横向");
+    await key("ArrowDown");
+    run.eq(await vzoom(), "纵向 2×", "键盘 ↓ 缩小一档");
+    run.eq(
+        await page.eval(
+            `${q(EV)}.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }))`,
+        ),
+        false,
+        "↑ 在画布上被拦下：焦点在画布时不让面板跟着滚",
+    );
+    run.eq(await vzoom(), "纵向 4×", "上一步那次 ↑ 也走了一档");
+    await keyWith("ArrowUp", { altKey: true });
+    run.eq(await vzoom(), "纵向 4×", "带 Alt 的 ↑ 不处理（交给宿主和浏览器）");
+    await click('[data-part="evidence-reset"]');
+    run.eq(
+        [await vzoom(), await zoom(), await resetOff()],
+        ["纵向 1×", "缩放 1.00×", "true"],
+        "复位按钮：横向纵向一起回到整段",
+    );
+    await key("ArrowUp");
+    await page.eval(`${M}.mutate((s) => { s.steps.gain.progressSec = 4; })`);
+    await page.eval(`new Promise((r) => setTimeout(r, 100))`);
+    run.eq(await vzoom(), "纵向 2×", "快照更新后纵向读数还在");
+    await key("0");
     // 普通滚轮：能平移才拦截；没放大或已平移到头时不拦截，滚轮留给面板滚动
     const wheelTaken = async (deltaY) =>
         !(await page.eval(
@@ -514,9 +587,14 @@ try {
                 await text('.rp .rc[data-card="plosive"] .rc__note'),
             ],
             en
-                ? ["6–12 kHz vs vowel", 1, "Based on 40 s of speech", "Heaviest single pop"]
-                : ["6–12 kHz 比元音", 1, "基于 40 秒说话", "取最重的一下"],
-            `${lang}：齿音卡只有一个数，标着“6-12 kHz 比元音”；口水音卡写按多少秒说话算的；喷麦卡写“取最重的一下”`,
+                ? [
+                      "6–12 kHz vs vowel",
+                      1,
+                      "Based on 40 s of recording (both word lists and the natural reading, pauses included)",
+                      "Heaviest single pop",
+                  ]
+                : ["6–12 kHz 比元音", 1, "基于 40 秒录音（两张字表加自然念，含停顿）", "取最重的一下"],
+            `${lang}：齿音卡只有一个数，标着“6-12 kHz 比元音”；口水音卡写按多少秒录音算的（含停顿）；喷麦卡写“取最重的一下”`,
         );
         const VOICE = ["dr", "plosive", "sib", "mouth"];
         run.eq(

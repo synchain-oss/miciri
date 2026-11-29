@@ -165,8 +165,8 @@ words over the poor line; with only one it is fair, and the card says how many w
 The sibilance card shows "6–12 kHz vs vowel": how loud the high hiss of s and sh is against the vowel right after it, in decibels;
 the higher the number, the more the sibilance stands out. The levels of the two bands (3–6 kHz and 6–12 kHz) are only in the
 details. They move with gain and distance, so on their own they are neither good nor bad, and are only for comparing with last
-time at the same gain. The mouth-click card shows the clicks per minute and how many seconds of speech they were counted over
-(both word lists and the natural reading together); the loudest click is in the details.
+time at the same gain. The mouth-click card shows the clicks per minute and how many seconds of recording they were counted over
+(both word lists and the natural reading together, pauses included); the loudest click is in the details.
 Miciri also shows a suggested distance for your microphone type: about 15 cm for condenser and USB microphones, about 5–10 cm for
 dynamic ones, and none for a headset. It is common practice, not a measurement.
 After you move and measure the position again, Miciri compares D/R, plosives and sibilance with last time and says whether you
@@ -191,6 +191,12 @@ Not testing direction never stops the report from saying you are ready to record
 
 The first screen of the report is **the one thing worth changing first**, with one to three concrete actions. Below it are the
 result cards. Each shows one word and one main number; click a card to open its detail (readings, ratios and the evidence behind them).
+
+A detail with an evidence waveform can be zoomed. **Ctrl + scroll wheel** zooms in time around the pointer, **Alt + scroll wheel**
+(Option on a Mac) zooms the height in steps of 1×, 2×, 4×, 8× and 16×, and the plain wheel moves left and right. Click the waveform
+and the keyboard works too: + and − zoom in time, ↑ and ↓ zoom the height (use these if your host takes the Alt key for its menu),
+← and → move, and 0 resets both. Where a zoomed-in waveform is cut off at the top or bottom edge, a short red line marks the cut.
+The two readouts above the waveform show the current zoom in time and in height, and the markers stay on the same moments either way.
 
 - **Retest only what you changed.** After "Report" you will see "Made a change?" with three buttons: *I changed the gain*, *I moved*,
   *I changed the room*. They mark the affected cards stale, and one click retests only those.
