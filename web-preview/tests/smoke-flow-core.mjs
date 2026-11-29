@@ -527,6 +527,7 @@ run.eq(dirRes.viz.rel, [-2, 0, -3, -6], "方向雷达：把当前方向转到第
         };
     });
     run.eq(gen.expl.key, "flow.dr1.e.gen", "找不到更响的是哪一面时不编一个，写“另一个方向”");
+    run.eq(gen.viz, null, "电平不全时不画雷达：缺读数的方向不当成 0 dB");
     const turned = R("direction", ["direction"], (s) => {
         s.results.direction = { ...s.results.direction, levelDb: [-6, -2, -9, -8], currentIndex: 1 };
     });

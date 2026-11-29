@@ -1216,11 +1216,15 @@ export function resultModel(state, id) {
             side: false,
             expl: by.e,
             acts: by.a,
-            viz: {
-                kind: "radar",
-                rel: level.map((v) => v - top),
-                names: level.map((_, k) => dirNameOf((cur + k) % level.length)),
-            },
+            // 四个方向的电平不全时不画雷达：缺读数的方向会被当成 0 dB，看起来像最响
+            viz:
+                level.length === 4 && level.every(Number.isFinite)
+                    ? {
+                          kind: "radar",
+                          rel: level.map((v) => v - top),
+                          names: level.map((_, k) => dirNameOf((cur + k) % level.length)),
+                      }
+                    : null,
             ctas: [{ ...goNext, primary: true }, retest("dir")],
         };
     }
