@@ -17,6 +17,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "result/Results.h"
@@ -65,13 +66,29 @@ struct DirectRatioAnalysis
 class ClapAnalyser
 {
 public:
-    explicit ClapAnalyser(double sampleRate) : capture_(sampleRate) {}
+    // speechLevelDbfsA：增益步说话的 A 加权活跃电平。给了它，找拍手多一条固定的线：说话电平加 clap.voice_rel_db。
+    // 真拍手（1 米处用力拍、唱歌位置轻拍）都在这条线以上，点鼠标、走动这类小声音在它以下；不给时（没有增益结果）
+    // 只按最响一下与绝对下限找
+    explicit ClapAnalyser(double sampleRate, std::optional<double> speechLevelDbfsA = std::nullopt);
     void push(const double* samples, std::size_t count) { capture_.push(samples, count); }
-    ReverbAnalysis finishReverb() const;
-    DirectRatioAnalysis finishDirectRatio() const;
+    double rate() const { return capture_.rate(); }
+    // 到目前为止收到的音频里的拍手（按时间先后）
+    std::vector<ClapEvent> findClaps() const { return capture_.findClaps(voiceBarDbfs_); }
+    // 只往后接：shown（已经显示的几下，按先后）原样在前，后面接上整段重新找到的、比 shown 最后一下晚过半个
+    // clap.min_gap_s 的几下（findClaps 抹掉的就是前后各半个）；合计不超过 clap.max_count，和 findClaps 一样
+    std::vector<ClapEvent> findClapsAfter(const std::vector<ClapEvent>& shown) const;
+    ReverbAnalysis finishReverb() const { return finishReverb(findClaps(), {}); }
+    DirectRatioAnalysis finishDirectRatio() const { return finishDirectRatio(findClaps(), {}); }
+    // 只分析给定的几下（按时间先后，来自 findClaps）。实时显示时已经显示的几下要原样留着：它们排在 events 最前面，
+    // 分析由 shown 给出（之前那次分析的结果），不再重算，显示的判定和汇总用的是同一份。
+    // shown[i] 必须是 events[i] 的分析；时刻对不上的那一下（以及 shown 比 events 多出的部分）不沿用，按 events 重算
+    ReverbAnalysis finishReverb(const std::vector<ClapEvent>& events, const std::vector<ReverbClap>& shown) const;
+    DirectRatioAnalysis finishDirectRatio(const std::vector<ClapEvent>& events,
+                                          const std::vector<DirectRatioClap>& shown) const;
 
 private:
     ClapCapture capture_;
+    std::optional<double> voiceBarDbfs_;
 };
 ReverbAnalysis analyseReverb(const std::vector<double>& samples, double sampleRate);
 DirectRatioAnalysis analyseDirectRatio(const std::vector<double>& samples, double sampleRate);

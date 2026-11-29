@@ -347,15 +347,42 @@ std::array<dsp::BiquadCascade, 4> reverbFilters(double rate)
 }
 } // namespace
 
-ReverbAnalysis ClapAnalyser::finishReverb() const
+ClapAnalyser::ClapAnalyser(double sampleRate, std::optional<double> speechLevelDbfsA) : capture_(sampleRate)
+{
+    if (speechLevelDbfsA)
+        voiceBarDbfs_ = *speechLevelDbfsA + thr::clap::voice_rel_db;
+}
+
+std::vector<ClapEvent> ClapAnalyser::findClapsAfter(const std::vector<ClapEvent>& shown) const
+{
+    std::vector<ClapEvent> events = shown;
+    const std::size_t half = capture_.maskHalfSamples();
+    const auto most = static_cast<std::size_t>(thr::clap::max_count);
+    for (const ClapEvent& e : findClaps())
+        if (events.size() < most && (shown.empty() || e.index > shown.back().index + half))
+            events.push_back(e);
+    return events;
+}
+
+ReverbAnalysis ClapAnalyser::finishReverb(const std::vector<ClapEvent>& events,
+                                          const std::vector<ReverbClap>& shown) const
 {
     ReverbAnalysis out;
     const std::vector<double>& x = capture_.samples();
     const double rate = capture_.rate();
-    const std::vector<ClapEvent> events = capture_.findClaps();
     const auto filters = reverbFilters(rate);
     for (std::size_t i = 0; i < events.size(); ++i)
     {
+        if (i < shown.size() && shown[i].timeSec == static_cast<double>(events[i].index) / rate)
+        {
+            // 偏离中位数是整组汇总时标的，交给下面重新汇总
+            ReverbClap clap = shown[i];
+            for (ClapBand& b : clap.bands)
+                if (b.status == ClapBandStatus::Outlier)
+                    b.status = ClapBandStatus::Valid;
+            out.claps.push_back(clap);
+            continue;
+        }
         const Segment s = segmentOf(events, i, x.size(), rate, thr::reverb::segment_after_s);
         ReverbClap clap;
         clap.timeSec = static_cast<double>(events[i].index) / rate;
@@ -375,12 +402,12 @@ ReverbAnalysis ClapAnalyser::finishReverb() const
     return out;
 }
 
-DirectRatioAnalysis ClapAnalyser::finishDirectRatio() const
+DirectRatioAnalysis ClapAnalyser::finishDirectRatio(const std::vector<ClapEvent>& events,
+                                                    const std::vector<DirectRatioClap>& shown) const
 {
     DirectRatioAnalysis out;
     const std::vector<double>& x = capture_.samples();
     const double rate = capture_.rate();
-    const std::vector<ClapEvent> events = capture_.findClaps();
     const auto filter = dsp::makeButterworthBandpass(
         static_cast<int>(thr::clap::filter_order), thr::direct_ratio::band_hz[0], thr::direct_ratio::band_hz[1], rate);
     std::vector<double> clean;
@@ -389,11 +416,17 @@ DirectRatioAnalysis ClapAnalyser::finishDirectRatio() const
     const double window = thr::clap::clip_window_ms * 1e-3;
     for (std::size_t i = 0; i < events.size(); ++i)
     {
-        const Segment s = segmentOf(events, i, x.size(), rate, thr::direct_ratio::segment_after_s);
-        DirectRatioClap clap = measureDirectRatio(bandEnergy(x, s, filter), s, rate);
-        clap.timeSec = static_cast<double>(events[i].index) / rate;
-        clap.peakDbfs = events[i].peakDbfs;
-        clap.clipped = events[i].clipped;
+        DirectRatioClap clap;
+        if (i < shown.size() && shown[i].timeSec == static_cast<double>(events[i].index) / rate)
+            clap = shown[i];
+        else
+        {
+            const Segment s = segmentOf(events, i, x.size(), rate, thr::direct_ratio::segment_after_s);
+            clap = measureDirectRatio(bandEnergy(x, s, filter), s, rate);
+            clap.timeSec = static_cast<double>(events[i].index) / rate;
+            clap.peakDbfs = events[i].peakDbfs;
+            clap.clipped = events[i].clipped;
+        }
         if (clap.clipped)
         {
             clippedUsable += clap.usable ? 1 : 0;

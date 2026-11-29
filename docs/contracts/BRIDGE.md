@@ -103,6 +103,7 @@ status: frozen
   - `round`、`rounds`：当前阶段里第几遍或第几下（从 1 起）和总数；`phaseElapsedSec`、`phaseDurationSec`：当前这一遍（这一下）
     已用和总时长（采样计数）。只有一遍的阶段（包括 `none`）就是整个阶段。
   - `claps`：房间步到目前为止每一下拍手的判定（`ENUM_CLAP_STATE`，按拍的先后），尾巴还没收完的那一下先不报，没拍的不在数组里；
+    报出的几下不再收回、不改判定，新的一下接在后面（`clapDetails`、`taps` 也一样）；
     `clapsNeeded`、`clapsMax`：凑够几下有效、最多拍几下。`valid` 是 500 Hz 与 1 kHz 都量出了衰减；`truncated` 是其中一个频带的尾巴被门限切掉，
     只作废这一下；门限作废的太多、主指标给不出时整组作废，这时 `notice` 是 `gated`。房间步结束后 `claps` 保留到下一次开始这一步，失败页要用它画每一下的判定。
   - `directionIndex`：方向步当前是第几个方向（0 起，0 是开始时面对的方向）。`confirm` 阶段两遍，第 1 遍是 0，第 2 遍是那个更响的方向。

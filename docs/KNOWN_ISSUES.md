@@ -136,6 +136,20 @@ quiet room with nobody speaking. The two cannot be told apart from the signal, s
 locked: you can carry on testing as usual. When no audio arrives at all, when everything received is exactly zero, or when the
 signal was there and then turned exactly zero, the case is clear and the button is locked until sound arrives.
 
+## 没有增益结果时，拍手前的小声音可能算成一下
+
+找拍手时，增益步的说话电平给出一条线，第一下拍手之前点鼠标、走动这类小声音过不了它。没有测增益、或增益结果已经过期时没有这条线，
+这类声音只要高于 `clap.floor_dbfs`、又在第一下真拍手之前出现，就会显示成一下“太轻”。显示了的不会收回，会占一格、不算有效。
+测过增益再测房间，这类声音一般过不了这条线。增益测完又在声卡上把增益调低很多，这条线会偏高，轻拍得很轻时可能不被认成一下。
+
+## A small sound before the first clap can count as a clap without a gain result
+
+When claps are found, the speech level from the gain step sets a bar that mouse clicks and footsteps before the first clap do not
+reach. Without a gain result, or when it has gone stale, there is no such bar: a sound like that above `clap.floor_dbfs`, heard
+before the first real clap, shows as a clap that was too soft. A clap once shown is not taken back, so it keeps its slot and does
+not count as valid. With the gain tested before the room, such sounds usually stay below the bar. If you turn the gain down a lot on the interface after the gain step, the bar sits too high
+and a very light clap may not be taken as one.
+
 ## 判档的数值大多还没有用真实录音标定
 
 `thresholds.json` 里每个阈值都标着状态：`pending`（规格起始值）、`synthetic`（合成信号验证过）或 `calibrated`（在真实录音上核对过）。
