@@ -67,4 +67,19 @@ inline std::vector<double> makeClaps(const ClapTrain& c)
     }
     return x;
 }
+// 不是拍手的小声音：atSec 处一个尖峰加按 t60 衰减的噪声，峰值约 peak（点鼠标用很短的 t60，脚步声长一些）
+inline void addBurst(std::vector<double>& x, double fs, double atSec, double peak, double t60, std::uint64_t seed)
+{
+    Rng rng(seed);
+    const auto at = static_cast<std::size_t>(atSec * fs);
+    const auto n = static_cast<std::size_t>(t60 * fs);
+    for (std::size_t k = 0; k < n && at + k < x.size(); ++k)
+    {
+        const double t = static_cast<double>(k) / fs;
+        x[at + k] += peak * std::exp(-3.0 * std::log(10.0) * t / t60) * rng.gauss() / 3.0;
+    }
+    if (at < x.size())
+        x[at] += peak;
+}
+
 } // namespace miciri::testing

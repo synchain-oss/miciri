@@ -61,6 +61,10 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - The room claps and the light claps show the count of valid claps as the big number instead of a countdown. One clap before they
   end by themselves they say "one more and it finishes (moves on) by itself", with a line below that Finish is available now if
   you can't get one more, instead of "that is enough, press Finish".
+- Room claps and light claps: a clap shown on screen is never taken back, moved or judged again when louder claps follow, and the
+  count and the automatic finish follow what is shown. With a speech level from the gain step, a clap must also peak above that
+  level plus `clap.voice_rel_db` (new, pending), so a mouse click or footsteps before the first clap no longer show up as a clap
+  that was too soft.
 - Natural reading in the position step, when you start and finish parts yourself, lasts 30 seconds (`session.natural_read_s`,
   new) and ends by itself. The passage is longer, and you read it again from the top until time is up. Finish becomes available
   after 20 seconds of voice (`session.natural_min_voice_s`, was 8). The host-test probe keeps 15 seconds.

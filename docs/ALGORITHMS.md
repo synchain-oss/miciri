@@ -107,7 +107,11 @@ Welch 谱（2 秒汉宁窗、50% 重叠）里找市电基频（50 或 60 Hz）�
 
 ### 房间：T20
 
-拍手算。两项共用同一次拍手录音：逐块收样本，找拍手（只看有起音的样本，每次取剩下的最响处，抹掉它前后各半个最小间隔）。
+拍手算。两项共用同一次拍手录音：逐块收样本，找拍手（只看有起音的样本，每次取剩下的最响处，抹掉它前后各半个最小间隔，
+直到低于门槛：最响一下减 `clap.rel_db`、绝对下限 `clap.floor_dbfs`，有增益步的说话电平时再加“说话电平加 `clap.voice_rel_db`”，取最高的）。
+说话电平这条线不随后来更响的拍手变，第一下拍手之前点鼠标、走动这类小声音过不了它；没有增益结果时只按前两条找。
+房间步和位置步的轻拍边拍边给每一下判定，只往后接：已经显示的几下不收回、不改判定，计数和自动结束都按显示的这几下，
+收尾分析用的也是这几下，再加上之后找到的。
 每一下在 500、1k、2k、4k 四个倍频带里各自判断：带通后的能量减去拍手前的噪声，Schroeder 反向积分，衰减降到“噪声加余量”时截断，
 在 −5 到 −25 dB 段线性拟合。一下一个频带有效，要同时满足峰噪比够、拟合 R² 够、没有门限；门限只作废那一下的那个频带。
 每个频带去掉偏离中位数太多的几下，剩下的够多才给值，取中位数。主指标 T20 是 500 与 1k 的平均，两个频带都要有值；直达声削波不影响 T20。
@@ -163,7 +167,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 
 <!-- prettier-ignore-start -->
 <!-- thresholds:begin 以下由 scripts/gen-algorithms.mjs 按 thresholds.json 生成，不要手改 -->
-共 305 项，分 17 组：合成验证 108 项、待标定 191 项、实录标定 6 项。
+共 306 项，分 17 组：合成验证 108 项、待标定 192 项、实录标定 6 项。
 
 ### `no_signal`
 
@@ -296,6 +300,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 |---|---|---|---|---|
 | `analysis_rate_max_hz` | 48000 | 合成验证 2026-11-12 | 合成验证 | higher rates are decimated first; clipping and zero runs are still found at the original rate |
 | `rel_db` | 25 | 合成验证 2026-11-12 | 合成验证 | a clap peaks within this many dB of the loudest one |
+| `voice_rel_db` | -6 | 待标定 | 实录起始值：两套带人声的录音（2 位说话人、2 支话筒，2026-11），按录音时的增益折算到增益步那一次。1 米处的拍手和唱歌位置的轻拍，峰值比增益步说话的 A 加权活跃电平高 +9.4 dB 以上，只有最轻的一下轻拍是 -0.3 dB；拍手之前、之间和之后别的声音最高 -11.6 dB。取两边中间 | with a speech level from the gain step, a clap must also peak above that level plus this; the bar does not move with later, louder claps, so small sounds before the first clap (mouse clicks, footsteps) are not taken as claps |
 | `floor_dbfs` | -50 | 合成验证 2026-11-12 | 合成验证 |  |
 | `min_gap_s` | 1 | 合成验证 2026-11-12 | 合成验证 | each picked clap masks half of this on either side; the earlier segment ends before the next clap |
 | `onset_db` | 10 | 合成验证 2026-11-12 | 合成验证 | a clap peak stands this far above everything in the look-back window before it |

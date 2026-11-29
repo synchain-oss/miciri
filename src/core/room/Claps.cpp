@@ -61,7 +61,7 @@ bool ClapCapture::overlaps(const std::vector<Span>& closed, const Span& open, st
     return std::any_of(closed.begin(), closed.end(), hits);
 }
 
-std::vector<ClapEvent> ClapCapture::findClaps() const
+std::vector<ClapEvent> ClapCapture::findClaps(std::optional<double> voiceBarDbfs) const
 {
     std::vector<ClapEvent> claps;
     std::vector<double> work(analysed_.size());
@@ -69,8 +69,10 @@ std::vector<ClapEvent> ClapCapture::findClaps() const
     if (work.empty())
         return claps;
     const double loudest = *std::max_element(work.begin(), work.end());
-    const double floor =
+    double floor =
         std::max(loudest * std::pow(10.0, -thr::clap::rel_db / 20.0), std::pow(10.0, thr::clap::floor_dbfs / 20.0));
+    if (voiceBarDbfs)
+        floor = std::max(floor, std::pow(10.0, *voiceBarDbfs / 20.0));
 
     // 只认有起音的样本：它前面 onset_lookback_ms 到 onset_gap_ms 之间的最大值要比它低 onset_db。
     // 衰减尾巴里的随机峰前面总是同样响或更响的尾巴，这样很混的房间里尾巴不会被当成新的一下。

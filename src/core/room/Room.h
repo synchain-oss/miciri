@@ -17,6 +17,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "result/Results.h"
@@ -65,13 +66,23 @@ struct DirectRatioAnalysis
 class ClapAnalyser
 {
 public:
-    explicit ClapAnalyser(double sampleRate) : capture_(sampleRate) {}
+    // speechLevelDbfsA：增益步说话的 A 加权活跃电平。给了它，找拍手多一条固定的线：说话电平加 clap.voice_rel_db。
+    // 真拍手（1 米处用力拍、唱歌位置轻拍）都在这条线以上，点鼠标、走动这类小声音在它以下；不给时（没有增益结果）
+    // 只按最响一下与绝对下限找
+    explicit ClapAnalyser(double sampleRate, std::optional<double> speechLevelDbfsA = std::nullopt);
     void push(const double* samples, std::size_t count) { capture_.push(samples, count); }
-    ReverbAnalysis finishReverb() const;
-    DirectRatioAnalysis finishDirectRatio() const;
+    double rate() const { return capture_.rate(); }
+    // 到目前为止收到的音频里的拍手（按时间先后）
+    std::vector<ClapEvent> findClaps() const { return capture_.findClaps(voiceBarDbfs_); }
+    ReverbAnalysis finishReverb() const { return finishReverb(findClaps()); }
+    DirectRatioAnalysis finishDirectRatio() const { return finishDirectRatio(findClaps()); }
+    // 只分析给定的几下（按时间先后，来自 findClaps）：实时显示时已经显示的几下要原样留着，不随后来的声音重新挑
+    ReverbAnalysis finishReverb(const std::vector<ClapEvent>& events) const;
+    DirectRatioAnalysis finishDirectRatio(const std::vector<ClapEvent>& events) const;
 
 private:
     ClapCapture capture_;
+    std::optional<double> voiceBarDbfs_;
 };
 ReverbAnalysis analyseReverb(const std::vector<double>& samples, double sampleRate);
 DirectRatioAnalysis analyseDirectRatio(const std::vector<double>& samples, double sampleRate);

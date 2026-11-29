@@ -347,12 +347,17 @@ std::array<dsp::BiquadCascade, 4> reverbFilters(double rate)
 }
 } // namespace
 
-ReverbAnalysis ClapAnalyser::finishReverb() const
+ClapAnalyser::ClapAnalyser(double sampleRate, std::optional<double> speechLevelDbfsA) : capture_(sampleRate)
+{
+    if (speechLevelDbfsA)
+        voiceBarDbfs_ = *speechLevelDbfsA + thr::clap::voice_rel_db;
+}
+
+ReverbAnalysis ClapAnalyser::finishReverb(const std::vector<ClapEvent>& events) const
 {
     ReverbAnalysis out;
     const std::vector<double>& x = capture_.samples();
     const double rate = capture_.rate();
-    const std::vector<ClapEvent> events = capture_.findClaps();
     const auto filters = reverbFilters(rate);
     for (std::size_t i = 0; i < events.size(); ++i)
     {
@@ -375,12 +380,11 @@ ReverbAnalysis ClapAnalyser::finishReverb() const
     return out;
 }
 
-DirectRatioAnalysis ClapAnalyser::finishDirectRatio() const
+DirectRatioAnalysis ClapAnalyser::finishDirectRatio(const std::vector<ClapEvent>& events) const
 {
     DirectRatioAnalysis out;
     const std::vector<double>& x = capture_.samples();
     const double rate = capture_.rate();
-    const std::vector<ClapEvent> events = capture_.findClaps();
     const auto filter = dsp::makeButterworthBandpass(
         static_cast<int>(thr::clap::filter_order), thr::direct_ratio::band_hz[0], thr::direct_ratio::band_hz[1], rate);
     std::vector<double> clean;

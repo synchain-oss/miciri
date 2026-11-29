@@ -460,12 +460,25 @@ core::ClapState clapState(const core::ReverbClap& clap)
     return core::ClapState::Noisy;
 }
 
+// 实时显示的拍手（房间步的拍手、位置步的轻拍）只往后接：已经显示的几下原样留着，不随后来更响的拍手重新挑，
+// 也不重新判。每次看都在整段上重新找，只取比最后一下已显示的晚过半个最小间隔的几下（findClaps 抹掉的就是前后各半个）；
+// 收尾时用已显示的几下加上之后找到的几下（尾巴还没收完的也算）一起分析。
+std::vector<core::ClapEvent> shownThenLater(const std::vector<core::ClapEvent>& shown, const core::ClapAnalyser& claps)
+{
+    std::vector<core::ClapEvent> events = shown;
+    const auto half = static_cast<std::size_t>(std::llround(0.5 * thr::clap::min_gap_s * claps.rate()));
+    for (const auto& e : claps.findClaps())
+        if (shown.empty() || e.index > shown.back().index + half)
+            events.push_back(e);
+    return events;
+}
+
 // ---- 房间：边收边看拍手，凑够有效的几下或拍满上限就收尾；门限让整组作废时倒数后整步重来 ----
 class RoomStep final : public StepScript
 {
 public:
     RoomStep(const StepContext& ctx, AnalysisHook hook)
-        : StepScript(ctx, hook), capture_(std::make_unique<core::ClapAnalyser>(ctx.sampleRate)),
+        : StepScript(ctx, hook), capture_(std::make_unique<core::ClapAnalyser>(ctx.sampleRate, ctx.speechLevelDbfsA)),
           every_(framesFor(thr::session::live_clap_every_s))
     {
         addPhase(StepPhase::None, 1, thr::session::room_max_s);
@@ -476,7 +489,7 @@ public:
         StepOutput out;
         if (!final_)
         {
-            final_ = capture_->finishReverb();
+            final_ = capture_->finishReverb(shownThenLater(shown_, *capture_));
             analysed();
         }
         out.results.reverb = final_->result;
@@ -496,25 +509,23 @@ private:
         }
     }
 
-    // 只报尾巴已经收完的几下，免得一下拍手还没衰减完就先被判成 noisy
+    // 只报尾巴已经收完的几下，免得一下拍手还没衰减完就先被判成 noisy；报过的几下不收回、不改判定，
+    // 计数和自动结束都按报出来的这几下
     void look()
     {
-        const auto analysis = capture_->finishReverb();
+        const std::vector<core::ClapEvent> events = shownThenLater(shown_, *capture_);
+        const auto analysis = capture_->finishReverb(events);
         analysed();
         const double heard = static_cast<double>(received_) / ctx_.sampleRate;
-        live_.claps.clear();
-        live_.clapDetails.clear();
-        for (const auto& clap : analysis.claps)
-            if (clap.timeSec + thr::reverb::segment_after_s <= heard)
-            {
-                live_.claps.push_back(clapState(clap));
-                live_.clapDetails.push_back(clap);
-            }
         const auto most = static_cast<std::size_t>(count(thr::session::room_claps_max));
-        if (live_.claps.size() > most)
+        for (std::size_t i = shown_.size(); i < analysis.claps.size() && shown_.size() < most; ++i)
         {
-            live_.claps.resize(most);
-            live_.clapDetails.resize(most);
+            const auto& clap = analysis.claps[i];
+            if (clap.timeSec + thr::reverb::segment_after_s > heard)
+                break;
+            shown_.push_back(events[i]);
+            live_.claps.push_back(clapState(clap));
+            live_.clapDetails.push_back(clap);
         }
     }
 
@@ -538,14 +549,15 @@ private:
 
     FlowNotice endOfPhase(StepPhase) override
     {
-        final_ = capture_->finishReverb();
+        final_ = capture_->finishReverb(shownThenLater(shown_, *capture_));
         analysed();
         return final_->result.verdict.gated ? FlowNotice::Gated : FlowNotice::None;
     }
 
     void resetPhase(StepPhase) override
     {
-        capture_ = std::make_unique<core::ClapAnalyser>(ctx_.sampleRate);
+        capture_ = std::make_unique<core::ClapAnalyser>(ctx_.sampleRate, ctx_.speechLevelDbfsA);
+        shown_.clear();
         live_.claps.clear();
         live_.clapDetails.clear();
         received_ = 0;
@@ -554,6 +566,7 @@ private:
     }
 
     std::unique_ptr<core::ClapAnalyser> capture_;
+    std::vector<core::ClapEvent> shown_; // 已经报给界面的几下，按先后
     std::size_t every_;
     std::size_t received_ = 0;
     std::size_t sinceLook_ = 0;
@@ -571,8 +584,8 @@ class PositionStep final : public StepScript
 {
 public:
     PositionStep(const StepContext& ctx, AnalysisHook hook)
-        : StepScript(ctx, hook), claps_(std::make_unique<core::ClapAnalyser>(ctx.sampleRate)), natural_(ctx.sampleRate),
-          clapEvery_(framesFor(thr::session::live_clap_every_s)),
+        : StepScript(ctx, hook), claps_(std::make_unique<core::ClapAnalyser>(ctx.sampleRate, ctx.speechLevelDbfsA)),
+          natural_(ctx.sampleRate), clapEvery_(framesFor(thr::session::live_clap_every_s)),
           wordsEvery_(framesFor(thr::session::live_words_every_s))
     {
         if (manual())
@@ -684,24 +697,24 @@ private:
         return seg.phase == StepPhase::SoftClap && cleanClaps_ >= thr::session::soft_claps;
     }
 
-    // 轻拍：只报尾巴已经收完的几下，削波的、量不出直达声的不算数
+    // 轻拍：只报尾巴已经收完的几下，削波的、量不出直达声的不算数；报过的几下不收回、不改判定（和房间步一样）
     void lookSoftClaps()
     {
-        const auto a = claps_->finishDirectRatio();
+        const std::vector<core::ClapEvent> events = shownThenLater(shownTaps_, *claps_);
+        const auto a = claps_->finishDirectRatio(events);
         analysed();
         const double heard = static_cast<double>(softFrames_) / ctx_.sampleRate;
-        live_.taps.clear();
-        double clean = 0.0;
-        for (const auto& c : a.claps)
+        for (std::size_t i = shownTaps_.size(); i < a.claps.size(); ++i)
         {
+            const auto& c = a.claps[i];
             if (c.timeSec + thr::direct_ratio::segment_after_s > heard)
-                continue;
+                break;
             using core::TapState;
             const TapState t = c.clipped ? TapState::Clipped : c.usable ? TapState::Valid : TapState::Unmeasured;
+            shownTaps_.push_back(events[i]);
             live_.taps.push_back(t);
-            clean += t == TapState::Valid ? 1.0 : 0.0;
+            cleanClaps_ += t == TapState::Valid ? 1.0 : 0.0;
         }
-        cleanClaps_ = clean;
     }
 
     // 字表：每隔 live_words_every_s 用这一遍字表自己的分析数一次音节，够了就不再数
@@ -724,7 +737,7 @@ private:
     {
         if (phase != StepPhase::SoftClap)
             return FlowNotice::None;
-        directRatio_ = claps_->finishDirectRatio();
+        directRatio_ = claps_->finishDirectRatio(shownThenLater(shownTaps_, *claps_));
         analysed();
         const auto& c = directRatio_->result.confidence;
         if (c.level != core::Reliability::Retest)
@@ -742,7 +755,8 @@ private:
         switch (phase)
         {
         case StepPhase::SoftClap:
-            claps_ = std::make_unique<core::ClapAnalyser>(ctx_.sampleRate);
+            claps_ = std::make_unique<core::ClapAnalyser>(ctx_.sampleRate, ctx_.speechLevelDbfsA);
+            shownTaps_.clear();
             directRatio_.reset();
             softFrames_ = 0;
             cleanClaps_ = 0.0;
@@ -794,6 +808,7 @@ private:
     }
 
     std::unique_ptr<core::ClapAnalyser> claps_;
+    std::vector<core::ClapEvent> shownTaps_; // 已经报给界面的轻拍，按先后（Manual）
     core::SpeechLevelAnalyser natural_; // 自然念的有声秒数（Manual）
     std::size_t clapEvery_, wordsEvery_;
     std::optional<core::DirectRatioAnalysis> directRatio_;

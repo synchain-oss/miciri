@@ -2,10 +2,12 @@
 //
 // 拍手录音的公共部分：逐块收样本，抽取到分析采样率后留在内存里；数字削波段和严格数字零段在原采样率上
 // 边收边记（只记起止时间）。找拍手：只看有起音的样本，每次取剩下的最响处，抹掉它前后各半个最小间隔，
-// 直到低于“最响一下减 rel_db”或绝对下限。结果只取决于样本序列，与分块方式无关。
+// 直到低于门槛：“最响一下减 rel_db”、绝对下限，以及给了说话电平时的一条固定的线（见 findClaps），取最高的。
+// 结果只取决于样本序列，与分块方式无关。
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 #include "level/Dsp.h"
@@ -29,7 +31,10 @@ public:
 
     double rate() const { return input_.rate(); }
     const std::vector<double>& samples() const { return analysed_; }
-    std::vector<ClapEvent> findClaps() const;
+    // voiceBarDbfs：一条不随后面的声音变的线（说话电平加 clap.voice_rel_db，由 ClapAnalyser 给）。
+    // “最响一下减 rel_db”在第一下拍手之前落在点鼠标、走动这类小声音上，它们会被当成拍手；
+    // 这条线让它们在拍手之前就过不了
+    std::vector<ClapEvent> findClaps(std::optional<double> voiceBarDbfs = std::nullopt) const;
     // [startSec, endSec) 与某个削波段或严格数字零段有重叠（时间从第一个样本算起）
     bool clipWithin(double startSec, double endSec) const
     {

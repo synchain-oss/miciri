@@ -379,6 +379,13 @@
       "date": "2026-11-12",
       "note": "a clap peaks within this many dB of the loudest one"
     },
+    "voice_rel_db": {
+      "value": -6.0,
+      "state": "pending",
+      "source": "实录起始值：两套带人声的录音（2 位说话人、2 支话筒，2026-11），按录音时的增益折算到增益步那一次。1 米处的拍手和唱歌位置的轻拍，峰值比增益步说话的 A 加权活跃电平高 +9.4 dB 以上，只有最轻的一下轻拍是 -0.3 dB；拍手之前、之间和之后别的声音最高 -11.6 dB。取两边中间",
+      "date": null,
+      "note": "with a speech level from the gain step, a clap must also peak above that level plus this; the bar does not move with later, louder claps, so small sounds before the first clap (mouse clicks, footsteps) are not taken as claps"
+    },
     "floor_dbfs": { "value": -50.0, "state": "synthetic", "source": "合成验证", "date": "2026-11-12" },
     "min_gap_s": {
       "value": 1.0,
