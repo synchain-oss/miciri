@@ -67,7 +67,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - Direction step: from the second direction on, Back one goes back to the previous direction, before or during a take, and
   throws away both takes; the prompt says which side should face you, not how to turn. After the fourth direction the step stops
   on "All four directions are done": Done analyses, Redo the last one says it again in place. The confirming pair works the
-  same way. Every direction page, and the preparation page, reminds you to keep the distance from your mouth and the voice level
+  same way, and each of its takes says which take it is and which side should face you. Every direction page, and the preparation page, reminds you to keep the distance from your mouth and the voice level
   of the first direction. Bridge version 4.
 - Direction step: the first direction also waits for Start, so you can sit back and set the microphone after the preparation page.
   Directions are named by which side of the microphone faces you (front, side, back, other side), each a further quarter turn the

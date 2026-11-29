@@ -342,6 +342,7 @@ run.check(
         running("direction", { phase: "confirm", round: 2, rounds: 2, directionIndex: 2, held: true }),
     );
     run.eq(confirmHeld.cmd, { key: "flow.rm.dir.held.confirm" }, "确认的两遍念完同样停住");
+    run.eq(confirmHeld.dots, { total: 2, on: 2, cur: 0 }, "确认停住：两个点都勾上");
     const confirmBack = flow.remoteModel(
         running("direction", {
             phase: "confirm",
@@ -355,6 +356,7 @@ run.check(
         }),
     );
     run.eq(confirmBack.cmd.key, "flow.rm.dir.back", "确认的第二遍可以回到第一遍");
+    run.eq(confirmBack.aux, { key: "flow.rm.dir.cf.n", vars: { n: 1, total: 2 } }, "回到确认的第 1 遍：写明是第几遍");
     run.eq(confirmBack.keep, { key: "flow.rm.dir.keep" }, "确认的那一对也提醒距离和音量");
     run.check(!confirmBack.back, "确认的第一遍不回到四个方向（快照说不能回）");
     // 自动推进（宿主测试的探针）：没有这三样，照旧倒数

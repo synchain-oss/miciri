@@ -589,7 +589,7 @@ export function remoteModel(state, o = {}) {
                 finish: true,
                 redo: true,
             });
-            if (live.phase !== "confirm") m.dots = { total: live.rounds, on: live.rounds, cur: 0 };
+            m.dots = { total: live.rounds, on: live.rounds, cur: 0 };
             return m;
         }
         // 回到上一个、重测最后一个：只说要哪一面朝你，不说怎么转（按下时可能已经转过了）。开始以后也只说哪一面朝你、
@@ -611,19 +611,22 @@ export function remoteModel(state, o = {}) {
         m.keep = { key: first ? "flow.rm.dir.keep.first" : "flow.rm.dir.keep" };
         if (live.canBack === true) m.back = true;
         if (live.phase === "confirm") {
-            // 两个方向按叫法写（正面朝你、背面朝你……），不写编号
+            // 确认的那一对：标题写现在是第几遍、要哪一面朝你（按叫法，不写编号；第 2 遍要转过去），两个点是第几遍。
+            // 念的字和四个方向一样，比的才是同样的话
             const pair = confirmPair(state);
-            const names = {
-                a: { word: dirNameOf(pair.a - 1) },
-                b: pair.b ? { word: dirNameOf(pair.b - 1) } : null,
-            };
+            const n = live.round >= 2 ? 2 : 1;
+            const total = live.rounds || 2;
+            const planned =
+                n === 1
+                    ? { key: "flow.rm.dir.cf.1", vars: { d: { word: dirNameOf(pair.a - 1) }, sec } }
+                    : pair.b
+                      ? { key: "flow.rm.dir.cf.2", vars: { d: { word: dirNameOf(pair.b - 1) }, sec } }
+                      : { key: "flow.rm.dir.cf.2.gen", vars: { sec } };
             Object.assign(m, {
-                cmd: againCmd || {
-                    key: pair.b ? "flow.rm.dir.confirm" : "flow.rm.dir.confirm.gen",
-                    vars: { sec, ...names },
-                },
-                words: pair.b ? "flow.rm.dir.pair" : "flow.rm.dir.pair.gen",
-                wordsVars: names,
+                cmd: againCmd || planned,
+                words: "flow.rm.dir.words",
+                dots: { total, on: n - 1, cur: n },
+                aux: { key: "flow.rm.dir.cf.n", vars: { n, total } },
                 sub: { key: "flow.rm.dir.sub" },
             });
         } else {

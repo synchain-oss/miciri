@@ -480,6 +480,26 @@ try {
     await click('[data-part="finish"]');
     await struct("direction:confirm:wait", "完成之后是确认");
     run.check((await text('[data-part="keep"]')).includes("第一个方向"), "确认的那一对也提醒距离和音量");
+    const cf1 = await text('[data-part="cmd"]');
+    run.check(
+        cf1.includes("第 1 遍") && cf1.includes("正面朝你") && cf1.includes("念\u00a03\u00a0秒"),
+        "确认第 1 遍：写明第几遍、哪一面朝你，数和单位不拆开",
+    );
+    run.eq(await exists('[data-part="back"]'), false, "确认的第 1 遍不回到四个方向");
+    await sayOne("direction:confirm", "确认第 1 遍");
+    await struct("direction:confirm:wait", "确认第 2 遍等开始");
+    const cf2 = await text('[data-part="cmd"]');
+    run.check(cf2.includes("第 2 遍") && cf2.includes("转到"), "确认第 2 遍：写明第几遍，要转过去");
+    run.eq(await exists('[data-part="back"]'), true, "确认第 2 遍可以回到第 1 遍");
+    run.eq(await fits(), [true, true], "确认第 2 遍待开始：整窗不溢出");
+    await click('[data-part="back"]');
+    await struct("direction:confirm:back:wait", "回到确认的第 1 遍");
+    run.check((await text('[data-part="cmd"]')).includes("正面朝你"), "回到确认的第 1 遍：让正面朝你");
+    await sayOne("direction:confirm:back", "重念确认第 1 遍");
+    await struct("direction:confirm:wait", "又到确认第 2 遍");
+    await sayOne("direction:confirm", "确认第 2 遍");
+    await struct("direction:confirm:held", "确认两遍念完先停住");
+    run.check((await text('[data-part="cmd"]')).includes("两遍都念完了"), "确认停住：两遍都念完了");
     await click('[data-part="cancel"]');
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消方向步" });
 

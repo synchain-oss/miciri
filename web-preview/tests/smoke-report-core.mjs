@@ -643,26 +643,54 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         null,
         "还不知道更响的是哪个：用通用文案",
     );
-    const keys = Object.keys(flowStrings.zh).filter((k) => /^flow\.rm\.dir\.(confirm|pair)/.test(k));
-    run.check(keys.length >= 4, "确认文案的词条在");
+    const keys = Object.keys(flowStrings.zh).filter((k) => /^flow\.rm\.dir\.(cf|at|back|redo)/.test(k));
+    run.check(keys.length >= 6, "确认、回到上一个与重测的词条在");
     for (const k of keys)
         run.check(!/180|270|90/.test(flowStrings.zh[k] + flowStrings.en[k]), `${k}：方向确认文案不写角度`);
 }
-// 方向确认：测试中视图用点出两个方向的文案
+// 方向确认：标题写现在是第几遍、要哪一面朝你，两个点是第几遍，念的字和四个方向一样
 {
     const s = buildSnapshot();
     s.steps.direction.status = "running";
-    s.live = { ...s.live, phase: "confirm", round: 2, rounds: 2, directionIndex: 2, phaseDurationSec: 6 };
+    s.live = {
+        ...s.live,
+        phase: "confirm",
+        round: 2,
+        rounds: 2,
+        directionIndex: 2,
+        phaseDurationSec: 3,
+        waiting: true,
+    };
     const m = flow.remoteModel(s);
     const front = { word: "flow.dir.front" };
     const back = { word: "flow.dir.back" };
     run.eq(
-        [m.cmd.key, m.cmd.vars.a, m.cmd.vars.b, m.words, m.wordsVars],
-        ["flow.rm.dir.confirm", front, back, "flow.rm.dir.pair", { a: front, b: back }],
-        "方向确认的测试中视图按叫法点出正面朝你与背面朝你",
+        [m.cmd, m.words, m.dots, m.aux],
+        [
+            { key: "flow.rm.dir.cf.2", vars: { d: back, sec: 3 } },
+            "flow.rm.dir.words",
+            { total: 2, on: 1, cur: 2 },
+            { key: "flow.rm.dir.cf.n", vars: { n: 2, total: 2 } },
+        ],
+        "确认第 2 遍待开始：转到背面朝你，第 2 个点",
     );
     s.live = { ...s.live, round: 1, directionIndex: 0 };
-    run.eq(flow.remoteModel(s).cmd.key, "flow.rm.dir.confirm.gen", "不知道哪个方向更响时用通用文案");
+    run.eq(
+        [flow.remoteModel(s).cmd, flow.remoteModel(s).dots],
+        [
+            { key: "flow.rm.dir.cf.1", vars: { d: front, sec: 3 } },
+            { total: 2, on: 0, cur: 1 },
+        ],
+        "确认第 1 遍待开始：让正面朝你，第 1 个点",
+    );
+    s.live = { ...s.live, round: 2, directionIndex: -1 };
+    run.eq(flow.remoteModel(s).cmd.key, "flow.rm.dir.cf.2.gen", "不知道哪个方向更响时第 2 遍用通用文案");
+    s.live = { ...s.live, round: 2, directionIndex: 2, waiting: false, phaseElapsedSec: 1 };
+    run.eq(
+        flow.remoteModel(s).cmd,
+        { key: "flow.rm.dir.at", vars: { d: back, sec: 3 } },
+        "确认念的时候只说哪一面朝你、念几秒",
+    );
 }
 // 连接步在跑时不进整窗的测试中视图
 {

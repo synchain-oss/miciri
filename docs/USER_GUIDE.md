@@ -184,7 +184,7 @@ directions with each other, so leaning in or speaking louder would show up as a 
 From the second direction on, a Back one button sits next to Start. Press it if a take went wrong or you turned the wrong way,
 even halfway through: that take and the previous direction are both thrown away, and you go back to the previous direction,
 turn that side towards you as shown, and press Start. After the fourth direction the step stops: press Done to see the result,
-or Redo the last one to say it again in place, without turning. The confirming pair works the same way.
+or Redo the last one to say it again in place, without turning. The confirming pair works the same way, and each take says which take it is and which side should face you.
 Miciri only answers one question: is the current
 direction the loudest and brightest one? If another direction is clearly louder it repeats that pair to be sure, and only then
 says the microphone may be the wrong way round. It does not guess your microphone model. If you chose "headset" as the microphone
