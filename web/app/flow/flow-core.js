@@ -827,13 +827,14 @@ const act = (key, vars) => ({ key, vars });
 
 /**
  * 最响的其他方向比当前方向响多少（负数是当前方向最响）。和雷达用同一组第一遍的电平（levelDb）现算，卡上的数和雷达上的差
- * 是同一个；复测（confirmedAdvantageDb）只决定词和“已复测确认”的说明，不进数字。电平不全时退回原生的 bestOtherAdvantageDb。
+ * 是同一个；复测（confirmedAdvantageDb）只决定词和“已复测确认”的说明，不进数字。四个电平不全时不画雷达，也可能漏掉
+ * 没量到的更响方向，所以不从剩下的几个现算，退回原生的 bestOtherAdvantageDb。
  */
 const directionAdvantage = (d) => {
     const lv = Array.isArray(d.levelDb) ? d.levelDb : [];
     const cur = Number.isInteger(d.currentIndex) && d.currentIndex >= 0 ? d.currentIndex : 0;
-    const others = lv.filter((v, k) => k !== cur && Number.isFinite(v));
-    if (Number.isFinite(lv[cur]) && others.length) return Math.max(...others) - lv[cur];
+    if (lv.length === 4 && lv.every(Number.isFinite) && cur < 4)
+        return Math.max(...lv.filter((_, k) => k !== cur)) - lv[cur];
     return Number.isFinite(d.bestOtherAdvantageDb) ? d.bestOtherAdvantageDb : 0;
 };
 

@@ -469,6 +469,11 @@ run.eq(dirRes.viz.rel, [-2, 0, -3, -6], "方向雷达：把当前方向转到第
         "+5.0",
         "数从第一遍的电平现算（−3 与 −8），不用和电平对不上的 bestOtherAdvantageDb",
     );
+    run.eq(
+        card({ kind: "uncertain", levelDb: [-3, null, -10, -8], bestOtherAdvantageDb: 2 }).nums[0].text,
+        "+2.0",
+        "电平不全时不从剩下的几个现算（不画雷达，也可能漏掉没量到的方向），退回原生的 bestOtherAdvantageDb",
+    );
     const flip = card({
         kind: "maybe-reversed",
         levelDb: [-9, -8, -2.8, -10],
