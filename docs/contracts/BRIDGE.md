@@ -157,7 +157,7 @@ status: frozen
   `bands` 末尾是八条线：`drModerateBelowDb`、`drHeavyBelowDb`、`plosiveModerateAboveDb`、`plosiveHeavyAboveDb`、
   `sibilanceModerateAboveDb`、`sibilanceHeavyAboveDb`、`clickModeratePerMin`、`clickHeavyPerMin`，界面只在详情里写这几条线，自己不写数字。
 - 报告顶部的结论：`fixes` 为空、四步都有结果时，界面看位置步四张卡里有没有当前、可信、较差（`tone` 为 `red`）的。有就不写“可以开始录音了”，
-  改成琥珀的“现在的结论”：增益、安静和房间合格，位置有几项较差；动作是较差的卡上提示的短句（最多两条），主按钮重测位置。
+  改成琥珀的“现在的结论”：增益、安静和房间合格，位置有几项较差；动作只列较差的卡上提示的短句（按卡的顺序，最多三条），主按钮重测位置；方向检查不放进这里，提示留在方向卡的小按钮上。
   还有步骤没测时，灰色那句不说“已测的几项没有要改的”。四项仍不进 `fixes`，“复制结果”里也不把这句写成“最该改”。
 - `recommendedDistance`（`SNAPSHOT_RECOMMENDED_DISTANCE`，根上追加）：`aroundLowCm`、`aroundHighCm` 是“约 …”（两端相等时是一个数，
   不等时是一段），`minCm`、`maxCm` 是范围。按 `micType` 给，耳机麦为 `null`。不是测量值，位置步与距离卡显示它。

@@ -757,6 +757,20 @@ const LINES = {
     mouth: (r, b) => b && gradeLines(r, "flow.lines.mouth", b.clickModeratePerMin, b.clickHeavyPerMin, numText),
 };
 
+/**
+ * 喷麦卡上主数字下面的个数：较差时数超过较差线的字，否则数超过一般线的字（优秀时是 0）；和详情同一个口径。
+ * 计数不是数（旧的原生端）时不写。
+ */
+function plosiveCount(p) {
+    const heavy = p.severity === "heavy";
+    const k = heavy ? p.eventsOverHeavy : p.eventsOverModerate;
+    if (!Number.isFinite(k) || !Number.isFinite(p.events) || p.events <= 0) return null;
+    return act(heavy ? "flow.cd.plosive.over.h" : "flow.cd.plosive.over.m", {
+        k: Math.round(k),
+        n: Math.round(p.events),
+    });
+}
+
 /** 较差时的提示：建议键到词条后缀。没有推荐距离（耳机麦）时，带“退后一点”的建议只说不涉及距离的部分。 */
 const TIP_ID = {
     "pop-filter-or-back-off": (noDist) => (noDist ? "pop-filter" : "pop-filter-or-back-off"),
@@ -964,6 +978,7 @@ export const resultCards = {
         word: voiceWord(p),
         nums: [num(signed(p.worstRatioDb), "dB")],
         note: act("flow.cd.plosive.note"),
+        count: plosiveCount(p),
         ...voiceExtras("plosive", p, x.advice.plosive, x),
         ...sec(p),
     }),

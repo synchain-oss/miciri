@@ -221,9 +221,12 @@ export default {
         "flow.w.v.fair": "一般",
         "flow.w.v.poor": "较差",
         "flow.w.d.flipped": "可能放反",
-        "flow.lines.dr": "三档的线（经验值）：优秀 ≥ {a} dB，一般 {b} 到 {a} dB，较差 < {b} dB",
-        "flow.lines.db": "三档的线（经验值）：优秀 ≤ {a} dB，一般 {a} 到 {b} dB，较差 > {b} dB",
-        "flow.lines.mouth": "三档的线（经验值）：每分钟 ≤ {a} 次优秀，{a} 到 {b} 次一般，> {b} 次较差",
+        "flow.lines.dr":
+            "三档的线：优秀 ≥ {a} dB，一般 {b} 到 {a} dB，较差 < {b} dB。线是经验值，不是标准，也没有验证为质量界线；数值也用来对比前后两次。",
+        "flow.lines.db":
+            "三档的线：优秀 ≤ {a} dB，一般 {a} 到 {b} dB，较差 > {b} dB。线是经验值，不是标准，也没有验证为质量界线；数值也用来对比前后两次。",
+        "flow.lines.mouth":
+            "三档的线：每分钟 ≤ {a} 次优秀，{a} 到 {b} 次一般，> {b} 次较差。线是经验值，不是标准，也没有验证为质量界线；数值也用来对比前后两次。",
         "flow.tip.dr": "D/R 较差：房间声比直达声多。靠近话筒一点再测；还不行，再在身边加些吸声（厚布、软家具）。",
         "flow.tip.pop-filter-or-back-off": "喷麦较差：加防喷罩，或在推荐距离范围内退后一点再测。",
         "flow.tip.pop-filter": "喷麦较差：加防喷罩，再测一次。",
@@ -311,6 +314,8 @@ export default {
         "flow.cd.dr.lower": "只报下限",
         "flow.cd.dr.note": "数值越大，离话筒越近",
         "flow.cd.plosive.note": "取最重的一下",
+        "flow.cd.plosive.over.h": "{k}/{n} 个字超过较差线",
+        "flow.cd.plosive.over.m": "{k}/{n} 个字超过一般线",
         "flow.dir.front": "正面朝你",
         "flow.dir.side": "侧面朝你",
         "flow.dir.back": "背面朝你",
@@ -611,9 +616,12 @@ export default {
         "flow.w.v.fair": "Fair",
         "flow.w.v.poor": "Poor",
         "flow.w.d.flipped": "May be reversed",
-        "flow.lines.dr": "Grade lines (rule of thumb): good ≥ {a} dB, fair {b} to {a} dB, poor < {b} dB",
-        "flow.lines.db": "Grade lines (rule of thumb): good ≤ {a} dB, fair {a} to {b} dB, poor > {b} dB",
-        "flow.lines.mouth": "Grade lines (rule of thumb): good ≤ {a} per minute, fair {a} to {b}, poor > {b}",
+        "flow.lines.dr":
+            "Grade lines: good ≥ {a} dB, fair {b} to {a} dB, poor < {b} dB. These lines are rules of thumb, not a standard, and have not been validated as quality limits. The number is also used to compare one take with the next.",
+        "flow.lines.db":
+            "Grade lines: good ≤ {a} dB, fair {a} to {b} dB, poor > {b} dB. These lines are rules of thumb, not a standard, and have not been validated as quality limits. The number is also used to compare one take with the next.",
+        "flow.lines.mouth":
+            "Grade lines: good ≤ {a} per minute, fair {a} to {b}, poor > {b}. These lines are rules of thumb, not a standard, and have not been validated as quality limits. The number is also used to compare one take with the next.",
         "flow.tip.dr":
             "D/R is poor: there is more room sound than direct sound. Move a little closer and test again; if that is not enough, add some absorption around you (heavy cloth, soft furniture).",
         "flow.tip.pop-filter-or-back-off":
@@ -713,6 +721,8 @@ export default {
         "flow.cd.dr.lower": "Lower bound only",
         "flow.cd.dr.note": "Higher number, closer to the mic",
         "flow.cd.plosive.note": "Heaviest single pop",
+        "flow.cd.plosive.over.h": "{k}/{n} words over the Poor line",
+        "flow.cd.plosive.over.m": "{k}/{n} words over the Fair line",
         "flow.dir.front": "Front",
         "flow.dir.side": "Side",
         "flow.dir.back": "Back",

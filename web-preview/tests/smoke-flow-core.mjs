@@ -792,6 +792,21 @@ run.eq(R("position", ["position"]).cards.length, 4, "位置：四张结果卡");
         "没分档的卡不写线；旧的原生端没有 bands 也不写",
     );
     run.eq(card("plosive", "plosive", {}).note, { key: "flow.cd.plosive.note" }, "喷麦卡写明“取最重的一下”");
+    run.eq(
+        [
+            card("plosive", "plosive", {}).count,
+            card("plosive", "plosive", { severity: "moderate", eventsOverModerate: 2, eventsOverHeavy: 0 }).count,
+            card("plosive", "plosive", { severity: "heavy", eventsOverModerate: 4, eventsOverHeavy: 1 }).count,
+            card("plosive", "plosive", { eventsOverModerate: undefined }).count,
+        ],
+        [
+            { key: "flow.cd.plosive.over.m", vars: { k: 0, n: 6 } },
+            { key: "flow.cd.plosive.over.m", vars: { k: 2, n: 6 } },
+            { key: "flow.cd.plosive.over.h", vars: { k: 1, n: 6 } },
+            null,
+        ],
+        "喷麦卡上的个数：较差数超过较差线的字，其余数超过一般线的字；计数缺了不写",
+    );
 }
 
 // 推荐距离：数值全取自快照，耳机麦没有

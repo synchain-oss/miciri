@@ -506,6 +506,9 @@ export function resultCard(card, big, multi, ctx) {
         el("div", { class: "rc__word" }, el("i", { class: "sc-dot" }), el("span", { text: t(card.word) })),
         el("div", { class: "rc__nums" }, nums),
         card.note ? el("div", { class: "rc__note", text: tt(t, card.note.key, card.note.vars) }) : null,
+        card.count
+            ? el("div", { class: "rc__note", data: { part: "count" }, text: tt(t, card.count.key, card.count.vars) })
+            : null,
         card.prev ? el("div", { class: "rc__prev", text: t("report.prev", card.prev) }) : null,
         el(
             "div",

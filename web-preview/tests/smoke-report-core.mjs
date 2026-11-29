@@ -392,21 +392,22 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         "位置有两项较差：琥珀的“现在的结论”，写几项较差，主按钮重测位置",
     );
     run.eq(
-        mixed.acts.map((a) => a.key),
-        ["flow.tip.s.pop-filter-or-back-off", "flow.tip.s.back-off-a-little", "report.fx.ok.a2"],
-        "动作是较差的卡上提示的短句（按卡的顺序），方向检查是可选的那句接在后面",
+        [mixed.acts.map((a) => a.key), mixed.sec],
+        [["flow.tip.s.pop-filter-or-back-off", "flow.tip.s.back-off-a-little"], null],
+        "动作只有较差的卡上提示的短句（按卡的顺序）；不放“方向检查是可选的”，也没有方向按钮",
     );
+    run.eq(core.directionSlot(SCENES.voiceMixed()), "go", "方向提示仍在方向卡的小按钮上");
     const one = core.fixModel(withSection(SCENES.voiceMixed(), "click", { severity: "moderate", tone: "amber" }));
     run.eq(
         [one.head, one.acts.map((a) => a.key)],
-        [{ key: "report.fx.voice.h.one", vars: { n: 1 } }, ["flow.tip.s.pop-filter-or-back-off", "report.fx.ok.a2"]],
+        [{ key: "report.fx.voice.h.one", vars: { n: 1 } }, ["flow.tip.s.pop-filter-or-back-off"]],
         "只有一项较差：用单数的那一句（英文 1 of … is）；一般的口水音即使带着建议键也不进动作",
     );
     const poor = core.fixModel(SCENES.voicePoor());
     run.eq(
         [poor.head.vars.n, poor.acts.map((a) => a.key)],
-        [4, ["flow.tip.s.dr", "flow.tip.s.pop-filter-or-back-off", "report.fx.ok.a2"]],
-        "四项都较差：头一句写 4 项，动作只放前两张卡的提示，顶部卡最多三条",
+        [4, ["flow.tip.s.dr", "flow.tip.s.pop-filter-or-back-off", "flow.tip.s.angle-soften-de-ess"]],
+        "四项都较差：头一句写 4 项，动作放前三张卡的提示，顶部卡最多三条",
     );
     const head = core.fixModel(SCENES.voiceMixedHeadset());
     run.eq(
@@ -420,14 +421,23 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         { key: "report.fx.voice.see", vars: { c: { word: "flow.card.mouth" } } },
         "较差的卡没有提示（原生没给建议键）：请用户点开那张卡",
     );
-    const conflict = core.fixModel({
+    const conflictState = {
         ...SCENES.voiceMixed(),
         advice: { ...SCENES.voiceMixed().advice, directionPrompt: "action-with-button" },
-    });
+    };
+    const conflict = core.fixModel(conflictState);
     run.eq(
-        [conflict.tone, conflict.sec && conflict.sec.to],
-        ["amber", "direction"],
-        "位置有较差且方向提示是动作加按钮：结论不变，多一个去方向准备页的次要按钮",
+        [conflict.tone, conflict.acts.length, conflict.sec, core.directionSlot(conflictState)],
+        ["amber", 2, null, "go"],
+        "位置有较差且方向提示是动作加按钮：结论只列较差的卡，方向按钮放到方向卡上",
+    );
+    run.eq(
+        core.directionSlot({
+            ...SCENES.ready(),
+            advice: { ...SCENES.ready().advice, directionPrompt: "action-with-button" },
+        }),
+        null,
+        "可以开始录音时，动作加按钮仍放在顶部卡，方向卡上不重复",
     );
     const fair = core.fixModel(SCENES.voiceFair());
     run.eq(

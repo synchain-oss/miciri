@@ -63,6 +63,7 @@
     display: flex;
     align-items: center;
     gap: var(--sp-8);
+    margin-top: auto;
 }
 .fix__eb svg {
     stroke: var(--tn-icon);
@@ -80,7 +81,8 @@
     display: flex;
     gap: var(--sp-14);
     align-items: flex-end;
-    margin-top: auto;
+    margin-top: var(--sp-6);
+    margin-bottom: auto;
 }
 .fix__acts {
     flex: 1;

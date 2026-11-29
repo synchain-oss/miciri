@@ -401,14 +401,15 @@ export function fixModel(state) {
         dirOpen && p === "action-with-button"
             ? { key: "report.dir.go", kind: "go", to: "direction", prep: true }
             : null;
+    // 位置有较差的卡：只列这几张卡的动作，不放方向那句和方向按钮；“动作加按钮”的方向提示改放到方向卡的小按钮上
     if (poor.length)
         return out({
             tone: "amber",
             eyebrow: "report.fix.ok",
             head: act(countKey("report.fx.voice.h", poor), { n: poor.length }),
-            acts: [...poorActs(poor), ...(dirOpen ? [act("report.fx.ok.a2")] : [])],
+            acts: poorActs(poor),
             cta: { ...retestCta(["position"]), key: "flow.btn.retest.pos" },
-            sec: dirSec,
+            dirToCard: !!dirSec,
         });
     return out({
         tone: "green",
@@ -420,10 +421,10 @@ export function fixModel(state) {
 }
 
 /**
- * 较差的卡各一条动作，用卡上提示的短句（完整的在详情里）；顶部卡最多三条，方向那条要留位置，所以最多两条。
+ * 较差的卡各一条动作，按卡的顺序，用卡上提示的短句（完整的在详情里）；顶部卡最多放三条（英文四条会挤出卡外）。
  * 没有提示（原生没给建议键）时请用户点开那张卡。
  */
-const POOR_ACTS_MAX = 2;
+const POOR_ACTS_MAX = 3;
 const poorActs = (poor) =>
     poor
         .slice(0, POOR_ACTS_MAX)
@@ -447,9 +448,10 @@ function withDirection(m, state, p) {
 }
 
 /** 方向卡上的小按钮：card-button 是“测一下方向”，stale 是“重测”；其余不放。耳机麦没有方向卡。 */
-export function directionSlot(state) {
+export function directionSlot(state, fix = fixModel(state)) {
     if (!visibleSteps(state).includes("direction")) return null;
     const p = (state.advice || {}).directionPrompt;
+    if (p === "action-with-button" && fix.dirToCard) return "go";
     return p === "card-button" ? "go" : p === "stale" ? "again" : null;
 }
 

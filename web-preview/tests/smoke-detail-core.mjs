@@ -235,8 +235,8 @@ function buildMissingRoom() {
     run.check(lower.rows[0].abs.text.startsWith("≥"), "D/R 只报下限：数字前写“≥”");
     run.eq(
         lower.notes.map((n) => n.key),
-        ["flow.cd.dr.lower", "flow.lines.dr", "detail.n.graded"],
-        "D/R 下限已到优秀的线：照样分档，先写只报下限，再写三档的线与经验值说明",
+        ["flow.cd.dr.lower", "flow.lines.dr"],
+        "D/R 下限已到优秀的线：照样分档，先写只报下限，再写三档的线（同一句说明线是经验值）",
     );
     const lowerLow = detailOf(
         "dr",
@@ -255,13 +255,13 @@ function buildMissingRoom() {
     const over = SCENES.voicePoor();
     run.eq(
         keys(detailOf("dr", over)),
-        ["flow.lines.dr", "flow.tip.dr", "detail.n.graded"],
-        "D/R 较差：三档的线、界面给的提示、经验值说明",
+        ["flow.lines.dr", "flow.tip.dr"],
+        "D/R 较差：三档的线（带经验值说明，不再单独写一句）、界面给的提示",
     );
     run.eq(
         keys(detailOf("plosive", over)),
-        ["flow.lines.db", "detail.plosive.over", "flow.tip.pop-filter-or-back-off", "flow.rd.r", "detail.n.graded"],
-        "喷麦较差：线、超过线的字数、完整提示、推荐距离（提示里说“推荐距离范围”）、经验值说明",
+        ["flow.lines.db", "detail.plosive.over", "flow.tip.pop-filter-or-back-off", "flow.rd.r"],
+        "喷麦较差：线、超过线的字数、完整提示、推荐距离（提示里说“推荐距离范围”）",
     );
     run.eq(detailOf("plosive", over).notes[1].vars, { n: 18, k: 3, v: "+15" }, "喷麦较差：数超过较差那条线的字");
     run.eq(
@@ -279,26 +279,26 @@ function buildMissingRoom() {
     );
     run.eq(
         keys(detailOf("sib", over)),
-        ["flow.lines.db", "flow.tip.angle-soften-de-ess", "detail.n.graded", "detail.sib.lv", "detail.sib.dist"],
+        ["flow.lines.db", "flow.tip.angle-soften-de-ess", "detail.sib.lv", "detail.sib.dist"],
         "齿音较差：不说退后，所以不带推荐距离；最后说明两个频段的电平只用来和上次比",
     );
     run.eq(
         keys(detailOf("mouth", over)),
-        ["flow.lines.mouth", "flow.tip.back-off-a-little", "flow.rd.r", "detail.n.graded", "detail.mouth.loud"],
+        ["flow.lines.mouth", "flow.tip.back-off-a-little", "flow.rd.r", "detail.mouth.loud"],
         "口水音较差：退后一点，带推荐距离；最后说明最响一次",
     );
     const head = SCENES.voiceMixedHeadset();
     run.eq(
         [keys(detailOf("plosive", head)), keys(detailOf("mouth", head))],
         [
-            ["flow.lines.db", "detail.plosive.over", "flow.tip.pop-filter", "detail.n.graded"],
-            ["flow.lines.mouth", "flow.tip.back-off-a-little.nodist", "detail.n.graded", "detail.mouth.loud"],
+            ["flow.lines.db", "detail.plosive.over", "flow.tip.pop-filter"],
+            ["flow.lines.mouth", "flow.tip.back-off-a-little.nodist", "detail.mouth.loud"],
         ],
         "耳机麦：提示不涉及距离，也不写推荐距离",
     );
     run.eq(
         keys(detailOf("sib", SCENES.voiceMixed())),
-        ["flow.lines.db", "detail.n.graded", "detail.sib.lv", "detail.sib.dist"],
+        ["flow.lines.db", "detail.sib.lv", "detail.sib.dist"],
         "齿音一般：只有线，没有提示",
     );
     run.eq(

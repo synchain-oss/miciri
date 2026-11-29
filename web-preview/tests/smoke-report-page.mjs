@@ -546,10 +546,10 @@ try {
         run.check(
             pn.includes(en ? "pop filter" : "防喷罩") &&
                 pn.includes("15 cm") &&
-                pn.includes(en ? "rule of thumb" : "经验值") &&
+                pn.split(en ? "rules of thumb" : "经验值").length === 2 &&
                 pn.includes(en ? "poor > +15 dB" : "较差 > +15 dB") &&
                 pn.includes(en ? "3 of 18 words went over +15 dB" : "18 个字里 3 下超过 +15 dB"),
-            `${lang}：喷麦详情写三档的线、超过线的字数、完整提示与推荐距离`,
+            `${lang}：喷麦详情写三档的线（经验值只说一次）、超过线的字数、完整提示与推荐距离`,
         );
         run.check(
             (await text('[data-part="detail"]')).includes(en ? "heaviest single pop" : "取最重的一下"),
@@ -582,6 +582,19 @@ try {
                 !fixText.includes(en ? "ready to record" : "可以开始录音了") &&
                 fixText.includes(en ? "4 of the position readings are poor" : "位置有 4 项较差"),
             `${lang}：位置有较差：顶部是琥珀的“现在的结论”，不写“可以开始录音了”`,
+        );
+        const fixActs = await page.eval(`[...${qa(".fix__acts li")}].map((li) => li.textContent)`);
+        const fixCta = await text('.fix [data-part="cta"]');
+        run.check(
+            fixActs.length === 3 &&
+                !fixActs.some((a) => a.includes(en ? "irection" : "方向")) &&
+                fixCta.includes(en ? "Re-test position" : "重测位置") &&
+                !!q('[data-part="dir-go"]'),
+            `${lang}：顶部只列较差的卡的动作、主按钮是重测位置；方向提示在方向卡的小按钮上`,
+        );
+        run.check(
+            (await cardText("plosive")).includes(en ? "3/18 words over the Poor line" : "3/18 个字超过较差线"),
+            `${lang}：喷麦卡上写超过较差线的字数`,
         );
         const body = await plain(".rp");
         run.check(!/[{}]|undefined|null|NaN/.test(body), `${lang}：报告没有占位符残留`);

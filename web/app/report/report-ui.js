@@ -213,7 +213,8 @@ function dirGo(kind, state, ctx) {
 /** 整页报告。返回根节点（tabindex -1，翻页后把焦点交给它）。 */
 export function renderReport(state, ctx) {
     const cards = cardsOf(state);
-    const slot = directionSlot(state);
+    const fix = fixModel(state);
+    const slot = directionSlot(state, fix);
     return el(
         "div",
         {
@@ -223,7 +224,7 @@ export function renderReport(state, ctx) {
             aria: { label: ctx.t("report.aria") },
             data: { part: "report-page", step: "report" },
         },
-        el("div", { class: "rp__top" }, fixCard(fixModel(state), state, ctx), distanceCard(distanceModel(state), ctx)),
+        el("div", { class: "rp__top" }, fixCard(fix, state, ctx), distanceCard(distanceModel(state), ctx)),
         el(
             "div",
             { class: "rp__grid", data: { n: String(cards.length) } },
