@@ -467,8 +467,9 @@ std::vector<core::ClapEvent> shownThenLater(const std::vector<core::ClapEvent>& 
 {
     std::vector<core::ClapEvent> events = shown;
     const std::size_t half = claps.maskHalfSamples();
+    const auto most = static_cast<std::size_t>(thr::clap::max_count); // 一次分析的上限，和 findClaps 一样
     for (const auto& e : claps.findClaps())
-        if (shown.empty() || e.index > shown.back().index + half)
+        if (events.size() < most && (shown.empty() || e.index > shown.back().index + half))
             events.push_back(e);
     return events;
 }

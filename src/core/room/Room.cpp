@@ -362,7 +362,7 @@ ReverbAnalysis ClapAnalyser::finishReverb(const std::vector<ClapEvent>& events,
     const auto filters = reverbFilters(rate);
     for (std::size_t i = 0; i < events.size(); ++i)
     {
-        if (i < shown.size())
+        if (i < shown.size() && shown[i].timeSec == static_cast<double>(events[i].index) / rate)
         {
             // 偏离中位数是整组汇总时标的，交给下面重新汇总
             ReverbClap clap = shown[i];
@@ -406,7 +406,7 @@ DirectRatioAnalysis ClapAnalyser::finishDirectRatio(const std::vector<ClapEvent>
     for (std::size_t i = 0; i < events.size(); ++i)
     {
         DirectRatioClap clap;
-        if (i < shown.size())
+        if (i < shown.size() && shown[i].timeSec == static_cast<double>(events[i].index) / rate)
             clap = shown[i];
         else
         {

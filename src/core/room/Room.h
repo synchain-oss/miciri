@@ -78,7 +78,8 @@ public:
     ReverbAnalysis finishReverb() const { return finishReverb(findClaps(), {}); }
     DirectRatioAnalysis finishDirectRatio() const { return finishDirectRatio(findClaps(), {}); }
     // 只分析给定的几下（按时间先后，来自 findClaps）。实时显示时已经显示的几下要原样留着：它们排在 events 最前面，
-    // 分析由 shown 给出（之前那次分析的结果），不再重算，显示的判定和汇总用的是同一份
+    // 分析由 shown 给出（之前那次分析的结果），不再重算，显示的判定和汇总用的是同一份。
+    // shown[i] 必须是 events[i] 的分析；时刻对不上的那一下（以及 shown 比 events 多出的部分）不沿用，按 events 重算
     ReverbAnalysis finishReverb(const std::vector<ClapEvent>& events, const std::vector<ReverbClap>& shown) const;
     DirectRatioAnalysis finishDirectRatio(const std::vector<ClapEvent>& events,
                                           const std::vector<DirectRatioClap>& shown) const;

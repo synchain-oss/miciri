@@ -502,6 +502,11 @@ TEST_CASE("claps already shown keep their analysis when the set is summarised ag
     shown[0].bands[1].status = core::ClapBandStatus::Outlier;
     CHECK(a.finishReverb(events, shown).result.measures.t20Sec[1] == fresh.result.measures.t20Sec[1]);
 
+    // 时刻对不上的不沿用，按 events 重算
+    shown[0] = fresh.claps[1];
+    shown[0].bands[0].status = core::ClapBandStatus::PoorFit;
+    CHECK(a.finishReverb(events, shown).claps[0].bands[0].status == fresh.claps[0].bands[0].status);
+
     const core::DirectRatioAnalysis dr = a.finishDirectRatio();
     REQUIRE(dr.claps.size() == 4);
     std::vector<core::DirectRatioClap> shownDr{dr.claps[0]};
