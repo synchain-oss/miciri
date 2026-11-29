@@ -838,11 +838,16 @@ const directionAdvantage = (d) => {
     return Number.isFinite(d.bestOtherAdvantageDb) ? d.bestOtherAdvantageDb : 0;
 };
 
-/** 比当前方向响的那个方向的叫法（词条键）：原生给的 repeatIndex（最响的其他方向），没有时按 levelDb 找。 */
+/**
+ * 比当前方向响的那个方向的叫法（词条键）。和卡上的数用同一组电平：四个电平都在时取第一遍里最响的其他方向；
+ * 不全时用原生给的 repeatIndex，没有再按剩下的电平找。
+ */
 export function louderOther(d) {
     const cur = Number.isInteger(d.currentIndex) && d.currentIndex >= 0 ? d.currentIndex : 0;
     const lv = Array.isArray(d.levelDb) ? d.levelDb : [];
-    let i = Number.isInteger(d.repeatIndex) && d.repeatIndex >= 0 && d.repeatIndex !== cur ? d.repeatIndex : -1;
+    const full = lv.length === 4 && lv.every(Number.isFinite) && cur < 4;
+    const rep = Number.isInteger(d.repeatIndex) && d.repeatIndex >= 0 && d.repeatIndex !== cur ? d.repeatIndex : -1;
+    let i = full ? -1 : rep;
     if (i < 0)
         for (let k = 0; k < lv.length; k++) if (k !== cur && Number.isFinite(lv[k]) && (i < 0 || lv[k] > lv[i])) i = k;
     return i < 0 ? null : dirNameOf(i);

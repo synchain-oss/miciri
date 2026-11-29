@@ -474,6 +474,12 @@ run.eq(dirRes.viz.rel, [-2, 0, -3, -6], "方向雷达：把当前方向转到第
         "+2.0",
         "电平不全时不从剩下的几个现算（不画雷达，也可能漏掉没量到的方向），退回原生的 bestOtherAdvantageDb",
     );
+    run.eq(
+        card({ kind: "maybe-reversed", levelDb: [-9, -8, -2.8, -10], repeatIndex: 1, confirmedAdvantageDb: 5 }).note
+            .vars.d.word,
+        "flow.dir.back",
+        "说明里的“哪一面”和数用同一组电平：四个都在时取第一遍里最响的，不用对不上的 repeatIndex",
+    );
     const flip = card({
         kind: "maybe-reversed",
         levelDb: [-9, -8, -2.8, -10],
