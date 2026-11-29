@@ -209,7 +209,7 @@ const BODY = {
         const c = r.click;
         const f = kHz(CLICK_HIGHPASS_HZ);
         const hit = c.count > 0;
-        // 说话时长是两张字表加自然念的总长，次数按它折算成每分钟；没有时长（旧的原生端、数据不全）时解释句不写秒数
+        // 录音时长（含停顿）是两张字表加自然念的总长，次数按它折算成每分钟；没有时长（旧的原生端、数据不全）时解释句不写秒数
         const s = speechSeconds(c);
         const n = Math.round(c.perMinute);
         const expl = hit

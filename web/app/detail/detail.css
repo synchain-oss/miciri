@@ -189,7 +189,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--sp-4) var(--sp-12);
-    margin-right: auto;
     font-size: var(--fs-110);
     color: var(--txt-dark-2);
 }
@@ -214,6 +213,13 @@
 }
 .dt__leg [data-k="mouth"] svg {
     color: rgb(var(--wave-vad));
+}
+/* 两个缩放读数与复位按钮成一组靠右：一行放不下时整组换到下一行，不把按钮单独甩下去 */
+.dt__evr {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-4) var(--sp-10);
+    margin-left: auto;
 }
 .dt__zoom {
     min-width: 78px;

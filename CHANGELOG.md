@@ -29,7 +29,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   renders offline. A host-test build option writes counters to a JSON file; releases do not contain it.
 - Plug-in window (English and Simplified Chinese): the step bar and stacked cards, the level meter with result marks, the
   large-type mode for testing from a distance, the report with retest and "last time → now", the detail view with evidence
-  waveforms, and a seven-step in-app guide that opens once on first launch.
+  waveforms (Ctrl + wheel zooms in time; Alt or Option + wheel, or the up and down arrow keys, zoom the height), and a
+  seven-step in-app guide that opens once on first launch.
 - Opening screen of the plug-in window: until the page draws its first frame, the plug-in paints the page's own purple-to-pink
   gradient with its three soft halos, instead of a pale grey that looked like a white window. A page smoke test checks that its
   colours, angle and halo positions match the page's design tokens.
@@ -76,8 +77,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - Sibilance card: its number is now "6–12 kHz vs vowel", the value it is graded on. The absolute levels of
   the 3–6 kHz and 6–12 kHz bands, which only compare with an earlier test at the same gain, are now only in the details, and
   "last time → now" on the card compares the same number as the card shows.
-- Mouth-click card: it says how many seconds of speech the rate per minute was counted over (both word lists and the natural
-  reading). The loudest click, measured above 2 kHz, is now only in the details, where it is given against your average speech
+- Mouth-click card: it says how many seconds of recording the rate per minute was counted over (both word lists and the natural
+  reading, pauses included). The loudest click, measured above 2 kHz, is now only in the details, where it is given against your average speech
   level; the details used to call that level the speech peak.
 - The distance card names what each reading compares: plosives take the heaviest pop, and sibilance compares the 6–12 kHz level
   (3–6 kHz when the high band is off) at the same gain, not the ratio to the vowel. The sibilance details say why: closer to the
