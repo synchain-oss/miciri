@@ -154,8 +154,9 @@ status: frozen
   只在各自的卡上，规则与每个建议键的意思见 `RESULT.md` 的“三档与推荐距离”。
   文案由界面按这些名字取词条。
 - 三档（版本 3）：`results.sibilance` 有 `highOverVowelDb`（dB）与 `vowelEvents`（为 0 时 `highOverVowelDb` 不是测量值）。
-  `bands` 末尾是八条线：`drModerateBelowDb`、`drHeavyBelowDb`、`plosiveModerateAboveDb`、`plosiveHeavyAboveDb`、
-  `sibilanceModerateAboveDb`、`sibilanceHeavyAboveDb`、`clickModeratePerMin`、`clickHeavyPerMin`，界面只在详情里写这几条线，自己不写数字。
+  `bands` 末尾是八条线和一个个数：`drModerateBelowDb`、`drHeavyBelowDb`、`plosiveModerateAboveDb`、`plosiveHeavyAboveDb`、
+  `plosiveHeavyMinEvents`（喷麦较差要至少几个音节超过较差的线）、`sibilanceModerateAboveDb`、`sibilanceHeavyAboveDb`、
+  `clickModeratePerMin`、`clickHeavyPerMin`，界面只在详情里写这几条线，自己不写数字。
 - 报告顶部的结论：`fixes` 为空、四步都有结果时，界面看位置步四张卡里有没有当前、可信、较差（`tone` 为 `red`）的。有就不写“可以开始录音了”，
   改成琥珀的“现在的结论”：增益、安静和房间合格，位置有几项较差；动作只列较差的卡上提示的短句（按卡的顺序，最多三条），主按钮重测位置；方向检查不放进这里，提示留在方向卡的小按钮上。
   还有步骤没测时，灰色那句不说“已测的几项没有要改的”。四项仍不进 `fixes`，“复制结果”里也不把这句写成“最该改”。

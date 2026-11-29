@@ -211,6 +211,13 @@ constexpr Severity gradeBelow(double v, double moderateBelow, double heavyBelow)
 {
     return v < heavyBelow ? Severity::Heavy : v < moderateBelow ? Severity::Moderate : Severity::Light;
 }
+// 喷麦：最重的一下定档；较差还要至少 heavyMinEvents 个音节超过较差的线，只有一下超过算一般（防偶然一下误判）
+constexpr Severity gradePlosive(double worst, std::int64_t overHeavy, double moderateAbove, double heavyAbove,
+                                double heavyMinEvents)
+{
+    const Severity s = gradeAbove(worst, moderateAbove, heavyAbove);
+    return s == Severity::Heavy && static_cast<double>(overHeavy) < heavyMinEvents ? Severity::Moderate : s;
+}
 
 // D/R：拍手相对扫频的偏移随房间与位置变化，档位只是起始判断；也用于重测位置之后的“上次 → 现在”（见距离标尺）
 struct DirectRatioMeasures
@@ -227,7 +234,8 @@ struct DirectRatioVerdict
 };
 using DirectRatioResult = Result<DirectRatioMeasures, DirectRatioVerdict>;
 
-// 喷麦：读数取最重的一下，一下重喷就能从优秀直接到较差，所以另给超过两条线的音节数，让人分得清偶尔一下还是习惯
+// 喷麦：读数取最重的一下；只有一下超过较差的线算一般，较差要至少两下（plosive.heavy_min_events）。另给超过两条线的
+// 音节数，让人分得清偶尔一下还是习惯
 struct PlosiveMeasures
 {
     double worstRatioDb = 0.0; // 取最大值，不取中位数

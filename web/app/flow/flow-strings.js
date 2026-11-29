@@ -225,6 +225,8 @@ export default {
             "三档的线：优秀 ≥ {a} dB，一般 {b} 到 {a} dB，较差 < {b} dB。线是经验值，不是标准，也没有验证为质量界线；数值也用来对比前后两次。",
         "flow.lines.db":
             "三档的线：优秀 ≤ {a} dB，一般 {a} 到 {b} dB，较差 > {b} dB。线是经验值，不是标准，也没有验证为质量界线；数值也用来对比前后两次。",
+        "flow.lines.plosive":
+            "三档的线：优秀 ≤ {a} dB，一般 {a} 到 {b} dB；较差要至少 {m} 下超过 {b} dB，否则算一般。线是经验值，不是标准，也没有验证为质量界线；数值也用来对比前后两次。",
         "flow.lines.mouth":
             "三档的线：每分钟 ≤ {a} 次优秀，{a} 到 {b} 次一般，> {b} 次较差。线是经验值，不是标准，也没有验证为质量界线；数值也用来对比前后两次。",
         "flow.tip.dr": "D/R 较差：房间声比直达声多。靠近话筒一点再测；还不行，再在身边加些吸声（厚布、软家具）。",
@@ -620,6 +622,8 @@ export default {
             "Grade lines: good ≥ {a} dB, fair {b} to {a} dB, poor < {b} dB. These lines are rules of thumb, not a standard, and have not been validated as quality limits. The number is also used to compare one take with the next.",
         "flow.lines.db":
             "Grade lines: good ≤ {a} dB, fair {a} to {b} dB, poor > {b} dB. These lines are rules of thumb, not a standard, and have not been validated as quality limits. The number is also used to compare one take with the next.",
+        "flow.lines.plosive":
+            "Grade lines: good ≤ {a} dB, fair {a} to {b} dB; poor needs at least {m} words over {b} dB, otherwise fair. These lines are rules of thumb, not a standard, and have not been validated as quality limits. The number is also used to compare one take with the next.",
         "flow.lines.mouth":
             "Grade lines: good ≤ {a} per minute, fair {a} to {b}, poor > {b}. These lines are rules of thumb, not a standard, and have not been validated as quality limits. The number is also used to compare one take with the next.",
         "flow.tip.dr":

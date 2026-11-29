@@ -752,18 +752,28 @@ const gradeLines = (r, key, a, b, fmt) =>
 export const lineDb = (v) => signed(v, Number.isInteger(v) ? 0 : 1);
 const LINES = {
     dr: (r, b) => b && gradeLines(r, "flow.lines.dr", b.drModerateBelowDb, b.drHeavyBelowDb, lineDb),
-    plosive: (r, b) => b && gradeLines(r, "flow.lines.db", b.plosiveModerateAboveDb, b.plosiveHeavyAboveDb, lineDb),
+    plosive: (r, b) => plosiveLines(r, b),
     sib: (r, b) => b && gradeLines(r, "flow.lines.db", b.sibilanceModerateAboveDb, b.sibilanceHeavyAboveDb, lineDb),
     mouth: (r, b) => b && gradeLines(r, "flow.lines.mouth", b.clickModeratePerMin, b.clickHeavyPerMin, numText),
 };
 
+/** 喷麦的线：较差还要至少几下超过较差的线（bands 里有这个数时写进同一句；旧的原生端没有时照其余两项写）。 */
+function plosiveLines(r, b) {
+    const l = b && gradeLines(r, "flow.lines.db", b.plosiveModerateAboveDb, b.plosiveHeavyAboveDb, lineDb);
+    const m = b && b.plosiveHeavyMinEvents;
+    return l && Number.isInteger(m) && m > 1 ? { key: "flow.lines.plosive", vars: { ...l.vars, m } } : l;
+}
+
+/** 喷麦数哪条线：有字超过较差的线就数它（只有一下时卡是一般，这个数说明为什么不是较差），否则数一般的线。 */
+export const plosiveOverHeavy = (p) => p.severity === "heavy" || p.eventsOverHeavy > 0;
+
 /**
- * 喷麦卡上主数字下面的个数：较差时数超过较差线的字，否则数超过一般线的字（优秀时是 0）；和详情同一个口径。
+ * 喷麦卡上主数字下面的个数：有字超过较差线时数超过较差线的字，否则数超过一般线的字（优秀时是 0）；和详情同一个口径。
  * 这张卡下不了结论（要再测，或 severity 不在三档里）时不写，免得和卡上的词对不上；计数不是数（旧的原生端）时也不写。
  */
 function plosiveCount(p) {
     if (p.reliability === "retest" || !Object.hasOwn(VOICE_WORD, p.severity)) return null;
-    const heavy = p.severity === "heavy";
+    const heavy = plosiveOverHeavy(p);
     const k = heavy ? p.eventsOverHeavy : p.eventsOverModerate;
     if (!Number.isFinite(k) || !Number.isFinite(p.events) || p.events <= 0) return null;
     return act(heavy ? "flow.cd.plosive.over.h" : "flow.cd.plosive.over.m", {
@@ -975,7 +985,7 @@ export const resultCards = {
         ...voiceExtras("dr", dr, null, x),
         ...sec(dr),
     }),
-    /** 读数取一遍字表里最重的一下：一下重喷就到较差，卡上写明“取最重的一下”，详情里再数超过线的字。 */
+    /** 读数取一遍字表里最重的一下，卡上写明“取最重的一下”和超过线的字数（较差要至少两下超过较差的线，原生分档）。 */
     plosive: (p, x = cardExtras()) => ({
         id: "plosive",
         word: voiceWord(p),

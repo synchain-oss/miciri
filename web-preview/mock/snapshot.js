@@ -42,6 +42,7 @@ export const BANDS = {
     drHeavyBelowDb: 5,
     plosiveModerateAboveDb: 9,
     plosiveHeavyAboveDb: 15,
+    plosiveHeavyMinEvents: 2,
     sibilanceModerateAboveDb: -3,
     sibilanceHeavyAboveDb: 2,
     clickModeratePerMin: 45,

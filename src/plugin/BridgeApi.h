@@ -82,8 +82,8 @@ inline constexpr auto kSnapshotBands =
     names("tpTooQuietDbfs", "tpQuietDbfs", "tpLoudDbfs", "tpTooLoudDbfs", "targetPeakDbfs", "snrBadBelowDb",
           "snrGoodAboveDb", "t20DryBelowS", "t20NormalBelowS", "t20BoomyBelowS", "clipAdviceDropDb", "t20BandsHz",
           "drResolutionDb", "plosiveResolutionDb", "sibilanceResolutionDb", "drModerateBelowDb", "drHeavyBelowDb",
-          "plosiveModerateAboveDb", "plosiveHeavyAboveDb", "sibilanceModerateAboveDb", "sibilanceHeavyAboveDb",
-          "clickModeratePerMin", "clickHeavyPerMin");
+          "plosiveModerateAboveDb", "plosiveHeavyAboveDb", "plosiveHeavyMinEvents", "sibilanceModerateAboveDb",
+          "sibilanceHeavyAboveDb", "clickModeratePerMin", "clickHeavyPerMin");
 inline constexpr auto kSnapshotLive =
     names("phase", "round", "rounds", "phaseElapsedSec", "phaseDurationSec", "claps", "clapsNeeded", "clapsMax",
           "directionIndex", "notice", "noticeSec", "clapDetails", "waiting", "canEnd", "need", "needLeft", "heard",

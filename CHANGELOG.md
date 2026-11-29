@@ -20,7 +20,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - Three grades (good, fair, poor) for the direct-to-room ratio, plosives, sibilance and mouth noise, each against two lines that
   are rules of thumb, not a standard. A poor card gives a short tip, and the top of the report no longer says you are ready to
   record while one is poor; these four never become the one thing to change first. Plosives are graded on the heaviest single
-  pop, and the details count the words over the line. A recommended distance by microphone type.
+  pop, but poor needs at least two words over the poor line (one alone is fair), and the card counts the words over the line. A recommended distance by microphone type.
 - Readings that no longer depend on where the analysis window starts: mouth noise, plosives, sibilance and the direction levels.
   A plosive needs a real vowel after its onset, so a low thump with only room noise behind it is not counted as a syllable.
 - Every threshold carries a state (pending, synthetic, calibrated) and its evidence; `docs/ALGORITHMS.md` explains each reading,

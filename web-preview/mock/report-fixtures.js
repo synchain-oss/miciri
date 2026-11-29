@@ -184,8 +184,8 @@ export const SCENES = {
             worstRatioDb: 17.3,
             events: 19,
             severity: "heavy",
-            eventsOverModerate: 1,
-            eventsOverHeavy: 1,
+            eventsOverModerate: 2,
+            eventsOverHeavy: 2,
             tone: "red",
         });
         s = withSection(s, "sibilance", { highOverVowelDb: 0.5, severity: "moderate", tone: "amber" });
@@ -239,6 +239,18 @@ export const SCENES = {
             count: 39,
             analysedSeconds: 40,
             severity: "moderate",
+            tone: "amber",
+        });
+        return { ...s, fixes: [], advice: advice("good", "none", "card-button") };
+    },
+    /** 喷麦只有一下超过较差的线：算一般，卡上写“1/19 个字超过较差线”；其余都好，仍可以开始录音。 */
+    plosiveOnce: () => {
+        const s = withSection(green(measured()), "plosive", {
+            worstRatioDb: 17.3,
+            events: 19,
+            severity: "moderate",
+            eventsOverModerate: 1,
+            eventsOverHeavy: 1,
             tone: "amber",
         });
         return { ...s, fixes: [], advice: advice("good", "none", "card-button") };

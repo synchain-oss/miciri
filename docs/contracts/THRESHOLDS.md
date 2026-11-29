@@ -44,7 +44,8 @@ double w = miciri::thr::noise::frame_ms;  // 数值一律 double
 `clap`：拍手的检测、分段、噪声窗、削波与截断，房间与位置共用，值来自合成验证。
 `reverb`、`direct_ratio`、`direction`：规格里的档界与判据是起始值，标 `pending`；实现用的窗长与块长来自合成验证。
 `plosive`、`sibilance`、`click`：规格里的起始值，全部 `pending`；口水音的残差倍数、高频背景门限是按实录调整过的起始值，仍未标定；喷麦的低基频界还没有值（`null`）。
-三项各有两条档界（经验值，未验证为质量界线）：`plosive.moderate_above_db`、`heavy_above_db`（最重的一下的瞬态比）、
+三项各有两条档界（经验值，未验证为质量界线）：`plosive.moderate_above_db`、`heavy_above_db`（最重的一下的瞬态比；较差还要
+至少 `heavy_min_events` 个音节超过 `heavy_above_db`）、
 `sibilance.moderate_above_db`、`heavy_above_db`（6-12 kHz 对元音的比值）、`click.moderate_per_min`、`heavy_per_min`（每分钟次数）；
 齿音对元音比值的取法（`sibilance.vowel_*`）与实录分析用的同一种。
 元音参考最少要留多长按毫秒给（`plosive.vowel_kept_min_ms`、`sibilance.vowel_kept_min_ms`），代码按实际帧距换成帧数，帧距改了不用跟着改。

@@ -147,8 +147,9 @@ signal was there and then turned exactly zero, the case is clear and the button 
 房间里没有很干的，也没有很大的空间。样本能说明什么、不能说明什么，见 [ALGORITHMS.md](ALGORITHMS.md)。
 
 D/R、喷麦、齿音、口水音按两条线分成优秀、一般、较差。这几条线是经验值，不是标准，也没有验证为质量界线：落在较差不等于录不了，
-落在优秀也不保证没有问题。喷麦取一遍字表里最重的一下，一下重喷就会到较差：在推荐距离上偶然喷重一下，报告顶部也会说位置有一项较差。
-详情里写了几个字里有几下超过线；只有一下时，再测一次位置看是不是偶然。
+落在优秀也不保证没有问题。喷麦取一遍字表里最重的一下，但较差要至少两下超过较差的线：只有一下超过时算一般，
+卡上写“1/N 个字超过较差线”，所以在推荐距离上偶然喷重一下不会让报告顶部说位置较差。反过来，两下偶然的重喷也会到较差，
+这时再测一次位置看是不是偶然。
 
 ## Most thresholds are not yet calibrated on real recordings
 
@@ -165,9 +166,10 @@ large space. What the batch does and does not show is written in [ALGORITHMS.md]
 
 The direct-to-room ratio, plosives, sibilance and mouth noise are graded good, fair or poor against two lines each. The lines
 are rules of thumb, not a standard, and have not been validated as quality limits: poor does not mean you cannot record, and good
-does not promise there is no problem. Plosives take the heaviest single pop of a word list, so one hard pop is enough for poor:
-a single accidental pop at the suggested distance also makes the top of the report say one position reading is poor. The details
-say how many words went over the line; if it is only one, re-test the position to see whether it was a one-off.
+does not promise there is no problem. Plosives take the heaviest single pop of a word list, but poor needs at least two words
+over the poor line: with only one the card is fair and says "1/N words over the Poor line", so a single accidental pop at the
+suggested distance does not make the top of the report call the position poor. Two accidental pops still reach poor; if that
+happens, re-test the position to see whether it was a one-off.
 
 ## 口水音的档位只是粗提示
 

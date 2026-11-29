@@ -61,7 +61,7 @@ status: frozen
 | 项 | 分档按什么 | 优秀 | 一般 | 较差 | 较差时 |
 |---|---|---|---|---|---|
 | D/R | `drDb`（越高越好） | ≥ +12 dB | +5 到 +12 dB | < +5 dB | 界面提示靠近话筒一点，还不行再加吸声 |
-| 喷麦 | `worstRatioDb`（一遍字表里最重的一下的瞬态比，几遍取最大） | ≤ 9 dB | 9 到 15 dB | > 15 dB | 建议 `pop-filter-or-back-off`：加防喷罩，或在推荐距离范围内退后一点再测 |
+| 喷麦 | `worstRatioDb`（一遍字表里最重的一下的瞬态比，几遍取最大） | ≤ 9 dB | 9 到 15 dB，或只有一下超过 15 dB | 至少两下超过 15 dB | 建议 `pop-filter-or-back-off`：加防喷罩，或在推荐距离范围内退后一点再测 |
 | 齿音 | `highOverVowelDb`（6-12 kHz 对紧随其后的元音 200-4000 Hz，有元音参考的擦音取中位数，`vowelEvents` 是这样的擦音个数） | ≤ −3 dB | −3 到 +2 dB | > +2 dB | 建议 `angle-soften-de-ess`：话筒偏开嘴的正前方 15-30°（朝下巴或嘴角），s 念轻一点，录完用齿音消除。不建议退后（挪远后比值反而变大），不说再测对比 |
 | 口水音 | `perMinute` | ≤ 45 次 | 45 到 75 次 | > 75 次 | 建议 `back-off-a-little`：在推荐距离范围内退后一点；上一次位置步（`previous.click`，可信）也较差、这次仍较差时 `drink-water` |
 
@@ -69,8 +69,9 @@ status: frozen
 `sibilance.moderate_above_db`、`heavy_above_db`，`click.moderate_per_min`、`heavy_per_min`；正好落在线上的算好的那一档。
 
 - D/R：只有下限（`lowerBoundOnly`）时，下限达到优秀的线就是优秀；低于它真值可能在任何一档，不分档，`graded` 为 `false`、无色。
-- 喷麦：一下重喷就能到较差，卡上写明“取最重的一下”。`eventsOverModerate`、`eventsOverHeavy` 是几遍字表里超过一般、较差那条线的音节数，
-  卡上和详情里都写（较差时数超过较差那条线的，否则数超过一般那条线的）。
+- 喷麦：卡上写明“取最重的一下”。较差要至少 `plosive.heavy_min_events`（2）个音节超过较差的线，只有一下超过算一般，防偶然一下误判。
+  `eventsOverModerate`、`eventsOverHeavy` 是几遍字表里超过一般、较差那条线的音节数，卡上和详情里都写
+  （有音节超过较差那条线时数它，所以只有一下的一般卡写“1/N 个字超过较差线”；否则数超过一般那条线的）。
 - 齿音：高频项关闭（`highBandDisabled`，有效带宽不足 10 kHz）或 `vowelEvents` 为 0 时比不了，不分档，`graded` 为 `false`、无色、不提示。
   对元音的比值随距离的方向不稳（近讲效应，挪远后反而可能变大），所以距离的前后对比仍只用固定增益下的绝对电平，不用这个比值。
 - 口水音：按两张字表加自然念的说话时长折算，时长短时每分钟次数偏高，见 `docs/contract-changes/20261128-graded-voice.md` 的敏感度表。

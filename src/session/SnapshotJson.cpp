@@ -381,6 +381,7 @@ void putBands(Json& j)
     j.key("drModerateBelowDb").num(dr::moderate_below_db).key("drHeavyBelowDb").num(dr::heavy_below_db);
     j.key("plosiveModerateAboveDb").num(thr::plosive::moderate_above_db);
     j.key("plosiveHeavyAboveDb").num(thr::plosive::heavy_above_db);
+    j.key("plosiveHeavyMinEvents").num(thr::plosive::heavy_min_events); // 较差还要至少这么多个音节超过较差的线
     j.key("sibilanceModerateAboveDb").num(thr::sibilance::moderate_above_db);
     j.key("sibilanceHeavyAboveDb").num(thr::sibilance::heavy_above_db);
     j.key("clickModeratePerMin").num(thr::click::moderate_per_min);

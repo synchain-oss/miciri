@@ -263,6 +263,7 @@ export const SNAPSHOT_BANDS = [
     "drHeavyBelowDb",
     "plosiveModerateAboveDb",
     "plosiveHeavyAboveDb",
+    "plosiveHeavyMinEvents",
     "sibilanceModerateAboveDb",
     "sibilanceHeavyAboveDb",
     "clickModeratePerMin",

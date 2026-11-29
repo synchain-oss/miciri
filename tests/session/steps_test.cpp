@@ -544,6 +544,7 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     CHECK(root["bands"]["tpQuietDbfs"].number == Catch::Approx(thr::gain::tp_quiet_below_dbfs));
     CHECK(root["bands"]["drModerateBelowDb"].number == Catch::Approx(thr::direct_ratio::moderate_below_db));
     CHECK(root["bands"]["plosiveHeavyAboveDb"].number == Catch::Approx(thr::plosive::heavy_above_db));
+    CHECK(root["bands"]["plosiveHeavyMinEvents"].number == Catch::Approx(thr::plosive::heavy_min_events));
     CHECK(root["bands"]["sibilanceModerateAboveDb"].number == Catch::Approx(thr::sibilance::moderate_above_db));
     CHECK(root["bands"]["clickHeavyPerMin"].number == Catch::Approx(thr::click::heavy_per_min));
     CHECK(root["live"].keys() == names(bridge::kSnapshotLive));

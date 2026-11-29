@@ -160,8 +160,8 @@ word list as soon as you have read it, without waiting for the time to run out.
 You do not need to memorize the lists and Miciri does not judge whether you said them correctly. It measures how much of what the
 microphone hears is the direct voice versus the room (D/R), plosives (the puffs of air on p, t, k), sibilance (the hiss on s and sh),
 and mouth clicks. Each is graded good, fair or poor against two lines that are rules of thumb, not a standard; the lines are in
-the card's details. A poor card gives one short tip. Plosives are graded on the heaviest single pop, so one hard pop is enough for
-poor; the details say how many words went over the line.
+the card's details. A poor card gives one short tip. Plosives are graded on the heaviest single pop, but poor needs at least two
+words over the poor line; with only one it is fair, and the card says how many words went over the line.
 The sibilance card shows "6–12 kHz vs vowel": how loud the high hiss of s and sh is against the vowel right after it, in decibels;
 the higher the number, the more the sibilance stands out. The levels of the two bands (3–6 kHz and 6–12 kHz) are only in the
 details. They move with gain and distance, so on their own they are neither good nor bad, and are only for comparing with last
@@ -235,7 +235,7 @@ with "Back to Connect" next to it.
   move away. +12 dB or more is good and under +5 dB is poor (rules of thumb); when it is poor, move a little closer. When only a
   lower bound under +12 dB is known, it is not graded. Miciri also uses it to compare before and after you move.
 - **Plosive**: the puff of air on p, t and k that overloads the microphone with a low thump. Graded on the heaviest pop: 9 dB or
-  less is good and over 15 dB is poor (rules of thumb); when it is poor, add a pop filter or step back within the suggested distance.
+  less is good, and at least two words over 15 dB is poor (one alone is fair; rules of thumb); when it is poor, add a pop filter or step back within the suggested distance.
 - **Sibilance**: the sharp hiss on s and sh. Too much sounds piercing. Miciri gives it as how loud the 6–12 kHz hiss is against
   the vowel right after it. −3 dB or less is good and over +2 dB is poor (rules of thumb); when it is poor, angle the microphone
   slightly off the front of your mouth, say the s a little softer, and de-ess after recording.

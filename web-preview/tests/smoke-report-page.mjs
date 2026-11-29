@@ -547,7 +547,7 @@ try {
             pn.includes(en ? "pop filter" : "防喷罩") &&
                 pn.includes("15 cm") &&
                 pn.split(en ? "rules of thumb" : "经验值").length === 2 &&
-                pn.includes(en ? "poor > +15 dB" : "较差 > +15 dB") &&
+                pn.includes(en ? "poor needs at least 2 words over +15 dB" : "较差要至少 2 下超过 +15 dB") &&
                 pn.includes(en ? "3 of 18 words went over +15 dB" : "18 个字里 3 下超过 +15 dB"),
             `${lang}：喷麦详情写三档的线（经验值只说一次）、超过线的字数、完整提示与推荐距离`,
         );

@@ -14,7 +14,7 @@ D/R、喷麦、齿音、口水音原来不分档：卡片无色，喷麦、齿�
 | `RESULT_PLOSIVE` 末尾 | `overReference` | 换成 `eventsOverModerate`、`eventsOverHeavy`：几遍字表里超过一般、较差那条线的音节数 |
 | `RESULT_SIBILANCE` 末尾 | `overReference` | 换成 `graded`：高频项关闭或 `vowelEvents` 为 0 时为 `false` |
 | `RESULT_CLICK` 末尾 | `overReference` | 删掉 |
-| `SNAPSHOT_BANDS` 末尾 | `plosiveReferenceDb`、`sibilanceReferenceDb`、`clickReferencePerMin` | 换成八条线：`drModerateBelowDb`、`drHeavyBelowDb`、`plosiveModerateAboveDb`、`plosiveHeavyAboveDb`、`sibilanceModerateAboveDb`、`sibilanceHeavyAboveDb`、`clickModeratePerMin`、`clickHeavyPerMin` |
+| `SNAPSHOT_BANDS` 末尾 | `plosiveReferenceDb`、`sibilanceReferenceDb`、`clickReferencePerMin` | 换成八条线和一个个数：`drModerateBelowDb`、`drHeavyBelowDb`、`plosiveModerateAboveDb`、`plosiveHeavyAboveDb`、`plosiveHeavyMinEvents`、`sibilanceModerateAboveDb`、`sibilanceHeavyAboveDb`、`clickModeratePerMin`、`clickHeavyPerMin` |
 | 四项的 `tone` | 恒为 `none` | 优秀 `green`、一般 `amber`、较差 `red`；`graded` 为 `false` 或要再测时 `none` |
 | `advice.plosive`、`advice.sibilance`、`advice.click` | 超过参考值时给 | 较差时给（齿音还要 `graded`）；`drink-water` 是上一次位置步（可信）也较差、这次仍较差 |
 
@@ -28,7 +28,7 @@ measures 没有变，DSP golden 不动。
 | 项 | 优秀 | 一般 | 较差 | 键 |
 |---|---|---|---|---|
 | D/R（越高越好） | ≥ +12 dB | +5 到 +12 dB | < +5 dB | `direct_ratio.moderate_below_db`、`heavy_below_db`（新增） |
-| 喷麦（最重的一下） | ≤ 9 dB | 9 到 15 dB | > 15 dB | `plosive.moderate_above_db`（原 `reference_max_db`）、`heavy_above_db`（新增） |
+| 喷麦（最重的一下） | ≤ 9 dB | 9 到 15 dB，或只有一下超过 15 dB | 至少两下超过 15 dB | `plosive.moderate_above_db`（原 `reference_max_db`）、`heavy_above_db`、`heavy_min_events`（都是新增） |
 | 齿音（6–12 kHz 对元音） | ≤ −3 dB | −3 到 +2 dB | > +2 dB | `sibilance.moderate_above_db`（原 `reference_max_db`）、`heavy_above_db` |
 | 口水音（每分钟） | ≤ 45 次 | 45 到 75 次 | > 75 次 | `click.moderate_per_min`、`heavy_per_min`（75 原为 `reference_max_per_min`） |
 
@@ -58,7 +58,10 @@ measures 没有变，DSP golden 不动。
 
 - 卡上的词是优秀、一般、较差，按 `severity` 写，颜色用 `tone`，界面不按数值自己分档；`graded` 为 `false` 写“未分档”，要再测写“无法判断”。
 - 三档的线只写在详情里，数值取自 `bands`。较差时卡上有提示：喷麦、齿音、口水音来自 `advice`，D/R 没有建议键，界面给固定的“靠近一点”。
-- 喷麦卡写“取最重的一下”，下面一行写“几/几个字超过较差线”（较差时），否则写超过一般线的；详情另写“几个字里几下超过多少 dB”，同一个口径。
+- 喷麦较差要至少两下超过较差的线（`plosive.heavy_min_events` = 2，待标定，由维护者决定）：只有一下超过算一般，防偶然一下误判；
+  优秀与一般的界不变。原生按这条分档，建议键也只在较差时给。
+- 喷麦卡写“取最重的一下”，下面一行写“几/几个字超过较差线”（有字超过较差线时，包括只有一下的一般卡），否则写超过一般线的；
+  详情另写“几个字里几下超过多少 dB”，同一个口径；详情里三档的线那句写明“较差要至少 2 下超过”。
 - 详情里三档的线和“线是经验值，不是标准”写在同一句，不再在最后重复一句。
 - 距离卡的三项读数写明读的是什么：喷麦是“最重的一下”，齿音是“6–12 kHz 电平”（有一次关了高频项时是“3–6 kHz 电平”）。
   齿音的前后对比用同一增益下的电平，不用对元音的比值（离话筒越近元音涨得比齿音多，挪远后比值反而可能变大），齿音详情里写明这一点。

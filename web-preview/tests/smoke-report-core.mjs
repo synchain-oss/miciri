@@ -276,7 +276,7 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         [base.dr.lines, base.plosive.lines, base.plosive.tip],
         [
             { key: "flow.lines.dr", vars: { a: "+12", b: "+5" } },
-            { key: "flow.lines.db", vars: { a: "+9", b: "+15" } },
+            { key: "flow.lines.plosive", vars: { a: "+9", b: "+15", m: 2 } },
             null,
         ],
         "D/R 与喷麦的线取自 bands（12/5、9/15）；优秀不提示",

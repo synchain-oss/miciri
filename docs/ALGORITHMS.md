@@ -48,13 +48,14 @@
 
   | 项 | 优秀 | 一般 | 较差 | 依据 |
   |---|---|---|---|---|
-  | D/R（越高越好） | ≥ +12 dB | +5 到 +12 dB | < +5 dB | 规格起始值。唱歌位置（约 15 cm）的读数为 +9.4 到 +19.5 dB；只有一间很混的小房间在 60 cm 与 1.5 m 处低于 +5 dB |
-  | 喷麦（最重的一下） | ≤ 9 dB | 9 到 15 dB | > 15 dB | 9 dB 原为参考值：两位说话人在 5 cm 处每遍字表的最大值都超过它，60 cm 处都低于它。约 15 cm 处一位三遍里最重的一下为 17.3 dB、另两遍约 5 到 6 dB |
+  | D/R（越高越好） | ≥ +12 dB | +5 到 +12 dB | < +5 dB | 规格起始值。唱歌位置（约 15 cm）的读数为 +9.4 到 +19.5 dB；只有一间很混的房间在 60 cm 与 1.5 m 处低于 +5 dB |
+  | 喷麦（最重的一下） | ≤ 9 dB | 9 到 15 dB，或只有一下超过 15 dB | 至少两下超过 15 dB | 9 dB 原为参考值：两位说话人在 5 cm 处每遍字表的最大值都超过它，60 cm 处都低于它。约 15 cm 处一位三遍里最重的一下为 17.3 dB、另两遍约 5 到 6 dB |
   | 齿音（6–12 kHz 对元音） | ≤ −3 dB | −3 到 +2 dB | > +2 dB | −3 dB 是常见做法的默认，唱歌位置的中位比值为 −6.0 与 −8.4 dB；一般档宽 5 dB，约为同一个人同一天读数标准差的 2 倍 |
   | 口水音（每分钟） | ≤ 45 次 | 45 到 75 次 | > 75 次 | 约 15 cm 处两位说话人的自然读数为 34 与 62 次；一位刻意咂嘴为 134 次，另一位刻意咂嘴只有 44 次，到不了较差；检出里仍有送气音（t、k）的误报 |
 
   D/R 只有下限、且下限低于 +12 dB 时不分档（真值可能在任何一档）；齿音比不了（高频项关闭，或没有带元音参考的擦音）时不分档。
-  喷麦取最重的一下，一下重喷就会从优秀直接到较差，所以卡上写明“取最重的一下”，并写几个字里几下超过线。
+  喷麦取最重的一下，卡上写明“取最重的一下”，并写几个字里几下超过线。较差要至少两下超过较差的线（`plosive.heavy_min_events`）：
+  只有一下超过时算一般，偶然喷重一下不会让结论变成较差，卡上的“1/N 个字超过较差线”说明为什么是一般。
 - **口水音对说话时长敏感。** 每分钟次数按两张字表加自然念的总时长折算。自然念满 30 s 时，字表念得短（各约 10 s）比念得长（各约 20 s）
   读数高一点、往这个人自然念的速率靠，约 15 cm 处的两位说话人都不变档：
 
@@ -162,7 +163,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 
 <!-- prettier-ignore-start -->
 <!-- thresholds:begin 以下由 scripts/gen-algorithms.mjs 按 thresholds.json 生成，不要手改 -->
-共 304 项，分 17 组：合成验证 108 项、待标定 190 项、实录标定 6 项。
+共 305 项，分 17 组：合成验证 108 项、待标定 191 项、实录标定 6 项。
 
 ### `no_signal`
 
@@ -349,8 +350,8 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 | `tail_snr_window_ms` | 50 | 合成验证 2026-11-12 | 合成验证 |  |
 | `tail_snr_min_db` | 6 | 合成验证 2026-11-12 | 合成验证 | below this the tail is not measurable and only a lower bound is reported |
 | `min_clean_claps` | 2 | 待标定 | 待实录标定 |  |
-| `moderate_below_db` | 12 | 待标定 | 经验值（规格起始值），不是由实录分档得出：3 间房、2 位说话人、2 支话筒（2026-11）在唱歌位置（约 15 cm）的读数为 +9.4 到 +19.5 dB，两间卧室在它以上，一间很混的小房间在它以下；未验证为质量界线 | D/R at or above this is good (优秀), below it fair (一般); a lower-bound-only reading below it is not graded |
-| `heavy_below_db` | 5 | 待标定 | 经验值（规格起始值），不是由实录分档得出：同一批录音里只有那间很混的小房间在 60 cm 与 1.5 m 处低于它（+3.3、−3.3 dB）；未验证为质量界线 | D/R below this is poor (较差) |
+| `moderate_below_db` | 12 | 待标定 | 经验值（规格起始值），不是由实录分档得出：3 间房、2 位说话人、2 支话筒（2026-11）在唱歌位置（约 15 cm）的读数为 +9.4 到 +19.5 dB，两间房在它以上，一间很混的房间在它以下；未验证为质量界线 | D/R at or above this is good (优秀), below it fair (一般); a lower-bound-only reading below it is not graded |
+| `heavy_below_db` | 5 | 待标定 | 经验值（规格起始值），不是由实录分档得出：同一批录音里只有那间很混的房间在 60 cm 与 1.5 m 处低于它（+3.3、−3.3 dB）；未验证为质量界线 | D/R below this is poor (较差) |
 
 ### `plosive`
 
@@ -385,7 +386,8 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 | `reference_floor_margin_db` | 3 | 待标定 | 规格起始值 |  |
 | `evidence_max_marks` | 40 | 待标定 | 规格起始值 |  |
 | `moderate_above_db` | 9 | 待标定 | 经验值，原为参考值，依据实录（3 间房、2 位说话人、2 支话筒，2026-11）：两位说话人 5 cm 时每遍字表的最大值都超过它，60 cm 时都低于它；一位在约 15 cm 处有一遍超过；未验证为质量界线 | the heaviest syllable at or below this is good (优秀), above it fair (一般) |
-| `heavy_above_db` | 15 | 待标定 | 经验值：约 15 cm 处一位说话人三遍字表里最重的一下为 17.3 dB、另两遍约 5–6 dB，另一位约 7 dB；5 cm 处一位约 14 dB，另一位削波后超过 40 dB。读数取最重的一下，一下重喷就会从优秀直接到较差；未验证为质量界线 | the heaviest syllable above this is poor (较差) |
+| `heavy_above_db` | 15 | 待标定 | 经验值：约 15 cm 处一位说话人三遍字表里最重的一下为 17.3 dB、另两遍约 5–6 dB，另一位约 7 dB；5 cm 处一位约 14 dB，另一位削波后超过 40 dB。读数取最重的一下；只有一下超过时算一般，较差还要至少两下超过（heavy_min_events）；未验证为质量界线 | the heaviest syllable above this is poor (较差), when at least heavy_min_events syllables are above it |
+| `heavy_min_events` | 2 | 待标定 | 用户决定：只有一下超过较差线不算较差，防偶然一下误判 | poor (较差) needs at least this many syllables above heavy_above_db; a single one is fair (一般) |
 
 ### `sibilance`
 

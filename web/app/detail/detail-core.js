@@ -23,6 +23,7 @@ import {
     kHz,
     laneOf,
     lineDb,
+    plosiveOverHeavy,
     recDistance,
     resultModel,
     sibVowel,
@@ -63,11 +64,11 @@ function voiceNotes(state, card, lead = [], noGrade = "detail.n.nograde") {
 }
 
 /**
- * 喷麦超过线的字数：较差时数超过较差那条线的，否则数超过一般那条线的（优秀时就是“没有一下超过”）。
+ * 喷麦超过线的字数：有字超过较差那条线时数它（只有一下时是一般），否则数超过一般那条线的（优秀时就是“没有一下超过”）。
  * 缺 bands（旧的原生端）或计数不是数时不写。
  */
 function plosiveOver(p, bands) {
-    const heavy = p.severity === "heavy";
+    const heavy = plosiveOverHeavy(p);
     const line = bands && (heavy ? bands.plosiveHeavyAboveDb : bands.plosiveModerateAboveDb);
     const k = heavy ? p.eventsOverHeavy : p.eventsOverModerate;
     if (!fin(line) || !fin(k) || !fin(p.events)) return [];

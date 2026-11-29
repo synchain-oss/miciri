@@ -30,6 +30,13 @@ std::vector<double> listWithOnePop(double popDb)
     return pops;
 }
 
+std::vector<double> listWithTwoPops(double popDb)
+{
+    std::vector<double> pops = listWithOnePop(popDb);
+    pops[3] = popDb;
+    return pops;
+}
+
 // 碰到话筒架的闷响：hz 的正弦，2 ms 起、按时间常数 tau 指数衰减，长 seconds。能量几乎全在 100 Hz 以下
 void addThump(std::vector<double>& x, double fs, double startSec, double seconds, double hz, double amplitude,
               double tau)
@@ -98,9 +105,10 @@ TEST_CASE("喷麦：读数取一遍字表的最大值，一个喷的字就够", 
     CHECK(r.measures.worstRatioDb == within(events[7].ratioDb, 1e-12));
     CHECK(r.measures.worstRatioDb > kPoppedMinDb);
     CHECK(medianRatio(events) < kCleanMaxDb);
-    // 档位按最重的那一下
-    CHECK(r.verdict.severity ==
-          core::gradeAbove(r.measures.worstRatioDb, thr::plosive::moderate_above_db, thr::plosive::heavy_above_db));
+    // 档位按最重的那一下（较差还要至少两下超过较差的线）
+    CHECK(r.verdict.severity == core::gradePlosive(r.measures.worstRatioDb, r.verdict.eventsOverHeavy,
+                                                   thr::plosive::moderate_above_db, thr::plosive::heavy_above_db,
+                                                   thr::plosive::heavy_min_events));
     CHECK(r.measures.events == 12);
     REQUIRE_FALSE(r.evidence.marks.empty());
     CHECK(r.evidence.marks[7].kind == core::EvidenceKind::Plosive);
@@ -158,7 +166,7 @@ TEST_CASE("喷麦：底噪高、刚过起音门限的真实音节照样算", "[v
     CHECK(r.measures.worstRatioDb > kPoppedMinDb);
 }
 
-TEST_CASE("喷麦：按最重的一下分三档，并数出超过两条线的音节", "[voice][plosive]")
+TEST_CASE("喷麦：按最重的一下分三档，较差要至少两下，并数出超过两条线的音节", "[voice][plosive]")
 {
     namespace p = thr::plosive;
     const double fs = 48000.0;
@@ -176,15 +184,51 @@ TEST_CASE("喷麦：按最重的一下分三档，并数出超过两条线的音
     CHECK(fair.verdict.eventsOverModerate == 1);
     CHECK(fair.verdict.eventsOverHeavy == 0);
     CHECK(core::toneOf(fair.verdict) == core::Tone::Amber);
-    // 一下重喷就到较差，其余的字照样不喷
-    const auto poor = core::analysePlosive(wordList(fs, listWithOnePop(20.0)), fs);
+    // 只有一下重喷：最重的一下超过较差的线，但只有这一下，算一般（防偶然一下误判）
+    const auto once = core::analysePlosive(wordList(fs, listWithOnePop(20.0)), fs);
+    INFO("once worst " << once.measures.worstRatioDb);
+    CHECK(once.measures.worstRatioDb > p::heavy_above_db + 1.0);
+    CHECK(once.verdict.severity == core::Severity::Moderate);
+    CHECK(once.verdict.eventsOverModerate == 1);
+    CHECK(once.verdict.eventsOverHeavy == 1);
+    CHECK(core::toneOf(once.verdict) == core::Tone::Amber);
+    CHECK(once.measures.events == 12);
+    // 两下重喷才到较差，其余的字照样不喷
+    const auto poor = core::analysePlosive(wordList(fs, listWithTwoPops(20.0)), fs);
     INFO("poor worst " << poor.measures.worstRatioDb);
     CHECK(poor.measures.worstRatioDb > p::heavy_above_db + 1.0);
     CHECK(poor.verdict.severity == core::Severity::Heavy);
-    CHECK(poor.verdict.eventsOverModerate == 1);
-    CHECK(poor.verdict.eventsOverHeavy == 1);
+    CHECK(poor.verdict.eventsOverModerate == 2);
+    CHECK(poor.verdict.eventsOverHeavy == 2);
     CHECK(core::toneOf(poor.verdict) == core::Tone::Red);
     CHECK(poor.measures.events == 12);
+    // 整遍只有一个字、而且它超过较差的线：也只有一下，算一般
+    const auto single = core::analysePlosive(wordList(fs, std::vector<double>{20.0}), fs);
+    INFO("single worst " << single.measures.worstRatioDb);
+    CHECK(single.measures.events == 1);
+    CHECK(single.verdict.eventsOverHeavy == 1);
+    CHECK(single.verdict.severity == core::Severity::Moderate);
+}
+
+TEST_CASE("喷麦：分档的边界值", "[voice][plosive][grade]")
+{
+    namespace p = thr::plosive;
+    const auto grade = [](double worst, std::int64_t overHeavy) {
+        return core::gradePlosive(worst, overHeavy, p::moderate_above_db, p::heavy_above_db, p::heavy_min_events);
+    };
+    const auto minEvents = static_cast<std::int64_t>(p::heavy_min_events);
+    REQUIRE(minEvents == 2);
+    // 正好落在线上算较好的一档
+    CHECK(grade(p::moderate_above_db, 0) == core::Severity::Light);
+    CHECK(grade(std::nextafter(p::moderate_above_db, 100.0), 0) == core::Severity::Moderate);
+    CHECK(grade(p::heavy_above_db, 0) == core::Severity::Moderate);
+    // 超过较差的线：差一下不到较差，够了就是较差
+    const double over = std::nextafter(p::heavy_above_db, 100.0);
+    CHECK(grade(over, minEvents - 1) == core::Severity::Moderate);
+    CHECK(grade(over, minEvents) == core::Severity::Heavy);
+    CHECK(grade(over, minEvents + 5) == core::Severity::Heavy);
+    // 计数和最大值对不上（没有音节超过）时只按最大值，不升到较差
+    CHECK(grade(over, 0) == core::Severity::Moderate);
 }
 
 TEST_CASE("喷麦：同一段录音整体衰减不改变比值", "[voice][plosive]")

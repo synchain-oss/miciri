@@ -260,7 +260,7 @@ function buildMissingRoom() {
     );
     run.eq(
         keys(detailOf("plosive", over)),
-        ["flow.lines.db", "detail.plosive.over", "flow.tip.pop-filter-or-back-off", "flow.rd.r"],
+        ["flow.lines.plosive", "detail.plosive.over", "flow.tip.pop-filter-or-back-off", "flow.rd.r"],
         "喷麦较差：线、超过线的字数、完整提示、推荐距离（提示里说“推荐距离范围”）",
     );
     run.eq(detailOf("plosive", over).notes[1].vars, { n: 18, k: 3, v: "+15" }, "喷麦较差：数超过较差那条线的字");
@@ -291,7 +291,7 @@ function buildMissingRoom() {
     run.eq(
         [keys(detailOf("plosive", head)), keys(detailOf("mouth", head))],
         [
-            ["flow.lines.db", "detail.plosive.over", "flow.tip.pop-filter"],
+            ["flow.lines.plosive", "detail.plosive.over", "flow.tip.pop-filter"],
             ["flow.lines.mouth", "flow.tip.back-off-a-little.nodist", "detail.mouth.loud"],
         ],
         "耳机麦：提示不涉及距离，也不写推荐距离",
