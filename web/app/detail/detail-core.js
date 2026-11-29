@@ -18,9 +18,12 @@ import {
     CLICK_HIGHPASS_HZ,
     DIR_NAMES,
     SIB_BANDS_HZ,
+    UNGRADED_WORD,
     hzRange,
     kHz,
     laneOf,
+    lineDb,
+    plosiveOverHeavy,
     recDistance,
     resultModel,
     sibVowel,
@@ -44,18 +47,34 @@ const SIB_LABELS = SIB_BANDS_HZ.map(hzRange);
 const ABS = "detail.col.abs";
 
 /**
- * 喷麦、齿音、口水音的说明句：参考行（经验值）；超过参考值时再写完整的提示，并在提示涉及“推荐距离范围”时写出推荐距离。
- * 参考与提示都已在卡片里按“当前、可信”筛过（见 flow-core 的 cardExtras），这里照卡片给的写。
+ * 位置步四项的说明句：三档的线（同一句里说明线是经验值）；较差时再写完整的提示，并在提示涉及“推荐距离范围”时写出推荐距离。
+ * 没分档（这一次比不了）时不写线，最后一句说为什么不分档。缺 bands（旧的原生端）时没有线，最后补一句线是经验值。
+ * 要再测的卡没有结论：不写线，也不写最后一句（为什么要再测已经写在最前面）。
+ * 线与提示都已在卡片里按“当前、可信”筛过（见 flow-core 的 cardExtras），这里照卡片给的写。
  */
-function voiceNotes(state, card) {
+function voiceNotes(state, card, lead = [], noGrade = "detail.n.nograde") {
     const rec = recDistance(state);
     const backOff = !!(card.tip && card.tip.needsRec);
     return [
-        ...(card.ref ? [A(card.ref.key, card.ref.vars)] : []),
+        ...(card.lines ? [A(card.lines.key, card.lines.vars)] : []),
+        ...lead,
         ...(card.tip ? [A(`flow.tip.${card.tip.id}`)] : []),
         ...(backOff && rec ? [A(rec.key, rec.vars)] : []),
-        A(card.ref ? "detail.n.ungraded.ref" : "detail.n.ungraded"),
+        ...(card.retest ? [] : card.word === UNGRADED_WORD ? [A(noGrade)] : card.lines ? [] : [A("detail.n.graded")]),
     ];
+}
+
+/**
+ * 喷麦超过线的字数：有字超过较差那条线时数它（只有一下时是一般），否则数超过一般那条线的（优秀时就是“没有一下超过”）。
+ * 缺 bands（旧的原生端）或计数不是数时不写。
+ */
+function plosiveOver(p, bands) {
+    const heavy = plosiveOverHeavy(p);
+    const line = bands && (heavy ? bands.plosiveHeavyAboveDb : bands.plosiveModerateAboveDb);
+    const k = heavy ? p.eventsOverHeavy : p.eventsOverModerate;
+    if (!fin(line) || !fin(k) || !fin(p.events)) return [];
+    const vars = { n: Math.round(p.events), k: Math.round(k), v: lineDb(line) };
+    return [A(k > 0 ? "detail.plosive.over" : "detail.plosive.over0", vars)];
 }
 const BODY = {
     level(state, r) {
@@ -136,13 +155,16 @@ const BODY = {
             notes: [A("detail.n.t20")],
         };
     },
-    dr(state, r) {
+    dr(state, r, card) {
         const d = r.directRatio;
+        // 只有下限时：分了档（下限已到优秀的线）先写“只报下限”；没分档时最后一句写为什么不分档
+        const lowerUngraded = d.lowerBoundOnly && d.graded === false;
+        const lower = d.lowerBoundOnly && !lowerUngraded ? [A("flow.cd.dr.lower")] : [];
         return {
             expl: A("detail.dr.e", { v: signed(d.drDb) }),
             cols: ["detail.col.val"],
             rows: [row("detail.r.dr", cell((d.lowerBoundOnly ? "≥ " : "") + signed(d.drDb), "dB"), null, true)],
-            notes: [...(d.lowerBoundOnly ? [A("flow.cd.dr.lower")] : []), A("detail.n.ungraded")],
+            notes: [...lower, ...voiceNotes(state, card, [], lowerUngraded ? "detail.n.dr.lower" : undefined)],
         };
     },
     plosive(state, r, card) {
@@ -154,7 +176,10 @@ const BODY = {
                 row("detail.r.pmax", dB(p.worstRatioDb), null, true),
                 ...(fin(p.events) ? [row("detail.r.count", times(p.events))] : []),
             ],
-            notes: [...voiceNotes(state, card), ...(p.lowSensitivity ? [A("detail.n.sens")] : [])],
+            notes: [
+                ...voiceNotes(state, card, plosiveOver(p, state.bands)),
+                ...(p.lowSensitivity ? [A("detail.n.sens")] : []),
+            ],
         };
     },
     /** 比元音在前、高亮，和卡上的主数字一致；两个频段的电平随后，说明它们只用来和同一增益下的上次比。 */
@@ -177,7 +202,7 @@ const BODY = {
                 row("detail.r.bw", cell(String(Math.round(s.effectiveBandwidthHz)), "Hz")),
                 ...(fin(s.events) ? [row("detail.r.count", times(s.events))] : []),
             ],
-            notes: [...voiceNotes(state, card), A("detail.sib.lv")],
+            notes: [...voiceNotes(state, card), A("detail.sib.lv"), A("detail.sib.dist")],
         };
     },
     mouth(state, r, card) {

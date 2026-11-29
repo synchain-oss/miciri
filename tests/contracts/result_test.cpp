@@ -137,7 +137,19 @@ TEST_CASE("result contract: names, plain measures and tone mapping")
     // 整组作废不能显示成任何档位的颜色
     for (auto b : {ReverbBand::Dry, ReverbBand::Normal, ReverbBand::Boomy, ReverbBand::VeryBoomy})
         CHECK(toneOf(ReverbVerdict{b, true}) == Tone::None);
-    CHECK(toneOf(DirectRatioVerdict{}) == Tone::None); // D/R 不分档
+    CHECK(toneOf(DirectRatioVerdict{}) == Tone::None); // 默认不分档（再测、或只有下限且低于优秀的线）
+    CHECK(toneOf(DirectRatioVerdict{Severity::Heavy, true}) == Tone::Red);
+    CHECK(toneOf(SibilanceVerdict{Severity::Heavy, false, false}) == Tone::None); // 比不了：不分档
+    CHECK(toneOf(SibilanceVerdict{Severity::Moderate, false, true}) == Tone::Amber);
+    CHECK(toneOf(PlosiveVerdict{Severity::Light, false, 0, 0}) == Tone::Green);
+    CHECK(toneOf(ClickVerdict{Severity::Heavy}) == Tone::Red);
+    // 档界：正好落在线上算较好的一档
+    CHECK(gradeAbove(9.0, 9.0, 15.0) == Severity::Light);
+    CHECK(gradeAbove(15.0, 9.0, 15.0) == Severity::Moderate);
+    CHECK(gradeAbove(15.1, 9.0, 15.0) == Severity::Heavy);
+    CHECK(gradeBelow(12.0, 12.0, 5.0) == Severity::Light);
+    CHECK(gradeBelow(5.0, 12.0, 5.0) == Severity::Moderate);
+    CHECK(gradeBelow(4.9, 12.0, 5.0) == Severity::Heavy);
     CHECK(toneOf(Severity::Moderate) == Tone::Amber);
     CHECK(toneOf(DirectionVerdict{DirectionCase::Best}) == Tone::Green);
     CHECK(toneOf(DirectionVerdict{DirectionCase::SmallDifference}) == Tone::Green);

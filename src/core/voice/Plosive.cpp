@@ -135,12 +135,16 @@ PlosiveResult analysePlosive(const std::vector<double>& samples, double sampleRa
     for (const auto& e : events)
     {
         worst = std::max(worst, e.ratioDb);
+        r.verdict.eventsOverModerate += e.ratioDb > p::moderate_above_db ? 1 : 0;
+        r.verdict.eventsOverHeavy += e.ratioDb > p::heavy_above_db ? 1 : 0;
         r.evidence.marks.push_back({EvidenceKind::Plosive, e.startSec, e.endSec, e.ratioDb, -1});
     }
     voice::keepStrongest(r.evidence.marks, static_cast<std::size_t>(p::evidence_max_marks));
-    // 不分档：只给数值与重测前后的对比，severity 保持最低档（未分档）；参考值只决定要不要给轻提示
+    // 分档按最重的一下（经验值的线），较差还要至少 heavy_min_events 个音节超过较差的线；界面写明“取最重的一下”和
+    // 超过线的音节数
     r.measures.worstRatioDb = worst;
-    r.verdict.overReference = worst > p::reference_max_db;
+    r.verdict.severity =
+        gradePlosive(worst, r.verdict.eventsOverHeavy, p::moderate_above_db, p::heavy_above_db, p::heavy_min_events);
     return r;
 }
 } // namespace miciri::core

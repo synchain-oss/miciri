@@ -15,10 +15,15 @@ const TONE_ICON = { red: "alert", amber: "info", green: "circle-check", gray: "s
 
 /** 词条变量里的步骤列表（steps）换成当前语言的步骤名。 */
 function say(t, a) {
-    const vars =
-        a.vars && a.vars.steps
-            ? { ...a.vars, steps: a.vars.steps.map((id) => t(`flow.step.${STEP_KEY[id]}`)).join(t("flow.list.sep")) }
-            : a.vars;
+    if (!a.vars) return t(a.key);
+    // steps 是步骤名的列表；{word} 是另一个词条（比如卡片的名字）
+    const vars = Object.fromEntries(
+        Object.entries(a.vars).map(([k, v]) =>
+            k === "steps" && Array.isArray(v)
+                ? [k, v.map((id) => t(`flow.step.${STEP_KEY[id]}`)).join(t("flow.list.sep"))]
+                : [k, v && typeof v === "object" && "word" in v ? t(v.word) : v],
+        ),
+    );
     return t(a.key, vars);
 }
 
@@ -26,7 +31,7 @@ function say(t, a) {
 export function copyText(state, t) {
     const c = copyParts(state);
     const body = c.parts.map((p) => t(p.key, { v: p.v })).join(t("report.cp.sep"));
-    return t("report.cp.head") + body + (c.fix ? t("report.cp.fix", { t: say(t, c.fix) }) : "");
+    return t("report.cp.head") + body + (c.fix ? t(c.ok ? "report.cp.ok" : "report.cp.fix", { t: say(t, c.fix) }) : "");
 }
 
 function runCta(c, state, ctx) {
@@ -76,7 +81,12 @@ function signChip(ctx, c) {
     return el(
         "div",
         { class: "ev", role: "listitem", data: { has: on ? "1" : "0", k: c.key, sign: c.sign } },
-        el("span", { class: "ev__k" }, el("i", { class: "sc-dot" }), el("span", { text: t(`report.ev.${c.key}`) })),
+        el(
+            "span",
+            { class: "ev__k" },
+            el("i", { class: "sc-dot" }),
+            el("span", { text: t(c.label || `report.ev.${c.key}`) }),
+        ),
         el("b", { class: "ev__sign", text: t(`report.sign.${c.sign}`) }),
         c.delta ? el("i", { class: "ev__d sc-num", text: t("report.sign.db", { v: c.delta }) }) : null,
     );
@@ -203,7 +213,8 @@ function dirGo(kind, state, ctx) {
 /** 整页报告。返回根节点（tabindex -1，翻页后把焦点交给它）。 */
 export function renderReport(state, ctx) {
     const cards = cardsOf(state);
-    const slot = directionSlot(state);
+    const fix = fixModel(state);
+    const slot = directionSlot(state, fix);
     return el(
         "div",
         {
@@ -213,7 +224,7 @@ export function renderReport(state, ctx) {
             aria: { label: ctx.t("report.aria") },
             data: { part: "report-page", step: "report" },
         },
-        el("div", { class: "rp__top" }, fixCard(fixModel(state), state, ctx), distanceCard(distanceModel(state), ctx)),
+        el("div", { class: "rp__top" }, fixCard(fix, state, ctx), distanceCard(distanceModel(state), ctx)),
         el(
             "div",
             { class: "rp__grid", data: { n: String(cards.length) } },

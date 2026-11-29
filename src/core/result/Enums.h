@@ -221,7 +221,7 @@ MICIRI_DEFINE_ENUM(DirectionPrompt, MICIRI_ENUM_DirectionPrompt)
     X(Gain, "gain")                \
     X(Noise, "noise")
 MICIRI_DEFINE_ENUM(FixItem, MICIRI_ENUM_FixItem)
-// 追加（参考值）：喷麦、齿音、口水音超过参考值时的轻提示，只在各自的卡上，不进“最该改”。
+// 追加（参考值；版本 3 起按三档）：喷麦、齿音、口水音较差时的提示，只在各自的卡上，不进“最该改”。
 // pop-filter-or-back-off：加防喷罩，或在推荐距离范围内退后一点再测
 #define MICIRI_ENUM_PlosiveAdvice(X) X(None, "none") X(PopFilterOrBackOff, "pop-filter-or-back-off")
 MICIRI_DEFINE_ENUM(PlosiveAdvice, MICIRI_ENUM_PlosiveAdvice)

@@ -71,16 +71,16 @@ TEST_CASE("口水音：停顿里的尖峰逐个计数，给每分钟次数与最
     REQUIRE(r.evidence.marks.size() == 6);
     CHECK(r.evidence.marks[5].kind == core::EvidenceKind::Click);
     CHECK(r.evidence.marks[5].startSec == within(6.05, 0.002));
-    // 只作提示：档界还没有实录依据，不分档
+    // 每分钟次数在优秀的线以内
     CHECK(r.verdict.severity == core::Severity::Light);
 }
 
-TEST_CASE("口水音：每分钟次数超过参考值才标出，退后之后还多才建议喝点水", "[voice][clicks][reference]")
+TEST_CASE("口水音：每分钟次数按两条线分三档，较差才提示，退后之后还较差才建议喝点水", "[voice][clicks][grade]")
 {
     const double fs = 48000.0;
-    // 8.5 s 里 6 下：每分钟约 42 次，低于参考值
+    // 8.5 s 里 6 下：每分钟约 42 次，在优秀里
     auto fewTake = speechTake(fs);
-    // 每个停顿两下、相隔 300 ms（远大于合并间隔）：12 下，每分钟约 85 次，高于参考值
+    // 每个停顿两下、相隔 300 ms（远大于合并间隔）：12 下，每分钟约 85 次，在较差里
     auto manyTake = speechTake(fs);
     for (int i = 0; i < 6; ++i)
     {
@@ -93,14 +93,13 @@ TEST_CASE("口水音：每分钟次数超过参考值才标出，退后之后还
     INFO("few " << few.measures.perMinute << "/min, many " << many.measures.perMinute << "/min");
     REQUIRE(few.measures.count == 6);
     REQUIRE(many.measures.count == 12);
-    CHECK(few.measures.perMinute < thr::click::reference_max_per_min);
-    CHECK_FALSE(few.verdict.overReference);
-    CHECK(many.measures.perMinute > thr::click::reference_max_per_min);
-    CHECK(many.verdict.overReference);
-    // 只作提示，不分档
-    CHECK(many.verdict.severity == core::Severity::Light);
+    CHECK(few.measures.perMinute < thr::click::moderate_per_min);
+    CHECK(few.verdict.severity == core::Severity::Light);
+    CHECK(many.measures.perMinute > thr::click::heavy_per_min);
+    CHECK(many.verdict.severity == core::Severity::Heavy);
+    CHECK(core::toneOf(many.verdict) == core::Tone::Red);
 
-    // 建议：没超过不提示；第一次超过先退后一点；上一次也超过（退后之后还多）才建议喝点水
+    // 建议：不是较差不提示；第一次较差先退后一点；上一次也较差（退后之后还多）才建议喝点水
     CHECK(core::clickAdviceOf(few, std::nullopt) == core::ClickAdvice::None);
     CHECK(core::clickAdviceOf(many, std::nullopt) == core::ClickAdvice::BackOffALittle);
     CHECK(core::clickAdviceOf(many, few) == core::ClickAdvice::BackOffALittle);
@@ -108,7 +107,7 @@ TEST_CASE("口水音：每分钟次数超过参考值才标出，退后之后还
     CHECK(core::clickAdviceOf(few, many) == core::ClickAdvice::None);
 }
 
-TEST_CASE("口水音：恰好等于参考值不标出，多一次才标出", "[voice][clicks][reference]")
+TEST_CASE("口水音：恰好落在线上算较好的一档，多一次才到下一档", "[voice][clicks][grade]")
 {
     // 直接构造 60 s 的扫描结果：每个候选都过三条门限，相隔 0.5 s（远大于合并间隔），各算一次。
     // 60 s 里每分钟次数就等于个数
@@ -127,13 +126,17 @@ TEST_CASE("口水音：恰好等于参考值不标出，多一次才标出", "[v
         }
         return scan;
     };
-    const auto n = static_cast<int>(thr::click::reference_max_per_min);
-    const auto at = core::summariseClicks(scanWith(n), thr::click::residual_median_multiple);
-    const auto above = core::summariseClicks(scanWith(n + 1), thr::click::residual_median_multiple);
-    CHECK(at.measures.perMinute == thr::click::reference_max_per_min);
-    CHECK_FALSE(at.verdict.overReference);
-    CHECK(above.measures.perMinute > thr::click::reference_max_per_min);
-    CHECK(above.verdict.overReference);
+    const auto grade = [&](int n) {
+        return core::summariseClicks(scanWith(n), thr::click::residual_median_multiple).verdict.severity;
+    };
+    const auto fair = static_cast<int>(thr::click::moderate_per_min);
+    const auto poor = static_cast<int>(thr::click::heavy_per_min);
+    CHECK(core::summariseClicks(scanWith(fair), thr::click::residual_median_multiple).measures.perMinute ==
+          thr::click::moderate_per_min);
+    CHECK(grade(fair) == core::Severity::Light);
+    CHECK(grade(fair + 1) == core::Severity::Moderate);
+    CHECK(grade(poor) == core::Severity::Moderate);
+    CHECK(grade(poor + 1) == core::Severity::Heavy);
 }
 
 TEST_CASE("口水音：之后高频持续的是擦音，不算", "[voice][clicks]")

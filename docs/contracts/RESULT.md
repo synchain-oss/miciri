@@ -31,8 +31,8 @@ status: frozen
 | `hum` | `kind`（hum、buzz、whistle）、`slight` | 频率、高出本底 dB、占噪声能量 %。严重度看 `overFloorDb`（最强谐波高出周围本底多少）与 `levelDbfs`（电流声电平）：前者低于 `hum.slight_below_over_floor_db`、或后者低于 `hum.slight_below_dbfs`，仍报，标“轻微”；占比只作信息，不定严重度。啸叫只查 2 kHz 到 `hum.whistle_max_hz`、自身功率不低于 `hum.whistle_min_dbfs` 的窄峰 | 轻微不进 |
 | `deviceProcessing` | `detected` | 只作横幅；极低不上升态下不显示 | 否 |
 | `reverb` | `band`（`gated`） | 拍手算。T20 门限只作废那一下的那个频带，`gated` 表示作废太多、主指标给不出；给不出值的频带 `t20Sec` 为 0。房间建议只看它：干、正常不提，偏混与很混给建议（`src/core/decide`） | 偏混、很混按排序 |
-| `directRatio` | 无（`lowerBoundOnly`） | 拍手算，只用没削波的几下，尾部测不到时只报下限（真值只会更高）。**不分档**：拍手相对扫频真值的偏移随房间与位置变化，绝对档位判不准，只用于重测位置之后的“上次 → 现在” | 否 |
-| `plosive`、`sibilance`、`click` | `severity`（`lowSensitivity`、`highBandDisabled`） | **三项都不分档**，`severity` 停在 `light` 表示未分档，不表示良好。喷麦取一遍字表的最大值，齿音给固定增益下的绝对电平，两者只供重测位置之后的“上次 → 现在”；口水音只作“可能有口水音”的提示。三项另有参考值（经验值）与 `overReference`，见下文“参考值与推荐距离” | 否 |
+| `directRatio` | `severity`（`lowerBoundOnly`、`graded`） | 拍手算，只用没削波的几下，尾部测不到时只报下限（真值只会更高）。按两条经验值线分三档（越高越好），见下文“三档与推荐距离”；只有下限、且下限低于优秀的线时不分档（`graded` 为 `false`）。拍手相对扫频真值的偏移随房间与位置变化，线是经验值，不是标准。读数也用于重测位置之后的“上次 → 现在” | 否 |
+| `plosive`、`sibilance`、`click` | `severity`（`lowSensitivity`、`highBandDisabled`、齿音的 `graded`） | 三项各按两条经验值线分三档，`light`、`moderate`、`heavy` 就是优秀、一般、较差，见下文“三档与推荐距离”。喷麦取一遍字表里最重的一下，另给超过两条线的音节数；齿音按 6-12 kHz 对元音的比值，比不了时不分档（`graded` 为 `false`）；口水音按每分钟次数。喷麦的读数与齿音固定增益下的绝对电平也供重测位置之后的“上次 → 现在” | 否 |
 | `direction` | `kind` | 只回答“当前方向是不是最响”；亮度只显示、不参与判断；放反要重测那一对确认；没测过不算问题 | 两次的差都 ≥10 dB 才进 |
 | `distance` | `kind`（`drSign`、`plosiveSign`、`sibilanceSign`） | 由别的结果合成（`src/core/decide`），不给绝对判断，置信度恒为可信、不确定写在 `kind` 里。第一次测试只有 `maybe-too-far` 这条弱提示（当前、可信的噪声档位为差，且有当前、可信的 T20）；重测位置之后按 D/R、喷麦、齿音的“上次 → 现在”给 `closer`、`farther`、`no-change`，方向不一致为 `conflicting`。阈值在 `thresholds.json` 的 `distance` 分组，规则见下文 | 否 |
 
@@ -51,19 +51,30 @@ status: frozen
 - 距离的建议只由 `kind` 决定：`maybe-too-far` 给 `move-closer`，其余不给。口水音的“退后一点”“喝点水”跟着口水音走，不占距离这一格。
 - 距离不进“最该改”：第一次只有弱提示，重测后的前后对比是报告，不当作要先改的问题。
 
-### 参考值与推荐距离
+### 三档与推荐距离
 
-参考值是经验值，不是档位：卡片照样无色，超过时只在这张卡上给一条轻提示（`advice.plosive`、`advice.sibilance`、`advice.click`），
-不进“最该改”，也不作距离证据。只看当前、可信的结果。
+位置步四项（D/R、喷麦、齿音、口水音）各按两条线分三档：优秀、一般、较差（`severity` 的 `light`、`moderate`、`heavy`）。
+线是经验值，不是标准，也没有验证为质量界线（`thresholds.json` 里全部 `pending`）。卡片按档着色，较差时在这张卡上给一条提示
+（`advice.plosive`、`advice.sibilance`、`advice.click`；D/R 没有建议键，提示由界面给）。四项都不进“最该改”，也不作距离证据；
+但报告顶部的结论不能和它们矛盾，规则见 `BRIDGE.md` 的“报告顶部的结论”。建议只看当前、可信的结果。
 
-| 项 | 比的是什么 | 参考 | 超过时 |
-|---|---|---|---|
-| 喷麦 | `worstRatioDb`（每遍字表最响音节的瞬态比，取最大） | `plosive.reference_max_db`（9 dB 以下） | `overReference`；建议 `pop-filter-or-back-off`：加防喷罩，或在推荐距离范围内退后一点再测 |
-| 齿音 | `highOverVowelDb`（6-12 kHz 对紧随其后的元音 200-4000 Hz，有元音参考的擦音取中位数，`vowelEvents` 是这样的擦音个数） | `sibilance.reference_max_db`（−3 dB 以下） | `overReference`；建议 `angle-soften-de-ess`：话筒偏开嘴的正前方 15-30°（朝下巴或嘴角），s 念轻一点，录完用齿音消除。不建议退后（挪远后比值反而变大），不说再测对比 |
-| 口水音 | `perMinute` | `click.reference_max_per_min`（每分钟 75 次以下） | `overReference`；建议 `back-off-a-little`：在推荐距离范围内退后一点；上一次位置步（`previous.click`，可信）也超过、这次仍超过时 `drink-water` |
+| 项 | 分档按什么 | 优秀 | 一般 | 较差 | 较差时 |
+|---|---|---|---|---|---|
+| D/R | `drDb`（越高越好） | ≥ +12 dB | +5 到 +12 dB | < +5 dB | 界面提示靠近话筒一点，还不行再加吸声 |
+| 喷麦 | `worstRatioDb`（一遍字表里最重的一下的瞬态比，几遍取最大） | ≤ 9 dB | 9 到 15 dB，或只有一下超过 15 dB | 至少两下超过 15 dB | 建议 `pop-filter-or-back-off`：加防喷罩，或在推荐距离范围内退后一点再测 |
+| 齿音 | `highOverVowelDb`（6-12 kHz 对紧随其后的元音 200-4000 Hz，有元音参考的擦音取中位数，`vowelEvents` 是这样的擦音个数） | ≤ −3 dB | −3 到 +2 dB | > +2 dB | 建议 `angle-soften-de-ess`：话筒偏开嘴的正前方 15-30°（朝下巴或嘴角），s 念轻一点，录完用齿音消除。不建议退后（挪远后比值反而变大），不说再测对比 |
+| 口水音 | `perMinute` | ≤ 45 次 | 45 到 75 次 | > 75 次 | 建议 `back-off-a-little`：在推荐距离范围内退后一点；上一次位置步（`previous.click`，可信）也较差、这次仍较差时 `drink-water` |
 
-- 齿音：高频项关闭（`highBandDisabled`，有效带宽不足 10 kHz）或 `vowelEvents` 为 0 时不比，`overReference` 为 `false`，参考值不显示。
-  对元音的比值随距离的方向不稳（近讲效应），只作参考；前后对比仍只用固定增益下的绝对电平。
+线的数值在 `direct_ratio.moderate_below_db`、`heavy_below_db`，`plosive.moderate_above_db`、`heavy_above_db`，
+`sibilance.moderate_above_db`、`heavy_above_db`，`click.moderate_per_min`、`heavy_per_min`；正好落在线上的算好的那一档。
+
+- D/R：只有下限（`lowerBoundOnly`）时，下限达到优秀的线就是优秀；低于它真值可能在任何一档，不分档，`graded` 为 `false`、无色。
+- 喷麦：卡上写明“取最重的一下”。较差要至少 `plosive.heavy_min_events`（2）个音节超过较差的线，只有一下超过算一般，防偶然一下误判。
+  `eventsOverModerate`、`eventsOverHeavy` 是几遍字表里超过一般、较差那条线的音节数，卡上和详情里都写
+  （有音节超过较差那条线时数它，所以只有一下的一般卡写“1/N 个字超过较差线”；否则数超过一般那条线的）。
+- 齿音：高频项关闭（`highBandDisabled`，有效带宽不足 10 kHz）或 `vowelEvents` 为 0 时比不了，不分档，`graded` 为 `false`、无色、不提示。
+  对元音的比值随距离的方向不稳（近讲效应，挪远后反而可能变大），所以距离的前后对比仍只用固定增益下的绝对电平，不用这个比值。
+- 口水音：按两张字表加自然念的说话时长折算，时长短时每分钟次数偏高，见 `docs/contract-changes/20261128-graded-voice.md` 的敏感度表。
 - 推荐距离（快照根上的 `recommendedDistance`）：静态的常见做法，不是测量，按接通步选的话筒类型给。电容、USB、不确定：约 15 cm，
   范围 10-30 cm；动圈：约 5-10 cm；耳机麦不给（`null`）。数值在 `thresholds.json` 的 `recommended_distance` 分组。
   喷麦、口水音的“退后一点”都以这个范围为界。
@@ -72,11 +83,10 @@ status: frozen
 
 `toneOf(...)` 是档位到颜色的固定映射（`Results.cpp`），不读阈值。无信号三种红、极低琥珀；声道五种琥珀、真立体声绿；
 增益 偏低琥珀、过低红、偏高琥珀、过高红、数字削波红（平顶最多把绿抬到琥珀）；噪声 差红、一般琥珀、好绿；电流声 hum 和 buzz 琥珀、啸叫红、标了轻微的一律琥珀；
-T20 干和正常绿、偏混琥珀、很混红，`gated`（门限作废太多、给不出）时无色；D/R 不分档，无色；喷麦、齿音、口水音 轻绿、中琥珀、重红（这是 `toneOf(Severity)` 的映射；三项现在都不分档，卡片无色，见本节下文）；方向 最响和差别不大绿、可能放反红、不确定无色。距离没有色调。`worse(a, b)` 取更严重者。
+T20 干和正常绿、偏混琥珀、很混红，`gated`（门限作废太多、给不出）时无色；D/R、喷麦、齿音、口水音 优秀绿、一般琥珀、较差红（`toneOf(Severity)`），D/R 与齿音不分档（`graded` 为 `false`）时无色；方向 最响和差别不大绿、可能放反红、不确定无色。距离没有色调。`worse(a, b)` 取更严重者。
 
 再测（`confidence.level` 为 `retest`）的结果没有结论，卡片无色：卡片颜色取 `cardTone(result)`，它在再测时给无色、可信时才用 `toneOf`；
 `toneOf` 只是档位到颜色的映射，不看置信度。
-喷麦、齿音、口水音现在都不分档：`severity` 停在最低档只表示“未分档”，不表示良好，所以卡片无色。`toneOf` 的映射不变，无色由 Session 在快照里处理（见 `BRIDGE.md`）。
 电平管上的标记另有规则：电流声检出就红，不看 `tone`；底噪和口水音跟结果档位。电平管要的绝对电平是 `noiseDbfs`、`noisePeakDbfs`、`hum.levelDbfs`、`hum.peakDbfs`、`click.loudestDbfs`。
 
 ## 过期规则（Session 实现，这里只记契约）

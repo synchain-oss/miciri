@@ -15,7 +15,7 @@
 
 namespace miciri::bridge
 {
-inline constexpr int kApiVersion = 2;
+inline constexpr int kApiVersion = 3;
 
 template<class... S>
 constexpr std::array<std::string_view, sizeof...(S)> names(S... s)
@@ -59,13 +59,15 @@ inline constexpr auto kResultHum = names("fundamentalHz", "overFloorDb", "energy
 inline constexpr auto kResultDeviceProcessing = names("longestZeroMs", "zeroRuns", "detected");
 inline constexpr auto kResultReverb =
     names("t20Sec", "tMidSec", "bandPnrDb", "bandR2", "repeatMaxOverMin", "band", "gated");
-inline constexpr auto kResultDirectRatio = names("drDb", "lowerBoundOnly");
-// 三项的 overReference、齿音的 highOverVowelDb 与 vowelEvents 是追加（参考值）
-inline constexpr auto kResultPlosive = names("worstRatioDb", "events", "severity", "lowSensitivity", "overReference");
+// 版本 3：位置步四项分三档，D/R 加 severity 与 graded，喷麦加超过两条线的音节数，齿音加 graded，去掉三项的
+// overReference
+inline constexpr auto kResultDirectRatio = names("drDb", "lowerBoundOnly", "severity", "graded");
+inline constexpr auto kResultPlosive =
+    names("worstRatioDb", "events", "severity", "lowSensitivity", "eventsOverModerate", "eventsOverHeavy");
 inline constexpr auto kResultSibilance = names("midHighDb", "highDb", "effectiveBandwidthHz", "events", "severity",
-                                               "highBandDisabled", "highOverVowelDb", "vowelEvents", "overReference");
+                                               "highBandDisabled", "highOverVowelDb", "vowelEvents", "graded");
 inline constexpr auto kResultClick =
-    names("perMinute", "loudestRelDb", "loudestDbfs", "analysedSeconds", "count", "severity", "overReference");
+    names("perMinute", "loudestRelDb", "loudestDbfs", "analysedSeconds", "count", "severity");
 inline constexpr auto kResultDirection = names("levelDb", "brightnessDb", "currentIndex", "bestOtherAdvantageDb",
                                                "kind", "repeatIndex", "confirmedAdvantageDb");
 inline constexpr auto kResultDistance =
@@ -79,8 +81,9 @@ inline constexpr auto kMeterFields =
 inline constexpr auto kSnapshotBands =
     names("tpTooQuietDbfs", "tpQuietDbfs", "tpLoudDbfs", "tpTooLoudDbfs", "targetPeakDbfs", "snrBadBelowDb",
           "snrGoodAboveDb", "t20DryBelowS", "t20NormalBelowS", "t20BoomyBelowS", "clipAdviceDropDb", "t20BandsHz",
-          "drResolutionDb", "plosiveResolutionDb", "sibilanceResolutionDb", "plosiveReferenceDb",
-          "sibilanceReferenceDb", "clickReferencePerMin");
+          "drResolutionDb", "plosiveResolutionDb", "sibilanceResolutionDb", "drModerateBelowDb", "drHeavyBelowDb",
+          "plosiveModerateAboveDb", "plosiveHeavyAboveDb", "plosiveHeavyMinEvents", "sibilanceModerateAboveDb",
+          "sibilanceHeavyAboveDb", "clickModeratePerMin", "clickHeavyPerMin");
 inline constexpr auto kSnapshotLive =
     names("phase", "round", "rounds", "phaseElapsedSec", "phaseDurationSec", "claps", "clapsNeeded", "clapsMax",
           "directionIndex", "notice", "noticeSec", "clapDetails", "waiting", "canEnd", "need", "needLeft", "heard",
@@ -88,7 +91,7 @@ inline constexpr auto kSnapshotLive =
 // 追加（建议与“最该改”）：房间步每一下拍手的明细、建议
 inline constexpr auto kSnapshotClapDetail = names("timeSec", "peakDbfs", "clipped", "bandStatus", "t20Sec");
 inline constexpr auto kSnapshotAdvice = names("room", "distance", "directionPrompt", "plosive", "sibilance", "click");
-// 追加（参考值与推荐距离）：根上的 recommendedDistance，耳机麦为 null
+// 追加（推荐距离）：根上的 recommendedDistance，耳机麦为 null
 inline constexpr auto kSnapshotRecommendedDistance = names("aroundLowCm", "aroundHighCm", "minCm", "maxCm");
 // 追加（证据波形）：getEvidence 的回执载荷与事件种类，含义见 docs/contracts/BRIDGE.md
 inline constexpr auto kEvidencePack = names("stepId", "rev", "durationSec", "envelope", "events");

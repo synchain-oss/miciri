@@ -8,7 +8,7 @@
 // 或 `export const 名字 = 整数;`；字符串只含字母、数字、点、减号；不写表达式、展开、模板串；注释只用整行 // 。
 // 扩展方式：同一版本内只追加（函数、事件、字段、枚举值只加在末尾）；改名、删除、调换顺序要升 BRIDGE_API_VERSION。
 
-export const BRIDGE_API_VERSION = 2;
+export const BRIDGE_API_VERSION = 3;
 
 // 界面调原生
 export const BRIDGE_FUNCTIONS = [
@@ -142,8 +142,16 @@ export const RESULT_HUM = [
 ];
 export const RESULT_DEVICE_PROCESSING = ["longestZeroMs", "zeroRuns", "detected"];
 export const RESULT_REVERB = ["t20Sec", "tMidSec", "bandPnrDb", "bandR2", "repeatMaxOverMin", "band", "gated"];
-export const RESULT_DIRECT_RATIO = ["drDb", "lowerBoundOnly"];
-export const RESULT_PLOSIVE = ["worstRatioDb", "events", "severity", "lowSensitivity", "overReference"];
+// 版本 3：位置步四项分三档，D/R 加 severity 与 graded，喷麦加超过两条线的音节数，齿音加 graded，去掉三项的 overReference
+export const RESULT_DIRECT_RATIO = ["drDb", "lowerBoundOnly", "severity", "graded"];
+export const RESULT_PLOSIVE = [
+    "worstRatioDb",
+    "events",
+    "severity",
+    "lowSensitivity",
+    "eventsOverModerate",
+    "eventsOverHeavy",
+];
 export const RESULT_SIBILANCE = [
     "midHighDb",
     "highDb",
@@ -153,17 +161,9 @@ export const RESULT_SIBILANCE = [
     "highBandDisabled",
     "highOverVowelDb",
     "vowelEvents",
-    "overReference",
+    "graded",
 ];
-export const RESULT_CLICK = [
-    "perMinute",
-    "loudestRelDb",
-    "loudestDbfs",
-    "analysedSeconds",
-    "count",
-    "severity",
-    "overReference",
-];
+export const RESULT_CLICK = ["perMinute", "loudestRelDb", "loudestDbfs", "analysedSeconds", "count", "severity"];
 export const RESULT_DIRECTION = [
     "levelDb",
     "brightnessDb",
@@ -259,9 +259,15 @@ export const SNAPSHOT_BANDS = [
     "drResolutionDb",
     "plosiveResolutionDb",
     "sibilanceResolutionDb",
-    "plosiveReferenceDb",
-    "sibilanceReferenceDb",
-    "clickReferencePerMin",
+    "drModerateBelowDb",
+    "drHeavyBelowDb",
+    "plosiveModerateAboveDb",
+    "plosiveHeavyAboveDb",
+    "plosiveHeavyMinEvents",
+    "sibilanceModerateAboveDb",
+    "sibilanceHeavyAboveDb",
+    "clickModeratePerMin",
+    "clickHeavyPerMin",
 ];
 // 追加（流程页用）：正在进行的那一步的实时信息，同一时刻只有一步在跑，所以不按步骤分键
 export const SNAPSHOT_LIVE = [

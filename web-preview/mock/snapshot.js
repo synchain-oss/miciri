@@ -38,9 +38,15 @@ export const BANDS = {
     drResolutionDb: 3,
     plosiveResolutionDb: 6,
     sibilanceResolutionDb: 5.2,
-    plosiveReferenceDb: 9,
-    sibilanceReferenceDb: -3,
-    clickReferencePerMin: 75,
+    drModerateBelowDb: 12,
+    drHeavyBelowDb: 5,
+    plosiveModerateAboveDb: 9,
+    plosiveHeavyAboveDb: 15,
+    plosiveHeavyMinEvents: 2,
+    sibilanceModerateAboveDb: -3,
+    sibilanceHeavyAboveDb: 2,
+    clickModeratePerMin: 45,
+    clickHeavyPerMin: 75,
 };
 
 /** 推荐距离的占位值，与 thresholds.json 的 recommended_distance 相等；耳机麦为 null。 */

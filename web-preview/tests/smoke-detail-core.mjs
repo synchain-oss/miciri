@@ -21,8 +21,8 @@ const { detailOf } = await at("web/app/detail/detail-core.js");
 const { cardsOf, CARD_ORDER } = await at("web/app/report/report-core.js");
 const { EVIDENCE_OF } = await at("web/app/detail/evidence-core.js");
 const { SCENES, measured, staled, withSection } = await at("web-preview/mock/report-fixtures.js");
-// 口水音参考值为 null 的分支：假数据里已有参考值，这里显式去掉
-const noClickRef = (s) => ({ ...s, bands: { ...s.bands, clickReferencePerMin: null } });
+// 口水音的线为 null 的分支（旧的原生端、数据不全）：假数据里已有线，这里显式去掉
+const noClickRef = (s) => ({ ...s, bands: { ...s.bands, clickModeratePerMin: null, clickHeavyPerMin: null } });
 const { resultsFor } = await at("web-preview/mock/results.js");
 const dict = (await at("web/app/detail/detail-strings.js")).default;
 const flowDict = (await at("web/app/flow/flow-strings.js")).default;
@@ -197,9 +197,10 @@ function buildMissingRoom() {
         withSection(measured(), "click", { count: 2, perMinute: 6, analysedSeconds: 0.4 }),
     );
     run.eq(tinySecs.expl, hitNoSecs.expl, "说话时长取整后是 0：同样不写秒数，和没有时长一样");
-    run.check(
-        hit.notes.some((n) => n.key === "detail.n.ungraded"),
-        "口水音不分档：写明只给绝对电平",
+    run.eq(
+        hit.notes.map((n) => n.key),
+        ["detail.n.graded", "detail.mouth.loud"],
+        "口水音的线缺失（旧的原生端）：只是不写线，仍按分了档写经验值说明",
     );
     // 相对值带符号：比说话电平高是 +，低是 −；说明句不写死高或低
     const loudSnap = (rel) =>
@@ -232,55 +233,99 @@ function buildMissingRoom() {
     run.eq([humNone.expl.key, humNone.rows.length], ["detail.hum.none", 0], "没检出电流声：一句话，没有表");
     const lower = detailOf("dr", withSection(measured(), "directRatio", { lowerBoundOnly: true }));
     run.check(lower.rows[0].abs.text.startsWith("≥"), "D/R 只报下限：数字前写“≥”");
-    run.check(
-        lower.notes.some((n) => n.key === "detail.n.ungraded"),
-        "D/R 不分档：写明数值主要用来对比前后两次",
+    run.eq(
+        lower.notes.map((n) => n.key),
+        ["flow.cd.dr.lower", "flow.lines.dr"],
+        "D/R 下限已到优秀的线：照样分档，先写只报下限，再写三档的线（同一句说明线是经验值）",
+    );
+    const lowerLow = detailOf(
+        "dr",
+        withSection(measured(), "directRatio", { lowerBoundOnly: true, drDb: 7, graded: false, tone: "none" }),
+    );
+    run.eq(
+        lowerLow.notes.map((n) => n.key),
+        ["detail.n.dr.lower"],
+        "D/R 下限低于优秀的线：不分档，不写线，只写为什么不分档",
     );
 }
 
-// ---- ③b 参考值与轻提示：详情里写全 ----
+// ---- ③b 三档的线与较差时的提示：详情里写全 ----
 {
     const keys = (d) => d.notes.map((n) => n.key);
-    const over = SCENES.overReference();
+    const over = SCENES.voicePoor();
+    run.eq(
+        keys(detailOf("dr", over)),
+        ["flow.lines.dr", "flow.tip.dr"],
+        "D/R 较差：三档的线（带经验值说明，不再单独写一句）、界面给的提示",
+    );
     run.eq(
         keys(detailOf("plosive", over)),
-        ["flow.ref.plosive", "flow.tip.pop-filter-or-back-off", "flow.rd.r", "detail.n.ungraded.ref"],
-        "喷麦超过参考值：参考行、完整提示、推荐距离（提示里说“推荐距离范围”）、不分档说明",
+        ["flow.lines.plosive", "detail.plosive.over", "flow.tip.pop-filter-or-back-off", "flow.rd.r"],
+        "喷麦较差：线、超过线的字数、完整提示、推荐距离（提示里说“推荐距离范围”）",
+    );
+    run.eq(detailOf("plosive", over).notes[1].vars, { n: 18, k: 3, v: "+15" }, "喷麦较差：数超过较差那条线的字");
+    run.eq(
+        [detailOf("plosive", SCENES.voiceFair()).notes[1], detailOf("plosive", measured()).notes[1]],
+        [
+            { key: "detail.plosive.over", vars: { n: 20, k: 2, v: "+9" } },
+            { key: "detail.plosive.over0", vars: { n: 6, k: 0, v: "+9" } },
+        ],
+        "喷麦一般、优秀：数超过一般那条线的字；一下都没有时写“没有一下超过”",
+    );
+    run.eq(
+        detailOf("plosive", { ...over, bands: undefined }).notes.map((n) => n.key),
+        ["flow.tip.pop-filter-or-back-off", "flow.rd.r", "detail.n.graded"],
+        "缺 bands（旧的原生端）：不写线，也不数超过线的字",
     );
     run.eq(
         keys(detailOf("sib", over)),
-        ["flow.ref.sib", "flow.tip.angle-soften-de-ess", "detail.n.ungraded.ref", "detail.sib.lv"],
-        "齿音超过参考值：不说退后，所以不带推荐距离；最后说明两个频段的电平只用来和上次比",
+        ["flow.lines.db", "flow.tip.angle-soften-de-ess", "detail.sib.lv", "detail.sib.dist"],
+        "齿音较差：不说退后，所以不带推荐距离；最后说明两个频段的电平只用来和上次比",
     );
     run.eq(
         keys(detailOf("mouth", over)),
-        ["flow.ref.mouth", "flow.tip.back-off-a-little", "flow.rd.r", "detail.n.ungraded.ref", "detail.mouth.loud"],
-        "口水音超过参考值（参考值有了之后）：退后一点，带推荐距离；最后说明最响一次",
+        ["flow.lines.mouth", "flow.tip.back-off-a-little", "flow.rd.r", "detail.mouth.loud"],
+        "口水音较差：退后一点，带推荐距离；最后说明最响一次",
     );
-    const head = SCENES.overReferenceHeadset();
+    const head = SCENES.voiceMixedHeadset();
     run.eq(
         [keys(detailOf("plosive", head)), keys(detailOf("mouth", head))],
         [
-            ["flow.ref.plosive", "flow.tip.pop-filter", "detail.n.ungraded.ref"],
-            ["flow.ref.mouth", "flow.tip.back-off-a-little.nodist", "detail.n.ungraded.ref", "detail.mouth.loud"],
+            ["flow.lines.plosive", "detail.plosive.over", "flow.tip.pop-filter"],
+            ["flow.lines.mouth", "flow.tip.back-off-a-little.nodist", "detail.mouth.loud"],
         ],
         "耳机麦：提示不涉及距离，也不写推荐距离",
     );
     run.eq(
-        keys(detailOf("plosive", measured())),
-        ["flow.ref.plosive", "detail.n.ungraded.ref"],
-        "没超过参考值：只有参考行，没有提示",
+        keys(detailOf("sib", SCENES.voiceMixed())),
+        ["flow.lines.db", "detail.sib.lv", "detail.sib.dist"],
+        "齿音一般：只有线，没有提示",
+    );
+    run.eq(
+        keys(
+            detailOf(
+                "plosive",
+                withSection(over, "plosive", { reliability: "retest", retestReason: "too-short", tone: "none" }),
+            ),
+        ).filter((k) => k.startsWith("flow.lines") || k.startsWith("detail.n.")),
+        [],
+        "喷麦要再测：没有结论，不写线，也不写“线是经验值”或“不分档”",
+    );
+    run.eq(
+        keys(detailOf("sib", SCENES.sibNarrow())),
+        ["detail.n.nograde", "detail.sib.lv", "detail.sib.dist"],
+        "齿音比不了：不分档，不写线，说这一次不分档",
     );
     run.eq(
         keys(detailOf("mouth", noClickRef(measured()))),
-        ["detail.n.ungraded", "detail.mouth.loud"],
-        "口水音参考值为 null：没有参考行，也没有提示",
+        ["detail.n.graded", "detail.mouth.loud"],
+        "口水音的线为 null：没有线，也没有提示",
     );
     const so = detailOf("sib", over);
     run.eq(
         so.rows.map((r) => [r.label.key, r.label.vars && r.label.vars.b, r.abs.text, r.hl]).slice(0, 3),
         [
-            ["detail.r.vowel", "6–12 kHz", "−1.5", true],
+            ["detail.r.vowel", "6–12 kHz", "+4.2", true],
             ["detail.r.lv", "3–6 kHz", "−12.0", false],
             ["detail.r.lv", "6–12 kHz", "−18.0", false],
         ],
@@ -288,7 +333,7 @@ function buildMissingRoom() {
     );
     run.eq(
         [so.expl.key, so.expl.vars],
-        ["detail.sib.e", { b: "6–12 kHz", v: "−1.5", n: 6 }],
+        ["detail.sib.e", { b: "6–12 kHz", v: "+4.2", n: 6 }],
         "齿音详情：解释句写比元音和取了几处齿音的中位数",
     );
     const nv = detailOf("sib", withSection(over, "sibilance", { vowelEvents: 0 }));
@@ -310,14 +355,18 @@ function buildMissingRoom() {
         "back-off-a-little",
         "back-off-a-little.nodist",
         "drink-water",
+        "dr",
     ];
     run.check(
-        tipKeys.every((k) => `flow.tip.${k}` in flowDict.zh && `flow.tip.${k}` in flowDict.en),
-        "每个提示 id 都有中英文词条",
+        tipKeys.every((k) =>
+            [`flow.tip.${k}`, `flow.tip.s.${k}`].every((key) => key in flowDict.zh && key in flowDict.en),
+        ),
+        "每个提示 id 都有中英文词条，完整的与短句各一条",
     );
     run.check(
-        !/再测对比|退后/.test(flowDict.zh["flow.tip.angle-soften-de-ess"]) &&
-            !/compare|step back/i.test(flowDict.en["flow.tip.angle-soften-de-ess"]),
+        ["flow.tip.angle-soften-de-ess", "flow.tip.s.angle-soften-de-ess"].every(
+            (k) => !/再测对比|退后/.test(flowDict.zh[k]) && !/compare|step back/i.test(flowDict.en[k]),
+        ),
         "齿音提示不说退后，也不说再测对比",
     );
 }

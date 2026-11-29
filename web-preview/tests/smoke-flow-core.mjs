@@ -44,9 +44,15 @@ const WANT = {
     drResolutionDb: T("distance", "dr_resolution_db"),
     plosiveResolutionDb: T("distance", "plosive_resolution_db"),
     sibilanceResolutionDb: T("distance", "sibilance_resolution_db"),
-    plosiveReferenceDb: T("plosive", "reference_max_db"),
-    sibilanceReferenceDb: T("sibilance", "reference_max_db"),
-    clickReferencePerMin: T("click", "reference_max_per_min"),
+    drModerateBelowDb: T("direct_ratio", "moderate_below_db"),
+    drHeavyBelowDb: T("direct_ratio", "heavy_below_db"),
+    plosiveModerateAboveDb: T("plosive", "moderate_above_db"),
+    plosiveHeavyAboveDb: T("plosive", "heavy_above_db"),
+    plosiveHeavyMinEvents: T("plosive", "heavy_min_events"),
+    sibilanceModerateAboveDb: T("sibilance", "moderate_above_db"),
+    sibilanceHeavyAboveDb: T("sibilance", "heavy_above_db"),
+    clickModeratePerMin: T("click", "moderate_per_min"),
+    clickHeavyPerMin: T("click", "heavy_per_min"),
 };
 const sorted = (o) =>
     Object.fromEntries(
@@ -642,7 +648,7 @@ run.eq(R("position", ["position"]).cards.length, 4, "位置：四张结果卡");
     run.eq(dist("maybe-too-far").acts, [], "不给 move-closer 时界面不自己加动作");
     run.eq(
         R("position", ["position"], (s) => {
-            s.results.plosive = { ...s.results.plosive, overReference: true };
+            s.results.plosive = { ...s.results.plosive, severity: "heavy", tone: "red" };
             s.advice = { ...s.advice, plosive: "constructor", sibilance: "__proto__" };
         }).acts,
         [],
@@ -663,24 +669,62 @@ run.eq(R("position", ["position"]).cards.length, 4, "位置：四张结果卡");
         ["flow.pr.e.unknown", "flow.pr.e.unknown", "flow.pr.e.unknown", "flow.pr.e.closer"],
         "更近、更远的项数缺失、不是数或为 0：按“还不够判断”写，不露出占位符，也不写“0 项指向它”；1 项起照写",
     );
-    // 超过参考值的轻提示按卡的顺序列在动作里；各项建议只来自 advice，不影响距离那一格
+    // 较差时的提示按卡的顺序列在动作里；喷麦、齿音、口水音的建议只来自 advice，不影响距离那一格
     const tips = R("position", ["position"], (s) => {
-        s.results.plosive = { ...s.results.plosive, overReference: true };
-        s.results.click = { ...s.results.click, overReference: true };
+        s.results.plosive = { ...s.results.plosive, severity: "heavy", tone: "red" };
+        s.results.click = { ...s.results.click, severity: "heavy", tone: "red" };
         s.advice = { ...s.advice, plosive: "pop-filter-or-back-off", click: "drink-water" };
     });
     run.eq(
         tips.acts.map((a) => a.key),
-        ["flow.tip.pop-filter-or-back-off", "flow.tip.drink-water"],
-        "位置结果页：喷麦、口水音的轻提示按卡的顺序列在动作里",
+        ["flow.tip.s.pop-filter-or-back-off", "flow.tip.s.drink-water"],
+        "位置结果页：喷麦、口水音较差的提示按卡的顺序列在动作里（右栏用短句，完整的在详情里）",
+    );
+    // D/R 没有建议键：较差（原生给红）时界面给固定的提示，排在最前；一般、过期、要再测都不给
+    const drPoor = (patch) =>
+        R("position", ["position"], (s) => {
+            s.results.directRatio = { ...s.results.directRatio, drDb: 3.3, severity: "heavy", tone: "red", ...patch };
+        });
+    run.eq(
+        drPoor().acts.map((a) => a.key),
+        ["flow.tip.s.dr"],
+        "D/R 较差：位置结果页给“靠近一点”的提示",
+    );
+    run.eq(
+        R("position", ["position"], (s) => {
+            s.results.plosive = { ...s.results.plosive, severity: "moderate", tone: "amber" };
+            s.advice = { ...s.advice, plosive: "pop-filter-or-back-off" };
+        }).acts,
+        [],
+        "原生给了建议键但卡不是较差（一般）：不给提示，提示只跟着较差走",
+    );
+    const drFar = R("position", ["position"], (s) => {
+        s.results.directRatio = { ...s.results.directRatio, drDb: 3.3, severity: "heavy", tone: "red" };
+        s.results.distance = { ...s.results.distance, kind: "maybe-too-far" };
+        s.advice = { ...s.advice, distance: "move-closer" };
+    });
+    run.eq(
+        drFar.acts.map((a) => a.key),
+        ["flow.pr.a.closer"],
+        "已经说了可能离远了、靠近：D/R 的“靠近一点”不再重复",
+    );
+    run.eq(
+        [
+            drPoor({ drDb: 8, severity: "moderate", tone: "amber" }).acts,
+            drPoor({ stale: true }).acts,
+            drPoor({ reliability: "retest", retestReason: "too-short", tone: "none" }).acts,
+        ],
+        [[], [], []],
+        "D/R 一般、过期、要再测：不给提示",
     );
     const both = R("position", ["position"], (s) => {
+        s.results.sibilance = { ...s.results.sibilance, severity: "heavy", tone: "red" };
         s.advice = { ...s.advice, distance: "move-closer", sibilance: "angle-soften-de-ess" };
         s.results.distance = { ...s.results.distance, kind: "maybe-too-far" };
     });
     run.eq(
         both.acts.map((a) => a.key),
-        ["flow.pr.a.closer", "flow.tip.angle-soften-de-ess"],
+        ["flow.pr.a.closer", "flow.tip.s.angle-soften-de-ess"],
         "可能离远了的动作在前，轻提示在后",
     );
     run.eq(
@@ -700,8 +744,80 @@ run.eq(R("position", ["position"]).cards.length, 4, "位置：四张结果卡");
     const p = R("position", ["position"]);
     run.eq(
         p.cards.map((c) => [c.id, c.word, c.tone]),
-        ["dr", "plosive", "sib", "mouth"].map((id) => [id, "flow.w.ungraded", "none"]),
-        "位置：四张卡都是“未分档”、无色",
+        ["dr", "plosive", "sib", "mouth"].map((id) => [id, "flow.w.v.good", "green"]),
+        "位置：四张卡按 severity 写词，颜色用原生给的 tone（这里都是优秀、绿）",
+    );
+    // 三档的词：light、moderate、heavy 是优秀、一般、较差；要再测是“无法判断”；没分档或不认识的 severity 是“未分档”
+    const card = (id, sec, patch) =>
+        R("position", ["position"], (s) => {
+            s.results[sec] = { ...s.results[sec], ...patch };
+        }).cards.find((c) => c.id === id);
+    run.eq(
+        [
+            card("plosive", "plosive", { severity: "moderate", tone: "amber" }),
+            card("sib", "sibilance", { severity: "heavy", tone: "red" }),
+            card("mouth", "click", { reliability: "retest", retestReason: "too-short", tone: "none" }),
+            card("mouth", "click", { severity: "constructor" }),
+            card("sib", "sibilance", { graded: false, tone: "none" }),
+            card("dr", "directRatio", { lowerBoundOnly: true, drDb: 7, graded: false, tone: "none" }),
+        ].map((c) => [c.word, c.tone]),
+        [
+            ["flow.w.v.fair", "amber"],
+            ["flow.w.v.poor", "red"],
+            ["flow.w.unk", "none"],
+            ["flow.w.ungraded", "green"],
+            ["flow.w.ungraded", "none"],
+            ["flow.w.ungraded", "none"],
+        ],
+        "三档的词与颜色：一般琥珀、较差红；要再测是“无法判断”；没分档（D/R 下限低于优秀的线、齿音比不了）是“未分档”",
+    );
+    // 三档的线只在详情里写，数值取自 bands；没分档的卡不写线，缺 bands 也不写
+    run.eq(
+        p.cards.map((c) => c.lines),
+        [
+            { key: "flow.lines.dr", vars: { a: "+12", b: "+5" } },
+            { key: "flow.lines.plosive", vars: { a: "+9", b: "+15", m: 2 } },
+            { key: "flow.lines.db", vars: { a: "−3", b: "+2" } },
+            { key: "flow.lines.mouth", vars: { a: "45", b: "75" } },
+        ],
+        "三档的线取自 bands：D/R 12/5、喷麦 9/15（较差要至少两下）、齿音 −3/+2、口水音每分钟 45/75",
+    );
+    run.eq(
+        [
+            card("sib", "sibilance", { graded: false, tone: "none" }).lines,
+            R("position", ["position"], (s) => {
+                delete s.bands;
+            }).cards.map((c) => c.lines),
+        ],
+        [null, [null, null, null, null]],
+        "没分档的卡不写线；旧的原生端没有 bands 也不写",
+    );
+    run.eq(
+        card("plosive", "plosive", { reliability: "retest", retestReason: "too-short", tone: "none" }).lines,
+        null,
+        "要再测的卡没有结论，不写线",
+    );
+    run.eq(card("plosive", "plosive", {}).note, { key: "flow.cd.plosive.note" }, "喷麦卡写明“取最重的一下”");
+    run.eq(
+        [
+            card("plosive", "plosive", {}).count,
+            card("plosive", "plosive", { severity: "moderate", eventsOverModerate: 2, eventsOverHeavy: 0 }).count,
+            card("plosive", "plosive", { severity: "heavy", eventsOverModerate: 4, eventsOverHeavy: 2 }).count,
+            card("plosive", "plosive", { severity: "moderate", eventsOverModerate: 3, eventsOverHeavy: 1 }).count,
+            card("plosive", "plosive", { eventsOverModerate: undefined }).count,
+            card("plosive", "plosive", { reliability: "retest", retestReason: "too-short", tone: "none" }).count,
+            card("plosive", "plosive", { severity: "constructor" }).count,
+        ],
+        [
+            { key: "flow.cd.plosive.over.m", vars: { k: 0, n: 6 } },
+            { key: "flow.cd.plosive.over.m", vars: { k: 2, n: 6 } },
+            { key: "flow.cd.plosive.over.h", vars: { k: 2, n: 6 } },
+            { key: "flow.cd.plosive.over.h", vars: { k: 1, n: 6 } },
+            null,
+            null,
+            null,
+        ],
+        "喷麦卡上的个数：有字超过较差线就数它（只有一下时卡是一般），其余数超过一般线的字；计数缺了、要再测或没分档时不写",
     );
 }
 
@@ -746,7 +862,7 @@ run.eq(R("position", ["position"]).cards.length, 4, "位置：四张结果卡");
     run.eq(
         sum,
         [
-            ["flow.sum.dr", "+3.8"],
+            ["flow.sum.dr", "+13.8"],
             ["flow.sum.plosive", "+2.0"],
             ["flow.sum.sib", "−6.0"],
             ["flow.sum.mouth", "3"],

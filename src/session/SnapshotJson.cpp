@@ -12,7 +12,6 @@
 #include "config/Thresholds.h"
 #include "plugin/BridgeApi.h"
 #include "session/Advice.h"
-#include "session/Grading.h"
 #include "session/Session.h"
 
 namespace miciri::session
@@ -125,11 +124,6 @@ private:
     bool comma_ = false;
 };
 
-Tone severityTone(Severity s, bool graded)
-{
-    return graded ? toneOf(s) : Tone::None;
-}
-
 // RESULT_COMMON。再测的结果没有结论，一律无色
 template<class R>
 void common(Json& j, const R& r, Tone tone, bool stale)
@@ -230,7 +224,8 @@ void put(Json& j, const DirectRatioResult& r, bool stale)
 {
     j.open();
     j.key("drDb").num(r.measures.drDb).key("lowerBoundOnly").boolean(r.measures.lowerBoundOnly);
-    common(j, r, toneOf(r.verdict), stale); // 不分档，无色
+    j.key("severity").wire(r.verdict.severity).key("graded").boolean(r.verdict.graded);
+    common(j, r, toneOf(r.verdict), stale); // 不分档（只有下限、低于优秀的线）时无色
     j.close();
 }
 
@@ -239,8 +234,9 @@ void put(Json& j, const PlosiveResult& r, bool stale)
     j.open();
     j.key("worstRatioDb").num(r.measures.worstRatioDb).key("events").integer(r.measures.events);
     j.key("severity").wire(r.verdict.severity).key("lowSensitivity").boolean(r.verdict.lowSensitivity);
-    j.key("overReference").boolean(r.verdict.overReference);
-    common(j, r, severityTone(r.verdict.severity, kSeverityGraded.plosive), stale);
+    j.key("eventsOverModerate").integer(r.verdict.eventsOverModerate);
+    j.key("eventsOverHeavy").integer(r.verdict.eventsOverHeavy);
+    common(j, r, toneOf(r.verdict), stale);
     j.close();
 }
 
@@ -252,8 +248,8 @@ void put(Json& j, const SibilanceResult& r, bool stale)
     j.key("effectiveBandwidthHz").num(m.effectiveBandwidthHz).key("events").integer(m.events);
     j.key("severity").wire(r.verdict.severity).key("highBandDisabled").boolean(r.verdict.highBandDisabled);
     j.key("highOverVowelDb").num(m.highOverVowelDb).key("vowelEvents").integer(m.vowelEvents);
-    j.key("overReference").boolean(r.verdict.overReference);
-    common(j, r, severityTone(r.verdict.severity, kSeverityGraded.sibilance), stale);
+    j.key("graded").boolean(r.verdict.graded);
+    common(j, r, toneOf(r.verdict), stale); // 比不了（不分档）时无色
     j.close();
 }
 
@@ -264,8 +260,7 @@ void put(Json& j, const ClickResult& r, bool stale)
     j.key("perMinute").num(m.perMinute).key("loudestRelDb").num(m.loudestRelDb);
     j.key("loudestDbfs").num(m.loudestDbfs).key("analysedSeconds").num(m.analysedSeconds);
     j.key("count").integer(m.count).key("severity").wire(r.verdict.severity);
-    j.key("overReference").boolean(r.verdict.overReference);
-    common(j, r, severityTone(r.verdict.severity, kSeverityGraded.click), stale);
+    common(j, r, toneOf(r.verdict), stale);
     j.close();
 }
 
@@ -380,10 +375,17 @@ void putBands(Json& j)
     namespace d = thr::distance;
     j.key("drResolutionDb").num(d::dr_resolution_db).key("plosiveResolutionDb").num(d::plosive_resolution_db);
     j.key("sibilanceResolutionDb").num(d::sibilance_resolution_db);
-    // 参考值（经验值，不是档界）。以后新加的参考值还没定时写 null，界面不显示参考
-    j.key("plosiveReferenceDb").num(thr::plosive::reference_max_db);
-    j.key("sibilanceReferenceDb").num(thr::sibilance::reference_max_db);
-    j.key("clickReferencePerMin").num(thr::click::reference_max_per_min);
+    // 位置步四项的档界（经验值）：D/R 低于 moderate 是一般、低于 heavy 是较差；其余三项高于 moderate 是一般、高于 heavy
+    // 是较差
+    namespace dr = thr::direct_ratio;
+    j.key("drModerateBelowDb").num(dr::moderate_below_db).key("drHeavyBelowDb").num(dr::heavy_below_db);
+    j.key("plosiveModerateAboveDb").num(thr::plosive::moderate_above_db);
+    j.key("plosiveHeavyAboveDb").num(thr::plosive::heavy_above_db);
+    j.key("plosiveHeavyMinEvents").num(thr::plosive::heavy_min_events); // 较差还要至少这么多个音节超过较差的线
+    j.key("sibilanceModerateAboveDb").num(thr::sibilance::moderate_above_db);
+    j.key("sibilanceHeavyAboveDb").num(thr::sibilance::heavy_above_db);
+    j.key("clickModeratePerMin").num(thr::click::moderate_per_min);
+    j.key("clickHeavyPerMin").num(thr::click::heavy_per_min);
     j.close();
 }
 

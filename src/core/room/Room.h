@@ -10,7 +10,8 @@
 // 取剩下的中位数。主指标 Tmid 是 500 与 1k 的平均，两个频带都要有值。直达声削波不影响 T20。
 //
 // D/R：1–4 kHz 带，直达窗内的能量比上其后到截断点的能量，两者都减去噪声。只用没削波的几下，取中位数；
-// 尾部高出噪声不到 tail_snr_min_db 时这一下只算下限。不分档，只给重测位置后的前后对比用。
+// 尾部高出噪声不到 tail_snr_min_db 时这一下只算下限。按 direct_ratio 的两条经验值线分三档（只有下限、且低于优秀的线时
+// 不分档），也给重测位置后的前后对比用。
 #pragma once
 
 #include <array>
@@ -74,4 +75,6 @@ private:
 };
 ReverbAnalysis analyseReverb(const std::vector<double>& samples, double sampleRate);
 DirectRatioAnalysis analyseDirectRatio(const std::vector<double>& samples, double sampleRate);
+// D/R 的档位（direct_ratio.moderate_below_db、heavy_below_db）：只有下限时，下限达到优秀的线才算优秀，低于它不分档
+DirectRatioVerdict gradeDirectRatio(const DirectRatioMeasures& m);
 } // namespace miciri::core

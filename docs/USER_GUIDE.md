@@ -103,8 +103,8 @@ the position step). You start and finish each part yourself:
 - If a part has to be redone (for example because time ran out before there were enough valid light claps), it goes back to
   waiting; press Start when you are ready.
 
-Colors follow the result: green is fine or signal present, amber is worth noticing, red is the one to change first, gray is not
-measured or stale, and purple is the current or next step.
+Colors follow the result: green is fine or signal present, amber is worth noticing, red is poor or the one to change first, gray
+is not measured or stale, and purple is the current or next step.
 
 ### 1. Connect
 
@@ -159,8 +159,9 @@ word list as soon as you have read it, without waiting for the time to run out.
 
 You do not need to memorize the lists and Miciri does not judge whether you said them correctly. It measures how much of what the
 microphone hears is the direct voice versus the room (D/R), plosives (the puffs of air on p, t, k), sibilance (the hiss on s and sh),
-and mouth clicks. None of these is graded as good or bad. Plosives, sibilance and mouth clicks each show a reference value (a rule
-of thumb, not a standard); when yours goes over it, that card gives one short tip.
+and mouth clicks. Each is graded good, fair or poor against two lines that are rules of thumb, not a standard; the lines are in
+the card's details. A poor card gives one short tip. Plosives are graded on the heaviest single pop, but poor needs at least two
+words over the poor line; with only one it is fair, and the card says how many words went over the line.
 The sibilance card shows "6–12 kHz vs vowel": how loud the high hiss of s and sh is against the vowel right after it, in decibels;
 the higher the number, the more the sibilance stands out. The levels of the two bands (3–6 kHz and 6–12 kHz) are only in the
 details. They move with gain and distance, so on their own they are neither good nor bad, and are only for comparing with last
@@ -194,7 +195,8 @@ result cards. Each shows one word and one main number; click a card to open its 
 - **Retest only what you changed.** After "Report" you will see "Made a change?" with three buttons: *I changed the gain*, *I moved*,
   *I changed the room*. They mark the affected cards stale, and one click retests only those.
 - **Last time → now.** Each card keeps the previous value so you can see whether the change helped. When one problem is solved,
-  the next one moves up, and at the end the report says you can start recording.
+  the next one moves up, and at the end the report says you can start recording. While any of the four position readings is
+  poor, the top of the report says how many are poor instead, with their tips; they never become the one thing to change first.
 - **Distance has no good or bad range.** The first test can only say "maybe too far". After you move and retest the position,
   the distance card compares the readings with last time. It never becomes the one thing to change first.
 - **Copy results** puts a one-line summary on the clipboard to paste into a message or a forum post.
@@ -230,16 +232,17 @@ with "Back to Connect" next to it.
 - **T20 (reverberation time)**: an estimate of how long a sound takes to die away in the room, taken from the first 20 dB of the
   fade after a clap. Longer means a livelier, more echoey room.
 - **D/R (direct-to-room ratio)**: how loud the direct voice is compared with the room's reflections at your position. It falls as you
-  move away, so Miciri only uses it to compare before and after you move; it has no good or bad range.
-- **Plosive**: the puff of air on p, t and k that overloads the microphone with a low thump. The reference is 9 dB (a rule of thumb);
-  over it, add a pop filter or step back within the suggested distance.
+  move away. +12 dB or more is good and under +5 dB is poor (rules of thumb); when it is poor, move a little closer. When only a
+  lower bound under +12 dB is known, it is not graded. Miciri also uses it to compare before and after you move.
+- **Plosive**: the puff of air on p, t and k that overloads the microphone with a low thump. Graded on the heaviest pop: 9 dB or
+  less is good, and at least two words over 15 dB is poor (one alone is fair; rules of thumb); when it is poor, add a pop filter or step back within the suggested distance.
 - **Sibilance**: the sharp hiss on s and sh. Too much sounds piercing. Miciri gives it as how loud the 6–12 kHz hiss is against
-  the vowel right after it. The reference is under −3 dB (a rule of thumb); over it, angle the microphone slightly off the front
-  of your mouth, say the s a little softer, and de-ess after recording.
+  the vowel right after it. −3 dB or less is good and over +2 dB is poor (rules of thumb); when it is poor, angle the microphone
+  slightly off the front of your mouth, say the s a little softer, and de-ess after recording.
 - **Mouth noise**: small clicks and wet sounds from the mouth. They are usually worse when you are very close. The count over both
-  word lists and the natural reading is turned into a rate per minute. The reference is 75 per minute (a rule of thumb; breathy
-  t and k can be counted by mistake). Over it, step back a little within the suggested distance; if it is still over the next
-  time, drink some water, because a dry mouth makes it worse.
+  word lists and the natural reading is turned into a rate per minute. 45 per minute or less is good and over 75 is poor (rules of
+  thumb; breathy t and k can be counted by mistake). When it is poor, step back a little within the suggested distance; if it is
+  still poor the next time, drink some water, because a dry mouth makes it worse.
 - **Dynamic / condenser microphone**: a dynamic microphone is rugged and needs more gain; a condenser is more sensitive and needs
   phantom power from the interface. USB microphones have the interface built in.
 - **Phase**: the timing of a wave. Two channels in opposite phase cancel each other when they are added into mono.

@@ -238,15 +238,16 @@ SibilanceResult analyseSibilance(const std::vector<double>& samples, double samp
             {EvidenceKind::Sibilant, e.startSec, e.endSec, r.verdict.highBandDisabled ? e.midHighDb : e.highDb, -1});
     }
     voice::keepStrongest(r.evidence.marks, static_cast<std::size_t>(s::evidence_max_marks));
-    // 绝对电平只用于同一增益下的 A/B 比较；不分档，severity 保持最低档
+    // 绝对电平只用于同一增益下的 A/B 比较（距离标尺），不分档
     r.measures.midHighDb = dsp::median(mid);
     r.measures.highDb = dsp::median(high);
-    // 对元音的比值只作参考：高频项关闭时不比（6-12 kHz 本来就测不到）
+    // 分档按对元音的比值（经验值的线）：高频项关闭时不比（6-12 kHz 本来就测不到），没有元音参考时也比不了
     r.measures.vowelEvents = static_cast<std::int64_t>(overVowel.size());
     if (!overVowel.empty())
         r.measures.highOverVowelDb = dsp::median(overVowel);
-    r.verdict.overReference =
-        !r.verdict.highBandDisabled && !overVowel.empty() && r.measures.highOverVowelDb > s::reference_max_db;
+    r.verdict.graded = !r.verdict.highBandDisabled && !overVowel.empty();
+    if (r.verdict.graded)
+        r.verdict.severity = gradeAbove(r.measures.highOverVowelDb, s::moderate_above_db, s::heavy_above_db);
     return r;
 }
 } // namespace miciri::core

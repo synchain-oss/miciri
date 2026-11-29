@@ -63,6 +63,7 @@
     display: flex;
     align-items: center;
     gap: var(--sp-8);
+    margin-top: auto;
 }
 .fix__eb svg {
     stroke: var(--tn-icon);
@@ -80,7 +81,8 @@
     display: flex;
     gap: var(--sp-14);
     align-items: flex-end;
-    margin-top: auto;
+    margin-top: var(--sp-6);
+    margin-bottom: auto;
 }
 .fix__acts {
     flex: 1;
@@ -273,10 +275,11 @@
     border: 1.6px dashed var(--txt-ui);
     box-shadow: none;
 }
+/* 三项读数一项一行：标签带上读的是什么（最重的一下、哪个频段的电平），三格并排放不下 */
 .dist__list {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--sp-4);
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
 }
 .dist .recd {
     padding: var(--sp-4) var(--sp-8);
@@ -290,13 +293,13 @@
 }
 .ev {
     display: flex;
-    flex-direction: column;
-    gap: 1px;
+    align-items: baseline;
+    gap: var(--sp-8);
     min-width: 0;
-    padding: 2px var(--sp-7);
+    padding: 0 var(--sp-7);
     border-radius: var(--r-xs);
     font-size: var(--fs-110);
-    line-height: 1.25;
+    line-height: 1.2;
     background: linear-gradient(rgba(var(--tn), 0.18), rgba(var(--tn), 0.18)), var(--slate-bg);
     border: 1px solid rgba(var(--tn), 0.55);
     color: var(--tn-ink);
@@ -312,11 +315,19 @@
 }
 .ev__k {
     display: flex;
+    flex: 1;
     align-items: center;
     gap: var(--sp-4);
+    min-width: 0;
+}
+.ev__k span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .ev__sign {
     font-weight: 600;
+    white-space: nowrap;
 }
 .ev__d {
     font-style: normal;

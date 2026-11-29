@@ -42,7 +42,7 @@ Values measure()
     v.emplace_back("sibilance.highDb", sib.measures.highDb);
     v.emplace_back("sibilance.effectiveBandwidthHz", sib.measures.effectiveBandwidthHz);
     v.emplace_back("sibilance.events", static_cast<double>(sib.measures.events));
-    // 擦音后面跟着元音：6-12 kHz 对元音的比值（参考值用）
+    // 擦音后面跟着元音：6-12 kHz 对元音的比值（分档用）
     std::vector<double> sv = whiteNoise(static_cast<std::size_t>(5.0 * fs), 3e-5, 95);
     for (int i = 0; i < 4; ++i)
     {

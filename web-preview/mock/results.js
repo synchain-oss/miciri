@@ -81,13 +81,26 @@ const BUILDERS = {
             },
             "amber",
         ),
-    directRatio: () => section("directRatio", RESULT_DIRECT_RATIO, { drDb: 3.8, lowerBoundOnly: false }, "none"),
+    directRatio: () =>
+        section(
+            "directRatio",
+            RESULT_DIRECT_RATIO,
+            { drDb: 13.8, lowerBoundOnly: false, severity: "light", graded: true },
+            "green",
+        ),
     plosive: () =>
         section(
             "plosive",
             RESULT_PLOSIVE,
-            { worstRatioDb: 2, events: 6, severity: "light", lowSensitivity: false, overReference: false },
-            "none",
+            {
+                worstRatioDb: 2,
+                events: 6,
+                severity: "light",
+                lowSensitivity: false,
+                eventsOverModerate: 0,
+                eventsOverHeavy: 0,
+            },
+            "green",
         ),
     sibilance: () =>
         section(
@@ -102,9 +115,9 @@ const BUILDERS = {
                 highBandDisabled: false,
                 highOverVowelDb: -6,
                 vowelEvents: 6,
-                overReference: false,
+                graded: true,
             },
-            "none",
+            "green",
         ),
     click: () =>
         section(
@@ -117,9 +130,8 @@ const BUILDERS = {
                 analysedSeconds: 20,
                 count: 1,
                 severity: "light",
-                overReference: false,
             },
-            "none",
+            "green",
         ),
     distance: () =>
         section(

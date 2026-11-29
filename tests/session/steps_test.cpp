@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// 各步的编排（不起线程，直接喂样本）、过期规则、距离标尺的未分档处理与快照 JSON 的形状。
+// 各步的编排（不起线程，直接喂样本）、过期规则、距离标尺的“不比”处理、位置四项的三档与快照 JSON 的形状。
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -308,19 +308,22 @@ TEST_CASE("a change forgets the levels measured on the old chain, so the quiet s
     CHECK(out.results.noise->confidence.level == core::Reliability::Retest);
 }
 
-TEST_CASE("ungraded plosives, sibilance and clicks get no colour")
+TEST_CASE("graded position readings get a colour, ungraded ones get none")
 {
     session::SessionView v;
-    v.results.plosive = core::PlosiveResult{}; // 可信、severity 停在最低档：未分档
-    v.results.sibilance = core::SibilanceResult{};
+    v.results.plosive = core::PlosiveResult{}; // 可信、severity 是最低档：优秀
+    v.results.sibilance = core::SibilanceResult{}; // 默认没分档（比不了）
     v.results.click = core::ClickResult{};
-    v.results.directRatio = core::DirectRatioResult{};
+    v.results.directRatio = core::DirectRatioResult{}; // 默认没分档
     const JsonNode root = JsonReader(session::snapshotJson(v)).parse();
-    CHECK(root["results"]["plosive"]["tone"].text == "none");
+    CHECK(root["results"]["plosive"]["tone"].text == "green");
     CHECK(root["results"]["sibilance"]["tone"].text == "none");
-    CHECK(root["results"]["click"]["tone"].text == "none");
-    CHECK(root["results"]["directRatio"]["tone"].text == "none"); // D/R 不分档
+    CHECK(root["results"]["click"]["tone"].text == "green");
+    CHECK(root["results"]["directRatio"]["tone"].text == "none");
     CHECK(root["results"]["plosive"]["severity"].text == "light");
+    // 再测的结果没有结论，分了档也无色
+    v.results.plosive->confidence = core::retest(core::RetestReason::TooShort);
+    CHECK(JsonReader(session::snapshotJson(v)).parse()["results"]["plosive"]["tone"].text == "none");
 }
 
 namespace
@@ -539,8 +542,11 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     CHECK(r["hum"]["stale"].flag);
     CHECK(root["bands"].keys() == names(bridge::kSnapshotBands));
     CHECK(root["bands"]["tpQuietDbfs"].number == Catch::Approx(thr::gain::tp_quiet_below_dbfs));
-    CHECK(root["bands"]["plosiveReferenceDb"].number == Catch::Approx(thr::plosive::reference_max_db));
-    CHECK(root["bands"]["clickReferencePerMin"].number == Catch::Approx(thr::click::reference_max_per_min));
+    CHECK(root["bands"]["drModerateBelowDb"].number == Catch::Approx(thr::direct_ratio::moderate_below_db));
+    CHECK(root["bands"]["plosiveHeavyAboveDb"].number == Catch::Approx(thr::plosive::heavy_above_db));
+    CHECK(root["bands"]["plosiveHeavyMinEvents"].number == Catch::Approx(thr::plosive::heavy_min_events));
+    CHECK(root["bands"]["sibilanceModerateAboveDb"].number == Catch::Approx(thr::sibilance::moderate_above_db));
+    CHECK(root["bands"]["clickHeavyPerMin"].number == Catch::Approx(thr::click::heavy_per_min));
     CHECK(root["live"].keys() == names(bridge::kSnapshotLive));
     CHECK(root["live"]["claps"].items.size() == 2);
     CHECK(root["live"]["claps"].items[1].text == "truncated");
@@ -577,7 +583,7 @@ TEST_CASE("the fix list puts no-signal and digital clipping first, then sorts by
     r.reverb = core::ReverbResult{};
     r.reverb->verdict.band = core::ReverbBand::VeryBoomy;
     r.directRatio = core::DirectRatioResult{};
-    // 喷麦不分档、距离只作报告：就算填了重档与“可能离远了”也不进候选
+    // 喷麦较差也不占“最该改”、距离只作报告：就算填了较差与“可能离远了”也不进候选
     r.plosive = core::PlosiveResult{};
     r.plosive->verdict.severity = core::Severity::Heavy;
     r.distance = core::DistanceResult{};
@@ -715,7 +721,7 @@ TEST_CASE("channel prompts follow the host: no mono tracks means no 'make it mon
     CHECK(prompt() == "none");
 }
 
-TEST_CASE("over-reference hints for plosives, sibilance and clicks stay on their own cards")
+TEST_CASE("hints for poor plosives, sibilance and clicks stay on their own cards")
 {
     session::SessionView v;
     auto& r = v.results;
@@ -723,21 +729,33 @@ TEST_CASE("over-reference hints for plosives, sibilance and clicks stay on their
     r.plosive = core::PlosiveResult{};
     r.sibilance = core::SibilanceResult{};
     r.click = core::ClickResult{};
-    CHECK(advice().plosive == core::PlosiveAdvice::None); // 没超过
+    CHECK(advice().plosive == core::PlosiveAdvice::None); // 优秀
     CHECK(advice().sibilance == core::SibilanceAdvice::None);
     CHECK(advice().click == core::ClickAdvice::None);
 
-    r.plosive->verdict.overReference = true;
-    r.sibilance->verdict.overReference = true;
-    r.click->verdict.overReference = true;
+    // 一般也不提示
+    r.plosive->verdict.severity = core::Severity::Moderate;
+    r.sibilance->verdict = {core::Severity::Moderate, false, true};
+    r.click->verdict.severity = core::Severity::Moderate;
+    CHECK(advice().plosive == core::PlosiveAdvice::None);
+    CHECK(advice().sibilance == core::SibilanceAdvice::None);
+    CHECK(advice().click == core::ClickAdvice::None);
+
+    // 齿音比不了（不分档）时，severity 不是判定，也不提示
+    r.sibilance->verdict = {core::Severity::Heavy, false, false};
+    CHECK(advice().sibilance == core::SibilanceAdvice::None);
+
+    r.plosive->verdict.severity = core::Severity::Heavy;
+    r.sibilance->verdict = {core::Severity::Heavy, false, true};
+    r.click->verdict.severity = core::Severity::Heavy;
     CHECK(advice().plosive == core::PlosiveAdvice::PopFilterOrBackOff);
     CHECK(advice().sibilance == core::SibilanceAdvice::AngleSoftenDeEss);
     CHECK(advice().click == core::ClickAdvice::BackOffALittle);
     CHECK(advice().fixes.empty()); // 只是轻提示，不进“最该改”
 
-    // 上一次位置步也超过（退后之后还多）：喝点水；上一次要再测时不算
+    // 上一次位置步也较差（退后之后还多）：喝点水；上一次要再测时不算
     v.previous.click = core::ClickResult{};
-    v.previous.click->verdict.overReference = true;
+    v.previous.click->verdict.severity = core::Severity::Heavy;
     CHECK(advice().click == core::ClickAdvice::DrinkWater);
     const JsonNode water = JsonReader(session::snapshotJson(v)).parse();
     CHECK(water["advice"]["click"].text == "drink-water");
@@ -752,7 +770,43 @@ TEST_CASE("over-reference hints for plosives, sibilance and clicks stay on their
 
     const JsonNode root = JsonReader(session::snapshotJson(v)).parse();
     CHECK(root["advice"]["click"].text == "back-off-a-little");
-    CHECK(root["results"]["click"]["overReference"].flag);
+    CHECK(root["results"]["click"]["severity"].text == "heavy");
+    CHECK(root["results"]["click"]["tone"].text == "red");
+}
+
+TEST_CASE("the four position readings carry their grade and colour in the snapshot")
+{
+    session::SessionView v;
+    auto& r = v.results;
+    r.directRatio = core::DirectRatioResult{};
+    r.directRatio->measures = {thr::direct_ratio::heavy_below_db - 1.0, false};
+    r.directRatio->verdict = core::gradeDirectRatio(r.directRatio->measures);
+    r.plosive = core::PlosiveResult{};
+    r.plosive->verdict = {core::Severity::Moderate, false, 3, 0};
+    r.sibilance = core::SibilanceResult{};
+    r.click = core::ClickResult{};
+    const auto at = [&v] { return JsonReader(session::snapshotJson(v)).parse()["results"]; };
+    auto res = at();
+    CHECK(res["directRatio"]["severity"].text == "heavy");
+    CHECK(res["directRatio"]["graded"].flag);
+    CHECK(res["directRatio"]["tone"].text == "red");
+    CHECK(res["plosive"]["tone"].text == "amber");
+    CHECK(res["plosive"]["eventsOverModerate"].number == Catch::Approx(3.0));
+    CHECK(res["click"]["tone"].text == "green");
+    // 齿音比不了、D/R 只有下限且低于优秀的线：不分档，无色
+    CHECK_FALSE(res["sibilance"]["graded"].flag);
+    CHECK(res["sibilance"]["tone"].text == "none");
+    r.directRatio->measures = {thr::direct_ratio::moderate_below_db - 1.0, true};
+    r.directRatio->verdict = core::gradeDirectRatio(r.directRatio->measures);
+    res = at();
+    CHECK_FALSE(res["directRatio"]["graded"].flag);
+    CHECK(res["directRatio"]["tone"].text == "none");
+    // 四项都不进“最该改”
+    r.directRatio->measures = {thr::direct_ratio::heavy_below_db - 1.0, false};
+    r.directRatio->verdict = core::gradeDirectRatio(r.directRatio->measures);
+    r.plosive->verdict.severity = core::Severity::Heavy;
+    r.click->verdict.severity = core::Severity::Heavy;
+    CHECK(session::decideAdvice(v, core::MicType::Condenser).fixes.empty());
 }
 
 TEST_CASE("the recommended distance follows the mic type and is absent for a headset")

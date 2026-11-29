@@ -198,8 +198,28 @@ struct ReverbVerdict
 };
 using ReverbResult = Result<ReverbMeasures, ReverbVerdict>;
 
-// D/R 不分档：实录里拍手相对扫频的偏移随房间与位置变化，绝对档位判不准。
-// 只用于重测位置之后的“上次 → 现在”（见距离标尺），所以 verdict 是空的
+// ---- 位置步的四项（D/R、喷麦、齿音、口水音）：三档 ----
+// severity 的 light、moderate、heavy
+// 就是界面上的“优秀、一般、较差”。档界是经验值（direct_ratio、plosive、sibilance、click 里的
+// moderate_*、heavy_*），不是由实录分档得出，没有验证为质量界线；四项都不进“最该改”。 D/R
+// 越高越好，其余三项越低越好；正好落在线上算较好的一档。
+constexpr Severity gradeAbove(double v, double moderateAbove, double heavyAbove)
+{
+    return v > heavyAbove ? Severity::Heavy : v > moderateAbove ? Severity::Moderate : Severity::Light;
+}
+constexpr Severity gradeBelow(double v, double moderateBelow, double heavyBelow)
+{
+    return v < heavyBelow ? Severity::Heavy : v < moderateBelow ? Severity::Moderate : Severity::Light;
+}
+// 喷麦：最重的一下定档；较差还要至少 heavyMinEvents 个音节超过较差的线，只有一下超过算一般（防偶然一下误判）
+constexpr Severity gradePlosive(double worst, std::int64_t overHeavy, double moderateAbove, double heavyAbove,
+                                double heavyMinEvents)
+{
+    const Severity s = gradeAbove(worst, moderateAbove, heavyAbove);
+    return s == Severity::Heavy && static_cast<double>(overHeavy) < heavyMinEvents ? Severity::Moderate : s;
+}
+
+// D/R：拍手相对扫频的偏移随房间与位置变化，档位只是起始判断；也用于重测位置之后的“上次 → 现在”（见距离标尺）
 struct DirectRatioMeasures
 {
     double drDb = 0.0;
@@ -207,11 +227,15 @@ struct DirectRatioMeasures
 };
 struct DirectRatioVerdict
 {
+    Severity severity = Severity::Light;
+    // 只有下限、且下限低于优秀的线时不分档（真值可能在任何一档）；下限达到优秀的线时按优秀。为 false 时 severity
+    // 不是判定
+    bool graded = false;
 };
 using DirectRatioResult = Result<DirectRatioMeasures, DirectRatioVerdict>;
 
-// ---- 人声三项：都不分档，severity 停在最低档只表示“未分档” ----
-// 喷麦只显示数值与“上次 → 现在”：两个人里只有一个能用同一个阈值分开近与远
+// 喷麦：读数取最重的一下；只有一下超过较差的线算一般，较差要至少两下（plosive.heavy_min_events）。另给超过两条线的
+// 音节数，让人分得清偶尔一下还是习惯
 struct PlosiveMeasures
 {
     double worstRatioDb = 0.0; // 取最大值，不取中位数
@@ -221,8 +245,8 @@ struct PlosiveVerdict
 {
     Severity severity = Severity::Light;
     bool lowSensitivity = false; // 低基频下检出率下降；低基频的界没有实录依据，现在不设
-    // 追加（参考值）：最大值超过 plosive.reference_max_db（经验值）。只给轻提示，不分档、不作距离证据
-    bool overReference = false;
+    std::int64_t eventsOverModerate = 0; // 超过一般那条线（plosive.moderate_above_db）的音节数
+    std::int64_t eventsOverHeavy = 0; // 超过较差那条线（plosive.heavy_above_db）的音节数
 };
 using PlosiveResult = Result<PlosiveMeasures, PlosiveVerdict>;
 
@@ -232,8 +256,8 @@ struct SibilanceMeasures
     double highDb = 0.0; // 6-12 kHz
     double effectiveBandwidthHz = 0.0;
     std::int64_t events = 0;
-    // 追加（参考值）：6-12 kHz 对紧随其后的元音（200-4000 Hz）的比值，取有元音参考的擦音的中位数。
-    // 只作参考：近讲效应让它随距离的方向不稳，不作距离证据。vowelEvents 为 0 时不是测量值
+    // 6-12 kHz 对紧随其后的元音（200-4000 Hz）的比值，取有元音参考的擦音的中位数，分档按它。
+    // 近讲效应让它随距离的方向不稳，不作距离证据（距离用同一增益下的电平）。vowelEvents 为 0 时不是测量值
     double highOverVowelDb = 0.0;
     std::int64_t vowelEvents = 0;
 };
@@ -241,8 +265,8 @@ struct SibilanceVerdict
 {
     Severity severity = Severity::Light;
     bool highBandDisabled = false; // 有效带宽不足，高频项关闭
-    // 追加（参考值）：比值超过 sibilance.reference_max_db（经验值）；高频项关闭或没有元音参考时为 false
-    bool overReference = false;
+    // 高频项关闭，或没有带元音参考的擦音时比不了，不分档。为 false 时 severity 不是判定
+    bool graded = false;
 };
 using SibilanceResult = Result<SibilanceMeasures, SibilanceVerdict>;
 
@@ -258,9 +282,7 @@ struct ClickMeasures
 };
 struct ClickVerdict
 {
-    Severity severity = Severity::Light;
-    // 追加（参考值）：每分钟次数超过参考值 click.reference_max_per_min
-    bool overReference = false;
+    Severity severity = Severity::Light; // 按每分钟次数；检出里仍有送气音（t、k）的误报
 };
 using ClickResult = Result<ClickMeasures, ClickVerdict>;
 
@@ -328,6 +350,9 @@ Tone toneOf(const NoiseVerdict& v);
 Tone toneOf(const HumVerdict& v);
 Tone toneOf(const ReverbVerdict& v);
 Tone toneOf(const DirectRatioVerdict& v);
+Tone toneOf(const PlosiveVerdict& v);
+Tone toneOf(const SibilanceVerdict& v);
+Tone toneOf(const ClickVerdict& v);
 Tone toneOf(const DirectionVerdict& v);
 Tone toneOf(Severity s);
 // 卡片的颜色：再测的结果没有结论，一律无色；可信时才按档位映射。toneOf 只看档位、不看置信度，

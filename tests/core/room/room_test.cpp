@@ -285,7 +285,12 @@ TEST_CASE("D/R matches the analytic ratio and its bands")
             REQUIRE(a.result.confidence.level == core::Reliability::Trusted);
             CHECK(a.result.measures.drDb == within(target, 1.0));
             CHECK_FALSE(a.result.measures.lowerBoundOnly);
-            CHECK(core::cardTone(a.result) == core::Tone::None); // 不分档，没有颜色
+            // 三个目标各落在一档里，离线都够远：−2 较差、+8 一般、+18 优秀
+            const core::Tone want = target < 0.0    ? core::Tone::Red
+                                    : target < 10.0 ? core::Tone::Amber
+                                                    : core::Tone::Green;
+            CHECK(a.result.verdict.graded);
+            CHECK(core::cardTone(a.result) == want);
         }
 }
 
@@ -335,8 +340,51 @@ TEST_CASE("an unmeasurable tail gives only a lower bound")
     c.tailGain = 1e-6; // 尾巴比底噪还低
     const core::DirectRatioAnalysis a = core::analyseDirectRatio(makeClaps(c), c.fs);
     CHECK(a.result.measures.lowerBoundOnly);
-    // 不分档：只知道下限也照样给出，前后对比时它只排除一个方向
+    // 只知道下限也照样给出，前后对比时它只排除一个方向；档位与 gradeDirectRatio 一致
     CHECK(a.result.confidence.level == core::Reliability::Trusted);
+    const auto v = core::gradeDirectRatio(a.result.measures);
+    CHECK(a.result.verdict.graded == v.graded);
+    CHECK(a.result.verdict.severity == v.severity);
+}
+
+TEST_CASE("D/R grades: higher is better, a value on a line takes the better grade")
+{
+    namespace d = thr::direct_ratio;
+    const auto grade = [](double db, bool lower = false) {
+        return core::gradeDirectRatio(core::DirectRatioMeasures{db, lower});
+    };
+    CHECK(d::moderate_below_db > d::heavy_below_db);
+    for (const auto& v : {grade(d::moderate_below_db + 3.0), grade(d::moderate_below_db)})
+    {
+        CHECK(v.graded);
+        CHECK(v.severity == core::Severity::Light);
+        CHECK(core::toneOf(v) == core::Tone::Green);
+    }
+    for (const auto& v : {grade(d::moderate_below_db - 0.1), grade(d::heavy_below_db)})
+    {
+        CHECK(v.graded);
+        CHECK(v.severity == core::Severity::Moderate);
+        CHECK(core::toneOf(v) == core::Tone::Amber);
+    }
+    const auto poor = grade(d::heavy_below_db - 0.1);
+    CHECK(poor.graded);
+    CHECK(poor.severity == core::Severity::Heavy);
+    CHECK(core::toneOf(poor) == core::Tone::Red);
+}
+
+TEST_CASE("a D/R lower bound is graded only when it already reaches the good line")
+{
+    namespace d = thr::direct_ratio;
+    const auto good = core::gradeDirectRatio(core::DirectRatioMeasures{d::moderate_below_db, true});
+    CHECK(good.graded);
+    CHECK(good.severity == core::Severity::Light);
+    // 下限低于优秀的线：真值可能在任何一档，不分档、无色
+    for (double db : {d::moderate_below_db - 0.1, d::heavy_below_db - 3.0})
+    {
+        const auto v = core::gradeDirectRatio(core::DirectRatioMeasures{db, true});
+        CHECK_FALSE(v.graded);
+        CHECK(core::toneOf(v) == core::Tone::None);
+    }
 }
 
 TEST_CASE("a faint tail longer than the SNR window still gives a true lower bound")

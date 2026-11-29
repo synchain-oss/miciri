@@ -131,19 +131,21 @@ DirectionPrompt decideDirectionPrompt(const DirectionPromptInput& in)
 }
 PlosiveAdvice plosiveAdviceOf(const PlosiveResult& plosive)
 {
-    return plosive.verdict.overReference ? PlosiveAdvice::PopFilterOrBackOff : PlosiveAdvice::None;
+    return plosive.verdict.severity == Severity::Heavy ? PlosiveAdvice::PopFilterOrBackOff : PlosiveAdvice::None;
 }
 
 SibilanceAdvice sibilanceAdviceOf(const SibilanceResult& sibilance)
 {
-    return sibilance.verdict.overReference ? SibilanceAdvice::AngleSoftenDeEss : SibilanceAdvice::None;
+    const auto& v = sibilance.verdict;
+    return v.graded && v.severity == Severity::Heavy ? SibilanceAdvice::AngleSoftenDeEss : SibilanceAdvice::None;
 }
 
 ClickAdvice clickAdviceOf(const ClickResult& now, const std::optional<ClickResult>& before)
 {
-    if (!now.verdict.overReference)
+    if (now.verdict.severity != Severity::Heavy)
         return ClickAdvice::None;
-    const bool stillMany = before && before->confidence.level == Reliability::Trusted && before->verdict.overReference;
+    const bool stillMany =
+        before && before->confidence.level == Reliability::Trusted && before->verdict.severity == Severity::Heavy;
     return stillMany ? ClickAdvice::DrinkWater : ClickAdvice::BackOffALittle;
 }
 

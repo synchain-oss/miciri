@@ -58,7 +58,7 @@ TEST_CASE("齿音：每个擦音一个事件，两段电平就是该频带成分
     // 白噪声：3-6 kHz 占总功率的 3/24，6-12 kHz 占 6/24；擦音两端的起落让平均值略低
     CHECK(r.measures.midHighDb == within(bandDb(kHissRms, 3000.0, 6000.0, fs), 1.0));
     CHECK(r.measures.highDb == within(bandDb(kHissRms, 6000.0, 12000.0, fs), 1.0));
-    CHECK(r.verdict.severity == core::Severity::Light); // 只做 A/B，不分档
+    CHECK(r.verdict.severity == core::Severity::Light); // 擦音后面没有元音：比不了，不分档
     REQUIRE(r.evidence.marks.size() == 6);
     CHECK(r.evidence.marks[0].kind == core::EvidenceKind::Sibilant);
     CHECK(r.evidence.marks[0].startSec == within(0.5, 0.03));
@@ -79,7 +79,7 @@ TEST_CASE("齿音：固定增益下的绝对电平随录音电平变化，不随
     CHECK(louderVowels.measures.highDb == within(base.measures.highDb, 0.3));
 }
 
-TEST_CASE("齿音：对元音的比值随元音变化，超过参考值才标出", "[voice][sibilance][reference]")
+TEST_CASE("齿音：对元音的比值随元音变化，分档按比值", "[voice][sibilance][grade]")
 {
     const double fs = 48000.0;
     const auto quietVowels = core::analyseSibilance(sibilantTake(fs, 0.03), fs);
@@ -91,14 +91,20 @@ TEST_CASE("齿音：对元音的比值随元音变化，超过参考值才标出
     // 只有元音变了：比值跟着元音走 20 dB，绝对电平不变
     CHECK(quietVowels.measures.highOverVowelDb - louderVowels.measures.highOverVowelDb == within(20.0, 0.5));
     CHECK(quietVowels.measures.highDb == within(louderVowels.measures.highDb, 0.3));
-    // 两边都离参考值几个 dB：元音轻时超过，元音响时不超过
-    CHECK(quietVowels.measures.highOverVowelDb > thr::sibilance::reference_max_db + 3.0);
-    CHECK(quietVowels.verdict.overReference);
-    CHECK(louderVowels.measures.highOverVowelDb < thr::sibilance::reference_max_db - 3.0);
-    CHECK_FALSE(louderVowels.verdict.overReference);
+    // 两边都离优秀的线几个 dB：元音响时是优秀，元音轻时不是；档位与两条线一致
+    namespace s = thr::sibilance;
+    CHECK(louderVowels.measures.highOverVowelDb < s::moderate_above_db - 3.0);
+    CHECK(louderVowels.verdict.graded);
+    CHECK(louderVowels.verdict.severity == core::Severity::Light);
+    CHECK(quietVowels.measures.highOverVowelDb > s::moderate_above_db + 3.0);
+    CHECK(quietVowels.verdict.graded);
+    CHECK(quietVowels.verdict.severity ==
+          core::gradeAbove(quietVowels.measures.highOverVowelDb, s::moderate_above_db, s::heavy_above_db));
+    CHECK(quietVowels.verdict.severity != core::Severity::Light);
+    CHECK(core::toneOf(louderVowels.verdict) == core::Tone::Green);
 }
 
-TEST_CASE("齿音：擦音后面没有元音时没有元音参考，不标超过", "[voice][sibilance][reference]")
+TEST_CASE("齿音：擦音后面没有元音时没有元音参考，不分档", "[voice][sibilance][grade]")
 {
     const double fs = 48000.0;
     std::vector<double> x = whiteNoise(static_cast<std::size_t>(8.0 * fs), 3e-5, 21);
@@ -107,20 +113,22 @@ TEST_CASE("齿音：擦音后面没有元音时没有元音参考，不标超过
     const auto r = core::analyseSibilance(x, fs);
     CHECK(r.measures.events == 6);
     CHECK(r.measures.vowelEvents == 0);
-    CHECK_FALSE(r.verdict.overReference);
+    CHECK_FALSE(r.verdict.graded);
+    CHECK(core::toneOf(r.verdict) == core::Tone::None);
 }
 
-TEST_CASE("齿音：有效带宽不到 10 kHz 时高频项关闭，比值超过参考值也不标出", "[voice][sibilance][reference]")
+TEST_CASE("齿音：有效带宽不到 10 kHz 时高频项关闭，比值再大也不分档", "[voice][sibilance][grade]")
 {
-    // 16 kHz 采样：有效带宽到不了 10 kHz。擦音照样检得出、元音很轻，比值本来超过参考值
+    // 16 kHz 采样：有效带宽到不了 10 kHz。擦音照样检得出、元音很轻，比值本来不在优秀里
     const double fs = 16000.0;
     const auto r = core::analyseSibilance(sibilantTake(fs, 0.03), fs);
     INFO("bandwidth " << r.measures.effectiveBandwidthHz << " Hz, over vowel " << r.measures.highOverVowelDb << " dB");
     CHECK(r.measures.events == 6);
     CHECK(r.measures.vowelEvents == 6);
-    CHECK(r.measures.highOverVowelDb > thr::sibilance::reference_max_db + 3.0);
+    CHECK(r.measures.highOverVowelDb > thr::sibilance::moderate_above_db + 3.0);
     CHECK(r.verdict.highBandDisabled);
-    CHECK_FALSE(r.verdict.overReference);
+    CHECK_FALSE(r.verdict.graded);
+    CHECK(core::toneOf(r.verdict) == core::Tone::None);
 }
 
 TEST_CASE("齿音：只有元音时没有事件，要求再测", "[voice][sibilance]")

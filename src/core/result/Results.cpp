@@ -112,10 +112,25 @@ Tone toneOf(const ReverbVerdict& v)
     return Tone::None;
 }
 
-// D/R 不分档，只做重测前后的对比，所以没有颜色
-Tone toneOf(const DirectRatioVerdict&)
+// 位置步四项：优秀绿、一般琥珀、较差红；不分档（D/R 只有下限且低于优秀的线、齿音比不了）时无色
+Tone toneOf(const DirectRatioVerdict& v)
 {
-    return Tone::None;
+    return v.graded ? toneOf(v.severity) : Tone::None;
+}
+
+Tone toneOf(const PlosiveVerdict& v)
+{
+    return toneOf(v.severity);
+}
+
+Tone toneOf(const SibilanceVerdict& v)
+{
+    return v.graded ? toneOf(v.severity) : Tone::None;
+}
+
+Tone toneOf(const ClickVerdict& v)
+{
+    return toneOf(v.severity);
 }
 
 Tone toneOf(const DirectionVerdict& v)

@@ -8,8 +8,9 @@ status: frozen
 
 ## 版本与扩展
 
-- `BRIDGE_API_VERSION` 当前是 2，快照的 `apiVersion` 带同一个数。版本 2 删掉了 D/R 的档位、决策表的几种房间建议和
-  距离的绝对判断，见 `docs/contract-changes/20261121-calibration-fallbacks.md`。
+- `BRIDGE_API_VERSION` 当前是 3，快照的 `apiVersion` 带同一个数。版本 2 删掉了 D/R 的档位、决策表的几种房间建议和
+  距离的绝对判断，见 `docs/contract-changes/20261121-calibration-fallbacks.md`；版本 3 让位置步四项分三档，删掉了三项的
+  `overReference` 与 `bands` 里的三个参考值，见 `docs/contract-changes/20261128-graded-voice.md`。
 - 同一版本内**只追加**：新函数、新事件、新字段、枚举新值只能加在表末尾，已有项不改名、不删除、不调换顺序。
   界面必须忽略不认识的字段与枚举值（当作 `unknown` 或不显示）。
 - 改名、删除、调换顺序、改字段含义：升版本号，并按 `CLAUDE.md` 的契约变更规则新增 `docs/contract-changes/<日期>-<名字>.md`。
@@ -73,10 +74,11 @@ status: frozen
 - `results`：键是 `RESULT_SECTIONS`，没做过的步骤没有这个键。每个区段的字段 = 该结果的专有字段（`RESULT_<区段>`）
   加 `RESULT_COMMON`：`tone`（`ENUM_TONE`）、`reliability`、`retestReason`、`stale`。专有字段的名字就是
   `src/core/result/Results.h` 里 measures 与 verdict 字段的 camelCase 名，档位字段（`band`、`kind`、`severity`、`state`）取对应的 `ENUM_*`。
-  `tone` 是卡片的颜色：再测时一律 `none`；齿音与口水音不分档，`severity` 停在 `light` 只表示“未分档”，`tone` 也是 `none`，
-  界面不能按 `light` 着成绿色；设备处理与距离没有色调。
+  `tone` 是卡片的颜色：再测时一律 `none`；D/R、喷麦、齿音、口水音按三档给绿、琥珀、红，`graded` 为 `false`（D/R 只有下限且低于优秀的线、
+  齿音比不了）时 `none`，这时 `severity` 不是判定，界面写“未分档”；设备处理与距离没有色调。
   数组量（`t20Sec`、`bandPnrDb`、`bandR2`、`levelDb`、`brightnessDb`）是 JSON 数组。
-  `directRatio` 不分档，只有 `drDb` 与 `lowerBoundOnly`，`tone` 恒为 `none`；`plosive` 与齿音、口水音一样不分档。
+  `directRatio` 是 `drDb`、`lowerBoundOnly`、`severity`、`graded`；`plosive` 末尾是 `eventsOverModerate`、`eventsOverHeavy`（超过一般、较差那条线的音节数），
+  `sibilance` 末尾是 `graded`。三档的规则见 `RESULT.md` 的“三档与推荐距离”。
   `distance` 的字段：`closeEvidence`、`farEvidence` 是重测后指向更近、更远的项数；`drDeltaDb`、`plosiveDeltaDb`、`sibilanceDeltaDb`
   是“现在减上次”（dB），对应的 `drSign`、`plosiveSign`、`sibilanceSign`（`ENUM_DISTANCE_SIGN`）是 `not-compared`、`gain-changed`、
   `room-changed` 时不是测量值（为 0），界面不显示数值；`empiricalLimitM` 是按 T20 估的经验距离上限（米，经验值，没有 T20 时为 0）；
@@ -144,16 +146,20 @@ status: frozen
   `digital-clip` 固定在前（有数字削波时 `gain` 不再单列，免得同一个原因说两次）；其余按 影响 × 置信度 ÷ 修改代价 排序，表在
   `thresholds.json` 的 `priority` 分组。要再测的、过期的结果不进候选。固定在前的两项只看是否过期、不看置信度：削波样本与接通状态都是直接数出来的，
   这一步即使因为太短等原因要再测，削波或没信号也已经发生，照样列出。候选条件见 `RESULT.md` 的“进最该改”一栏：轻微电流声、没确认的方向、
-  未分档的喷麦、齿音与口水音、距离都不进。
+  D/R、喷麦、齿音、口水音（不管哪一档）与距离都不进。
 - `advice`（`SNAPSHOT_ADVICE`）：`room` 取 `ENUM_ROOM_ADVICE`（只看 T20：干、正常 `good`，偏混 `move-closer-then-treat`，很混
   `change-room-and-move-closer`；没有 T20、要再测或过期时 `unknown`），`distance` 取 `ENUM_DISTANCE_ADVICE`（可能离远了时 `move-closer`），
   `directionPrompt` 取 `ENUM_DIRECTION_PROMPT`（方向测试的提示放在哪；没测过方向不算问题；T20 干或正常且可能离远了时 `main-button`）。
-  追加 `plosive`（`ENUM_PLOSIVE_ADVICE`）、`sibilance`（`ENUM_SIBILANCE_ADVICE`）、`click`（`ENUM_CLICK_ADVICE`）：对应结果超过参考值时的轻提示，
-  只在各自的卡上，规则与每个建议键的意思见 `RESULT.md` 的“参考值与推荐距离”。
+  追加 `plosive`（`ENUM_PLOSIVE_ADVICE`）、`sibilance`（`ENUM_SIBILANCE_ADVICE`）、`click`（`ENUM_CLICK_ADVICE`）：对应结果较差时的提示，
+  只在各自的卡上，规则与每个建议键的意思见 `RESULT.md` 的“三档与推荐距离”。
   文案由界面按这些名字取词条。
-- 参考值（追加）：`results.plosive`、`results.sibilance`、`results.click` 各追加 `overReference`；`results.sibilance` 另追加
-  `highOverVowelDb`（dB）与 `vowelEvents`（为 0 时 `highOverVowelDb` 不是测量值）。`bands` 末尾追加 `plosiveReferenceDb`、
-  `sibilanceReferenceDb`、`clickReferencePerMin`，三项现在都有值；参考值还没定时为 `null`，界面这时不显示参考。
+- 三档（版本 3）：`results.sibilance` 有 `highOverVowelDb`（dB）与 `vowelEvents`（为 0 时 `highOverVowelDb` 不是测量值）。
+  `bands` 末尾是八条线和一个个数：`drModerateBelowDb`、`drHeavyBelowDb`、`plosiveModerateAboveDb`、`plosiveHeavyAboveDb`、
+  `plosiveHeavyMinEvents`（喷麦较差要至少几个音节超过较差的线）、`sibilanceModerateAboveDb`、`sibilanceHeavyAboveDb`、
+  `clickModeratePerMin`、`clickHeavyPerMin`，界面只在详情里写这几条线，自己不写数字。
+- 报告顶部的结论：`fixes` 为空、四步都有结果时，界面看位置步四张卡里有没有当前、可信、较差（`tone` 为 `red`）的。有就不写“可以开始录音了”，
+  改成琥珀的“现在的结论”：增益、安静和房间合格，位置有几项较差；动作只列较差的卡上提示的短句（按卡的顺序，最多三条），主按钮重测位置；方向检查不放进这里，提示留在方向卡的小按钮上。
+  还有步骤没测时，灰色那句不说“已测的几项没有要改的”。四项仍不进 `fixes`，“复制结果”里也不把这句写成“最该改”。
 - `recommendedDistance`（`SNAPSHOT_RECOMMENDED_DISTANCE`，根上追加）：`aroundLowCm`、`aroundHighCm` 是“约 …”（两端相等时是一个数，
   不等时是一段），`minCm`、`maxCm` 是范围。按 `micType` 给，耳机麦为 `null`。不是测量值，位置步与距离卡显示它。
 - `previous`：形状与 `results` 相同，每个区段是被最近一次新结果换下来的那一次（“上次→现在”），没有上次的区段不出现。只在内存里，
@@ -184,11 +190,12 @@ status: frozen
   - `mouth`（口水音）：约 `click.highpass_hz` 高通之后的峰值，dBFS，与 `click.loudestDbfs` 同口径。
 - 隐私：包络是由录到的音频派生的数据，只在内存里：不写盘、不进插件 state、不上传、不进“复制结果”、不写日志、不进 issue。
 
-## 口水音的口径与未分档的显示
+## 口水音的口径与三档的显示
 
 - `click.loudestRelDb` 与 `click.loudestDbfs` 是约 `click.highpass_hz`（现为 2 kHz）高通之后的峰值，前者相对本人语音，后者是绝对电平；
   `count` 为 0 时这两项不是测量值（留 0），界面不显示数值，也不在电平管上画圆点。
-- 齿音与口水音不分档：`tone` 是 `none`、`severity` 停在 `light` 只表示未分档。界面写“未分档”，卡片无色，不写“正常”或“少”，也不当作距离标尺的证据。
+- 位置步四项的词是“优秀、一般、较差”，按 `severity` 写，颜色用 `tone`，界面不按数值自己分档。`graded` 为 `false` 时写“未分档”、无色；
+  要再测时写“无法判断”。不写“正常”或“少”，档位也不当作距离标尺的证据。
 - `direction.repeatIndex` 与 `directionIndex` 用同一套编号：0 是测试开始时面对的方向。界面里的“方向 n”就是这个编号加 1，
   重唱确认的文案用它点出要重唱的那两个方向，不写转了多少度。
 

@@ -73,7 +73,7 @@ const green = (s) => {
     });
     o = withSection(o, "hum", { kind: "none", slight: false, overFloorDb: 0, energySharePct: 0, tone: "green" });
     o = withSection(o, "reverb", { t20Sec: [0.4, 0.38, 0.35, 0.3], tMidSec: 0.38, band: "normal", tone: "green" });
-    o = withSection(o, "directRatio", { drDb: 14.2, tone: "none" });
+    o = withSection(o, "directRatio", { drDb: 14.2, severity: "light", graded: true, tone: "green" });
     return withSection(o, "distance", { closeEvidence: 0, farEvidence: 0, empiricalLimitM: 0, kind: "unknown" });
 };
 
@@ -108,8 +108,14 @@ export const SCENES = {
     },
     /** 都好：可以开始录音。 */
     ready: () => ({ ...green(measured()), advice: advice("good", "none", "card-button") }),
-    /** 有效带宽不够：齿音没法和元音比，卡上退回 3-6 kHz 的电平，说明写原因（最长的齿音说明）。 */
-    sibNarrow: () => withSection(SCENES.ready(), "sibilance", { highBandDisabled: true, effectiveBandwidthHz: 8000 }),
+    /** 有效带宽不够：齿音没法和元音比，卡上退回 3-6 kHz 的电平，说明写原因（最长的齿音说明），不分档。 */
+    sibNarrow: () =>
+        withSection(SCENES.ready(), "sibilance", {
+            highBandDisabled: true,
+            effectiveBandwidthHz: 8000,
+            graded: false,
+            tone: "none",
+        }),
     /** 重测位置后挪近了：D/R 与喷麦指向更近，齿音因为调过增益不比。 */
     closer: () => {
         const s = withSection(green(measured()), "distance", {
@@ -168,14 +174,47 @@ export const SCENES = {
         });
         return { ...s, fixes: [], advice: advice("good", "none", "action-with-button") };
     },
-    /** 喷麦、齿音、口水音都超过参考值：各自卡上有参考行与轻提示（口水音的参考值在这里设成每分钟 6 次）。 */
-    overReference: () => {
-        let s = withSection(green(measured()), "plosive", { worstRatioDb: 10.3, overReference: true });
-        s = withSection(s, "sibilance", { highOverVowelDb: -1.5, overReference: true });
-        s = withSection(s, "click", { perMinute: 9, count: 2, overReference: true });
+    /**
+     * 位置四项有好有坏：D/R 优秀，喷麦较差（19 个字里 1 下超过较差的线），齿音一般，口水音较差。
+     * 较差的两张卡有提示；顶部卡是琥珀的“现在的结论”，不是“可以开始录音了”。
+     */
+    voiceMixed: () => {
+        let s = withSection(green(measured()), "directRatio", { drDb: 16.9 });
+        s = withSection(s, "plosive", {
+            worstRatioDb: 17.3,
+            events: 19,
+            severity: "heavy",
+            eventsOverModerate: 2,
+            eventsOverHeavy: 2,
+            tone: "red",
+        });
+        s = withSection(s, "sibilance", { highOverVowelDb: 0.5, severity: "moderate", tone: "amber" });
+        s = withSection(s, "click", { perMinute: 81, count: 54, analysedSeconds: 40, severity: "heavy", tone: "red" });
         return {
             ...s,
-            bands: { ...s.bands, clickReferencePerMin: 6 },
+            fixes: [],
+            advice: advice("good", "none", "card-button", {
+                plosive: "pop-filter-or-back-off",
+                click: "back-off-a-little",
+            }),
+        };
+    },
+    /** 位置四项都较差：四张卡都有提示（D/R 的提示由界面给），顶部卡只放前两条。 */
+    voicePoor: () => {
+        let s = withSection(green(measured()), "directRatio", { drDb: 3.3, severity: "heavy", tone: "red" });
+        s = withSection(s, "plosive", {
+            worstRatioDb: 21.4,
+            events: 18,
+            severity: "heavy",
+            eventsOverModerate: 6,
+            eventsOverHeavy: 3,
+            tone: "red",
+        });
+        s = withSection(s, "sibilance", { highOverVowelDb: 4.2, severity: "heavy", tone: "red" });
+        s = withSection(s, "click", { perMinute: 96, count: 64, analysedSeconds: 40, severity: "heavy", tone: "red" });
+        return {
+            ...s,
+            fixes: [],
             advice: advice("good", "none", "card-button", {
                 plosive: "pop-filter-or-back-off",
                 sibilance: "angle-soften-de-ess",
@@ -183,9 +222,42 @@ export const SCENES = {
             }),
         };
     },
-    /** 同上，耳机麦：没有推荐距离，也没有方向卡；带“退后一点”的提示只说不涉及距离的部分。 */
-    overReferenceHeadset: () => ({
-        ...SCENES.overReference(),
+    /** 位置四项都是一般：卡片琥珀，没有提示；顶部卡仍是“可以开始录音了”。 */
+    voiceFair: () => {
+        let s = withSection(green(measured()), "directRatio", { drDb: 8.6, severity: "moderate", tone: "amber" });
+        s = withSection(s, "plosive", {
+            worstRatioDb: 11.2,
+            events: 20,
+            severity: "moderate",
+            eventsOverModerate: 2,
+            eventsOverHeavy: 0,
+            tone: "amber",
+        });
+        s = withSection(s, "sibilance", { highOverVowelDb: -1.2, severity: "moderate", tone: "amber" });
+        s = withSection(s, "click", {
+            perMinute: 58,
+            count: 39,
+            analysedSeconds: 40,
+            severity: "moderate",
+            tone: "amber",
+        });
+        return { ...s, fixes: [], advice: advice("good", "none", "card-button") };
+    },
+    /** 喷麦只有一下超过较差的线：算一般，卡上写“1/19 个字超过较差线”；其余都好，仍可以开始录音。 */
+    plosiveOnce: () => {
+        const s = withSection(green(measured()), "plosive", {
+            worstRatioDb: 17.3,
+            events: 19,
+            severity: "moderate",
+            eventsOverModerate: 1,
+            eventsOverHeavy: 1,
+            tone: "amber",
+        });
+        return { ...s, fixes: [], advice: advice("good", "none", "card-button") };
+    },
+    /** 喷麦、口水音较差，耳机麦：没有推荐距离，也没有方向卡；带“退后一点”的提示只说不涉及距离的部分。 */
+    voiceMixedHeadset: () => ({
+        ...SCENES.voiceMixed(),
         micType: "headset",
         recommendedDistance: null,
     }),

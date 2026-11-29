@@ -197,8 +197,19 @@ export const humWord = (h) =>
           ? "flow.w.hum.weak"
           : HUM_WORD[h.kind] || "flow.w.none";
 export const reverbWord = (r) => (r.gated ? "flow.w.unk" : REVERB_WORD[r.band] || "flow.w.untested");
-/** D/R、喷麦、齿音、口水音都不分档：没有“多、少、轻、重”一类的词，卡上的词一律是“未分档”，内容是数字和参考值。 */
+/**
+ * D/R、喷麦、齿音、口水音分三档：severity 的 light、moderate、heavy 就是“优秀、一般、较差”，颜色用原生给的 tone。
+ * 档界是经验值，不是标准。比不了（D/R 只有下限且低于优秀的线、齿音没法和元音比）时原生写 graded: false，词是“未分档”；
+ * 要再测的结果没有结论，词是“无法判断”。
+ */
 export const UNGRADED_WORD = "flow.w.ungraded";
+const VOICE_WORD = { light: "flow.w.v.good", moderate: "flow.w.v.fair", heavy: "flow.w.v.poor" };
+export const voiceWord = (r) =>
+    r.reliability === "retest"
+        ? "flow.w.unk"
+        : r.graded === false || !Object.hasOwn(VOICE_WORD, r.severity)
+          ? UNGRADED_WORD
+          : VOICE_WORD[r.severity];
 export const dirWord = (d) => DIR_WORD[d.kind] || "flow.w.untested";
 
 /** 被分析的那一路：单声道取 L。 */
@@ -260,7 +271,7 @@ export function peekSegments(state, id) {
                     : { key: "flow.w.unk" },
             ];
         if (id === "position" && r.directRatio) {
-            // 四项都不分档，摘要里只写读数；齿音写卡上的主数字（比元音，比不了时是一个频段的电平）
+            // 摘要里只写四项的读数（档位在卡上）；齿音写卡上的主数字（比元音，比不了时是一个频段的电平）
             const sb = r.sibilance;
             return [
                 { key: "flow.sum.dr", vars: { n: signed(r.directRatio.drDb) } },
@@ -715,7 +726,7 @@ export const sibVowel = (sb) => !sb.highBandDisabled && sb.vowelEvents > 0 && Nu
 // 参考值、轻提示与推荐距离
 
 const cm = (v) => `${+v.toFixed(1)}`;
-const refNum = (v) => (v < 0 ? "−" : "") + +Math.abs(v).toFixed(1);
+const numText = (v) => (v < 0 ? "−" : "") + +Math.abs(v).toFixed(1);
 
 /**
  * 推荐距离：静态的常见做法，不是测量值。取自快照根上的 recommendedDistance，数值一律来自它，这里不写死。
@@ -731,23 +742,47 @@ export function recDistance(state) {
 }
 
 /**
- * 参考值一行（经验值，不是档位）：数值取自 bands，没有（旧的原生端，或参考还没定的 null）就不显示。
- * 齿音比的是 6-12 kHz 比元音，就是卡上的主数字，参考行只写参考值；高频项关闭或没有元音可比时不比，也不显示参考。
+ * 三档的线（经验值）：数值取自 bands，缺（旧的原生端）就不写。只放在详情里。
+ * 这一张卡没分档（graded 为 false）时不写线：D/R 只有下限且低于优秀的线、齿音没法和元音比。
+ * D/R 越高越好（a 是优秀的线、b 是较差的线）；其余三项越低越好（a 是优秀的线、b 是较差的线）。
  */
-const plosiveRef = (p, bands) =>
-    bands && Number.isFinite(bands.plosiveReferenceDb)
-        ? { key: "flow.ref.plosive", vars: { v: refNum(bands.plosiveReferenceDb) }, over: !!p.overReference }
-        : null;
-const sibRef = (sb, bands) =>
-    bands && Number.isFinite(bands.sibilanceReferenceDb) && sibVowel(sb)
-        ? { key: "flow.ref.sib", vars: { v: refNum(bands.sibilanceReferenceDb) }, over: !!sb.overReference }
-        : null;
-const clickRef = (c, bands) =>
-    bands && Number.isFinite(bands.clickReferencePerMin)
-        ? { key: "flow.ref.mouth", vars: { v: refNum(bands.clickReferencePerMin) }, over: !!c.overReference }
-        : null;
+const gradeLines = (r, key, a, b, fmt) =>
+    r.graded !== false && Number.isFinite(a) && Number.isFinite(b) ? { key, vars: { a: fmt(a), b: fmt(b) } } : null;
+/** 线上的 dB 数：带正负号，整数不写小数。详情里“超过几 dB 的字”也用它。 */
+export const lineDb = (v) => signed(v, Number.isInteger(v) ? 0 : 1);
+const LINES = {
+    dr: (r, b) => b && gradeLines(r, "flow.lines.dr", b.drModerateBelowDb, b.drHeavyBelowDb, lineDb),
+    plosive: (r, b) => plosiveLines(r, b),
+    sib: (r, b) => b && gradeLines(r, "flow.lines.db", b.sibilanceModerateAboveDb, b.sibilanceHeavyAboveDb, lineDb),
+    mouth: (r, b) => b && gradeLines(r, "flow.lines.mouth", b.clickModeratePerMin, b.clickHeavyPerMin, numText),
+};
 
-/** 超过参考值的轻提示：建议键到词条后缀。没有推荐距离（耳机麦）时，带“退后一点”的建议只说不涉及距离的部分。 */
+/** 喷麦的线：较差还要至少几下超过较差的线（bands 里有这个数时写进同一句；旧的原生端没有时照其余两项写）。 */
+function plosiveLines(r, b) {
+    const l = b && gradeLines(r, "flow.lines.db", b.plosiveModerateAboveDb, b.plosiveHeavyAboveDb, lineDb);
+    const m = b && b.plosiveHeavyMinEvents;
+    return l && Number.isInteger(m) && m > 1 ? { key: "flow.lines.plosive", vars: { ...l.vars, m } } : l;
+}
+
+/** 喷麦数哪条线：有字超过较差的线就数它（只有一下时卡是一般，这个数说明为什么不是较差），否则数一般的线。 */
+export const plosiveOverHeavy = (p) => p.severity === "heavy" || p.eventsOverHeavy > 0;
+
+/**
+ * 喷麦卡上主数字下面的个数：有字超过较差线时数超过较差线的字，否则数超过一般线的字（优秀时是 0）；和详情同一个口径。
+ * 这张卡下不了结论（要再测，或 severity 不在三档里）时不写，免得和卡上的词对不上；计数不是数（旧的原生端）时也不写。
+ */
+function plosiveCount(p) {
+    if (p.reliability === "retest" || !Object.hasOwn(VOICE_WORD, p.severity)) return null;
+    const heavy = plosiveOverHeavy(p);
+    const k = heavy ? p.eventsOverHeavy : p.eventsOverModerate;
+    if (!Number.isFinite(k) || !Number.isFinite(p.events) || p.events <= 0) return null;
+    return act(heavy ? "flow.cd.plosive.over.h" : "flow.cd.plosive.over.m", {
+        k: Math.round(k),
+        n: Math.round(p.events),
+    });
+}
+
+/** 较差时的提示：建议键到词条后缀。没有推荐距离（耳机麦）时，带“退后一点”的建议只说不涉及距离的部分。 */
 const TIP_ID = {
     "pop-filter-or-back-off": (noDist) => (noDist ? "pop-filter" : "pop-filter-or-back-off"),
     "angle-soften-de-ess": () => "angle-soften-de-ess",
@@ -763,22 +798,29 @@ const TIP_NEEDS_REC = new Set(["pop-filter-or-back-off", "back-off-a-little"]);
  * @param {boolean} [current] 画的是当前结果（不是 previous）
  */
 export const cardExtras = (state, current = true) => ({
+    current,
     bands: state && state.bands,
     advice: (current && state && state.advice) || {},
     noDistance: !recDistance(state),
 });
 
-/** 参考行与轻提示：过期或要再测的结果不比、不提示（建议本来就只看当前、可信的结果，这里再挡一道）。 */
-function voiceExtras(r, ref, advice, x) {
-    const live = !r.stale && r.reliability !== "retest";
+/**
+ * 档界与较差时的提示：过期或要再测的结果不提示（建议本来就只看当前、可信、较差的结果，这里再挡一道）。
+ * 喷麦、齿音、口水音的提示来自原生的建议键；D/R 没有建议键，较差（原生给红）时界面给一条固定的“靠近一点”。
+ */
+function voiceExtras(id, r, advice, x) {
+    // 提示只在较差（原生给红）时给：残留或旧的建议键不让一般、优秀的卡也带提示
+    // 上次（previous）的卡不带提示：D/R 的提示不靠建议键，所以这里也要看是不是当前结果
+    const poor = x.current !== false && !r.stale && r.reliability !== "retest" && r.tone === "red";
     // advice 来自原生端：只认自己的键（不认 constructor、__proto__ 这类原型上的名字）
-    const mapTip = live && advice && Object.hasOwn(TIP_ID, advice) ? TIP_ID[advice] : null;
-    const id = mapTip ? mapTip(x.noDistance) : null;
-    return { ref: ref && { ...ref, over: live && ref.over }, tip: id ? { id, needsRec: TIP_NEEDS_REC.has(id) } : null };
+    const mapTip = poor && advice && Object.hasOwn(TIP_ID, advice) ? TIP_ID[advice] : null;
+    const tipId = id === "dr" ? (poor ? "dr" : null) : mapTip ? mapTip(x.noDistance) : null;
+    return {
+        // 要再测的卡没有结论（词是“无法判断”），不写线
+        lines: r.reliability === "retest" ? null : LINES[id](r, x.bands) || null,
+        tip: tipId ? { id: tipId, needsRec: TIP_NEEDS_REC.has(tipId) } : null,
+    };
 }
-
-/** 四张卡都不分档：卡片无色，不管原生给了什么色调。 */
-const plain = (r) => ({ ...sec(r), tone: "none" });
 
 /** 区间条：竖条从上到下，segs 是 [下界, 上界, 色, 词条键]，value 是当前值。 */
 function bandsViz(dom, segs, value, text, unit, titleKey) {
@@ -868,7 +910,7 @@ const NO_HUM = {
 /**
  * 结果卡的构造：结果页与报告共用，所以“上次”（snapshot.previous）也能用同一套画出来。
  * 参数 r 是一个区段（results 或 previous 里的）；state 只用来取被分析的那一路与 live。
- * 齿音、口水音不分档：tone 为 none 时卡片无色，词是“未分档”，不是“正常”或“少”。
+ * 位置步四项的词与颜色见 voiceWord；不分档时卡片无色，词是“未分档”，不是“正常”或“少”。
  */
 export const resultCards = {
     level(state, g) {
@@ -936,24 +978,27 @@ export const resultCards = {
             ...sec(rv),
         };
     },
-    dr: (dr) => ({
+    dr: (dr, x = cardExtras()) => ({
         id: "dr",
-        word: UNGRADED_WORD,
+        word: voiceWord(dr),
         nums: [num(signed(dr.drDb), "dB")],
         note: act(dr.lowerBoundOnly ? "flow.cd.dr.lower" : "flow.cd.dr.note"),
-        ...plain(dr),
+        ...voiceExtras("dr", dr, null, x),
+        ...sec(dr),
     }),
+    /** 读数取一遍字表里最重的一下，卡上写明“取最重的一下”和超过线的字数（较差要至少两下超过较差的线，原生分档）。 */
     plosive: (p, x = cardExtras()) => ({
         id: "plosive",
-        word: UNGRADED_WORD,
+        word: voiceWord(p),
         nums: [num(signed(p.worstRatioDb), "dB")],
-        note: null,
-        ...voiceExtras(p, plosiveRef(p, x.bands), x.advice.plosive, x),
-        ...plain(p),
+        note: act("flow.cd.plosive.note"),
+        count: plosiveCount(p),
+        ...voiceExtras("plosive", p, x.advice.plosive, x),
+        ...sec(p),
     }),
     /**
-     * 主数字是 6-12 kHz 比元音，和参考值比的就是它；两个频段的绝对电平随增益和距离变，单看没有好坏，只放在详情里。
-     * 比不了（高频项关闭，或没有带元音参考的擦音）时退回一个频段的电平，带上频段标签，说明写为什么比不了。
+     * 主数字是 6-12 kHz 比元音，分档按的就是它；两个频段的绝对电平随增益和距离变，单看没有好坏，只放在详情里。
+     * 比不了（高频项关闭，或没有带元音参考的擦音）时退回一个频段的电平，带上频段标签，说明写为什么比不了，不分档。
      */
     sib(sb, x = cardExtras()) {
         const vowel = sibVowel(sb);
@@ -969,7 +1014,7 @@ export const resultCards = {
               };
         return {
             id: "sib",
-            word: UNGRADED_WORD,
+            word: voiceWord(sb),
             nums: [main],
             // “上次 → 现在”比主数字那个量：比值对比值、同一频段的电平对电平；两次的主数字不是同一个量就不比
             cmp: vowel ? { by: "vowel", v: main.text } : { by: hi ? "high" : "mid", v: main.text },
@@ -978,18 +1023,18 @@ export const resultCards = {
                 : vowel
                   ? null
                   : act("flow.cd.sib.novowel"),
-            ...voiceExtras(sb, sibRef(sb, x.bands), x.advice.sibilance, x),
-            ...plain(sb),
+            ...voiceExtras("sib", sb, x.advice.sibilance, x),
+            ...sec(sb),
         };
     },
     /** 说明写口水音按多少秒说话算的（两张字表加自然念的总长）；“最响一次”只在详情里。 */
     mouth: (c, x = cardExtras()) => ({
         id: "mouth",
-        word: UNGRADED_WORD,
+        word: voiceWord(c),
         nums: [num(String(Math.round(c.perMinute)), null, "flow.u.perMin")],
         note: speechSeconds(c) ? act("flow.cd.mouth.note", { s: speechSeconds(c) }) : null,
-        ...voiceExtras(c, clickRef(c, x.bands), x.advice.click, x),
-        ...plain(c),
+        ...voiceExtras("mouth", c, x.advice.click, x),
+        ...sec(c),
     }),
     /**
      * 数字和说明与词同向，数字都写成正的：当前方向最响时是它比其他方向里最响的还响多少；别的方向更响时写是哪一面朝你、
@@ -1180,8 +1225,9 @@ export function resultModel(state, id) {
         // 距离只有前后对比与一条弱提示，不给绝对判断
         const { kind, shown, n } = distanceReading(r.distance);
         const x = cardExtras(state);
+        const closer = kind === "maybe-too-far" && (state.advice || {}).distance === "move-closer";
         const cards = [
-            resultCards.dr(dr),
+            resultCards.dr(dr, x),
             r.plosive && resultCards.plosive(r.plosive, x),
             r.sibilance && resultCards.sib(r.sibilance, x),
             r.click && resultCards.mouth(r.click, x),
@@ -1191,12 +1237,13 @@ export function resultModel(state, id) {
             cols: 2,
             side: true,
             expl: act(`flow.pr.e.${shown}`, { n }),
-            // 往哪边挪由原生侧的建议决定：只有“可能离远了”会给 move-closer；超过参考值的轻提示按卡的顺序接在后面
+            // 往哪边挪由原生侧的建议决定：只有“可能离远了”会给 move-closer；较差时的提示按卡的顺序接在后面。
+            // 右栏放不下四条完整的提示，这里用短句（完整的在详情里）；已经说了靠近时，D/R 的“靠近一点”不再重复
             acts: [
-                ...(kind === "maybe-too-far" && (state.advice || {}).distance === "move-closer"
-                    ? [act("flow.pr.a.closer")]
-                    : []),
-                ...cards.filter((c) => c.tip).map((c) => act(`flow.tip.${c.tip.id}`)),
+                ...(closer ? [act("flow.pr.a.closer")] : []),
+                ...cards
+                    .filter((c) => c.tip && !(closer && c.tip.id === "dr"))
+                    .map((c) => act(`flow.tip.s.${c.tip.id}`)),
             ],
             rec: recDistance(state),
             viz: null,
