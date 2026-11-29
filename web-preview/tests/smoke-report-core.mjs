@@ -448,6 +448,27 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         null,
         "可以开始录音时，动作加按钮仍放在顶部卡，方向卡上不重复",
     );
+    const once = SCENES.plosiveOnce();
+    const onceCard = core.cardOf("plosive", once);
+    run.eq(
+        [
+            core.fixModel(once).tone,
+            core.fixModel(once).head.key,
+            onceCard.word,
+            onceCard.tone,
+            onceCard.tip,
+            onceCard.count,
+        ],
+        [
+            "green",
+            "report.fx.ok.h",
+            "flow.w.v.fair",
+            "amber",
+            null,
+            { key: "flow.cd.plosive.over.h", vars: { k: 1, n: 19 } },
+        ],
+        "喷麦只有一下超过较差线：卡是一般、写 1/19 个字超过较差线、不提示，顶部仍可以开始录音",
+    );
     const fair = core.fixModel(SCENES.voiceFair());
     run.eq(
         [fair.tone, fair.head.key, fair.acts[0].key],

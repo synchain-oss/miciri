@@ -686,10 +686,20 @@ try {
             "voiceFair",
             "voiceMixedHeadset",
             "sibNarrow",
+            "plosiveOnce",
         ]) {
             await load(lang === "en" ? "?lang=en" : "", scene);
             run.eq(await fitReport(), [], `${lang} 场景 ${scene}：报告里的卡片不溢出`);
         }
+        // 喷麦只有一下超过较差线：一般（琥珀），卡上写 1/19 个字超过较差线，顶部仍是绿的
+        await load(lang === "en" ? "?lang=en" : "", "plosiveOnce");
+        const once = await text('.rp .rc[data-card="plosive"]');
+        run.check(
+            once.includes(lang === "en" ? "Fair" : "一般") &&
+                once.includes(lang === "en" ? "1/19 words over the Poor line" : "1/19 个字超过较差线") &&
+                (await page.eval(`${q(".fix")}.dataset.tone`)) === "green",
+            `${lang}：喷麦只有一下超过较差线时卡是一般并写字数，顶部仍可以开始录音`,
+        );
     }
     // 动圈：约一段，没有范围句；耳机麦：不显示，卡片提示不涉及距离
     await load("", "voicePoor");

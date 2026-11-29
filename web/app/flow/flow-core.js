@@ -816,7 +816,8 @@ function voiceExtras(id, r, advice, x) {
     const mapTip = poor && advice && Object.hasOwn(TIP_ID, advice) ? TIP_ID[advice] : null;
     const tipId = id === "dr" ? (poor ? "dr" : null) : mapTip ? mapTip(x.noDistance) : null;
     return {
-        lines: LINES[id](r, x.bands) || null,
+        // 要再测的卡没有结论（词是“无法判断”），不写线
+        lines: r.reliability === "retest" ? null : LINES[id](r, x.bands) || null,
         tip: tipId ? { id: tipId, needsRec: TIP_NEEDS_REC.has(tipId) } : null,
     };
 }

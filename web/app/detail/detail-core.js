@@ -49,6 +49,7 @@ const ABS = "detail.col.abs";
 /**
  * 位置步四项的说明句：三档的线（同一句里说明线是经验值）；较差时再写完整的提示，并在提示涉及“推荐距离范围”时写出推荐距离。
  * 没分档（这一次比不了）时不写线，最后一句说为什么不分档。缺 bands（旧的原生端）时没有线，最后补一句线是经验值。
+ * 要再测的卡没有结论：不写线，也不写最后一句（为什么要再测已经写在最前面）。
  * 线与提示都已在卡片里按“当前、可信”筛过（见 flow-core 的 cardExtras），这里照卡片给的写。
  */
 function voiceNotes(state, card, lead = [], noGrade = "detail.n.nograde") {
@@ -59,7 +60,7 @@ function voiceNotes(state, card, lead = [], noGrade = "detail.n.nograde") {
         ...lead,
         ...(card.tip ? [A(`flow.tip.${card.tip.id}`)] : []),
         ...(backOff && rec ? [A(rec.key, rec.vars)] : []),
-        ...(card.word === UNGRADED_WORD ? [A(noGrade)] : card.lines ? [] : [A("detail.n.graded")]),
+        ...(card.retest ? [] : card.word === UNGRADED_WORD ? [A(noGrade)] : card.lines ? [] : [A("detail.n.graded")]),
     ];
 }
 

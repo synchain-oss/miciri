@@ -302,6 +302,16 @@ function buildMissingRoom() {
         "齿音一般：只有线，没有提示",
     );
     run.eq(
+        keys(
+            detailOf(
+                "plosive",
+                withSection(over, "plosive", { reliability: "retest", retestReason: "too-short", tone: "none" }),
+            ),
+        ).filter((k) => k.startsWith("flow.lines") || k.startsWith("detail.n.")),
+        [],
+        "喷麦要再测：没有结论，不写线，也不写“线是经验值”或“不分档”",
+    );
+    run.eq(
         keys(detailOf("sib", SCENES.sibNarrow())),
         ["detail.n.nograde", "detail.sib.lv", "detail.sib.dist"],
         "齿音比不了：不分档，不写线，说这一次不分档",

@@ -387,7 +387,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 | `evidence_max_marks` | 40 | 待标定 | 规格起始值 |  |
 | `moderate_above_db` | 9 | 待标定 | 经验值，原为参考值，依据实录（3 间房、2 位说话人、2 支话筒，2026-11）：两位说话人 5 cm 时每遍字表的最大值都超过它，60 cm 时都低于它；一位在约 15 cm 处有一遍超过；未验证为质量界线 | the heaviest syllable at or below this is good (优秀), above it fair (一般) |
 | `heavy_above_db` | 15 | 待标定 | 经验值：约 15 cm 处一位说话人三遍字表里最重的一下为 17.3 dB、另两遍约 5–6 dB，另一位约 7 dB；5 cm 处一位约 14 dB，另一位削波后超过 40 dB。读数取最重的一下；只有一下超过时算一般，较差还要至少两下超过（heavy_min_events）；未验证为质量界线 | the heaviest syllable above this is poor (较差), when at least heavy_min_events syllables are above it |
-| `heavy_min_events` | 2 | 待标定 | 用户决定：只有一下超过较差线不算较差，防偶然一下误判 | poor (较差) needs at least this many syllables above heavy_above_db; a single one is fair (一般) |
+| `heavy_min_events` | 2 | 待标定 | 维护者决定（产品取舍，不是由实录得出）：只有一下超过较差线不算较差，防偶然一下误判 | poor (较差) needs at least this many syllables above heavy_above_db; a single one is fair (一般) |
 
 ### `sibilance`
 

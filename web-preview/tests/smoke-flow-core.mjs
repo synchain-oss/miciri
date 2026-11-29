@@ -792,6 +792,11 @@ run.eq(R("position", ["position"]).cards.length, 4, "位置：四张结果卡");
         [null, [null, null, null, null]],
         "没分档的卡不写线；旧的原生端没有 bands 也不写",
     );
+    run.eq(
+        card("plosive", "plosive", { reliability: "retest", retestReason: "too-short", tone: "none" }).lines,
+        null,
+        "要再测的卡没有结论，不写线",
+    );
     run.eq(card("plosive", "plosive", {}).note, { key: "flow.cd.plosive.note" }, "喷麦卡写明“取最重的一下”");
     run.eq(
         [
