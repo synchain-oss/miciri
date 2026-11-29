@@ -459,19 +459,47 @@ run.eq(dirRes.viz.rel, [-2, 0, -3, -6], "方向雷达：把当前方向转到第
 {
     const card = (patch) =>
         flow.resultCards.dir({ levelDb: [-3, -9, -10, -8], currentIndex: 0, repeatIndex: 3, ...patch });
-    const best = card({ kind: "best", bestOtherAdvantageDb: -5.7 });
+    const best = card({ kind: "best", bestOtherAdvantageDb: -5 });
     run.check(
-        best.nums[0].text === "+5.7" && best.note.key === "flow.cd.dir.best",
-        "方向对：+5.7 dB，比其他方向里最响的还响",
+        best.nums[0].text === "+5.0" && best.note.key === "flow.cd.dir.best",
+        "方向对：+5.0 dB，比其他方向里最响的还响",
     );
-    const flip = card({ kind: "maybe-reversed", bestOtherAdvantageDb: 6.2, confirmedAdvantageDb: 5.9, repeatIndex: 2 });
+    run.eq(
+        card({ kind: "best", bestOtherAdvantageDb: -5.7 }).nums[0].text,
+        "+5.0",
+        "数从第一遍的电平现算（−3 与 −8），不用和电平对不上的 bestOtherAdvantageDb",
+    );
+    run.eq(
+        card({ kind: "uncertain", levelDb: [-3, null, -10, -8], bestOtherAdvantageDb: 2 }).nums[0].text,
+        "+2.0",
+        "电平不全时不从剩下的几个现算（不画雷达，也可能漏掉没量到的方向），退回原生的 bestOtherAdvantageDb",
+    );
+    run.eq(
+        card({ kind: "maybe-reversed", levelDb: [-9, -8, -2.8, -10], repeatIndex: 1, confirmedAdvantageDb: 5 }).note
+            .vars.d.word,
+        "flow.dir.back",
+        "说明里的“哪一面”和数用同一组电平：四个都在时取第一遍里最响的，不用对不上的 repeatIndex",
+    );
+    const flip = card({
+        kind: "maybe-reversed",
+        levelDb: [-9, -8, -2.8, -10],
+        bestOtherAdvantageDb: 6.2,
+        confirmedAdvantageDb: 5.9,
+        repeatIndex: 2,
+    });
     run.check(
-        flip.nums[0].text === "+5.9" &&
-            flip.note.key === "flow.cd.dir.other" &&
+        flip.nums[0].text === "+6.2" &&
+            flip.note.key === "flow.cd.dir.other.confirmed" &&
             flip.note.vars.d.word === "flow.dir.back",
-        "可能放反：写两次里较小的 5.9 dB，背面朝你时更响",
+        "可能放反：数是第一遍的 6.2 dB（和雷达一样），不用复测那一对的 5.9；说明写背面朝你时更响，已复测确认",
     );
-    const unsure = card({ kind: "uncertain", bestOtherAdvantageDb: 4.1, confirmedAdvantageDb: 0, repeatIndex: 1 });
+    const unsure = card({
+        kind: "uncertain",
+        levelDb: [-6, -1.9, -9, -8],
+        bestOtherAdvantageDb: 4.1,
+        confirmedAdvantageDb: 0,
+        repeatIndex: 1,
+    });
     run.check(
         unsure.nums[0].text === "+4.1" &&
             unsure.note.key === "flow.cd.dir.other.first" &&
@@ -479,7 +507,8 @@ run.eq(dirRes.viz.rel, [-2, 0, -3, -6], "方向雷达：把当前方向转到第
         "没确认成立：不用原生写的 0，仍是第一遍的 4.1 dB，说明写“第一遍里侧面朝你时更响”",
     );
     run.eq(
-        card({ kind: "small-difference", bestOtherAdvantageDb: 1.2, repeatIndex: 2 }).note.key,
+        card({ kind: "small-difference", levelDb: [-3, -9, -1.8, -8], bestOtherAdvantageDb: 1.2, repeatIndex: 2 }).note
+            .key,
         "flow.cd.dir.other.small",
         "差别小：说明写“略响”",
     );
@@ -494,9 +523,11 @@ run.eq(dirRes.viz.rel, [-2, 0, -3, -6], "方向雷达：把当前方向转到第
         "flow.dir.front",
         "没有 repeatIndex 时按电平找最响的其他方向；叫法跟着录音的先后（第 1 个方向是正面朝你），不按当前方向重数",
     );
-    run.eq(card({ kind: "small-difference", bestOtherAdvantageDb: 0.02 }).note.key, "flow.cd.dir.tie", "一样响");
+    const tie = card({ kind: "small-difference", levelDb: [-3, -2.98, -9, -8], bestOtherAdvantageDb: 0.02 });
+    run.eq([tie.nums[0].text, tie.note.key], ["+0.0", "flow.cd.dir.tie"], "差不到 0.05 dB：写一样响，数是 +0.0");
     run.check(
-        best.cmp.by !== flip.cmp.by && best.cmp.by === card({ kind: "best", bestOtherAdvantageDb: -1 }).cmp.by,
+        best.cmp.by !== flip.cmp.by &&
+            best.cmp.by === card({ kind: "best", levelDb: [-3, -4, -10, -8], bestOtherAdvantageDb: -1 }).cmp.by,
         "上次 → 现在只在两次的意思相同（都是当前方向领先，或同一面更响）时才比",
     );
     const dr = R("direction", ["direction"], (s) => {
@@ -527,6 +558,48 @@ run.eq(dirRes.viz.rel, [-2, 0, -3, -6], "方向雷达：把当前方向转到第
         };
     });
     run.eq(gen.expl.key, "flow.dr1.e.gen", "找不到更响的是哪一面时不编一个，写“另一个方向”");
+    // 卡上的数就是雷达上的差：当前方向最响时是最响的其他方向离它多远，别的方向更响时是当前方向离最响的多远
+    const fromRadar = (m) => {
+        const rel = m.viz.rel;
+        return "+" + meter.fmtDb(Math.abs(rel[0] === 0 ? Math.max(...rel.slice(1)) : rel[0]));
+    };
+    for (const [label, dir] of [
+        ["方向对", { kind: "best", levelDb: [-3, -9, -10, -8], currentIndex: 0, bestOtherAdvantageDb: -5.7 }],
+        [
+            "可能放反（复测那一对的差更小）",
+            {
+                kind: "maybe-reversed",
+                levelDb: [-9, -8, -2.8, -10],
+                currentIndex: 0,
+                repeatIndex: 2,
+                bestOtherAdvantageDb: 6.2,
+                confirmedAdvantageDb: 5.9,
+            },
+        ],
+        [
+            "没确认成立",
+            {
+                kind: "uncertain",
+                levelDb: [-6, -1.9, -9, -8],
+                currentIndex: 0,
+                bestOtherAdvantageDb: 4.1,
+                confirmedAdvantageDb: 0,
+            },
+        ],
+        [
+            "当前方向不是第 1 个",
+            { kind: "uncertain", levelDb: [-4, -7, -9, -8], currentIndex: 1, bestOtherAdvantageDb: 3 },
+        ],
+        [
+            "正好在舍入的边上",
+            { kind: "best", levelDb: [-3.25, -8.3, -10, -9], currentIndex: 0, bestOtherAdvantageDb: -5.05 },
+        ],
+    ]) {
+        const m = R("direction", ["direction"], (s) => {
+            s.results.direction = { ...s.results.direction, repeatIndex: -1, confirmedAdvantageDb: null, ...dir };
+        });
+        run.eq(m.cards[0].nums[0].text, fromRadar(m), `${label}：卡上的数和雷达上的差一样`);
+    }
     run.eq(gen.viz, null, "电平不全时不画雷达：缺读数的方向不当成 0 dB");
     const turned = R("direction", ["direction"], (s) => {
         s.results.direction = { ...s.results.direction, levelDb: [-6, -2, -9, -8], currentIndex: 1 };

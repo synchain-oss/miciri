@@ -63,7 +63,11 @@ export const DIR_NAMES = ["flow.dir.front", "flow.dir.side", "flow.dir.back", "f
  */
 export const dirNameOf = (i) => DIR_NAMES[i] || null;
 /** 别的方向更响时卡上的说明：确认了的直说哪一面更响；没确认的是第一遍的结果，差别小的说略响。 */
-const OTHER_NOTE = { uncertain: "flow.cd.dir.other.first", "small-difference": "flow.cd.dir.other.small" };
+const OTHER_NOTE = {
+    "maybe-reversed": "flow.cd.dir.other.confirmed",
+    uncertain: "flow.cd.dir.other.first",
+    "small-difference": "flow.cd.dir.other.small",
+};
 
 /**
  * 位置步的子步骤，按先后。`id` 对应桥契约的 ENUM_STEP_PHASE；`n` 是准备页写的次数或遍数（测试中以 live.rounds 为准）；
@@ -822,21 +826,28 @@ const hz = (v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)} kHz` : `${v} Hz`);
 const act = (key, vars) => ({ key, vars });
 
 /**
- * 最响的其他方向比当前方向响多少（负数是当前方向最响）。重唱确认成立（可能放反）时用两次里较小的优势；
- * 没确认成立时原生把 confirmedAdvantageDb 写成 0，不用它，仍是第一遍里最响的其他方向的优势。
+ * 最响的其他方向比当前方向响多少（负数是当前方向最响）。和雷达用同一组第一遍的电平（levelDb）现算，卡上的数和雷达上的差
+ * 是同一个；复测（confirmedAdvantageDb）只决定词和“已复测确认”的说明，不进数字。四个电平不全时不画雷达，也可能漏掉
+ * 没量到的更响方向，所以不从剩下的几个现算，退回原生的 bestOtherAdvantageDb。
  */
-const directionAdvantage = (d) =>
-    d.kind === "maybe-reversed" && Number.isFinite(d.confirmedAdvantageDb)
-        ? d.confirmedAdvantageDb
-        : Number.isFinite(d.bestOtherAdvantageDb)
-          ? d.bestOtherAdvantageDb
-          : 0;
+const directionAdvantage = (d) => {
+    const lv = Array.isArray(d.levelDb) ? d.levelDb : [];
+    const cur = Number.isInteger(d.currentIndex) && d.currentIndex >= 0 ? d.currentIndex : 0;
+    if (lv.length === 4 && lv.every(Number.isFinite) && cur < 4)
+        return Math.max(...lv.filter((_, k) => k !== cur)) - lv[cur];
+    return Number.isFinite(d.bestOtherAdvantageDb) ? d.bestOtherAdvantageDb : 0;
+};
 
-/** 比当前方向响的那个方向的叫法（词条键）：原生给的 repeatIndex（最响的其他方向），没有时按 levelDb 找。 */
+/**
+ * 比当前方向响的那个方向的叫法（词条键）。和卡上的数用同一组电平：四个电平都在时取第一遍里最响的其他方向；
+ * 不全时用原生给的 repeatIndex，没有再按剩下的电平找。
+ */
 export function louderOther(d) {
     const cur = Number.isInteger(d.currentIndex) && d.currentIndex >= 0 ? d.currentIndex : 0;
     const lv = Array.isArray(d.levelDb) ? d.levelDb : [];
-    let i = Number.isInteger(d.repeatIndex) && d.repeatIndex >= 0 && d.repeatIndex !== cur ? d.repeatIndex : -1;
+    const full = lv.length === 4 && lv.every(Number.isFinite) && cur < 4;
+    const rep = Number.isInteger(d.repeatIndex) && d.repeatIndex >= 0 && d.repeatIndex !== cur ? d.repeatIndex : -1;
+    let i = full ? -1 : rep;
     if (i < 0)
         for (let k = 0; k < lv.length; k++) if (k !== cur && Number.isFinite(lv[k]) && (i < 0 || lv[k] > lv[i])) i = k;
     return i < 0 ? null : dirNameOf(i);
@@ -982,12 +993,14 @@ export const resultCards = {
     }),
     /**
      * 数字和说明与词同向，数字都写成正的：当前方向最响时是它比其他方向里最响的还响多少；别的方向更响时写是哪一面朝你、
-     * 响多少。两次的意思不同（一个说当前方向领先，一个说别的方向领先）时“上次 → 现在”不比。
+     * 响多少。数字和雷达标签同一种舍入（toFixed），所以和雷达上的差一字不差。两次的意思不同（一个说当前方向领先，
+     * 一个说别的方向领先）时“上次 → 现在”不比。
      */
     dir(d) {
-        const advantage = Math.round(directionAdvantage(d) * 10) / 10;
+        const raw = directionAdvantage(d);
+        const text = signed(Math.abs(raw));
+        const advantage = Number(text) === 0 ? 0 : raw;
         const other = louderOther(d);
-        const text = signed(Math.abs(advantage));
         const by = advantage < 0 ? "best" : advantage > 0 ? other || "other" : "tie";
         return {
             id: "dir",
