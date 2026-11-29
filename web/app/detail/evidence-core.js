@@ -5,11 +5,16 @@
 //
 // 视图用 {z, c} 表示：z 是缩放倍数（1 到 ZOOM_MAX），c 是可见范围的中心，都按整段时长归一到 0..1。
 // 可见范围是 [c - 0.5/z, c + 0.5/z]，c 总被夹在让范围不越界的区间里。
+// 纵向（振幅）放大是另一个量：档位 vz（0 到 VZOOM_MAX）对应 VZOOM_LEVELS 里的倍率，只改包络画多高，不动时间轴，
+// 所以事件标记的位置不受影响；放大后超出画框的部分在边缘截断，由 amplify 标出哪些列超出。
 
 import { EVIDENCE_EVENT_KINDS } from "../../shared/bridge-api.js";
 
 export const ZOOM_MAX = 16;
-/** 每一档的倍率；Ctrl+滚轮每累计 WHEEL_UNIT 个滚轮单位走一档。 */
+/** 纵向放大的各档倍率；Alt+滚轮与键盘 ↑ ↓ 每走一档换下一个。 */
+export const VZOOM_LEVELS = Object.freeze([1, 2, 4, 8, 16]);
+export const VZOOM_MAX = VZOOM_LEVELS.length - 1;
+/** 每一档的倍率；Ctrl+滚轮与 Alt+滚轮每累计 WHEEL_UNIT 个滚轮单位走一档。 */
 export const ZOOM_STEP = 1.25;
 export const WHEEL_UNIT = 100;
 /** 滚轮平移：每 WHEEL_UNIT 个单位移动可见范围的这个比例；键盘每按一下移动的比例。 */
@@ -102,8 +107,17 @@ export const panBy = (v, f) => clampView({ z: v.z, c: v.c + f / v.z });
 /** 缩放读数：两位小数，跟随浮点误差不抖（1.00、1.25、1.56……16.00）。 */
 export const zoomText = (v) => v.z.toFixed(2);
 
+/** 纵向档位加 n 档（正为放大），夹在 0..VZOOM_MAX；非有限的档位按 0。 */
+export const vzoomBy = (i, n) => clamp(Math.round((fin(i) ? i : 0) + (fin(n) ? n : 0)), 0, VZOOM_MAX);
+
+/** 纵向档位对应的倍率；档位越界按最近的一档。 */
+export const vzoomGain = (i) => VZOOM_LEVELS[vzoomBy(i, 0)];
+
+/** 纵向读数：整数倍率（1、2、4、8、16）。 */
+export const vzoomText = (i) => String(vzoomGain(i));
+
 /**
- * Ctrl+滚轮的累计器：每累计 WHEEL_UNIT 个单位走一档，鼠标一格（约 100）正好一档，触摸板的小增量攒够才走。
+ * 滚轮的累计器（Ctrl+滚轮横向与 Alt+滚轮纵向共用同一种）：每累计 WHEEL_UNIT 个单位走一档，鼠标一格（约 100）正好一档，触摸板的小增量攒够才走。
  * feed 返回这次事件走了几档（正为放大：滚轮向上，deltaY 为负）。
  */
 export function createWheel() {
@@ -129,7 +143,19 @@ export function createWheel() {
     };
 }
 
-/** 键盘：返回新视图，按键不认识返回 null（交给浏览器）。 */
+/**
+ * 键盘：状态是 {view, vz}，返回新状态，按键不认识返回 null（交给浏览器）。
+ * + − ← → 管横向，↑ ↓ 管纵向（不靠 Alt：Windows 的宿主可能拿 Alt 去激活菜单栏），0 两个方向一起复位。
+ */
+export function keyAll(s, key) {
+    if (key === "ArrowUp") return { view: s.view, vz: vzoomBy(s.vz, 1) };
+    if (key === "ArrowDown") return { view: s.view, vz: vzoomBy(s.vz, -1) };
+    const view = keyView(s.view, key);
+    if (!view) return null;
+    return { view, vz: key === "0" ? 0 : s.vz };
+}
+
+/** 横向的键盘：返回新视图，按键不认识返回 null（交给浏览器）。 */
 export function keyView(v, key) {
     if (key === "+" || key === "=") return zoomAt(v, 1);
     if (key === "-" || key === "_") return zoomAt(v, -1);
@@ -188,6 +214,35 @@ export function columns(data, [a, b], width) {
         has[x] = 1;
     }
     return { lo, hi, has };
+}
+
+/**
+ * 纵向放大：每列的最小、最大值乘倍率后夹在 -1..1（超出画框的部分在边缘截断），coreRatio 是内芯相对外柱的比例，
+ * 内芯也按倍率放大再夹。over.top、over.bottom 标出哪些列的外柱被截断（恰好到满刻度不算超出）。
+ * 倍率 1 时和原来的列完全一样。
+ */
+export function amplify(c, gain, coreRatio) {
+    const n = c.lo.length;
+    const out = {
+        lo: new Float32Array(n),
+        hi: new Float32Array(n),
+        coreLo: new Float32Array(n),
+        coreHi: new Float32Array(n),
+        has: c.has,
+        over: { top: new Uint8Array(n), bottom: new Uint8Array(n) },
+    };
+    for (let x = 0; x < n; x++) {
+        if (!c.has[x]) continue;
+        const h = c.hi[x] * gain;
+        const l = c.lo[x] * gain;
+        out.hi[x] = Math.min(1, h);
+        out.lo[x] = Math.max(-1, l);
+        out.coreHi[x] = Math.min(1, h * coreRatio);
+        out.coreLo[x] = Math.max(-1, l * coreRatio);
+        out.over.top[x] = h > 1 ? 1 : 0;
+        out.over.bottom[x] = l < -1 ? 1 : 0;
+    }
+    return out;
 }
 
 /** 可见范围内的事件标记：x 是画布横坐标，dim 表示不是当前类（压暗）。 */

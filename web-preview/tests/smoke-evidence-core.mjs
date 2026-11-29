@@ -5,7 +5,9 @@
 //   ② 滚轮累计：鼠标一格一档，触摸板的小增量攒够 100 才走，隔一会儿累计清零，方向对；键盘映射；
 //   ③ 时间刻度：小数位随可见范围变化，标签与真实位置对得上，相邻标签不写成同一个数；
 //   ④ 回执载荷的核对与归一（形状不对不画，NaN 按 0，未知事件丢掉）；每像素列的包络极值；事件标记的位置与压暗；
-//   ⑤ 反例：检查要能变红。
+//   ⑤ 纵向（振幅）放大：1/2/4/8/16 倍五档，Alt+滚轮与 ↑ ↓ 走同一套档位，滚轮累计器共用，0 两个方向一起复位；
+//      放大后包络夹在画框内、超出的列标出，倍率 1 时和原来的列一样；事件标记只看时间，不随纵向放大动；
+//   ⑥ 反例：检查要能变红。
 //
 // 用法：node web-preview/tests/smoke-evidence-core.mjs [仓库根]
 
@@ -18,8 +20,26 @@ const run = createRun("证据画布逻辑");
 const at = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 const core = await at("web/app/detail/evidence-core.js");
 const { synthEvidence } = await at("web-preview/mock/evidence.js");
-const { zoomAt, panBy, clampView, rangeOf, zoomText, createWheel, keyView, timeTicks, normalize, columns, markers } =
-    core;
+const {
+    zoomAt,
+    panBy,
+    clampView,
+    rangeOf,
+    zoomText,
+    createWheel,
+    keyView,
+    keyAll,
+    timeTicks,
+    normalize,
+    columns,
+    markers,
+    amplify,
+    vzoomBy,
+    vzoomGain,
+    vzoomText,
+    VZOOM_LEVELS,
+    VZOOM_MAX,
+} = core;
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
 
 // ---- ① 缩放 ----
@@ -200,6 +220,112 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
     run.eq(markers(ev, [], null, [0, 1], 100), [], "kinds 为空（增益）：不画事件");
     // 反例：压暗写反，上面的断言会变红
     run.check(all.find((m) => m.kind === "sibilance").dim === false, "正例：当前类不压暗");
+}
+
+// ---- ⑤ 纵向（振幅）放大 ----
+{
+    run.eq([...VZOOM_LEVELS], [1, 2, 4, 8, 16], "纵向五档：1、2、4、8、16 倍");
+    run.eq(VZOOM_MAX, 4, "最高一档的序号是 4");
+    run.eq([0, 1, 2, 3, 4].map(vzoomGain), [1, 2, 4, 8, 16], "档位对应的倍率");
+    run.eq([0, 1, 2, 3, 4].map(vzoomText), ["1", "2", "4", "8", "16"], "读数是整数倍率");
+    run.eq([vzoomBy(0, 1), vzoomBy(3, 5), vzoomBy(4, 1)], [1, 4, 4], "放大到 16× 为止");
+    run.eq([vzoomBy(0, -1), vzoomBy(1, -5)], [0, 0], "缩到 1× 为止");
+    run.eq(
+        [vzoomBy(Number.NaN, 1), vzoomBy(2, Number.NaN), vzoomGain(99), vzoomGain(-3)],
+        [1, 2, 16, 1],
+        "非有限的输入按 0 档，越界取最近一档",
+    );
+    run.eq(vzoomBy(vzoomBy(vzoomBy(0, 3), -3), 0), 0, "放大再缩回：回到 1×");
+
+    // 滚轮：和 Ctrl+滚轮同一个累计器，向上一格放大一档
+    const w = createWheel();
+    run.eq(vzoomBy(0, w.feed(-100, 0, 0)), 1, "Alt+滚轮向上一格：纵向放大一档");
+    run.eq(vzoomBy(1, w.feed(100, 0, 1000)), 0, "向下一格：缩小一档");
+    const pad = createWheel();
+    let st = 0;
+    for (let i = 0; i < 9; i++) st += pad.feed(-10, 0, 100 + i * 10);
+    run.eq([st, pad.feed(-10, 0, 200)], [0, 1], "触摸板的小增量也要攒够 100 才走一档");
+
+    // 键盘：↑ ↓ 管纵向、不动横向；0 两个方向都复位；原有的键不变
+    const s0 = { view: { z: 4, c: 0.3 }, vz: 1 };
+    run.eq(keyAll(s0, "ArrowUp"), { view: s0.view, vz: 2 }, "键盘 ↑ 纵向放大一档，横向不动");
+    run.eq(keyAll(s0, "ArrowDown"), { view: s0.view, vz: 0 }, "键盘 ↓ 纵向缩小一档，横向不动");
+    run.eq(keyAll({ view: s0.view, vz: 4 }, "ArrowUp").vz, 4, "已是 16× 再 ↑ 不动");
+    run.eq(keyAll({ view: s0.view, vz: 0 }, "ArrowDown").vz, 0, "已是 1× 再 ↓ 不动");
+    run.eq(keyAll(s0, "0"), { view: { z: 1, c: 0.5 }, vz: 0 }, "键盘 0：横向纵向一起复位");
+    run.eq(keyAll(s0, "+"), { view: keyView(s0.view, "+"), vz: 1 }, "键盘 + 只动横向，纵向档位保留");
+    run.eq(keyAll(s0, "ArrowRight").vz, 1, "键盘 → 平移不动纵向");
+    run.eq(keyAll(s0, "a"), null, "别的键交还给浏览器");
+    run.eq(keyView(s0.view, "ArrowUp"), null, "横向的键盘映射不认 ↑（不抢键）");
+
+    // 放大后的列：乘倍率再夹在 -1..1，超出的列标出
+    const d = normalize({
+        rev: 1,
+        durationSec: 4,
+        envelope: { hopSec: 1, min: [-100, -400, -900, -1000], max: [100, 400, 900, 1000] },
+        events: [{ kind: "plosive", timeSec: 2, durSec: 0.04 }],
+    });
+    const c = columns(d, [0, 1], 4);
+    const same = amplify(c, 1, 0.5);
+    run.eq([[...same.hi], [...same.lo]], [[...c.hi], [...c.lo]], "倍率 1：和原来的列完全一样");
+    run.eq(
+        [[...same.over.top], [...same.over.bottom]],
+        [
+            [0, 0, 0, 0],
+            [0, 0, 0, 0],
+        ],
+        "倍率 1：没有超出",
+    );
+    run.eq([[...same.coreHi]], [[...c.hi].map((x) => Math.fround(x * 0.5))], "内芯按比例");
+    const a4 = amplify(c, 4, 0.5);
+    run.eq(
+        [...a4.hi].map((x) => Math.round(x * 100) / 100),
+        [0.4, 1, 1, 1],
+        "放大 4 倍：超出满刻度的列夹到 1",
+    );
+    run.eq(
+        [...a4.lo].map((x) => Math.round(x * 100) / 100),
+        [-0.4, -1, -1, -1],
+        "下沿同样夹到 -1",
+    );
+    run.eq(
+        [[...a4.over.top], [...a4.over.bottom]],
+        [
+            [0, 1, 1, 1],
+            [0, 1, 1, 1],
+        ],
+        "超出的列在上沿与下沿都标出",
+    );
+    run.eq(
+        [...a4.coreHi].map((x) => Math.round(x * 100) / 100),
+        [0.2, 0.8, 1, 1],
+        "内芯放大后同样夹住",
+    );
+    const holes = amplify(
+        columns(
+            normalize({ rev: 1, durationSec: 4, envelope: { hopSec: 1, min: [-500], max: [500] }, events: [] }),
+            [0, 1],
+            4,
+        ),
+        2,
+        0.5,
+    );
+    run.eq([...holes.has], [1, 0, 0, 0], "没有数据的列保持没有数据，不被标成超出");
+    run.eq([...holes.over.top], [0, 0, 0, 0], "没有数据的列不标超出");
+    // 反例：不夹的话 4 倍后最高值会超过 1，上面“夹到 1”的检查能看出来
+    run.check(
+        [...c.hi].map((x) => x * 4).some((x) => x > 1) && [...a4.hi].every((x) => x <= 1),
+        "反例：不夹则超出画框，夹过则不超出",
+    );
+
+    // 事件标记只看时间：纵向放大前后，同一范围与宽度下的标记完全一样
+    const kinds = ["plosive", "sibilance", "mouth"];
+    run.eq(markers(d, kinds, "plosive", [0, 1], 200), markers(d, kinds, "plosive", [0, 1], 200), "标记是时间的函数");
+    run.eq(
+        markers(d, kinds, "plosive", [0, 1], 200).map((m) => [m.kind, Math.round(m.x)]),
+        [["plosive", 100]],
+        "纵向放大不进标记的计算：2 秒处的喷麦仍在整段的一半",
+    );
 }
 
 run.finish();

@@ -38,7 +38,7 @@ export default {
         "detail.r.count": "检测到的次数",
         "detail.r.vowel": "{b} 比元音",
         "detail.r.lv": "{b} 电平（减去底噪）",
-        "detail.r.secs": "说话时长",
+        "detail.r.secs": "录音时长",
         "detail.r.bw": "有效带宽",
         "detail.r.rate": "折算每分钟",
         "detail.r.loud": "最响的一次（只看 {f} kHz 以上）",
@@ -61,9 +61,9 @@ export default {
         "detail.sib.lv": "频段的电平会随增益和距离变，单看没有好坏，只用来和同一增益下的上次比。",
         "detail.sib.dist":
             "重测位置后的距离对比里，齿音一行比的是同一增益下的电平，不是这里的“比元音”：离话筒越近，元音涨得比齿音多，挪远时比元音反而可能变大，说明不了距离。",
-        "detail.mouth.e": "按 {s} 秒说话（两张字表加自然念）算，口水音折算每分钟 {n} 次。",
+        "detail.mouth.e": "按 {s} 秒录音（两张字表加自然念，含停顿）算，口水音折算每分钟 {n} 次。",
         "detail.mouth.e0": "折算下来口水音每分钟 {n} 次。",
-        "detail.mouth.0": "{s} 秒说话（两张字表加自然念）里没有检出口水音。",
+        "detail.mouth.0": "{s} 秒录音（两张字表加自然念，含停顿）里没有检出口水音。",
         "detail.mouth.none": "这一遍没有检出口水音。",
         "detail.mouth.loud":
             "最响的一次只看 {f} kHz 以上的声音，口水音主要在这个频段。表里是它的峰值电平，以及比你说话时的平均电平高多少（负数是低多少）。",
@@ -79,8 +79,10 @@ export default {
             "只知道下限，而且下限低于优秀的线：真值可能在任何一档，所以不分档；数值仍可以用来对比前后两次。",
         "detail.ev.title": "证据波形",
         "detail.ev.zoom": "缩放 {z}×",
+        "detail.ev.vzoom": "纵向 {z}×",
         "detail.ev.reset": "复位",
-        "detail.ev.hint": "Ctrl + 滚轮缩放，滚轮左右移动。键盘：+ 放大，- 缩小，← → 移动，0 复位。",
+        "detail.ev.hint":
+            "Ctrl + 滚轮横向缩放，Alt（Mac 上是 Option）+ 滚轮纵向放大，滚轮左右移动。键盘：+ 放大，- 缩小，↑ 纵向放大，↓ 纵向缩小，← → 移动，0 两个方向都复位。纵向放大后超出画面的部分在边缘截断，用红线标出。",
         "detail.ev.aria": "录音的波形包络，时长 {d} 秒。可以放大看细节。",
         "detail.ev.aria.ev": "录音的波形包络，时长 {d} 秒，上方标出喷麦、齿音和口水音的位置。可以放大看细节。",
     },
@@ -118,7 +120,7 @@ export default {
         "detail.r.count": "Detected",
         "detail.r.vowel": "{b} vs vowel",
         "detail.r.lv": "{b} level (noise floor removed)",
-        "detail.r.secs": "Speech analysed",
+        "detail.r.secs": "Recording analysed",
         "detail.r.bw": "Usable bandwidth",
         "detail.r.rate": "Per minute",
         "detail.r.loud": "Loudest one (above {f} kHz only)",
@@ -147,9 +149,10 @@ export default {
         "detail.sib.dist":
             "After a position re-test, the sibilance row of the distance comparison uses the level at the same gain, not the “vs vowel” number here: closer to the mic the vowel grows more than the sibilance, so the vowel ratio can even rise when you move back and says nothing about distance.",
         "detail.mouth.e":
-            "{n} mouth clicks per minute, counted over {s} s of speech (both word lists and the natural reading).",
+            "{n} mouth clicks per minute, counted over {s} s of recording (both word lists and the natural reading, pauses included).",
         "detail.mouth.e0": "That comes to {n} mouth clicks per minute.",
-        "detail.mouth.0": "No mouth clicks were found in {s} s of speech (both word lists and the natural reading).",
+        "detail.mouth.0":
+            "No mouth clicks were found in {s} s of recording (both word lists and the natural reading, pauses included).",
         "detail.mouth.none": "No mouth clicks were found in this take.",
         "detail.mouth.loud":
             "The loudest one looks only at sound above {f} kHz, where the clicks mostly are. The table gives its peak level and how far it sits above your average speech level (a negative number means below).",
@@ -170,9 +173,10 @@ export default {
             "Only a lower bound is known, and it is below the good line: the true value could be in any grade, so it is not graded. The number can still be compared with the next take.",
         "detail.ev.title": "Evidence waveform",
         "detail.ev.zoom": "Zoom {z}×",
+        "detail.ev.vzoom": "Height {z}×",
         "detail.ev.reset": "Reset",
         "detail.ev.hint":
-            "Ctrl + scroll wheel zooms, the wheel pans. Keyboard: + zooms in, - zooms out, ← → pan, 0 resets.",
+            "Ctrl + scroll wheel zooms in time, Alt (Option on a Mac) + scroll wheel zooms the height, the wheel pans. Keyboard: + zooms in, - zooms out, ↑ raises the height zoom, ↓ lowers it, ← → pan, 0 resets both. Where the height zoom cuts the waveform off at the edge, a red line marks it.",
         "detail.ev.aria": "Waveform envelope of the recording, {d} seconds long. Zoom in for detail.",
         "detail.ev.aria.ev":
             "Waveform envelope of the recording, {d} seconds long, with plosives, sibilance and mouth clicks marked along the top. Zoom in for detail.",

@@ -180,8 +180,8 @@ happens, re-test the position to see whether it was a one-off.
 ## The mouth-noise grade is only a rough hint
 
 The mouth-noise detector also counts the aspiration of t and k, so its count reads high. Some speakers who smack their lips on
-purpose still do not reach poor, so no hint does not mean no mouth noise. The count is turned into a rate per minute of speech,
-and short word lists make it read a little higher. Near a line the grade can come and go. Treat it as a rough "possibly", not as
+purpose still do not reach poor, so no hint does not mean no mouth noise. The count is turned into a rate per minute of recording
+(both word lists and the natural reading, pauses included), and short word lists make it read a little higher. Near a line the grade can come and go. Treat it as a rough "possibly", not as
 a conclusion, and do not compare your reading with other people's.
 
 ## 支持的平台和声道布局

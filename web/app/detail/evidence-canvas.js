@@ -3,8 +3,9 @@
 // 证据画布：一块 2D canvas，画被分析那一路的包络和三种事件标记（喷麦菱形、齿音三角、口水音圆），
 // 上方是图例、缩放读数与复位按钮，下方是时间刻度和操作提示。只用 2D，不用 3D 与滤镜；颜色全部取自样式表的令牌。
 //
-// 数据由调用方给（setData），画布不读桥，也不自己拉取。缩放：Ctrl+滚轮以光标为中心，普通滚轮平移（没放大时让给面板滚动），
-// 键盘 + − ← → 0，复位按钮。图例、读数、提示、时间刻度都是 DOM 文字；canvas 本身是 role=img，带标签，可聚焦。
+// 数据由调用方给（setData），画布不读桥，也不自己拉取。横向缩放：Ctrl+滚轮以光标为中心，普通滚轮平移（没放大时让给面板滚动），
+// 键盘 + − ← →；纵向（振幅）放大：Alt+滚轮（macOS 上是 Option），键盘 ↑ ↓（不靠 Alt：Windows 的宿主可能拿 Alt 去激活菜单栏）；
+// 0 与复位按钮两个方向一起复位。纵向放大后超出画框的部分在上下边缘截断，截断处画一小段红线。图例、读数、提示、时间刻度都是 DOM 文字；canvas 本身是 role=img，带标签，可聚焦。
 // 返回的节点在面板重画时被原样搬进新结构，所以缩放状态不会因快照更新而丢。
 
 import { clear, el, svg } from "../../shared/dom.js";
@@ -15,12 +16,16 @@ import {
     WHEEL_UNIT,
     clampView,
     columns,
+    amplify,
     createWheel,
-    keyView,
+    keyAll,
     markers,
     panBy,
     rangeOf,
     timeTicks,
+    vzoomBy,
+    vzoomGain,
+    vzoomText,
     zoomAt,
     zoomText,
 } from "./evidence-core.js";
@@ -36,6 +41,8 @@ const FALLBACK_H = 160;
 const DIM_ALPHA = 0.38;
 /** 包络内芯相对外柱的高度比例。 */
 const CORE_RATIO = 0.45;
+/** 纵向放大后，被截断的列在上下边缘画的红线高度（设计 px）。 */
+const CLIP_MARK_H = 3;
 
 /** 事件种类到词条键与图例形状。键写成字面量，方便词条扫描核对。 */
 const LEGEND = {
@@ -82,6 +89,8 @@ export function createEvidence(o) {
     let t = (k) => k;
     let data = null;
     let view = { ...FULL_VIEW };
+    let vz = 0; // 纵向档位，0 是 1×
+    let wheelMode = null; // 滚轮累计器上一次是给哪个方向用的
     const wheel = createWheel();
 
     const cv = el("canvas", { role: "img", tabindex: "0", class: "dt__canvas", data: { part: "evidence-canvas" } });
@@ -101,18 +110,24 @@ export function createEvidence(o) {
         aria: { live: "polite" },
         data: { part: "evidence-zoom" },
     });
+    const vzoom = el("span", {
+        class: "dt__zoom dt__vzoom",
+        role: "status",
+        aria: { live: "polite" },
+        data: { part: "evidence-vzoom" },
+    });
     const reset = el("button", {
         type: "button",
         class: "sc-btn sc-btn--dark dt__reset",
         data: { glow: "1", part: "evidence-reset" },
-        on: { click: () => set({ ...FULL_VIEW }) },
+        on: { click: () => set({ ...FULL_VIEW }, 0) },
     });
     const axis = el("div", { class: "dt__ax", aria: { hidden: "true" } });
     const hint = el("p", { class: "dt__hint" });
     const root = el(
         "div",
         { class: "dt__ev", data: { part: "evidence" } },
-        el("div", { class: "dt__evh" }, title, legend, zoom, reset),
+        el("div", { class: "dt__evh" }, title, legend, vzoom, zoom, reset),
         el("div", { class: "dt__cv" }, cv),
         axis,
         hint,
@@ -126,6 +141,7 @@ export function createEvidence(o) {
             core: v("--wave-env-core"),
             grid: v("--dark-grid"),
             axis: v("--dark-grid-axis"),
+            clip: `rgb(${v("--sem-red")})`,
             kind: {
                 plosive: `rgb(${v("--sem-amber")})`,
                 sibilance: opaque(v("--wave-env-pink")),
@@ -185,16 +201,20 @@ export function createEvidence(o) {
         g.lineTo(w, mid + 0.5);
         g.stroke();
 
+        // 纵向放大：包络按倍率放大后夹在画框内（不会画进上面放标记的那一条），超出的列在边缘画红线
         const cols = Math.max(1, Math.floor(w));
-        const c = columns(data, range, cols);
+        const c = amplify(columns(data, range, cols), vzoomGain(vz), CORE_RATIO);
         for (let x = 0; x < cols; x++) {
             if (!c.has[x]) continue;
-            const top = mid - c.hi[x] * half;
-            const len = (c.hi[x] - c.lo[x]) * half + 1;
             g.fillStyle = pal.env;
-            g.fillRect(x, top, 1, len);
+            g.fillRect(x, mid - c.hi[x] * half, 1, (c.hi[x] - c.lo[x]) * half + 1);
             g.fillStyle = pal.core;
-            g.fillRect(x, mid - c.hi[x] * half * CORE_RATIO, 1, (c.hi[x] - c.lo[x]) * half * CORE_RATIO + 1);
+            g.fillRect(x, mid - c.coreHi[x] * half, 1, (c.coreHi[x] - c.coreLo[x]) * half + 1);
+        }
+        g.fillStyle = pal.clip;
+        for (let x = 0; x < cols; x++) {
+            if (c.over.top[x]) g.fillRect(x, MARK_BAND, 1, CLIP_MARK_H);
+            if (c.over.bottom[x]) g.fillRect(x, bottom - CLIP_MARK_H + 1, 1, CLIP_MARK_H);
         }
 
         for (const m of markers(data, kinds, focus, range, w)) {
@@ -217,12 +237,21 @@ export function createEvidence(o) {
             axis.append(el("span", { text: `${s} s`, style: { left: `${(i * 100) / (TICKS - 1)}%` } })),
         );
         zoom.textContent = t("detail.ev.zoom", { z: zoomText(view) });
-        reset.setAttribute("aria-disabled", view.z <= 1 ? "true" : "false");
+        vzoom.textContent = t("detail.ev.vzoom", { z: vzoomText(vz) });
+        reset.setAttribute("aria-disabled", view.z <= 1 && vz === 0 ? "true" : "false");
     }
 
-    function set(next) {
+    function set(next, nextVz = vz) {
         view = clampView(next);
+        vz = vzoomBy(nextVz, 0);
         draw();
+    }
+
+    /** 滚轮累计器横向、纵向共用：换了方向，前一个方向没攒够的余数不带过来。 */
+    function wheelSteps(e, mode) {
+        if (mode !== wheelMode) wheel.reset();
+        wheelMode = mode;
+        return wheel.feed(mode === "v" ? e.deltaY || e.deltaX : e.deltaY, e.deltaMode, performance.now());
     }
 
     cv.addEventListener(
@@ -233,8 +262,13 @@ export function createEvidence(o) {
                 e.preventDefault();
                 const box = cv.getBoundingClientRect();
                 const p = box.width ? Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) : 0.5;
-                const n = wheel.feed(e.deltaY, e.deltaMode, performance.now());
+                const n = wheelSteps(e, "h");
                 if (n) set(zoomAt(view, n, p));
+            } else if (e.altKey) {
+                // Alt（macOS 上是 Option）+ 滚轮：纵向放大；拦下来，免得面板跟着滚
+                e.preventDefault();
+                const n = wheelSteps(e, "v");
+                if (n) set(view, vzoomBy(vz, n));
             } else if (view.z > 1) {
                 // 平移到头了也没有可动的：不拦截，滚轮去滚面板，鼠标停在画布上不会被卡住
                 const next = panBy(view, ((e.deltaX || e.deltaY) / WHEEL_UNIT) * PAN_WHEEL);
@@ -248,10 +282,10 @@ export function createEvidence(o) {
     );
     cv.addEventListener("keydown", (e) => {
         if (!data || e.ctrlKey || e.metaKey || e.altKey) return;
-        const next = keyView(view, e.key);
+        const next = keyAll({ view, vz }, e.key);
         if (!next) return;
         e.preventDefault();
-        set(next);
+        set(next.view, next.vz);
     });
     const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => draw()) : null;
     if (watch) watch.observe(cv);
@@ -262,6 +296,7 @@ export function createEvidence(o) {
         setData(next) {
             data = next;
             view = { ...FULL_VIEW };
+            vz = 0;
             wheel.reset();
             label();
             draw();
