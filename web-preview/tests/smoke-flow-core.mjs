@@ -689,6 +689,14 @@ run.eq(R("position", ["position"]).cards.length, 4, "位置：四张结果卡");
         ["flow.tip.s.dr"],
         "D/R 较差：位置结果页给“靠近一点”的提示",
     );
+    run.eq(
+        R("position", ["position"], (s) => {
+            s.results.plosive = { ...s.results.plosive, severity: "moderate", tone: "amber" };
+            s.advice = { ...s.advice, plosive: "pop-filter-or-back-off" };
+        }).acts,
+        [],
+        "原生给了建议键但卡不是较差（一般）：不给提示，提示只跟着较差走",
+    );
     const drFar = R("position", ["position"], (s) => {
         s.results.directRatio = { ...s.results.directRatio, drDb: 3.3, severity: "heavy", tone: "red" };
         s.results.distance = { ...s.results.distance, kind: "maybe-too-far" };
@@ -709,6 +717,7 @@ run.eq(R("position", ["position"]).cards.length, 4, "位置：四张结果卡");
         "D/R 一般、过期、要再测：不给提示",
     );
     const both = R("position", ["position"], (s) => {
+        s.results.sibilance = { ...s.results.sibilance, severity: "heavy", tone: "red" };
         s.advice = { ...s.advice, distance: "move-closer", sibilance: "angle-soften-de-ess" };
         s.results.distance = { ...s.results.distance, kind: "maybe-too-far" };
     });

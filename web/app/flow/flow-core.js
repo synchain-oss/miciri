@@ -783,10 +783,11 @@ export const cardExtras = (state, current = true) => ({
  * 喷麦、齿音、口水音的提示来自原生的建议键；D/R 没有建议键，较差（原生给红）时界面给一条固定的“靠近一点”。
  */
 function voiceExtras(id, r, advice, x) {
-    const live = !r.stale && r.reliability !== "retest";
+    // 提示只在较差（原生给红）时给：残留或旧的建议键不让一般、优秀的卡也带提示
+    const poor = !r.stale && r.reliability !== "retest" && r.tone === "red";
     // advice 来自原生端：只认自己的键（不认 constructor、__proto__ 这类原型上的名字）
-    const mapTip = live && advice && Object.hasOwn(TIP_ID, advice) ? TIP_ID[advice] : null;
-    const tipId = id === "dr" ? (live && r.tone === "red" ? "dr" : null) : mapTip ? mapTip(x.noDistance) : null;
+    const mapTip = poor && advice && Object.hasOwn(TIP_ID, advice) ? TIP_ID[advice] : null;
+    const tipId = id === "dr" ? (poor ? "dr" : null) : mapTip ? mapTip(x.noDistance) : null;
     return {
         lines: LINES[id](r, x.bands) || null,
         tip: tipId ? { id: tipId, needsRec: TIP_NEEDS_REC.has(tipId) } : null,

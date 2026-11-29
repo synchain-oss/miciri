@@ -79,6 +79,9 @@ export function cardOf(id, state, from = results(state)) {
 /** 卡是否有结论：未测、过期、要再测的都没有。 */
 const conclusive = (c) => !c.missing && !c.stale && !c.retest && !c.none;
 
+/** 只有一项时用单数的那一句（英文“1 of … is”），两项起用复数的。 */
+const countKey = (key, list) => (list.length === 1 ? `${key}.one` : key);
+
 /** 位置步四项里有结论、较差（原生给红）的卡，按卡的顺序。 */
 const VOICE_CARDS = ["dr", "plosive", "sib", "mouth"];
 const poorVoiceCards = (state) =>
@@ -385,7 +388,9 @@ export function fixModel(state) {
         return out({
             tone: "gray",
             // 已测的位置里有较差的卡时不说“已测的几项没有要改的”
-            head: poor.length ? act("report.fx.partvoice.h", { n: poor.length }) : act("report.fx.part.h"),
+            head: poor.length
+                ? act(countKey("report.fx.partvoice.h", poor), { n: poor.length })
+                : act("report.fx.part.h"),
             acts: [act("report.fx.part.a1", { steps: miss }), ...poorActs(poor).slice(0, 1)],
             cta: { key: "report.fx.part.cta", kind: "go", to: miss[0] },
         });
@@ -400,7 +405,7 @@ export function fixModel(state) {
         return out({
             tone: "amber",
             eyebrow: "report.fix.ok",
-            head: act("report.fx.voice.h", { n: poor.length }),
+            head: act(countKey("report.fx.voice.h", poor), { n: poor.length }),
             acts: [...poorActs(poor), ...(dirOpen ? [act("report.fx.ok.a2")] : [])],
             cta: { ...retestCta(["position"]), key: "flow.btn.retest.pos" },
             sec: dirSec,

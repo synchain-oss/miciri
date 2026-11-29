@@ -396,6 +396,12 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         ["flow.tip.s.pop-filter-or-back-off", "flow.tip.s.back-off-a-little", "report.fx.ok.a2"],
         "动作是较差的卡上提示的短句（按卡的顺序），方向检查是可选的那句接在后面",
     );
+    const one = core.fixModel(withSection(SCENES.voiceMixed(), "click", { severity: "moderate", tone: "amber" }));
+    run.eq(
+        [one.head, one.acts.map((a) => a.key)],
+        [{ key: "report.fx.voice.h.one", vars: { n: 1 } }, ["flow.tip.s.pop-filter-or-back-off", "report.fx.ok.a2"]],
+        "只有一项较差：用单数的那一句（英文 1 of … is）；一般的口水音即使带着建议键也不进动作",
+    );
     const poor = core.fixModel(SCENES.voicePoor());
     run.eq(
         [poor.head.vars.n, poor.acts.map((a) => a.key)],
