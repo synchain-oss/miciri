@@ -162,7 +162,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 
 <!-- prettier-ignore-start -->
 <!-- thresholds:begin 以下由 scripts/gen-algorithms.mjs 按 thresholds.json 生成，不要手改 -->
-共 303 项，分 17 组：合成验证 108 项、待标定 189 项、实录标定 6 项。
+共 304 项，分 17 组：合成验证 108 项、待标定 190 项、实录标定 6 项。
 
 ### `no_signal`
 
