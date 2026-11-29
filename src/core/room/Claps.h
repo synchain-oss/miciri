@@ -35,6 +35,8 @@ public:
     // “最响一下减 rel_db”在第一下拍手之前落在点鼠标、走动这类小声音上，它们会被当成拍手；
     // 这条线让它们在拍手之前就过不了
     std::vector<ClapEvent> findClaps(std::optional<double> voiceBarDbfs = std::nullopt) const;
+    // findClaps 每拣一下抹掉它前后各这么多个样本（半个 clap.min_gap_s）
+    std::size_t maskHalfSamples() const;
     // [startSec, endSec) 与某个削波段或严格数字零段有重叠（时间从第一个样本算起）
     bool clipWithin(double startSec, double endSec) const
     {

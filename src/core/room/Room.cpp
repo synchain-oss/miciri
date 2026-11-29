@@ -353,7 +353,8 @@ ClapAnalyser::ClapAnalyser(double sampleRate, std::optional<double> speechLevelD
         voiceBarDbfs_ = *speechLevelDbfsA + thr::clap::voice_rel_db;
 }
 
-ReverbAnalysis ClapAnalyser::finishReverb(const std::vector<ClapEvent>& events) const
+ReverbAnalysis ClapAnalyser::finishReverb(const std::vector<ClapEvent>& events,
+                                          const std::vector<ReverbClap>& shown) const
 {
     ReverbAnalysis out;
     const std::vector<double>& x = capture_.samples();
@@ -361,6 +362,16 @@ ReverbAnalysis ClapAnalyser::finishReverb(const std::vector<ClapEvent>& events) 
     const auto filters = reverbFilters(rate);
     for (std::size_t i = 0; i < events.size(); ++i)
     {
+        if (i < shown.size())
+        {
+            // 偏离中位数是整组汇总时标的，交给下面重新汇总
+            ReverbClap clap = shown[i];
+            for (ClapBand& b : clap.bands)
+                if (b.status == ClapBandStatus::Outlier)
+                    b.status = ClapBandStatus::Valid;
+            out.claps.push_back(clap);
+            continue;
+        }
         const Segment s = segmentOf(events, i, x.size(), rate, thr::reverb::segment_after_s);
         ReverbClap clap;
         clap.timeSec = static_cast<double>(events[i].index) / rate;
@@ -380,7 +391,8 @@ ReverbAnalysis ClapAnalyser::finishReverb(const std::vector<ClapEvent>& events) 
     return out;
 }
 
-DirectRatioAnalysis ClapAnalyser::finishDirectRatio(const std::vector<ClapEvent>& events) const
+DirectRatioAnalysis ClapAnalyser::finishDirectRatio(const std::vector<ClapEvent>& events,
+                                                    const std::vector<DirectRatioClap>& shown) const
 {
     DirectRatioAnalysis out;
     const std::vector<double>& x = capture_.samples();
@@ -393,11 +405,17 @@ DirectRatioAnalysis ClapAnalyser::finishDirectRatio(const std::vector<ClapEvent>
     const double window = thr::clap::clip_window_ms * 1e-3;
     for (std::size_t i = 0; i < events.size(); ++i)
     {
-        const Segment s = segmentOf(events, i, x.size(), rate, thr::direct_ratio::segment_after_s);
-        DirectRatioClap clap = measureDirectRatio(bandEnergy(x, s, filter), s, rate);
-        clap.timeSec = static_cast<double>(events[i].index) / rate;
-        clap.peakDbfs = events[i].peakDbfs;
-        clap.clipped = events[i].clipped;
+        DirectRatioClap clap;
+        if (i < shown.size())
+            clap = shown[i];
+        else
+        {
+            const Segment s = segmentOf(events, i, x.size(), rate, thr::direct_ratio::segment_after_s);
+            clap = measureDirectRatio(bandEnergy(x, s, filter), s, rate);
+            clap.timeSec = static_cast<double>(events[i].index) / rate;
+            clap.peakDbfs = events[i].peakDbfs;
+            clap.clipped = events[i].clipped;
+        }
         if (clap.clipped)
         {
             clippedUsable += clap.usable ? 1 : 0;

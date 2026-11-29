@@ -72,13 +72,16 @@ public:
     explicit ClapAnalyser(double sampleRate, std::optional<double> speechLevelDbfsA = std::nullopt);
     void push(const double* samples, std::size_t count) { capture_.push(samples, count); }
     double rate() const { return capture_.rate(); }
+    std::size_t maskHalfSamples() const { return capture_.maskHalfSamples(); }
     // 到目前为止收到的音频里的拍手（按时间先后）
     std::vector<ClapEvent> findClaps() const { return capture_.findClaps(voiceBarDbfs_); }
-    ReverbAnalysis finishReverb() const { return finishReverb(findClaps()); }
-    DirectRatioAnalysis finishDirectRatio() const { return finishDirectRatio(findClaps()); }
-    // 只分析给定的几下（按时间先后，来自 findClaps）：实时显示时已经显示的几下要原样留着，不随后来的声音重新挑
-    ReverbAnalysis finishReverb(const std::vector<ClapEvent>& events) const;
-    DirectRatioAnalysis finishDirectRatio(const std::vector<ClapEvent>& events) const;
+    ReverbAnalysis finishReverb() const { return finishReverb(findClaps(), {}); }
+    DirectRatioAnalysis finishDirectRatio() const { return finishDirectRatio(findClaps(), {}); }
+    // 只分析给定的几下（按时间先后，来自 findClaps）。实时显示时已经显示的几下要原样留着：它们排在 events 最前面，
+    // 分析由 shown 给出（之前那次分析的结果），不再重算，显示的判定和汇总用的是同一份
+    ReverbAnalysis finishReverb(const std::vector<ClapEvent>& events, const std::vector<ReverbClap>& shown) const;
+    DirectRatioAnalysis finishDirectRatio(const std::vector<ClapEvent>& events,
+                                          const std::vector<DirectRatioClap>& shown) const;
 
 private:
     ClapCapture capture_;

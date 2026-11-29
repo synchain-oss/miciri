@@ -13,7 +13,8 @@
   这条线也用在收尾时的 T20 和 D/R 分析上。
 - **只往后接。** 房间步的 `claps`、`clapDetails` 和位置步的 `taps` 报出的几下不再收回、不改判定、不挪位置。每次看仍在整段上找，
   只取比最后一下已显示的晚过半个最小间隔（`clap.min_gap_s` 的一半）的几下，尾巴收完就接在后面。有效计数、自动结束（`session.room_claps_needed`、
-  `session.room_claps_max`、`session.soft_claps`）都按显示的这几下。收尾分析用显示的这几下，加上之后找到的（尾巴没收完的也算，和原来一样）。
+  `session.room_claps_max`、`session.soft_claps`）都按显示的这几下。收尾时汇总显示的这几下，加上之后找到的（尾巴没收完的也算，和原来一样）；
+  显示过的几下沿用显示时的分析，不再重算，显示的判定和 Result 用的是同一份。
 
 快照的字段、枚举与 Result 的形状都没有变，`BRIDGE_API_VERSION` 不变；`docs/contracts/BRIDGE.md` 里给 `claps` 补了“报出的不再收回”这一句。
 

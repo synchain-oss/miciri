@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 #include "config/Thresholds.h"
 #include "core/room/ClapSynth.h"
@@ -441,6 +442,71 @@ TEST_CASE("results do not depend on how the samples are split into blocks")
     for (std::size_t b = 0; b < 4; ++b)
         CHECK(split.result.measures.t20Sec[b] == whole.result.measures.t20Sec[b]);
     CHECK(blocks.finishDirectRatio().result.measures.drDb == core::analyseDirectRatio(x, c.fs).result.measures.drDb);
+}
+
+TEST_CASE("the speech-level bar keeps a small sound before the first clap out, and a bar above the claps finds none")
+{
+    ClapTrain c;
+    c.fs = 48000.0;
+    c.claps = 2;
+    c.leadSec = 3.0;
+    c.noiseRms = 3e-4;
+    std::vector<double> x = makeClaps(c); // 3 s、5 s 两下，直达约 -6 dBFS
+    x[static_cast<std::size_t>(0.4 * c.fs)] += 0.04; // 点一下鼠标，约 -28 dBFS：离拍手不到 clap.rel_db
+    const auto find = [&](std::size_t frames, std::optional<double> speech) {
+        core::ClapAnalyser a(c.fs, speech);
+        a.push(x.data(), frames);
+        return a.findClaps();
+    };
+    const double speech = -20.0; // 线在说话电平加 clap.voice_rel_db：鼠标声在下面，拍手在上面
+    REQUIRE(speech + thr::clap::voice_rel_db > -28.0);
+    REQUIRE(speech + thr::clap::voice_rel_db < -6.0);
+
+    CHECK(find(x.size(), std::nullopt).size() == 3);
+    const auto barred = find(x.size(), speech);
+    REQUIRE(barred.size() == 2);
+    CHECK(static_cast<double>(barred[0].index) / c.fs > 2.9);
+
+    // 只收到第一下拍手之前：没有线时鼠标声自己就是最响的一下，被当成拍手；有线时一下都不拣
+    const auto before = static_cast<std::size_t>(2.5 * c.fs);
+    CHECK(find(before, std::nullopt).size() == 1);
+    CHECK(find(before, speech).empty());
+
+    // 线高过拍手的峰值时一下都不拣
+    CHECK(find(x.size(), 10.0 - thr::clap::voice_rel_db).empty());
+}
+
+TEST_CASE("claps already shown keep their analysis when the set is summarised again")
+{
+    ClapTrain c;
+    c.fs = 48000.0;
+    c.claps = 4;
+    const std::vector<double> x = makeClaps(c);
+    core::ClapAnalyser a(c.fs);
+    a.push(x.data(), x.size());
+    const auto events = a.findClaps();
+    const core::ReverbAnalysis fresh = a.finishReverb();
+    REQUIRE(fresh.claps.size() == 4);
+
+    // 显示时第一下的 500 Hz 量不出：汇总照它算，不再重算这一下
+    std::vector<core::ReverbClap> shown{fresh.claps[0]};
+    shown[0].bands[0].status = core::ClapBandStatus::PoorFit;
+    const core::ReverbAnalysis kept = a.finishReverb(events, shown);
+    REQUIRE(kept.claps.size() == 4);
+    CHECK(kept.claps[0].bands[0].status == core::ClapBandStatus::PoorFit);
+    for (std::size_t i = 1; i < 4; ++i)
+        CHECK(kept.claps[i].bands[0].t20Sec == fresh.claps[i].bands[0].t20Sec);
+
+    // 偏离中位数是汇总时标的：显示时标成 outlier 的频带回到 valid 重新汇总
+    shown[0] = fresh.claps[0];
+    shown[0].bands[1].status = core::ClapBandStatus::Outlier;
+    CHECK(a.finishReverb(events, shown).result.measures.t20Sec[1] == fresh.result.measures.t20Sec[1]);
+
+    const core::DirectRatioAnalysis dr = a.finishDirectRatio();
+    REQUIRE(dr.claps.size() == 4);
+    std::vector<core::DirectRatioClap> shownDr{dr.claps[0]};
+    shownDr[0].usable = false;
+    CHECK_FALSE(a.finishDirectRatio(events, shownDr).claps[0].usable);
 }
 
 namespace

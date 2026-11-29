@@ -61,6 +61,11 @@ bool ClapCapture::overlaps(const std::vector<Span>& closed, const Span& open, st
     return std::any_of(closed.begin(), closed.end(), hits);
 }
 
+std::size_t ClapCapture::maskHalfSamples() const
+{
+    return samplesFor(0.5 * thr::clap::min_gap_s, rate());
+}
+
 std::vector<ClapEvent> ClapCapture::findClaps(std::optional<double> voiceBarDbfs) const
 {
     std::vector<ClapEvent> claps;
@@ -97,7 +102,7 @@ std::vector<ClapEvent> ClapCapture::findClaps(std::optional<double> voiceBarDbfs
             work[k] = 0.0;
     }
 
-    const std::size_t half = samplesFor(0.5 * thr::clap::min_gap_s, rate());
+    const std::size_t half = maskHalfSamples();
     const double clipWindow = thr::clap::clip_window_ms * 1e-3;
     while (claps.size() < static_cast<std::size_t>(thr::clap::max_count))
     {
