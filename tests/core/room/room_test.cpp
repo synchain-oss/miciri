@@ -476,6 +476,39 @@ TEST_CASE("the speech-level bar keeps a small sound before the first clap out, a
     CHECK(find(x.size(), 10.0 - thr::clap::voice_rel_db).empty());
 }
 
+TEST_CASE("later claps are appended after the shown ones, never more than one analysis holds")
+{
+    ClapTrain c;
+    c.fs = 48000.0;
+    c.claps = 4;
+    const std::vector<double> x = makeClaps(c);
+    core::ClapAnalyser a(c.fs);
+    a.push(x.data(), x.size());
+    const auto all = a.findClaps();
+    REQUIRE(all.size() == 4);
+    CHECK(a.findClapsAfter({}).size() == 4);
+
+    // 已显示前两下：后面只接后两下
+    const auto two = a.findClapsAfter({all[0], all[1]});
+    REQUIRE(two.size() == 4);
+    CHECK(two[2].index == all[2].index);
+    CHECK(two[3].index == all[3].index);
+
+    // 显示过的一下后来不再被找到（门槛抬高了）也留在前面
+    const core::ClapEvent gone{static_cast<std::size_t>(0.1 * c.fs), -40.0, false};
+    const auto kept = a.findClapsAfter({gone});
+    REQUIRE(kept.size() == 5);
+    CHECK(kept[0].index == gone.index);
+
+    // 合计不超过 clap.max_count
+    std::vector<core::ClapEvent> many;
+    for (std::size_t i = 0; i + 1 < static_cast<std::size_t>(thr::clap::max_count); ++i)
+        many.push_back({i * 10, -40.0, false});
+    const auto capped = a.findClapsAfter(many);
+    REQUIRE(capped.size() == static_cast<std::size_t>(thr::clap::max_count));
+    CHECK(capped.back().index == all[0].index);
+}
+
 TEST_CASE("claps already shown keep their analysis when the set is summarised again")
 {
     ClapTrain c;

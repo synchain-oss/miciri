@@ -460,19 +460,9 @@ core::ClapState clapState(const core::ReverbClap& clap)
     return core::ClapState::Noisy;
 }
 
-// 实时显示的拍手（房间步的拍手、位置步的轻拍）只往后接：已经显示的几下原样留着，不随后来更响的拍手重新挑，
-// 也不重新判。每次看都在整段上重新找，只取比最后一下已显示的晚过半个最小间隔的几下（findClaps 抹掉的就是前后各半个）；
-// 收尾时用已显示的几下（沿用显示时的分析）加上之后找到的几下（尾巴还没收完的也算）一起汇总。
-std::vector<core::ClapEvent> shownThenLater(const std::vector<core::ClapEvent>& shown, const core::ClapAnalyser& claps)
-{
-    std::vector<core::ClapEvent> events = shown;
-    const std::size_t half = claps.maskHalfSamples();
-    const auto most = static_cast<std::size_t>(thr::clap::max_count); // 一次分析的上限，和 findClaps 一样
-    for (const auto& e : claps.findClaps())
-        if (events.size() < most && (shown.empty() || e.index > shown.back().index + half))
-            events.push_back(e);
-    return events;
-}
+// 实时显示的拍手（房间步的拍手、位置步的轻拍）只往后接（ClapAnalyser::findClapsAfter）：已经显示的几下原样留着，
+// 不随后来更响的拍手重新挑，也不重新判；收尾时用已显示的几下（沿用显示时的分析）加上之后找到的几下
+// （尾巴还没收完的也算）一起汇总。
 
 // ---- 房间：边收边看拍手，凑够有效的几下或拍满上限就收尾；门限让整组作废时倒数后整步重来 ----
 class RoomStep final : public StepScript
@@ -490,7 +480,7 @@ public:
         StepOutput out;
         if (!final_)
         {
-            final_ = capture_->finishReverb(shownThenLater(shown_, *capture_), live_.clapDetails);
+            final_ = capture_->finishReverb(capture_->findClapsAfter(shown_), live_.clapDetails);
             analysed();
         }
         out.results.reverb = final_->result;
@@ -514,7 +504,7 @@ private:
     // 计数和自动结束都按报出来的这几下
     void look()
     {
-        const std::vector<core::ClapEvent> events = shownThenLater(shown_, *capture_);
+        const std::vector<core::ClapEvent> events = capture_->findClapsAfter(shown_);
         const auto analysis = capture_->finishReverb(events, live_.clapDetails);
         analysed();
         const double heard = static_cast<double>(received_) / ctx_.sampleRate;
@@ -550,7 +540,7 @@ private:
 
     FlowNotice endOfPhase(StepPhase) override
     {
-        final_ = capture_->finishReverb(shownThenLater(shown_, *capture_), live_.clapDetails);
+        final_ = capture_->finishReverb(capture_->findClapsAfter(shown_), live_.clapDetails);
         analysed();
         return final_->result.verdict.gated ? FlowNotice::Gated : FlowNotice::None;
     }
@@ -701,7 +691,7 @@ private:
     // 轻拍：只报尾巴已经收完的几下，削波的、量不出直达声的不算数；报过的几下不收回、不改判定（和房间步一样）
     void lookSoftClaps()
     {
-        const std::vector<core::ClapEvent> events = shownThenLater(shownTaps_, *claps_);
+        const std::vector<core::ClapEvent> events = claps_->findClapsAfter(shownTaps_);
         const auto a = claps_->finishDirectRatio(events, shownTapDetails_);
         analysed();
         const double heard = static_cast<double>(softFrames_) / ctx_.sampleRate;
@@ -739,7 +729,7 @@ private:
     {
         if (phase != StepPhase::SoftClap)
             return FlowNotice::None;
-        directRatio_ = claps_->finishDirectRatio(shownThenLater(shownTaps_, *claps_), shownTapDetails_);
+        directRatio_ = claps_->finishDirectRatio(claps_->findClapsAfter(shownTaps_), shownTapDetails_);
         analysed();
         const auto& c = directRatio_->result.confidence;
         if (c.level != core::Reliability::Retest)

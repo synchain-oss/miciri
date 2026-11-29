@@ -353,6 +353,17 @@ ClapAnalyser::ClapAnalyser(double sampleRate, std::optional<double> speechLevelD
         voiceBarDbfs_ = *speechLevelDbfsA + thr::clap::voice_rel_db;
 }
 
+std::vector<ClapEvent> ClapAnalyser::findClapsAfter(const std::vector<ClapEvent>& shown) const
+{
+    std::vector<ClapEvent> events = shown;
+    const std::size_t half = capture_.maskHalfSamples();
+    const auto most = static_cast<std::size_t>(thr::clap::max_count);
+    for (const ClapEvent& e : findClaps())
+        if (events.size() < most && (shown.empty() || e.index > shown.back().index + half))
+            events.push_back(e);
+    return events;
+}
+
 ReverbAnalysis ClapAnalyser::finishReverb(const std::vector<ClapEvent>& events,
                                           const std::vector<ReverbClap>& shown) const
 {

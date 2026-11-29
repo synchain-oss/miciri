@@ -72,9 +72,11 @@ public:
     explicit ClapAnalyser(double sampleRate, std::optional<double> speechLevelDbfsA = std::nullopt);
     void push(const double* samples, std::size_t count) { capture_.push(samples, count); }
     double rate() const { return capture_.rate(); }
-    std::size_t maskHalfSamples() const { return capture_.maskHalfSamples(); }
     // 到目前为止收到的音频里的拍手（按时间先后）
     std::vector<ClapEvent> findClaps() const { return capture_.findClaps(voiceBarDbfs_); }
+    // 只往后接：shown（已经显示的几下，按先后）原样在前，后面接上整段重新找到的、比 shown 最后一下晚过半个
+    // clap.min_gap_s 的几下（findClaps 抹掉的就是前后各半个）；合计不超过 clap.max_count，和 findClaps 一样
+    std::vector<ClapEvent> findClapsAfter(const std::vector<ClapEvent>& shown) const;
     ReverbAnalysis finishReverb() const { return finishReverb(findClaps(), {}); }
     DirectRatioAnalysis finishDirectRatio() const { return finishDirectRatio(findClaps(), {}); }
     // 只分析给定的几下（按时间先后，来自 findClaps）。实时显示时已经显示的几下要原样留着：它们排在 events 最前面，
