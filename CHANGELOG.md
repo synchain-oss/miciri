@@ -67,7 +67,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - Direction step: the first direction also waits for Start, so you can sit back and set the microphone after the preparation page.
   Directions are named by which side of the microphone faces you (front, side, back, other side), each a further quarter turn the
   same way, instead of by angles. The number on the direction card is always positive: when the direction is right, it is how much
-  louder it is than the loudest other direction; otherwise the card says which side is louder and by how much.
+  louder it is than the loudest other direction; otherwise the card says which side is louder and by how much. It is the same
+  difference the radar shows (first pass); a repeat that confirmed it only adds "confirmed by a repeat".
 - Sibilance card: its number is now "6–12 kHz vs vowel", the value it is graded on. The absolute levels of
   the 3–6 kHz and 6–12 kHz bands, which only compare with an earlier test at the same gain, are now only in the details, and
   "last time → now" on the card compares the same number as the card shows.
