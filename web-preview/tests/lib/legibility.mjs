@@ -172,17 +172,22 @@ export function monoWeightProblems(got, minRatio = MONO_MEDIUM_MIN_RATIO) {
     return [];
 }
 
-/** 三条判据一起跑，结果记进 run。label 写进断言说明，便于区分是哪个页面、哪个状态。 */
-export async function checkLegibility(run, page, docExpr, label) {
+/**
+ * 三条判据一起跑，结果记进 run。label 写进断言说明，便于区分是哪个页面、哪个状态。
+ * monoText 为 false 时不要求页面上有等宽小字：整屏只有大字和按钮的状态（远程模式的收尾屏）没有电平刻度那类读数，
+ * 判据③的“有东西可管”在那里不成立；500 与 400 的墨量对比是画布探针，与页面内容无关，照常判。
+ */
+export async function checkLegibility(run, page, docExpr, label, { monoText = true } = {}) {
     const small = await readSmallText(page, docExpr);
     run.check(small.items.length > 0, `${label}：应采集到浅玻璃面上的文字`);
     run.eq(smallTextProblems(small), [], `${label}：浅玻璃面上 ${SMALL_TEXT_MAX_PX}px 及以下的字不低于 --fw-ui`);
-    run.check(
-        small.items.some(
-            (it) => it.family === "Miciri Mono" && it.size <= SMALL_TEXT_MAX_PX && it.weight >= Number(small.token),
-        ),
-        `${label}：应采集到至少一处 ${SMALL_TEXT_MAX_PX}px 及以下、字重不低于 --fw-ui 的等宽小字（判据③有东西可管）`,
-    );
+    if (monoText)
+        run.check(
+            small.items.some(
+                (it) => it.family === "Miciri Mono" && it.size <= SMALL_TEXT_MAX_PX && it.weight >= Number(small.token),
+            ),
+            `${label}：应采集到至少一处 ${SMALL_TEXT_MAX_PX}px 及以下、字重不低于 --fw-ui 的等宽小字（判据③有东西可管）`,
+        );
     run.eq(pillProblems(await readPills(page, docExpr)), [], `${label}：状态药丸用语气墨、垫 --slate-bg`);
     run.eq(monoWeightProblems(await readMonoInk(page, docExpr)), [], `${label}：等宽小字的 500 真的画得比 400 深`);
 }

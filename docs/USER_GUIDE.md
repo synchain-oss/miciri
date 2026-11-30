@@ -54,6 +54,9 @@ Zip instead: copy `Miciri.vst3` to `~/Library/Audio/Plug-Ins/VST3` and `Miciri.c
 (create the folders if they do not exist), then run the two `xattr` commands above with those paths, and rescan. The `INSTALL.txt`
 inside the zip and the installer repeats these steps in English and Chinese.
 
+The plug-in window is also available in French. The installer wizard and this guide are not translated into French, and the
+French window has not been reviewed by a native speaker (see [Known issues](KNOWN_ISSUES.md)).
+
 To remove it, delete the installed items. A macOS package has no uninstaller.
 
 ## Before you start
@@ -78,7 +81,8 @@ The window opens with a large level bar. Speak, and when the bar moves, the sign
   shows marks for the noise floor, hum and the loudest mouth click; hover over a mark to see what it is.
 - **The step bar** across the top: Connect, Gain, Quiet, Room, Position, Direction (advanced) and Report. Each step is marked not done,
   current, done, stale or failed. Click a step, a card above or below, or "Next" to move; scrolling also turns the page.
-- **The corner buttons**: language (English or Simplified Chinese), window scale, the "?" button that opens the in-app guide, and
+- **The corner buttons**: language (Simplified Chinese, English or French; it follows your system language the first time, and
+  your choice is remembered), window scale, the "?" button that opens the in-app guide, and
   "About". The window scale asks you to confirm and goes back by itself after about 10 seconds if you do not.
 
 While a test runs, the window shows a single large instruction and a block of color for start, success and "try again", so you

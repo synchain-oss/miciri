@@ -37,13 +37,13 @@ juce::Rectangle<int> openAreaForNewWindow()
     return display != nullptr ? display->userArea : juce::Rectangle<int>();
 }
 
-// 存过的语言优先；没存过就跟系统语言（中文用 zh，其余 en）。
+// 存过的语言优先；没存过就跟系统语言（中文用 zh，法语用 fr，其余 en）。
 juce::String initialLang()
 {
     const auto saved = uidefaults::langGlobal();
     if (saved.isNotEmpty())
         return saved;
-    return juce::SystemStats::getUserLanguage().startsWithIgnoreCase("zh") ? juce::String("zh") : juce::String("en");
+    return bridge::langForSystem(juce::SystemStats::getUserLanguage());
 }
 
 // 页面上报的文字写进日志前的长度上限。
@@ -375,7 +375,7 @@ void WebViewHost::showFallback(FallbackReason reason)
     }
     logDiag(juce::String("fallback ") + tag + " - " + buildDiagnostics(false).replaceCharacter('\n', ' '));
 
-    const auto text = fallbackText(kind, isChineseUi(lang_), PlatformWebView::kEngine);
+    const auto text = fallbackText(kind, uiLangOf(lang_), PlatformWebView::kEngine);
     FallbackPanel::Options options;
     options.title = kFallbackTitle;
     options.message = text.message;

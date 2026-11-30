@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// 兜底面板文案跟随界面语言，启动各阶段写进诊断行的格式。
+// 兜底面板文案（中、英、法）跟随界面语言，启动各阶段写进诊断行的格式。
 #include <catch2/catch_test_macros.hpp>
 
 #include "plugin/StartupText.h"
 
 using miciri::webview::FallbackKind;
 using miciri::webview::StartupTrace;
+using miciri::webview::UiLang;
 using miciri::webview::WebEngine;
 
 namespace
@@ -26,17 +27,21 @@ bool hasCjk(const juce::String& s)
 
 TEST_CASE("the fallback panel follows the UI language", "[plugin][startup]")
 {
-    CHECK(miciri::webview::isChineseUi("zh"));
-    CHECK(miciri::webview::isChineseUi("zh-CN"));
-    CHECK_FALSE(miciri::webview::isChineseUi("en"));
-    CHECK_FALSE(miciri::webview::isChineseUi(""));
+    CHECK(miciri::webview::uiLangOf("zh") == UiLang::zh);
+    CHECK(miciri::webview::uiLangOf("zh-CN") == UiLang::zh);
+    CHECK(miciri::webview::uiLangOf("fr") == UiLang::fr);
+    CHECK(miciri::webview::uiLangOf("fr-CA") == UiLang::fr);
+    CHECK(miciri::webview::uiLangOf("en") == UiLang::en);
+    CHECK(miciri::webview::uiLangOf("") == UiLang::en);
+    CHECK(miciri::webview::uiLangOf("de") == UiLang::en);
 
     for (const auto engine : {WebEngine::webView2, WebEngine::systemWebKit})
     {
         for (const auto kind : kAllKinds)
         {
-            const auto zh = miciri::webview::fallbackText(kind, true, engine);
-            const auto en = miciri::webview::fallbackText(kind, false, engine);
+            const auto zh = miciri::webview::fallbackText(kind, UiLang::zh, engine);
+            const auto en = miciri::webview::fallbackText(kind, UiLang::en, engine);
+            const auto fr = miciri::webview::fallbackText(kind, UiLang::fr, engine);
             INFO("kind " << static_cast<int>(kind) << " engine " << static_cast<int>(engine));
             CHECK(hasCjk(zh.message));
             CHECK(hasCjk(zh.retry));
@@ -45,19 +50,55 @@ TEST_CASE("the fallback panel follows the UI language", "[plugin][startup]")
             CHECK(en.retry == "Retry");
             CHECK(en.install == "Install WebView2 Runtime");
             CHECK(zh.message != en.message);
+
+            CHECK_FALSE(hasCjk(fr.message));
+            CHECK(fr.message != en.message);
+            CHECK(fr.message != zh.message);
+            CHECK(fr.retry == juce::String::fromUTF8("Réessayer"));
+            CHECK(fr.install == juce::String::fromUTF8("Installer le runtime WebView2"));
+            // 兜底面板的说明区高度只放得下四行，每行也不能长到换行：法语比英文长，按行数和每行字数守住
+            const auto lines = juce::StringArray::fromLines(fr.message);
+            CHECK(lines.size() <= 4);
+            for (const auto& line : lines)
+                CHECK(line.length() <= 120);
         }
     }
     // 每种原因各有自己的一句，不会两种原因共用同一段话
-    for (const auto a : kAllKinds)
-        for (const auto b : kAllKinds)
-            if (a != b)
-                CHECK(miciri::webview::fallbackText(a, true, WebEngine::webView2).message !=
-                      miciri::webview::fallbackText(b, true, WebEngine::webView2).message);
+    for (const auto lang : {UiLang::zh, UiLang::en, UiLang::fr})
+        for (const auto a : kAllKinds)
+            for (const auto b : kAllKinds)
+                if (a != b)
+                    CHECK(miciri::webview::fallbackText(a, lang, WebEngine::webView2).message !=
+                          miciri::webview::fallbackText(b, lang, WebEngine::webView2).message);
     // 按引擎点名：WebView2 的文案提 WebView2，系统 WebKit 的提 WebKit
-    CHECK(miciri::webview::fallbackText(FallbackKind::missingRuntime, true, WebEngine::webView2)
-              .message.contains("WebView2"));
-    CHECK(miciri::webview::fallbackText(FallbackKind::missingRuntime, false, WebEngine::systemWebKit)
-              .message.contains("WebKit"));
+    for (const auto lang : {UiLang::zh, UiLang::en, UiLang::fr})
+    {
+        CHECK(miciri::webview::fallbackText(FallbackKind::missingRuntime, lang, WebEngine::webView2)
+                  .message.contains("WebView2"));
+        CHECK(miciri::webview::fallbackText(FallbackKind::missingRuntime, lang, WebEngine::systemWebKit)
+                  .message.contains("WebKit"));
+    }
+}
+
+TEST_CASE("French fallback text uses French punctuation spacing", "[plugin][startup]")
+{
+    // 冒号、分号前是窄不换行空格（U+202F），不是普通空格，也不紧贴前一个字
+    const auto nnbsp = juce::String::charToString(static_cast<juce::juce_wchar>(0x202f));
+    for (const auto engine : {WebEngine::webView2, WebEngine::systemWebKit})
+    {
+        for (const auto kind : kAllKinds)
+        {
+            const auto fr = miciri::webview::fallbackText(kind, UiLang::fr, engine);
+            INFO("kind " << static_cast<int>(kind) << " engine " << static_cast<int>(engine));
+            for (int i = 1; i < fr.message.length(); ++i)
+            {
+                const auto c = fr.message[i];
+                if (c == ':' || c == ';' || c == '?' || c == '!')
+                    CHECK(fr.message.substring(i - 1, i) == nnbsp);
+            }
+            CHECK_FALSE(fr.message.contains("'")); // 撇号用弯的
+        }
+    }
 }
 
 TEST_CASE("each diagnostics note stays on the line it belongs to", "[plugin][startup]")

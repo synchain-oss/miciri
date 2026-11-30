@@ -578,6 +578,10 @@
     gap: var(--sp-20);
     min-height: 44px;
 }
+/* 底栏的按钮不收缩：左边那句“还差什么”太长时让它自己折行，别把按钮挤窄、把字切掉（法语的字比英文长） */
+.rm__foot > :is(.rm__go, .rm__cancel) {
+    flex: none;
+}
 /* 还差什么才能结束：在底栏左边，和按钮同一行 */
 .rm__need {
     margin: 0 auto 0 0;

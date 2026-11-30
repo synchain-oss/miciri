@@ -15,6 +15,7 @@ import { BRIDGE_API_VERSION } from "../../shared/bridge-api.js";
 import { DESIGN } from "../../shared/design-box.js";
 import { el, makeT, svg } from "../../shared/dom.js";
 import { installGlow } from "../../shared/glow.js";
+import { decimal, setNumberLocale } from "../../shared/numfmt.js";
 import { applyI18n, installDicts, LANGS } from "../../shared/i18n.js";
 import { createModal } from "../../shared/modal.js";
 import { installMenu } from "../../shared/menu.js";
@@ -50,10 +51,15 @@ function icon(paths, size) {
     );
 }
 
-function defaultLang(win) {
-    const nav = (win && win.navigator && win.navigator.language) || "";
-    return nav.toLowerCase().startsWith("zh") ? "zh" : "en";
+/** 开窗前（还没有快照）的语言：跟浏览器语言，中文与法语各认一种，其余英文。 */
+export function defaultLang(win) {
+    const nav = ((win && win.navigator && win.navigator.language) || "").toLowerCase();
+    if (nav.startsWith("zh")) return "zh";
+    return nav.startsWith("fr") ? "fr" : "en";
 }
+
+/** 语言开关上的字：各语言用自己的名字，英文与法语用大写缩写以保持窄位。 */
+const LANG_LABEL = { zh: "中文", en: "EN", fr: "FR" };
 
 /**
  * @param {{bridge: object, doc?: Document, win?: Window}} o
@@ -78,7 +84,7 @@ export function createShell(o) {
             type: "button",
             class: "sc-seg__item",
             data: { lang: l, glow: "1" },
-            text: l === "zh" ? "中文" : "EN",
+            text: LANG_LABEL[l],
             on: { click: () => chooseLang(l) },
         }),
     );
@@ -195,7 +201,7 @@ export function createShell(o) {
         items: () =>
             scaleUi.options().map((opt) => ({
                 id: String(opt.factor),
-                label: `${opt.factor}×`,
+                label: `${decimal(String(opt.factor))}×`,
                 note: opt.titleKey ? t(opt.titleKey) : undefined,
                 selected: opt.factor === currentScale(),
                 disabled: opt.disabled,
@@ -256,11 +262,12 @@ export function createShell(o) {
 
     // ---- 渲染 ----
     function render() {
+        setNumberLocale(lang);
         t = makeT(lang);
         applyI18n(root, lang);
         for (const b of langButtons) b.setAttribute("aria-pressed", String(b.getAttribute("data-lang") === lang));
         // 带可见文字的按钮，无障碍名称要包含可见文字（语音控制按可见标签点按钮，WCAG 2.5.3），所以这两个钮手写 aria-label
-        const scaleText = `${currentScale()}×`;
+        const scaleText = `${decimal(String(currentScale()))}×`;
         scaleBtn.replaceChildren(el("span", { class: "sc-num", text: scaleText }));
         scaleBtn.setAttribute("aria-label", `${t("shell.scale.aria")} ${scaleText}`);
         versionBtn.textContent = t("shell.version", { v: SHELL_VERSION });

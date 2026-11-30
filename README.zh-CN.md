@@ -32,6 +32,7 @@
 - Windows 10 或 11（x64），带 Microsoft Edge WebView2 运行时（新版 Windows 自带）；或者 Apple 芯片的 macOS（arm64）。
 - 能加载 VST3 插件的宿主（Windows、macOS），或 Audio Unit 宿主（macOS）。
 - 单声道和立体声轨道。支持什么、不支持什么见[已知问题](docs/KNOWN_ISSUES.md)。
+- 插件窗口有简体中文、英文和法语三种界面（第一次启动按系统语言选）。法语文案还没有请母语者审校；安装向导和使用指南只有中英文。
 
 ## 支持的 DAW
 

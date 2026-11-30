@@ -4,14 +4,14 @@
 // 界面词条的 API：语言表、合并、占位符填充和 DOM 刷新。本文件不含任何词条。
 //
 // 词条按归属拆成若干份：共享件的词条在 web/shared/，各页面的词条放在页面自己的目录。
-// 每份导出 { zh, en }，两个语言各是一张扁平的 key 到字符串的表；
+// 每份导出 { zh, en, fr }，三个语言各是一张扁平的 key 到字符串的表；
 // 页面入口把自己要用的几份交给 installDicts() 合并后使用。
 // 合并时键重名直接抛错：一个键只能有一个归属文件。
 //
 // 模块顶层没有副作用，也不触碰 window 或 document，检查脚本可以在 Node 里直接 import。
 
 /** 支持的语言。用白名单而不是 T[lang] 的真值判断：后者会把 "constructor" 之类的原型链属性当成合法语言。 */
-export const LANGS = ["zh", "en"];
+export const LANGS = ["zh", "en", "fr"];
 
 /** 归一化语言码：不在白名单里一律回落到中文。 */
 function normLang(lang) {
@@ -19,11 +19,11 @@ function normLang(lang) {
 }
 
 /**
- * 合并若干份词条表，返回新的 { zh, en }。
- * 每份都必须带齐 zh 和 en 两种语言；同一个键出现在两份里就抛错，错误信息带上键和语言。
+ * 合并若干份词条表，返回新的 { zh, en, fr }。
+ * 每份都必须带齐 LANGS 里的所有语言；同一个键出现在两份里就抛错，错误信息带上键和语言。
  */
 export function mergeDicts(...parts) {
-    const merged = { zh: {}, en: {} };
+    const merged = Object.fromEntries(LANGS.map((lang) => [lang, {}]));
     for (const part of parts) {
         for (const lang of LANGS) {
             const table = part && part[lang];
@@ -42,7 +42,7 @@ export function mergeDicts(...parts) {
 }
 
 /** 当前页面生效的词条。页面入口调用 installDicts() 之前是空表。 */
-let T = { zh: {}, en: {} };
+let T = Object.fromEntries(LANGS.map((lang) => [lang, {}]));
 
 /** 合并并安装本页要用的词条表，返回合并结果。 */
 export function installDicts(...parts) {

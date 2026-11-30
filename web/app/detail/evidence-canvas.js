@@ -9,6 +9,7 @@
 // 返回的节点在面板重画时被原样搬进新结构，所以缩放状态不会因快照更新而丢。
 
 import { clear, el, svg } from "../../shared/dom.js";
+import { fixed, withUnit } from "../../shared/numfmt.js";
 import {
     FULL_VIEW,
     PAN_WHEEL,
@@ -160,7 +161,7 @@ export function createEvidence(o) {
         hint.textContent = t("detail.ev.hint");
         cv.setAttribute(
             "aria-label",
-            data ? t(kinds.length ? "detail.ev.aria.ev" : "detail.ev.aria", { d: data.durationSec.toFixed(1) }) : "",
+            data ? t(kinds.length ? "detail.ev.aria.ev" : "detail.ev.aria", { d: fixed(data.durationSec, 1) }) : "",
         );
     }
 
@@ -234,7 +235,7 @@ export function createEvidence(o) {
 
         clear(axis);
         ticks.labels.forEach((s, i) =>
-            axis.append(el("span", { text: `${s} s`, style: { left: `${(i * 100) / (TICKS - 1)}%` } })),
+            axis.append(el("span", { text: withUnit(s, "s"), style: { left: `${(i * 100) / (TICKS - 1)}%` } })),
         );
         zoom.textContent = t("detail.ev.zoom", { z: zoomText(view) });
         vzoom.textContent = t("detail.ev.vzoom", { z: vzoomText(vz) });

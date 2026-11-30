@@ -974,6 +974,54 @@ run.eq(flow.CLICK_HIGHPASS_HZ, thresholds.click.highpass_hz.value, "口水音高
         { from: "Dec 30, 2025", to: "Nov 30, 2026" },
         "范围里有不是今年的：两头都带年份",
     );
+    // 法语：fr-FR，月份写全名，一日写 1er，日与月、月与年之间是不换行空格（U+00A0），冒号是时刻的写法、前面不加空格
+    const fr = { ...zh, lang: "fr" };
+    run.eq(
+        core.restoredModel(fr, now),
+        { when: "30\u00a0novembre à 14:05" },
+        "法语：同一天，30 novembre à 14:05（读进“mesurés le …”）",
+    );
+    const frAt = (...ymdhm) => ({ ...restoredFrom(SCENES.ready(), new Date(...ymdhm).getTime()), lang: "fr" });
+    run.eq(
+        core.restoredModel(frAt(2026, 11, 1, 9, 7), now).when,
+        "1er\u00a0décembre à 09:07",
+        "法语：每月一日写 1er，一位的时和分补零",
+    );
+    run.eq(
+        core.restoredModel(frAt(2025, 0, 3, 9, 7), now).when,
+        "3\u00a0janvier\u00a02025 à 09:07",
+        "法语：不是今年，带年份",
+    );
+    run.eq(
+        core.restoredModel(frAt(2025, 11, 31, 23, 59), now).when,
+        "31\u00a0décembre\u00a02025 à 23:59",
+        "法语：23:59 仍是当天",
+    );
+    const frSpread = { ...structuredClone(spread), lang: "fr" };
+    frSpread.steps.gain.doneAtMs = new Date(2026, 10, 1, 20, 30).getTime();
+    run.eq(
+        core.restoredModel(frSpread, now),
+        { from: "1er\u00a0novembre", to: "30\u00a0novembre" },
+        "法语：跨天只写日期，不带时分",
+    );
+    frSpread.steps.gain.doneAtMs = new Date(2025, 11, 30, 8, 0).getTime();
+    run.eq(
+        core.restoredModel(frSpread, now),
+        { from: "30\u00a0décembre\u00a02025", to: "30\u00a0novembre\u00a02026" },
+        "法语：跨年，两头都带年份",
+    );
+    const newYear = frAt(2026, 0, 1, 9, 0);
+    newYear.steps.gain.doneAtMs = new Date(2025, 11, 30, 8, 0).getTime();
+    run.eq(
+        core.restoredModel(newYear, now),
+        { from: "30\u00a0décembre\u00a02025", to: "1er\u00a0janvier\u00a02026" },
+        "法语：跨年，最近的一天是 1 日也写 1er",
+    );
+    run.eq(
+        core.restoredModel({ ...zh, lang: "de" }, now),
+        core.restoredModel(zh, now),
+        "不认识的语言按中文写，与改前一样",
+    );
     spread.steps.gain.doneAtMs = Number.NaN;
     run.eq(core.restoredModel(spread, now).when, "11月30日 14:05", "坏的时刻不算进范围");
     const connectLater = restoredFrom(SCENES.ready(), at);
@@ -987,14 +1035,14 @@ run.eq(flow.CLICK_HIGHPASS_HZ, thresholds.click.highpass_hz.value, "口水音高
     blank.steps.gain.doneAtMs = Number.NaN;
     run.eq(core.restoredModel(blank, now), { when: null }, "非数：不写时刻");
     const keys = (lang) => Object.keys(reportStrings[lang]).filter((k) => k.startsWith("report.restored"));
-    run.eq(keys("zh"), keys("en"), "两种语言都有那一行的词条");
+    run.eq(keys("zh"), keys("en"), "中英文都有那一行的词条");
+    run.eq(keys("zh"), keys("fr"), "法语也有那一行的词条");
     run.check(
-        reportStrings.zh["report.restored"].includes("{when}") &&
-            reportStrings.en["report.restored"].includes("{when}"),
+        ["zh", "en", "fr"].every((l) => reportStrings[l]["report.restored"].includes("{when}")),
         "词条里有时刻的占位符",
     );
     run.check(
-        ["zh", "en"].every((l) => /\{from\}.*\{to\}/.test(reportStrings[l]["report.restored.range"] || "")),
+        ["zh", "en", "fr"].every((l) => /\{from\}.*\{to\}/.test(reportStrings[l]["report.restored.range"] || "")),
         "日期范围的词条里两头的占位符都在",
     );
 }

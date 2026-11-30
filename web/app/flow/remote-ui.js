@@ -11,6 +11,7 @@
 // 方向步还有“回到上一个”（待开始与进行中都有，紧挨着主按钮）；收完停住时底栏是大的“完成”和“重测最后一个”。
 
 import { el } from "../../shared/dom.js";
+import { withUnit } from "../../shared/numfmt.js";
 import { advance, BAR_FLOOR, fmtDb, rest, ratio } from "../meter/meter-core.js";
 import { slotEl, tv } from "./flow-ui.js";
 import { ic } from "./icons.js";
@@ -123,14 +124,14 @@ export function createRemote(o) {
             ? el(
                   "div",
                   { class: "rm__bl", aria: { hidden: "true" } },
-                  el("span", { style: { left: "0" }, text: `${fmtDb(BAR_FLOOR, 0)} dB` }),
+                  el("span", { style: { left: "0" }, text: withUnit(fmtDb(BAR_FLOOR, 0), "dB") }),
                   zone
                       ? el("span", {
                             style: { left: `${(ratio(zone.lo, BAR_FLOOR) * 100).toFixed(1)}%` },
                             text: t("flow.rm.zone", { lo: fmtDb(zone.lo, 0), hi: fmtDb(zone.hi, 0) }),
                         })
                       : null,
-                  el("span", { style: { right: "0" }, text: "0 dB" }),
+                  el("span", { style: { right: "0" }, text: withUnit("0", "dB") }),
               )
             : null;
         r.need = m.need ? el("p", { class: "rm__need", id: "rm-need", data: { part: "need" } }) : null;

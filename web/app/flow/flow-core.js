@@ -6,7 +6,8 @@
 // 步骤表（STEPS、POSITION_PHASES）是流程的唯一编排数据：增减一个子步骤只改这里，组件不动。
 // 位置步的“轻拍 3 次”就是 POSITION_PHASES 里独立的一行，删掉那一行，准备页、测试中视图和部分计数都跟着变。
 
-import { fmtDb } from "../meter/meter-core.js";
+import { decimal, fixed, withUnit } from "../../shared/numfmt.js";
+import { fmtDb, rateText } from "../meter/meter-core.js";
 
 /** 叠卡里的六张卡，按先后；第七页是报告。 */
 export const STEP_IDS = ["connect", "gain", "quiet", "room", "position", "direction"];
@@ -328,7 +329,7 @@ export function peekSegments(state, id) {
                 key: "flow.sum.connect",
                 vars: {
                     ch: { word: dev.layout === "stereo" ? "meter.in.ch.st" : "meter.in.ch.mono" },
-                    sr: `${+((dev.sampleRate || 0) / 1000).toFixed(1)} kHz`,
+                    sr: rateText(dev.sampleRate || 0),
                 },
             },
         ];
@@ -358,7 +359,7 @@ export function peekSegments(state, id) {
                 Number.isFinite(r.reverb.tMidSec)
                     ? {
                           key: "flow.sum.room",
-                          vars: { w: { word: reverbWord(r.reverb) }, v: r.reverb.tMidSec.toFixed(2) },
+                          vars: { w: { word: reverbWord(r.reverb) }, v: fixed(r.reverb.tMidSec, 2) },
                       }
                     : { key: "flow.w.unk" },
             ];
@@ -384,10 +385,10 @@ export function peekSegments(state, id) {
     return [{ key: "flow.w.untested" }];
 }
 
-/** 数字格式：带正负号，负号用 U+2212。 */
+/** 数字格式：带正负号，负号用 U+2212；小数点随界面语言。 */
 export function signed(v, digits = 1) {
     const s = Math.abs(v).toFixed(digits);
-    return (v < 0 && Number(s) !== 0 ? "−" : "+") + s;
+    return decimal((v < 0 && Number(s) !== 0 ? "−" : "+") + s);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -842,8 +843,8 @@ export const SIB_BANDS_HZ = [
     [3000, 6000],
     [6000, 12000],
 ];
-export const kHz = (v) => `${+(v / 1000).toFixed(1)}`;
-export const hzRange = (b) => `${kHz(b[0])}–${kHz(b[1])} kHz`;
+export const kHz = (v) => decimal(`${+(v / 1000).toFixed(1)}`);
+export const hzRange = (b) => withUnit(`${kHz(b[0])}–${kHz(b[1])}`, "kHz");
 /** 口水音检测前的高通频率（Hz），与 thresholds.json 的 click.highpass_hz 同值（冒烟核对）；“最响一次”是它之后的峰值。 */
 export const CLICK_HIGHPASS_HZ = 2000;
 /** 口水音按多少秒说话算的（取整后的文字）；没有、或取整后是 0 时为 null，不写秒数。 */
@@ -857,8 +858,8 @@ export const sibVowel = (sb) => !sb.highBandDisabled && sb.vowelEvents > 0 && Nu
 // ---------------------------------------------------------------------------------------------------------------------
 // 参考值、轻提示与推荐距离
 
-const cm = (v) => `${+v.toFixed(1)}`;
-const numText = (v) => (v < 0 ? "−" : "") + +Math.abs(v).toFixed(1);
+const cm = (v) => decimal(`${+v.toFixed(1)}`);
+const numText = (v) => decimal((v < 0 ? "−" : "") + +Math.abs(v).toFixed(1));
 
 /**
  * 推荐距离：静态的常见做法，不是测量值。取自快照根上的 recommendedDistance，数值一律来自它，这里不写死。
@@ -993,10 +994,10 @@ export function t20Viz(bands, t) {
         [a, b, "green", "flow.w.normal"],
         [0, a, "green", "flow.w.dry"],
     ];
-    return bandsViz([0, top], segs, t, t.toFixed(2), "s", "flow.ms.t20");
+    return bandsViz([0, top], segs, t, fixed(t, 2), "s", "flow.ms.t20");
 }
 
-const hz = (v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)} kHz` : `${v} Hz`);
+const hz = (v) => (v >= 1000 ? withUnit(kHz(v), "kHz") : withUnit(v, "Hz"));
 const act = (key, vars) => ({ key, vars });
 
 /**
@@ -1074,7 +1075,7 @@ export const resultCards = {
         return {
             id: "hum",
             word: humWord(h),
-            nums: [num(h.kind === "none" ? "0.0" : signed(h.overFloorDb), "dB")],
+            nums: [num(h.kind === "none" ? decimal("0.0") : signed(h.overFloorDb), "dB")],
             note: h.kind === "none" ? null : act("flow.cd.hum.note", hv),
             ...sec(h),
         };
@@ -1104,7 +1105,7 @@ export const resultCards = {
         return {
             id: "room",
             word: reverbWord(rv),
-            nums: [num(rv.tMidSec.toFixed(2), "s")],
+            nums: [num(fixed(rv.tMidSec, 2), "s")],
             note: null,
             need,
             ...sec(rv),
@@ -1343,12 +1344,12 @@ export function resultModel(state, id) {
             cards: [resultCards.room(state, rv, false)],
             cols: 1,
             side: false,
-            expl: act(`flow.rr.e.${rv.band}`, { t: rv.tMidSec.toFixed(2), b1: labels[0] || "", b2: labels[1] || "" }),
+            expl: act(`flow.rr.e.${rv.band}`, { t: fixed(rv.tMidSec, 2), b1: labels[0] || "", b2: labels[1] || "" }),
             acts: boomy ? [act("flow.rr.a1"), act("flow.rr.a2")] : [act("flow.rr.a.ok")],
             viz: bands ? t20Viz(bands, rv.tMidSec) : null,
             bars: rv.t20Sec.map((v, i) => ({
                 label: labels[i] || "",
-                text: v.toFixed(2),
+                text: fixed(v, 2),
                 width: Math.round((v / tmax) * 100),
             })),
             below: labels[0] ? act("flow.rr.below", { b: labels[0] }) : null,

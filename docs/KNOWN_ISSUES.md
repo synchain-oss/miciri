@@ -331,3 +331,26 @@ Test results are saved with the project (format in [contracts/STATE.md](contract
 - After a test the plug-in tells the host that the project changed, so the host asks to save when you close it. The macOS Audio
   Unit cannot do this (the Audio Unit part of JUCE 8.0.8, which the plug-in uses, does not pass the notice on): after testing,
   save the project in the host yourself.
+
+## 法语界面还没有请母语者审校
+
+插件窗口的法语文案（含应用内指南和原生兜底面板）由维护者写成，没有请母语者审校，措辞可能不地道，也可能留有拼写或排版的疏漏。
+发现问题请开 issue，写明哪一页、哪一句。
+
+- 法语的爆破音字表和齿音字表是按发音挑的，还没有拿检测器在真实录音上标定过：哪些词最容易触发读数、读数能不能和中英文字表直接比，都没有测过。
+- 版面在预览页上按 1120×700 逐个状态核对过；在宿主里只在 REAPER 里看过连接页首屏和报告页（读回来的结果）。详情窗、远程模式、其他各步的页面，以及 macOS 上的 WebKit，还没有看过。
+- 安装向导和使用指南没有法语版。
+
+## French UI has not been reviewed by a native speaker
+
+The French text of the plug-in window (the in-app guide and the native fallback panel included) was written by a maintainer and has
+not been reviewed by a native speaker, so some wording may be unidiomatic and there may be spelling or typography slips. If you
+find one, open an issue and say which page and which sentence.
+
+- The French plosive and sibilant word lists were chosen by sound and have not been calibrated against the detector on real
+  recordings: which words trigger the readings most easily, and whether the readings compare directly with the Chinese and English
+  lists, have not been tested.
+- The layout was checked state by state on the preview page at 1120×700. Inside a host, only the first screen of the connect page and
+  the report page (results read back from a project) have been looked at, in REAPER. The detail window, the remote mode, the other
+  steps, and WebKit on macOS have not.
+- The installer wizard and the user guide are not translated into French.

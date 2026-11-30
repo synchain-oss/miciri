@@ -25,7 +25,7 @@ status: frozen
 | 函数 | 参数 | 说明 |
 |---|---|---|
 | `requestInitialState` | 无 | 回快照。页面首次装载、编辑器重建后都要调一次；桥不代调、不缓存 |
-| `setLang` | `"zh"` 或 `"en"` | 不认识回 `bad-lang` |
+| `setLang` | `"zh"`、`"en"` 或 `"fr"` | 追加 `"fr"`（法语）。不认识回 `bad-lang`；大小写与地区后缀（`"fr-FR"`）不归一，按不认识处理 |
 | `setUiScale` / `commitUiScale` | 缩放档位 / 无 | 窗口缩放的 10 秒确认回退：先设置，确认才提交；没有待确认项回 `no-pending` |
 | `setGuideSeen` | 布尔 | 指南已看 |
 | `setMicType` | `ENUM_MIC_TYPE` 之一 | 影响“增益偏低”是否算问题、耳机麦是否做方向测试 |
@@ -65,7 +65,7 @@ status: frozen
 
 ## 快照
 
-`SNAPSHOT_ROOT`：`apiVersion`、`lang`、`uiScale`、`guideSeen`、`micType`，加四个对象：
+`SNAPSHOT_ROOT`：`apiVersion`、`lang`（`"zh"`、`"en"` 或 `"fr"`；首次启动按系统语言选，之后以用户选的为准）、`uiScale`、`guideSeen`、`micType`，加四个对象：
 
 - `device`（`SNAPSHOT_DEVICE`）：采样率、缓冲大小、`layout`（`ENUM_CHANNEL_LAYOUT`）、宿主名（用于“没有单声道轨的宿主”那条文案）、
   `offlineRender`（宿主正在离线渲染，测试暂停；追加字段）。宿主自己报离线渲染时为真；宿主没报、但测试中音频到得明显快于实时
