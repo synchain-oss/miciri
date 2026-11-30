@@ -86,7 +86,13 @@ MiciriProcessor::MiciriProcessor()
 #endif
 }
 
-MiciriProcessor::~MiciriProcessor() = default;
+// 成员 session_ 析构时要等工作线程，那期间做完的一步会通知“工程改了”。先清掉通知（返回时正在进行的那次已经结束，
+// 之后不会再排消息），再取消已经排着的那条：宿主不在消息线程上析构时，handleAsyncUpdate 也不会落在析构中的处理器上
+MiciriProcessor::~MiciriProcessor()
+{
+    session_.setEditListener({});
+    cancelPendingUpdate();
+}
 
 void MiciriProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {

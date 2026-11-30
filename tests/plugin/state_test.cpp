@@ -189,6 +189,9 @@ TEST_CASE("a step done in processor A comes back in processor B, before B is pre
     a.session().dismissChannelPrompt();
     dispatch();
     CHECK(dirtyA.dirty == 3); // 消息线程处理之前的几次改动并成一次通知
+    a.session().dismissChannelPrompt(); // 已经关了：存的没变，不算
+    dispatch();
+    CHECK(dirtyA.dirty == 3);
     a.removeListener(&dirtyA);
     juce::MemoryBlock state;
     a.getStateInformation(state);

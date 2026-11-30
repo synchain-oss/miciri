@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -917,10 +918,50 @@ TEST_CASE("the edit listener hears every change that is saved, and nothing else"
     CHECK(edits == 3);
     s.dismissChannelPrompt();
     CHECK(edits == 4);
+    // 已经关了再关：存的没变，不算（界面可能重发，宿主不该因此提示保存），版本号也不动
+    const auto version = s.version();
+    s.dismissChannelPrompt();
+    CHECK(edits == 4);
+    CHECK(s.version() == version);
     s.cancelStep(); // 没有进行中的一步
     keeper.load(s, small.data(), small.size());
     CHECK(edits == 4);
     CHECK(s.view().restored);
+}
+
+TEST_CASE("clearing the edit listener waits for a call in flight, and nothing is heard after it")
+{
+    // 处理器析构时先清掉它、再取消排着的消息。工作线程上做完的一步可能正在调它：清的那一刻要等这次调用返回，
+    // 清完之后也不能再有调用，否则会往析构中的处理器上排消息
+    session::Session s;
+    s.prepare(kFs, 1);
+    std::atomic<int> calls{0};
+    std::atomic<bool> inside{false};
+    std::atomic<bool> release{false};
+    s.setEditListener([&calls, &inside, &release] {
+        ++calls;
+        inside = true;
+        while (!release.load())
+            std::this_thread::yield();
+    });
+    auto out = run(StepId::Gain, voice(kFs, thr::session::gain_s, 0.1, 6));
+    std::thread worker([&s, &out] { SessionTestAccess::complete(s, StepId::Gain, std::move(out)); });
+    while (!inside.load())
+        std::this_thread::yield();
+    std::atomic<bool> cleared{false};
+    std::thread clearer([&s, &cleared] {
+        s.setEditListener({});
+        cleared = true;
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    CHECK_FALSE(cleared.load()); // 正在调的那次还没返回
+    release = true;
+    worker.join();
+    clearer.join();
+    CHECK(cleared.load());
+    CHECK(calls == 1);
+    s.reportChange(core::ChangeKind::Gain);
+    CHECK(calls == 1);
 }
 
 TEST_CASE("restored means results other than the connect check came back")

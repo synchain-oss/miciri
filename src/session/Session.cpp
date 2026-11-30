@@ -526,6 +526,8 @@ void Session::dismissChannelPrompt()
 {
     {
         const std::lock_guard<std::mutex> lock(state_);
+        if (channelPromptDismissed_) // 已经关了：存的没变，不让宿主把工程标成改过
+            return;
         channelPromptDismissed_ = true;
         bump();
     }
