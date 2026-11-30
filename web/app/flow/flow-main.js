@@ -138,7 +138,11 @@ function start(shell) {
                     if (r && r.ok === false) cancelSent = false;
                     return receipt(r);
                 })
-                .catch(bridgeFailed);
+                .catch(() => {
+                    // 桥调用抛错时取消没有送到，这一步还在跑；不撤回的话它之后正常做完会被当成取消
+                    cancelSent = false;
+                    bridgeFailed();
+                });
         },
         onStart: () => phase(() => bridge.startPhase()),
         onEnd: () => phase(() => bridge.endPhase()),

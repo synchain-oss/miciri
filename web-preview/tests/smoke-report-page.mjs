@@ -13,7 +13,8 @@
 //   ⑩ getEvidence 回 no-evidence、回 null、抛错：详情窗照常，没有画布与空框，页面不报错，恢复后能画出来；
 //   ⑬ 单项重测：有结果的卡右上角有重测图标（名字写重测哪一步、为哪张卡，在卡内、不压住卡名，各场景 zh 与 en 都量），
 //      点了开始产出它的整步、做完回报告，成功屏写“下一步：回到报告”；底噪在增益过期时先测增益（名字写“重测增益和安静”）；方向先开准备页，做完也回报告；
-//      详情里有结果的卡都有重测按钮；取消（报告发起的、队列里的、准备页开始的）不显示成功屏，报告发起的回报告；不能测时去接通页。
+//      详情里有结果的卡都有重测按钮；取消（报告发起的、队列里的、准备页开始的）不显示成功屏，报告发起的回报告；
+//      取消的桥调用抛错时这一步还在跑，之后正常做完仍算完成；不能测时去接通页。
 // 没有浏览器时整套跳过（退出码 2），不是通过。
 //
 // 用法：node web-preview/tests/smoke-report-page.mjs [仓库根]
@@ -1057,6 +1058,23 @@ try {
         [[], "report", "done"],
         "重测一个做过的步骤时取消：原生恢复成 done，界面不显示假的成功屏，回到报告",
     );
+    // 取消的桥调用抛错：这一步其实还在跑，之后正常做完仍要算完成（成功屏、回报告），不能被当成取消
+    await load("", "ready");
+    await watchSuccess();
+    await click('[data-part="card-retest"][data-card="level"]');
+    await testing("gain");
+    await page.eval(`(() => {
+        const m = ${M};
+        m.__cancelStep = m.cancelStep;
+        m.cancelStep = () => { m.cancelStep = m.__cancelStep; throw new Error("bridge down"); };
+    })()`);
+    await click('[data-part="cancel"]');
+    await wait(300);
+    run.eq(await page.eval(`${M}.sim.runningStep()`), "gain", "取消的桥调用抛错：增益步仍在跑");
+    run.eq(await finishRun(), null, "增益步走完");
+    await backOnReport("取消抛错之后正常做完：回到报告");
+    run.eq(await successes(), ["下一步：回到报告"], "取消的桥调用抛错之后正常做完：仍显示成功屏（不被当成取消）");
+
     // 从步骤页的准备页重测、再取消：同样没有成功屏，落在这一步的页面
     await load("", "ready");
     await watchSuccess();
