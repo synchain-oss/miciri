@@ -106,18 +106,68 @@ const PILL_ELLIPSIS = {
     re: /…/,
     keys: /^meter\.sig\./,
 };
+/**
+ * 第二批的用语（维护者第二次审阅）：
+ * 中文：步骤与测量叫“房混”“距离”“指向”，实际的屋子才写“房间”、人站的地方才写“位置”；指向这一步是“可选”，不是“进阶”；
+ *   朗读，不是“念”（口语里的“s 念轻一点”与要念出来的那段话是例外）；测试素材，不是“字表”；背景噪声，不是“本底”（也不写“标准”）；
+ *   样本波形、最显著的样本，不是“证据波形”“最重的一下”；A 加权，不是“计权”；档位词：优秀、良好、房混较大、房混严重、
+ *   无法得出结论、指向正确、话筒可能指向错误、未测试。
+ * 英文与法语：按同样的意思，步骤名是 Room reverb / Distance / Mic direction（法语 Réverbération / Distance / Orientation），
+ *   不再有 Optional 之外的 Advanced（法语 Avancé）；档位词 good 只给增益，噪声、喷麦、齿音、口水音、D/R 的最高档叫 Excellent。
+ * strip：先把这些说法去掉再查（正当用法）；keys：规则只管这些键。
+ */
+const ROOM_OK =
+    /换个房间|换了房间|已更换房间|房间已更换|这个房间|房间里|先处理房间|多的房间|房间越干|我换了房间|软家具和窗帘多的房间/g;
+const HUM_KEYS = /^(?:flow\.(?:cd\.hum\.note|qr\.hum\.e|qr\.humweak\.e)|detail\.(?:hum\.e|col\.floor))$/;
+const GRADE_LINE_KEYS = /^flow\.lines\.|^detail\.n\.(?:noise|dr\.lower)$/;
 export const TERM_RULES = {
     zh: [
         PILL_ELLIPSIS,
         { name: "左路、右路、两路、一路、每路、{ch}路（应写声道）", re: /[左右两一每]路|\}路/ },
         { name: "通道（应写声道）", re: /通道/ },
-        { name: "真峰值（应写峰值）", re: /真峰值/, allow: ["detail.r.tp"] },
+        { name: "真峰值（应写峰值）", re: /真峰值/ },
         { name: "步骤名接通（应写连接）", re: /(?<!已)接通/ },
         { name: "步骤名安静（应写底噪）", re: /(?<!保持)安静(?!下来)/ },
         { name: "唱（不预设用户在唱歌，应写发声或录音）", re: /唱/ },
         { name: "目标区、目标区域（应写目标区间）", re: /目标区(?!间)/ },
         { name: "麦克风（应写话筒）", re: /麦克风/ },
         { name: "电平条（应写电平表）", re: /电平条/ },
+        { name: "房间（步骤、测量与结果应写房混；实际的屋子才写房间）", re: /房间/, strip: ROOM_OK },
+        {
+            name: "位置（步骤与结果应写距离；人站的地方、实际挪动才写位置）",
+            re: /位置/,
+            allow: [
+                "flow.pp.gain.1",
+                "flow.pp.room.l",
+                "flow.pp.room.1",
+                "flow.pp.dir.3",
+                "flow.pp.pos.l",
+                "flow.rm.room.sub",
+                "flow.pr.e.unknown",
+                "flow.tip.s.pop-filter",
+                "report.chg.pos",
+                "report.fx.rs2.h",
+                "report.dist.aria",
+                "detail.ev.aria.ev",
+            ],
+        },
+        {
+            name: "方向（话筒方向检查这一步、卡与结果应写指向；四个朝向的“方向”不动）",
+            re: /方向检查|测一下方向|重测方向|去测方向|看方向结果|话筒方向|(?:检查|查)方向|^方向$|下一步：方向/,
+        },
+        { name: "进阶（指向这一步是“可选”）", re: /进阶/ },
+        { name: "念（应写朗读）", re: /念/, allow: ["flow.rm.natural", "flow.tip.angle-soften-de-ess"] },
+        { name: "字表（应写测试素材、爆破音素材、齿音素材）", re: /字表/ },
+        { name: "本底（应写背景噪声）", re: /本底/ },
+        { name: "电流声那几行不写“标准”（应写背景噪声）", re: /标准/, keys: HUM_KEYS },
+        { name: "证据波形（应写样本波形）", re: /证据/ },
+        { name: "最重的一下（应写最显著的样本）", re: /最重/ },
+        { name: "计权（应写加权）", re: /计权/ },
+        {
+            name: "档位词按第二批：优秀、良好、房混较大、房混严重、无法得出结论、指向正确、话筒可能指向错误、未测试",
+            re: /^(?:好|合适|偏混|很混|不确定|方向对|可能放反|未测)$/,
+            keys: /^flow\.(?:w|cf)\./,
+        },
     ],
     en: [
         PILL_ELLIPSIS,
@@ -129,6 +179,41 @@ export const TERM_RULES = {
         { name: "target zone（应写 target range）", re: /\btarget zone\b/i },
         { name: "microphone（应写 mic）", re: /\bmicrophone\b/i },
         { name: "level bar（应写 level meter）", re: /\blevel bar\b/i },
+        {
+            name: "room（步骤、测量与结果应写 room reverb；实际的屋子才写 room）",
+            re: /\broom\b(?! reverb)/i,
+            strip: /(?:[Tt]his|another|a|the|in the) room(?! reverb)|I changed the room|Room changed|The room has been changed|deal with the room/g,
+        },
+        {
+            name: "position（步骤与结果应写 distance；人站的地方、实际挪动才写 position）",
+            re: /\bposition\b/i,
+            strip: /recording position|The position was adjusted|I moved my position|between positions|(?:last|current) position/g,
+        },
+        {
+            name: "direction（话筒方向检查应写 mic direction；四个朝向的 directions 不动）",
+            re: /(?<!mic )\b[Dd]irection check|\b(?:[Cc]heck|[Tt]est|[Ss]ee) (?:the )?direction\b|\bRe-test (?:only )?(?:the )?direction\b|^Direction$|^Direction \(/,
+        },
+        { name: "advanced（指向这一步是 Optional）", re: /\badvanced\b/i },
+        { name: "word list（应写 test material 或 words）", re: /\bword lists?\b/i },
+        { name: "evidence（应写 sample waveform）", re: /\bevidence\b/i },
+        { name: "heaviest（应写 most prominent sample）", re: /\bheaviest\b/i },
+        {
+            name: "电流声那几行写 background noise，不写 noise floor",
+            re: /\bnoise floor\b/i,
+            keys: HUM_KEYS,
+            strip: /The noise floor is (?:fair|good)\./g,
+        },
+        {
+            name: "档位词：最高档叫 Excellent，Good 只给增益",
+            re: /^Good$/,
+            keys: /^flow\.w\.(?:v|snr)\.good$/,
+        },
+        { name: "阈值句里最高档写 excellent", re: /\bgood\b/i, keys: GRADE_LINE_KEYS },
+        {
+            name: "档位词按第二批：Strong reverb、Severe reverb、Inconclusive、Aimed correctly",
+            re: /^(?:Echoey|Very echoey|Not sure|Facing well|May be reversed)$/,
+            keys: /^flow\.w\./,
+        },
     ],
     fr: [
         PILL_ELLIPSIS,
@@ -138,6 +223,34 @@ export const TERM_RULES = {
         { name: "zone cible（应写 plage cible）", re: /\bzone cible\b/i },
         { name: "microphone（应写 micro）", re: /\bmicrophone\b/i },
         { name: "barre de niveau（整个控件叫 indicateur de niveau）", re: /\bbarre de niveau\b/i },
+        {
+            name: "pièce（步骤、测量与结果应写 réverbération；实际的屋子才写 pièce）",
+            re: /\bpièce\b/i,
+            strip: /[Cc]ette pièce|dans (?:cette|la|une) pièce|de pièce|La pièce a été changée|Pièce modifiée|la pièce est plus sèche|d’abord de la pièce/g,
+        },
+        {
+            name: "position（步骤与结果应写 distance；人站的地方、实际挪动才写 position）",
+            re: /\bposition\b/i,
+            strip: /position d’enregistrement|La position a été ajustée|de position|entre les positions|position (?:précédente|actuelle)/g,
+        },
+        {
+            name: "orientation（话筒方向检查的句子写 l’orientation du micro）",
+            re: /vérification d’orientation|(?:Vérifier|Vérifiez|Tester|Retester|retestez) (?:seulement )?l’orientation(?! du micro)|résultat d’orientation(?! du micro)/,
+        },
+        { name: "avancé（指向这一步是 facultatif）", re: /\bavancée?\b/i },
+        { name: "liste de mots（应写 texte de test 或 mots）", re: /\blistes? de mots\b/i },
+        { name: "电流声那几行写 bruit ambiant", re: /au-dessus du bruit de fond/i, keys: HUM_KEYS },
+        {
+            name: "档位词：最高档叫 Excellent，Bien 只给增益",
+            re: /^Bien$/,
+            keys: /^flow\.w\.(?:v|snr)\.good$/,
+        },
+        { name: "阈值句里最高档写 excellent", re: /\bbien\b|« bien »/i, keys: GRADE_LINE_KEYS },
+        {
+            name: "档位词按第二批：Réverbération forte、Réverbération sévère、Non concluant",
+            re: /^(?:Réverbérante|Très réverbérante|Incertain|Peut-être à l’envers)$/,
+            keys: /^flow\.w\./,
+        },
     ],
 };
 /** @returns {string[]} 违反的规则，每条形如 “键：规则名” */
@@ -145,9 +258,10 @@ export function termProblems(dict, rules = TERM_RULES) {
     const out = [];
     for (const lang of Object.keys(rules)) {
         for (const [k, v] of Object.entries(dict[lang] || {})) {
-            for (const r of rules[lang])
-                if (r.re.test(v) && !(r.allow || []).includes(k) && (!r.keys || r.keys.test(k)))
-                    out.push(`${lang} ${k}：${r.name}`);
+            for (const r of rules[lang]) {
+                if ((r.allow || []).includes(k) || (r.keys && !r.keys.test(k))) continue;
+                if (r.re.test(r.strip ? v.replace(r.strip, "") : v)) out.push(`${lang} ${k}：${r.name}`);
+            }
         }
     }
     return out;
@@ -170,6 +284,31 @@ export const DOC_TERM_RULES_EN = [
     { name: "目标范围写 target range，不写 target zone", re: /\btarget zone\b/i },
     { name: "电平表写 level meter，不写 level bar", re: /\blevel bar\b/i },
 ];
+/**
+ * 第二批的步骤名与用语，只管面向用户的文档（README、使用指南、已知问题）：算法与架构文档里的“房间”“位置”是技术说法，不在此列。
+ * 步骤叫房混、距离、指向（可选）；素材不叫字表；朗读不叫念；按钮是“重测上一项”“重测最后一项”；波形叫样本波形。
+ */
+export const DOC_UI_RULES = [
+    {
+        name: "步骤名是房混、距离、指向，不是房间、位置、方向",
+        re: /房间步|位置步|方向步|房间、位置、方向|\| (?:房间|位置|方向)|### \d\. (?:房间|位置|方向)/,
+    },
+    { name: "指向这一步是“可选”，不是“进阶”", re: /进阶/ },
+    { name: "测试素材，不是字表", re: /字表/ },
+    { name: "按钮是“重测上一项”“重测最后一项”", re: /回到上一个[”“]|重测最后一个/ },
+    { name: "样本波形，不是证据波形", re: /证据波形/ },
+];
+export const DOC_UI_RULES_EN = [
+    {
+        name: "Step names are Room reverb, Distance, Mic direction (optional)",
+        re: /Room, Position|\| (?:Room(?! reverb)|Position|Direction)\b|### \d\. (?:Room(?! reverb)|Position|Direction)\b|\b(?:position|direction) step\b(?<!mic direction step)|(?<!mic )\bDirection \((?:advanced|optional)\)/i,
+    },
+    { name: "Test material, not word lists", re: /\bword lists?\b/i },
+    { name: "Sample waveform, not evidence waveform", re: /\bevidence waveform\b/i },
+    { name: "Most prominent sample, not heaviest pop", re: /\bheaviest (?:single )?pop\b/i },
+];
+export const DOC_UI_FILES = ["README.zh-CN.md", "docs/USER_GUIDE.zh-CN.md", "docs/KNOWN_ISSUES.md"];
+export const DOC_UI_FILES_EN = ["README.md", "docs/USER_GUIDE.md", "docs/KNOWN_ISSUES.md"];
 export const DOC_TERM_FILES_EN = [
     "README.md",
     "docs/USER_GUIDE.md",
@@ -219,6 +358,9 @@ export const SENTENCE_KEYS = [
     "flow.pp.dir.2",
     "flow.pp.dir.3",
     "flow.rm.need.ready",
+    "flow.rm.quiet.spoiled",
+    "flow.pr.e.unknown",
+    "flow.pr.e.conflicting",
 ];
 export const SENTENCE_SUFFIX = /\.(e|b|l|sub|body)$/;
 export const PHRASE_KEYS =
@@ -253,7 +395,8 @@ export function periodProblems(
         }
     }
     for (const [k, v] of Object.entries(dict.zh || {})) {
-        if (!/\.aria/.test(k) && /[。！？]./.test(v) && !SENT_END.zh.test(v))
+        // report.cp.join 是复制那一行的拼接模板（前一段数字加后一段结论，后一段自己带句号），不当整句查
+        if (!/\.aria|^report\.cp\.join$/.test(k) && /[。！？]./.test(v) && !SENT_END.zh.test(v))
             out.push(`zh ${k}：已经有两句，末尾也要有句号`);
         // 英文与法语照中文的意思写：中文收句号，英法也收；中文不收，英法也不收
         const ends = LANGS.map((l) => SENT_END[l].test((dict[l] || {})[k] ?? ""));
@@ -291,6 +434,18 @@ for (const f of DOC_TERM_FILES_EN)
         docTermProblems(readText(ROOT, f), DOC_TERM_RULES_EN),
         [],
         `${f}：英文文档里不应再有 target zone、level bar`,
+    );
+for (const f of DOC_UI_FILES)
+    run.eq(
+        docTermProblems(readText(ROOT, f), DOC_UI_RULES),
+        [],
+        `${f}：面向用户的中文文档里步骤名与用语跟界面一致（房混、距离、指向（可选）、素材、样本波形）`,
+    );
+for (const f of DOC_UI_FILES_EN)
+    run.eq(
+        docTermProblems(readText(ROOT, f), DOC_UI_RULES_EN),
+        [],
+        `${f}：面向用户的英文文档里步骤名与用语跟界面一致（Room reverb、Distance、Mic direction、test material）`,
     );
 
 // 合并：键重名要抛错
@@ -450,9 +605,10 @@ run.check(tp("{ch}路有声音，{other}路是空的").length > 0, "反例：{ch
 run.check(tp("两个通道是同一个声音").length > 0, "反例：通道应当被查出");
 run.check(tp("真峰值").length > 0, "反例：真峰值应当被查出");
 run.check(
-    tp("真峰值，最响处", "ok", "bon", "detail.r.tp").length === 0,
-    "正例：detail.r.tp 与采样峰值对照，保留真峰值",
+    tp("真峰值，最响处", "ok", "bon", "detail.r.tp").length > 0,
+    "反例：detail.r.tp 也不再写真峰值（与采样峰值并列时写“峰值最响处”）",
 );
+run.check(tp("峰值最响处", "True peak, loudest point", "bon", "detail.r.tp").length === 0, "正例：峰值最响处不报");
 run.check(tp("回到接通页").length > 0, "反例：步骤名接通应当被查出");
 run.check(tp("已接通，但电平几乎不动").length === 0, "正例：已接通是动词，不是步骤名");
 run.check(tp("下一步：安静").length > 0, "反例：步骤名安静应当被查出");
@@ -493,6 +649,137 @@ run.check(tp("好", "ok", "Vérifiez le microphone").length > 0, "反例：fr �
 run.check(tp("好", "ok", "Vérifiez le micro").length === 0, "正例：fr 的 micro 不报");
 run.check(tp("好", "ok", "Regardez la barre de niveau").length > 0, "反例：fr 的 barre de niveau 应当被查出");
 run.check(tp("好", "ok", "Regardez l’indicateur de niveau").length === 0, "正例：fr 的 indicateur de niveau 不报");
+
+// 第二批的旧说法：每条规则都要能变红，正当用法（实际的屋子、人站的地方、口语里的“念”、档位词的另一种用法）不能误报
+const tpz = (zh, key = "a") => tp(zh, "ok", "bon", key);
+run.check(tpz("房间：用力拍手").length > 0, "反例：步骤名“房间”应当被查出");
+run.check(tpz("重测房间").length > 0, "反例：重测房间应当被查出");
+run.check(tpz("增益、底噪和房间都在合格范围").length > 0, "反例：报告里列举的房间应当被查出");
+run.check(tpz("所以无法判断房间。").length > 0, "反例：无法判断房间应当被查出");
+run.check(
+    tpz("换个房间，已更换房间，我换了房间，这个房间可以录，先处理房间，房间里有机器噪音，房间越干").length === 0,
+    "正例：实际的屋子仍写房间",
+);
+run.check(tpz("房混 T20，重测房混，房混较大").length === 0, "正例：房混不报");
+run.check(tpz("位置：回到录音的位置").length > 0, "反例：步骤名“位置”应当被查出");
+run.check(tpz("重测位置").length > 0, "反例：重测位置应当被查出");
+run.check(tpz("位置四项没有较差").length > 0, "反例：位置四项应当被查出");
+run.check(tpz("回到录音的位置", "flow.pp.pos.l").length === 0, "正例：人站的地方可以写位置（清单里的键）");
+run.check(tpz("距离：重测距离，距离四项").length === 0, "正例：距离不报");
+run.check(tpz("重测方向").length > 0, "反例：重测方向应当被查出");
+run.check(tpz("测一下方向").length > 0, "反例：测一下方向应当被查出");
+run.check(tpz("做方向检查").length > 0, "反例：方向检查应当被查出");
+run.check(tpz("话筒方向放反了").length > 0, "反例：话筒方向应当被查出");
+run.check(tpz("方向").length > 0, "反例：步骤名“方向”应当被查出");
+run.check(
+    tpz("话筒朝 {dirs} 个方向朗读，另外 {others} 个方向，四个方向差别很小，指向，重测话筒指向").length === 0,
+    "正例：四个朝向的“方向”与指向不报",
+);
+run.check(tpz("方向（进阶）").length > 0, "反例：进阶应当被查出");
+run.check(tpz("指向（可选）：转动话筒").length === 0, "正例：可选不报");
+run.check(tpz("再念几个字").length > 0, "反例：念应当被查出");
+run.check(
+    tpz("s 念轻一点", "flow.tip.angle-soften-de-ess").length === 0,
+    "正例：口语里的“s 念轻一点”（清单里的键）不报",
+);
+run.check(tpz("朗读爆破音素材").length === 0, "正例：朗读与素材不报");
+run.check(tpz("念爆破音字表").length > 0, "反例：字表应当被查出");
+run.check(tpz("高出本底 {v} dB", "flow.qr.hum.e").length > 0, "反例：本底应当被查出");
+run.check(tpz("{f} Hz 高于标准", "flow.cd.hum.note").length > 0, "反例：电流声那几行写“标准”应当被查出");
+run.check(tpz("高出背景噪声", "detail.col.floor").length === 0, "正例：背景噪声不报");
+run.check(tpz("信噪比高于标准", "detail.n.noise").length === 0, "正例：别处的“标准”不报");
+run.check(tpz("证据波形").length > 0, "反例：证据波形应当被查出");
+run.check(tpz("取最重的一下").length > 0, "反例：最重的一下应当被查出");
+run.check(tpz("底噪，A 计权").length > 0, "反例：计权应当被查出");
+run.check(tpz("A 加权底噪，未加权底噪，最显著的样本，样本波形").length === 0, "正例：加权、最显著的样本不报");
+run.check(tpz("好", "flow.w.snr.good").length > 0, "反例：档位词“好”应当被查出");
+run.check(tpz("合适", "flow.w.fit").length > 0, "反例：档位词“合适”应当被查出");
+run.check(tpz("偏混", "flow.w.mixed").length > 0, "反例：档位词“偏混”应当被查出");
+run.check(tpz("不确定", "flow.w.d.unsure").length > 0, "反例：档位词“不确定”应当被查出");
+run.check(tpz("未测", "flow.cf.none").length > 0, "反例：档位词“未测”应当被查出");
+run.check(tpz("不确定（可跳过）", "meter.mic.unknown").length === 0, "正例：话筒类型里的“不确定”不是档位词");
+run.check(tpz("优秀，良好，房混严重，无法得出结论，指向正确，未测试", "flow.w.fit").length === 0, "正例：新档位词不报");
+const tpe = (en, key = "a") => tp("完成", en, "bon", key);
+run.check(tpe("Room: clap hard").length > 0, "反例：en 的步骤名 Room 应当被查出");
+run.check(tpe("Re-test room").length > 0, "反例：en 的 re-test room 应当被查出");
+run.check(tpe("Gain, noise floor and room are in range").length > 0, "反例：en 报告里列举的 room 应当被查出");
+run.check(
+    tpe("Move to a room with soft furniture; This room is dry; I changed the room; Room changed; deal with the room")
+        .length === 0,
+    "正例：en 里实际的屋子不报",
+);
+run.check(tpe("Room reverb T20, Re-test room reverb").length === 0, "正例：en 的 room reverb 不报");
+run.check(tpe("Position: go back").length > 0, "反例：en 的步骤名 Position 应当被查出");
+run.check(tpe("Re-test position").length > 0, "反例：en 的 re-test position 应当被查出");
+run.check(
+    tpe("Distance, Re-test distance, your recording position, I moved my position").length === 0,
+    "正例：en 的 distance 与实际挪动不报",
+);
+run.check(tpe("Direction (optional)").length > 0, "反例：en 的 Direction (...) 应当被查出");
+run.check(tpe("Re-test direction").length > 0, "反例：en 的 re-test direction 应当被查出");
+run.check(tpe("Check the direction").length > 0, "反例：en 的 check the direction 应当被查出");
+run.check(
+    tpe("Mic direction, Re-test mic direction, Direction 2 of 4, all four directions, Check mic direction").length ===
+        0,
+    "正例：en 的 mic direction 与四个朝向的 direction 不报",
+);
+run.check(tpe("Direction (advanced)").length > 0, "反例：en 的 advanced 应当被查出");
+run.check(tpe("Read the word lists").length > 0, "反例：en 的 word list 应当被查出");
+run.check(tpe("Evidence waveform").length > 0, "反例：en 的 evidence 应当被查出");
+run.check(tpe("Heaviest single pop").length > 0, "反例：en 的 heaviest 应当被查出");
+run.check(tpe("Sample waveform, Most prominent sample").length === 0, "正例：en 的 sample waveform 不报");
+run.check(
+    tpe("{v} dB above the noise floor", "flow.qr.hum.e").length > 0,
+    "反例：en 电流声那几行写 noise floor 应当被查出",
+);
+run.check(
+    tpe("The noise floor is fair. {v} dB above the background noise", "flow.qr.hum.e").length === 0,
+    "正例：en 电流声句里的“The noise floor is fair.”（说底噪）与 background noise 不报",
+);
+run.check(tpe("Good", "flow.w.v.good").length > 0, "反例：en 的最高档写 Good 应当被查出");
+run.check(tpe("Good", "flow.w.fit").length === 0, "正例：en 的增益 Good 不报");
+run.check(tpe("good ≥ {a} dB", "flow.lines.dr").length > 0, "反例：en 阈值句里的 good 应当被查出");
+run.check(tpe("Echoey", "flow.w.mixed").length > 0, "反例：en 的档位词 Echoey 应当被查出");
+run.check(tpe("Not sure", "flow.w.d.unsure").length > 0, "反例：en 的档位词 Not sure 应当被查出");
+const tpf = (fr, key = "a") => tp("完成", "ok", fr, key);
+run.check(tpf("Pièce : frappez fort").length > 0, "反例：fr 的步骤名 Pièce 应当被查出");
+run.check(tpf("Retester la pièce").length > 0, "反例：fr 的 retester la pièce 应当被查出");
+run.check(
+    tpf("Cette pièce est sèche ; Changez de pièce ; J’ai changé de pièce ; Pièce modifiée ; dans la pièce").length ===
+        0,
+    "正例：fr 里实际的屋子不报",
+);
+run.check(tpf("Réverbération : frappez fort").length === 0, "正例：fr 的 réverbération 不报");
+run.check(tpf("Position : là où vous enregistrez").length > 0, "反例：fr 的步骤名 Position 应当被查出");
+run.check(tpf("Retester la position").length > 0, "反例：fr 的 retester la position 应当被查出");
+run.check(
+    tpf("Distance, Retester la distance, votre position d’enregistrement, J’ai changé de position").length === 0,
+    "正例：fr 的 distance 不报",
+);
+run.check(tpf("Vérifier l’orientation").length > 0, "反例：fr 的 vérifier l’orientation 应当被查出");
+run.check(
+    tpf("La vérification d’orientation est facultative").length > 0,
+    "反例：fr 的 vérification d’orientation 应当被查出",
+);
+run.check(
+    tpf("Vérifier l’orientation du micro, Orientation : tournez le micro, quatre orientations").length === 0,
+    "正例：fr 的 l’orientation du micro 不报",
+);
+run.check(tpf("Suivant : Orientation (avancée)").length > 0, "反例：fr 的 avancée 应当被查出");
+run.check(tpf("Lisez les listes de mots").length > 0, "反例：fr 的 liste de mots 应当被查出");
+run.check(
+    tpf("{v} dB au-dessus du bruit de fond", "detail.hum.e").length > 0,
+    "反例：fr 电流声那几行写 bruit de fond 应当被查出",
+);
+run.check(
+    tpf("{v} dB au-dessus du bruit ambiant", "detail.hum.e").length === 0,
+    "正例：fr 电流声那几行写 bruit ambiant 不报",
+);
+run.check(tpf("Bien", "flow.w.snr.good").length > 0, "反例：fr 的最高档写 Bien 应当被查出");
+run.check(tpf("Bien", "flow.w.fit").length === 0, "正例：fr 的增益 Bien 不报");
+run.check(tpf("bien ≥ {a} dB", "flow.lines.dr").length > 0, "反例：fr 阈值句里的 bien 应当被查出");
+run.check(tpf("Très réverbérante", "flow.w.verymixed").length > 0, "反例：fr 的档位词 Très réverbérante 应当被查出");
+run.check(tpf("Incertain", "flow.w.d.unsure").length > 0, "反例：fr 的档位词 Incertain 应当被查出");
 
 // 药丸里的省略号：只管 meter.sig.*，别处的省略号不报
 const tpk = (k, zh) => termProblems({ zh: { [k]: zh }, en: { [k]: "ok" }, fr: { [k]: "bon" } });
@@ -541,6 +828,43 @@ run.check(
 run.check(
     docTermProblems("The level meter shows the target range", DOC_TERM_RULES_EN).length === 0,
     "正例：level meter 与 target range 不报",
+);
+
+// 第二批的文档用语：面向用户的文档里，步骤名与界面一致；算法文档里的“房间”“位置”不归这条管
+const du = (t) => docTermProblems(t, DOC_UI_RULES);
+const duEn = (t) => docTermProblems(t, DOC_UI_RULES_EN);
+run.check(du("连接、增益、底噪、房间、位置、方向（进阶）和报告").length > 0, "反例：文档里的步骤条旧写法应当被查出");
+run.check(du("### 5. 位置（约 1 分半）").length > 0, "反例：文档里的小标题“位置”应当被查出");
+run.check(du("| 房间 | 站在离话筒约 1 米的地方用力拍手 |").length > 0, "反例：文档表格里的步骤名“房间”应当被查出");
+run.check(du("比如位置步的轻拍").length > 0, "反例：文档里的“位置步”应当被查出");
+run.check(du("（方向步除外：").length > 0, "反例：文档里的“方向步”应当被查出");
+run.check(du("进阶项").length > 0, "反例：文档里的“进阶”应当被查出");
+run.check(du("把第一张字表念两遍").length > 0, "反例：文档里的“字表”应当被查出");
+run.check(du("点“重测最后一个”").length > 0, "反例：文档里的“重测最后一个”应当被查出");
+run.check(du("证据波形").length > 0, "反例：文档里的“证据波形”应当被查出");
+run.check(
+    du("### 4. 房混（约 20 秒）\n### 5. 距离\n### 6. 指向（可选）\n房间里有机器噪音，换个房间，回到录音的位置")
+        .length === 0,
+    "正例：房混、距离、指向不报，实际的屋子与人站的地方仍可写房间、位置",
+);
+run.check(
+    duEn("Connect, Gain, Noise floor, Room, Position, Direction (advanced) and Report").length > 0,
+    "反例：英文文档里的步骤条旧写法应当被查出",
+);
+run.check(duEn("### 5. Position (about 1.5 minutes)").length > 0, "反例：英文文档里的小标题 Position 应当被查出");
+run.check(
+    duEn("| Direction (optional) | Speak toward four directions").length > 0,
+    "反例：英文文档表格里的 Direction 应当被查出",
+);
+run.check(duEn("the position step").length > 0, "反例：英文文档里的 position step 应当被查出");
+run.check(duEn("Read the first word list twice").length > 0, "反例：英文文档里的 word list 应当被查出");
+run.check(duEn("A detail with an evidence waveform").length > 0, "反例：英文文档里的 evidence waveform 应当被查出");
+run.check(duEn("Graded on the heaviest pop").length > 0, "反例：英文文档里的 heaviest pop 应当被查出");
+run.check(
+    duEn(
+        "### 4. Room reverb\n| Room reverb | Clap hard |\n| Mic direction (optional) | Read |\nexcept in the mic direction step, the distance step",
+    ).length === 0,
+    "正例：Room reverb、Distance、Mic direction 不报",
 );
 
 // 句号：整句没有句号、按钮写了句号、中文收了而英法没收，每种都要能变红

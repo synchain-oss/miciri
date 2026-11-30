@@ -5,8 +5,8 @@
 //   ② 叠卡：翻页（点上下露出的卡、PageDown/PageUp、滚轮）、耳机麦没有方向步、步骤条按状态着图标；
 //   ③ 测试中：整窗远距离模式，指令 ≥ 48 px、念的字 ≥ 64 px，倒计时与拍手槽位随模拟推进，取消回到准备页；
 //      手动分段：收够之前“结束”不可用并写明还差什么，够了用键盘结束，之后每段等“开始”、待开始时不倒数也不推进，
-//      重来时退回待开始；房间与轻拍的大字是“有效 n / 总数”、不倒数，差一下时说“再拍一下就自动结束（继续）”，
-//      轻拍逐下给判定、凑够自己往下走，到上限不够时请用户再拍一组；方向步的第一个方向也等“开始”、不写累计角度；
+//      重来时退回待开始；房间与轻拍的大字是“有效 n / 总数”、不倒数，差一下时说“采集到足够的素材后会自动结束（继续）”，
+//      轻拍逐下给判定、凑够自己往下走，到上限不够时请用户重新测量；方向步的第一个方向也等“开始”、不写累计角度；
 //      自动推进（phases=auto）时没有这两个按钮；
 //   ④ 成功屏与结果页：绿色成功屏之后落在这一步的结果页，数字与档位词来自快照，重测显示准备页；
 //   ⑤ 左栏：结果标记与悬停提示、峰值读数；
@@ -326,8 +326,8 @@ try {
     });
     run.eq(
         [await text('[data-part="cmd"]'), await text('[data-part="sub"]'), await text(".rm__num")],
-        ["再拍一下就自动结束", "拍不出来也可以现在点“结束”。", "3 / 4"],
-        "第 3 下有效：主句说再拍一下就自动结束，下面说拍不出来也可以现在点“结束”，不说“够了”",
+        ["采集到足够的素材后会自动结束", "我们已经有了需要的素材，点击“结束”提前退出。", "3 / 4"],
+        "第 3 下有效：主句说采集够了会自动结束，下面说已经有了需要的素材、可以点“结束”提前退出，不说“够了”",
     );
     await click('[data-part="cancel"]');
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消房间步" });
@@ -362,8 +362,8 @@ try {
     run.eq(await slots(), ["clip", "valid", "miss", "valid", "wait"], "有效、没量出各有判定");
     run.eq(
         [await text('[data-part="cmd"]'), await text('[data-part="sub"]'), await text(".rm__num")],
-        ["再拍一下就自动继续", "拍不出来也可以现在点“结束”。", "2 / 3"],
-        "收够两下：再拍一下就自动继续，也可以现在点“结束”，不说“够了”",
+        ["测量完成后会自动继续", "我们已经有了需要的素材，点击“结束”提前退出。", "2 / 3"],
+        "收够两下：测量完成后会自动继续，也可以现在点“结束”提前退出，不说“够了”",
     );
     await call(`sim.advance(2)`);
     await page.waitFor(`${q(".rm")}?.dataset.struct === "position:plosive:wait"`, {
@@ -389,7 +389,7 @@ try {
     await page.waitFor(`${q('[data-part="end"]')}?.getAttribute("aria-disabled") === "false"`, {
         label: "字表念够就能提前结束",
     });
-    run.check((await text('[data-part="need"]')).includes("够了"), "收够之后写“够了”");
+    run.check((await text('[data-part="need"]')).includes("已采集到足够的素材"), "收够之后写已采集到足够的素材");
     run.eq(await focused(), "end", "只改属性不重建：焦点还在“结束”上");
     await pressEnter();
     await page.waitFor(`${q(".rm")}?.dataset.struct === "position:sibilant:wait"`, { label: "提前结束后到齿音字表" });
@@ -418,7 +418,7 @@ try {
     await page.waitFor(`${q(".rm")}?.dataset.step === "position"`, { label: "再开始位置步" });
     await call(`sim.advance(20)`);
     await page.waitFor(`${q(".rm")}?.dataset.struct === "notice:redo:wait"`, { label: "轻拍到上限不够：重拍" });
-    run.check((await text(".rm__cmd")).includes("再拍一组"), "请用户再拍一组");
+    run.check((await text(".rm__cmd")).includes("重新测量"), "请用户重新测量");
     run.check((await text(".rm")).includes("时间到了"), "说明是时间到了、有效的不够");
     run.eq(await exists('[data-part="start"]'), true, "重拍等用户点“开始”");
     await click('[data-part="start"]');
@@ -456,7 +456,7 @@ try {
         );
         const keep = await text('[data-part="keep"]');
         run.check(
-            keep.includes("音量") && keep.includes(d === 1 ? "记住" : "第一个方向"),
+            keep.includes("音量") && keep.includes(d === 1 ? "记住" : "一致性"),
             `方向 ${d}：提醒离嘴的距离和说话的音量保持一样`,
         );
         run.eq(await exists('[data-part="back"]'), d > 1, `方向 ${d}：${d > 1 ? "有" : "没有"}“回到上一个”`);
@@ -471,8 +471,8 @@ try {
             await struct("direction:direction:back:wait", "回到第一个方向等开始");
             const back = await text('[data-part="cmd"]');
             run.check(
-                back.includes("回到上一个") && back.includes("正面朝你") && !back.includes("转"),
-                "回到上一个：只说哪一面朝你，不说怎么转",
+                back.includes("重测上一项") && back.includes("正面朝向你") && !back.includes("转"),
+                "重测上一项：只说哪一面朝向你，不说怎么转",
             );
             run.check((await text(".rm__aux")).includes("1"), "回到第 1 个方向");
             await sayOne("direction:direction:back", "重念方向 1");
@@ -482,7 +482,7 @@ try {
     }
     // 第 4 个方向念完先停住：主按钮“完成”，旁边“重测最后一个”
     await struct("direction:direction:held", "四个方向之后先停住");
-    run.check((await text('[data-part="cmd"]')).includes("四个方向都念完了"), "停住页：四个方向都念完了");
+    run.check((await text('[data-part="cmd"]')).includes("四个方向都朗读完了"), "停住页：四个方向都朗读完了");
     run.eq(
         [
             await exists('[data-part="finish"]'),
@@ -497,15 +497,15 @@ try {
     await click('[data-part="redo"]');
     await struct("direction:direction:redo:wait", "重测最后一个：回到第 4 个方向等开始");
     const redo = await text('[data-part="cmd"]');
-    run.check(redo.includes("不用转") && redo.includes("另一侧朝你"), "重测最后一个：原地再念，不用转");
+    run.check(redo.includes("重测最后一项") && redo.includes("另一侧朝向你"), "重测最后一项：说哪一面朝向你");
     await sayOne("direction:direction:redo", "重测方向 4");
     await struct("direction:direction:held", "重测之后再停住");
     await click('[data-part="finish"]');
     await struct("direction:confirm:wait", "完成之后是确认");
-    run.check((await text('[data-part="keep"]')).includes("第一个方向"), "确认的那一对也提醒距离和音量");
+    run.check((await text('[data-part="keep"]')).includes("一致性"), "确认的那一对也提醒距离和音量");
     const cf1 = await text('[data-part="cmd"]');
     run.check(
-        cf1.includes("第 1 遍") && cf1.includes("正面朝你") && cf1.includes("念\u00a03\u00a0秒"),
+        cf1.includes("第 1 遍") && cf1.includes("正面朝向你") && cf1.includes("朗读\u00a03\u00a0秒"),
         "确认第 1 遍：写明第几遍、哪一面朝你，数和单位不拆开",
     );
     run.eq(await exists('[data-part="back"]'), false, "确认的第 1 遍不回到四个方向");
@@ -517,12 +517,12 @@ try {
     run.eq(await fits(), [true, true], "确认第 2 遍待开始：整窗不溢出");
     await click('[data-part="back"]');
     await struct("direction:confirm:back:wait", "回到确认的第 1 遍");
-    run.check((await text('[data-part="cmd"]')).includes("正面朝你"), "回到确认的第 1 遍：让正面朝你");
+    run.check((await text('[data-part="cmd"]')).includes("正面朝向你"), "回到确认的第 1 遍：让正面朝向你");
     await sayOne("direction:confirm:back", "重念确认第 1 遍");
     await struct("direction:confirm:wait", "又到确认第 2 遍");
     await sayOne("direction:confirm", "确认第 2 遍");
     await struct("direction:confirm:held", "确认两遍念完先停住");
-    run.check((await text('[data-part="cmd"]')).includes("两遍都念完了"), "确认停住：两遍都念完了");
+    run.check((await text('[data-part="cmd"]')).includes("测量结束"), "确认停住：测量结束");
     await click('[data-part="cancel"]');
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消方向步" });
 
@@ -538,7 +538,7 @@ try {
     });
     run.eq(await stackStep(), "gain", "完成后落在这一步的结果页");
     run.eq(await exists('[data-part="result"]'), true, "显示结果页");
-    run.eq(await text(".rc__word"), "合适", "档位词来自快照里的档位（good → 合适）");
+    run.eq(await text(".rc__word"), "良好", "档位词来自快照里的档位（good → 良好）");
     run.check((await text(".rc__num b")).includes("8.4"), "读数来自快照");
     run.eq(await page.eval(`${FD}.querySelectorAll(".bands__seg").length`), 6, "增益区间条：6 段");
     await checkLegibility(run, page, FD, "增益结果页");

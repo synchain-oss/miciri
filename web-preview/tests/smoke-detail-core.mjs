@@ -88,7 +88,11 @@ for (const id of CARD_ORDER) {
         [true, "flow.btn.retest.dir", ["direction"], true],
         "方向过期卡：按钮是“重测方向”，先开准备页（要用户先转话筒）",
     );
-    run.eq([dict.zh["detail.dir.go"], dict.en["detail.dir.go"]], ["去测方向", "Test the direction"], "“去测方向”词条");
+    run.eq(
+        [dict.zh["detail.dir.go"], dict.en["detail.dir.go"]],
+        ["去测话筒指向", "Test the mic direction"],
+        "“去测方向”词条",
+    );
     // 有结果的卡都有重测按钮（有效的也有），和卡角的图标是同一个动作
     const ready = withDir(SCENES.ready());
     run.eq(
@@ -319,7 +323,7 @@ function buildMissingRoom() {
     );
     run.eq(
         keys(detailOf("sib", over)),
-        ["flow.lines.db", "flow.tip.angle-soften-de-ess", "detail.sib.lv", "detail.sib.dist"],
+        ["flow.lines.db", "flow.tip.angle-soften-de-ess", "detail.sib.lv"],
         "齿音较差：不说退后，所以不带推荐距离；最后说明两个频段的电平只用来和上次比",
     );
     run.eq(
@@ -338,7 +342,7 @@ function buildMissingRoom() {
     );
     run.eq(
         keys(detailOf("sib", SCENES.voiceMixed())),
-        ["flow.lines.db", "detail.sib.lv", "detail.sib.dist"],
+        ["flow.lines.db", "detail.sib.lv"],
         "齿音一般：只有线，没有提示",
     );
     run.eq(
@@ -353,7 +357,7 @@ function buildMissingRoom() {
     );
     run.eq(
         keys(detailOf("sib", SCENES.sibNarrow())),
-        ["detail.n.nograde", "detail.sib.lv", "detail.sib.dist"],
+        ["detail.n.nograde", "detail.sib.lv"],
         "齿音比不了：不分档，不写线，说这一次不分档",
     );
     run.eq(

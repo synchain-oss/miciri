@@ -33,6 +33,7 @@ const { withResult } = await at("web-preview/mock/results.js");
 const flowStrings = (await at("web/app/flow/flow-strings.js")).default;
 const reportStrings = (await at("web/app/report/report-strings.js")).default;
 const flowMeter = (await at("web/app/meter/meter-strings.js")).default;
+const { copyText } = await at("web/app/report/report-ui.js");
 const thresholds = JSON.parse(readText(ROOT, "thresholds.json"));
 
 const headKey = (s) => core.fixModel(s).head.key;
@@ -285,10 +286,10 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         ]),
         [
             ["重测增益", "Re-test gain"],
-            ["重测底噪", "Re-test noise floor"],
-            ["重测房间", "Re-test room"],
-            ["重测位置", "Re-test position"],
-            ["重测方向", "Re-test direction"],
+            ["重新测试底噪", "Re-test noise floor"],
+            ["重测房混", "Re-test room reverb"],
+            ["重测距离", "Re-test distance"],
+            ["重测话筒指向", "Re-test mic direction"],
             ["重测增益和底噪", "Re-test gain and noise floor"],
         ],
         "重测按钮的名字写的是步骤",
@@ -305,7 +306,7 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
                 name: en["flow.card.plosive"],
             }),
         ],
-        ["重测位置（喷麦）", "Re-test position (Plosives)"],
+        ["重测距离（喷麦）", "Re-test distance (Plosives)"],
         "卡角图标的名字：重测哪一步，为的是哪张卡",
     );
 }
@@ -737,6 +738,26 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
 }
 
 // ---- ⑤ 复制结果、方向确认、常量 ----
+{
+    // 复制出去的那一行：数字之后的句号由拼接模板给，后面接“优先调整项：…。”或“现在的结论。”，三种语言都要读得通
+    const fill = (s, v = {}) => s.replace(/\{(\w+)\}/g, (m, n) => (n in v ? String(v[n]) : m));
+    const tOf = (lang) => (k, v) => fill(reportStrings[lang][k] ?? flowStrings[lang][k], v);
+    const line = (scene, lang) => copyText(scene, tOf(lang));
+    run.check(
+        /dB。优先调整项：.+。$/.test(line(SCENES.veryBoomy(), "zh")),
+        "复制一行（中文，有要改的）：数字后一个句号，再接“优先调整项：…。”",
+    );
+    run.check(
+        /dB。可以开始录音了。$/.test(line(SCENES.ready(), "zh")),
+        "复制一行（中文，都好）：数字后一个句号，再接结论",
+    );
+    run.check(/dB\. Adjust first: .+\.$/.test(line(SCENES.veryBoomy(), "en")), "复制一行（英文，有要改的）");
+    run.check(/dB\. À ajuster en priorité\. .+\.$/.test(line(SCENES.veryBoomy(), "fr")), "复制一行（法语，有要改的）");
+    run.check(
+        !/。。|\.\./.test(["zh", "en", "fr"].map((l) => line(SCENES.veryBoomy(), l)).join("\n")),
+        "复制一行里没有叠在一起的句号",
+    );
+}
 {
     const c = core.copyParts(SCENES.ready());
     run.eq(

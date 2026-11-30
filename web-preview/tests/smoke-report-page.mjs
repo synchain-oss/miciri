@@ -2,13 +2,13 @@
 //
 // 报告页面冒烟（无头浏览器）：预览页用假桥装载真源页面，端到端核对
 //   ① 整页报告：顶部“最该改”与距离标尺，九张结果卡加“做了改动？”格，内容都在设计盒内、卡内不溢出；
-//   ② 齿音与口水音卡片无色（不着绿）、过期卡变灰、未测卡写“未测”；
+//   ② 齿音与口水音卡片无色（不着绿）、过期卡变灰、未测卡写“未测试”；
 //   ③ 报告动作：三个“我动过了”走 reportChange，快照回来后顶部换成过期的说法；“重测这几项”先开第一步，其余落在准备页；
 //   ④ 方向提示：方向卡上的小按钮进方向准备页；耳机麦没有方向卡；
 //   ⑤ 复制结果：剪贴板可用时给提示条，不可用时弹出手动复制窗；
 //   ⑥ 滚轮不会从报告翻回前一步；英文下没有占位符残留与汉字；
 //   ⑦ 详情面板：点卡打开、Esc 与遮罩关闭、焦点还回去；过期卡写明已过期并能重测它所属的步骤；方向有雷达与四行表。
-//   ⑧ 按钮措辞（写重测哪一步：重测位置、重测方向）、首次测量、电流声写“高出本底”；
+//   ⑧ 按钮措辞（写重测哪一步：重测距离、重测话筒指向）、首次测量、电流声写“高出背景噪声”；
 //   ⑨ 证据画布：按 evidenceRev 取数、图例、Ctrl+滚轮横向缩放、Alt+滚轮与 ↑ ↓ 纵向放大（读数、截断红线、复位）、键盘、快照更新后缩放与焦点不丢、没有证据时整块不渲染；
 //   ⑩ getEvidence 回 no-evidence、回 null、抛错：详情窗照常，没有画布与空框，页面不报错，恢复后能画出来；
 //   ⑬ 单项重测：有结果的卡右上角有重测图标（名字写重测哪一步、为哪张卡，在卡内、不压住卡名，各场景 zh 与 en 都量），
@@ -126,7 +126,7 @@ try {
     run.check((await tone("sib")) === "green" && (await tone("mouth")) === "green", "齿音与口水音优秀：绿色");
     run.eq(await text('.rp .rc[data-card="sib"] .rc__word'), "优秀", "齿音卡的词是三档的词“优秀”，不是“正常”");
     run.eq(await page.eval(`${q('.rp .rc[data-card="dir"]')}.dataset.st`), "none", "方向没测：灰色未测卡");
-    run.check((await text('.rp .rc[data-card="dir"]')).includes("未测"), "未测卡写“未测”，不写“可信”");
+    run.check((await text('.rp .rc[data-card="dir"]')).includes("未测试"), "未测卡写“未测试”，不写“可信”");
     run.eq(await page.eval(`${qa(".ev")}.length`), 0, "第一次测位置：没有前后对比，不列三项读数");
 
     // ---- ③ 报告动作 ----
@@ -276,7 +276,7 @@ try {
     await page.eval(`${q('[data-part="detail"]')}.parentElement.click()`);
     run.eq(await shown(), false, "点遮罩关闭");
     await open("dir");
-    run.check((await text('[data-part="detail"]')).includes("还没做方向检查"), "方向没测：写明还没做");
+    run.check((await text('[data-part="detail"]')).includes("暂未测试"), "方向没测：写明暂未测试");
     await click(".dt__cta .sc-btn");
     run.eq(await shown(), false, "点“去测这一项”后面板关闭");
     run.eq(await page.eval(`${q(".stk")}.dataset.step`), "direction", "去的是方向的准备页");
@@ -309,7 +309,7 @@ try {
     // ---- ⑧ 按钮措辞、首次测量、电流声主数值 ----
     await load("", "staleGain");
     await open("sib");
-    run.eq(await text(".dt__cta .sc-btn"), "重测位置", "过期的齿音卡：按钮写重测的是哪一步（位置）");
+    run.eq(await text(".dt__cta .sc-btn"), "重测距离", "过期的齿音卡：按钮写重测的是哪一步（距离）");
     const staleDir = SCENES.ready();
     Object.assign(staleDir.results, resultsFor("direction"));
     staleDir.results.direction.stale = true;
@@ -317,7 +317,7 @@ try {
     await load("", "ready");
     await page.eval(`${M}.mutate((s) => Object.assign(s, ${JSON.stringify(staleDir)}))`);
     await open("dir");
-    run.eq(await text(".dt__cta .sc-btn"), "重测方向", "方向过期卡的按钮写“重测方向”");
+    run.eq(await text(".dt__cta .sc-btn"), "重测话筒指向", "方向过期卡的按钮写“重测话筒指向”");
     await click(".dt__cta .sc-btn");
     run.eq(await page.eval(`${q(".stk")}.dataset.step`), "direction", "“重测方向”去的是方向准备页");
     run.eq((await measured()).length, 0, "“重测方向”不直接开始测量（要先摆好话筒）");
@@ -332,14 +332,14 @@ try {
     run.eq(await firstOf(), [], "每步只做过一次：不写首次测量");
     await load("", "veryBoomy"); // 这个场景检出了电流声
     run.check(
-        (await text('.rc[data-card="hum"] .rc__note')).includes("高出本底"),
-        "电流声卡：数字是高出本底的 dB，占比降为次要",
+        (await text('.rc[data-card="hum"] .rc__note')).includes("高于背景噪声"),
+        "电流声卡：数字是高于背景噪声的 dB，占比降为次要",
     );
     await open("hum");
     const humText = await text('[data-part="detail"]');
     run.check(
-        humText.includes("高出本底") && humText.includes("（参考）"),
-        "电流声详情：写高出本底，占噪声能量只作参考",
+        humText.includes("高出背景噪声") && humText.includes("（参考）"),
+        "电流声详情：写高出背景噪声，占噪声能量只作参考",
     );
     run.eq(await exists(".dt__ev"), false, "电流声详情没有证据画布（频谱不在载荷里）");
 
@@ -604,14 +604,9 @@ try {
                 await text('.rp .rc[data-card="plosive"] .rc__note'),
             ],
             en
-                ? [
-                      "6–12 kHz vs vowel",
-                      1,
-                      "Based on 40 s of recording (both word lists and the natural reading, pauses included)",
-                      "Heaviest single pop",
-                  ]
-                : ["6–12 kHz 比元音", 1, "基于 40 秒录音（两张字表加自然念，含停顿）", "取最重的一下"],
-            `${lang}：齿音卡只有一个数，标着“6-12 kHz 比元音”；口水音卡写按多少秒录音算的（含停顿）；喷麦卡写“取最重的一下”`,
+                ? ["6–12 kHz vs vowel level", 1, "Based on 40 s of recording", "Most prominent sample"]
+                : ["6–12 kHz 相比元音电平", 1, "基于 40 秒录音", "取最显著的样本"],
+            `${lang}：齿音卡只有一个数，标着“6–12 kHz 相比元音电平”；口水音卡写按多少秒录音算的；喷麦卡写“取最显著的样本”`,
         );
         const VOICE = ["dr", "plosive", "sib", "mouth"];
         run.eq(
@@ -647,8 +642,8 @@ try {
             `${lang}：喷麦详情写三档的线（经验值只说一次）、超过线的字数、完整提示与推荐距离`,
         );
         run.check(
-            (await text('[data-part="detail"]')).includes(en ? "heaviest single pop" : "取最重的一下"),
-            `${lang}：喷麦详情的解释句写明取最重的一下`,
+            (await text('[data-part="detail"]')).includes(en ? "most prominent sample" : "取最显著的样本"),
+            `${lang}：喷麦详情的解释句写明取最显著的样本`,
         );
         await page.eval(
             `${FD}.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`,
@@ -657,10 +652,10 @@ try {
         await page.waitFor(`!!${q('[data-part="detail"] .dt__notes')}`, { label: "齿音详情" });
         const sn = await text('[data-part="detail"] .dt__notes');
         run.check(
-            sn.includes(en ? "15–30°" : "15–30°") &&
-                sn.includes(en ? "de-ess" : "齿音消除") &&
+            sn.includes("15–30°") &&
+                sn.includes(en ? "off-axis" : "偏得越多") &&
                 !sn.includes(en ? "step back" : "退后"),
-            `${lang}：齿音详情写偏轴 15–30° 与齿音消除，不说退后`,
+            `${lang}：齿音详情写偏轴 15–30° 与偏得越多越闷，不说退后`,
         );
         await page.eval(
             `${FD}.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`,
@@ -675,21 +670,23 @@ try {
             (await page.eval(`${q(".fix")}.dataset.tone`)) === "amber" &&
                 fixText.includes(en ? "Where things stand" : "现在的结论") &&
                 !fixText.includes(en ? "ready to record" : "可以开始录音了") &&
-                fixText.includes(en ? "4 of the position readings are poor" : "位置有 4 项较差"),
-            `${lang}：位置有较差：顶部是琥珀的“现在的结论”，不写“可以开始录音了”`,
+                fixText.includes(en ? "4 of the distance readings are poor" : "距离有 4 项较差"),
+            `${lang}：距离有较差：顶部是琥珀的“现在的结论”，不写“可以开始录音了”`,
         );
         const fixActs = await page.eval(`[...${qa(".fix__acts li")}].map((li) => li.textContent)`);
         const fixCta = await text('.fix [data-part="cta"]');
         run.check(
             fixActs.length === 3 &&
                 !fixActs.some((a) => a.includes(en ? "irection" : "方向")) &&
-                fixCta.includes(en ? "Re-test position" : "重测位置") &&
+                fixCta.includes(en ? "Re-test distance" : "重测距离") &&
                 !!q('[data-part="dir-go"]'),
-            `${lang}：顶部只列较差的卡的动作、主按钮是重测位置；方向提示在方向卡的小按钮上`,
+            `${lang}：顶部只列较差的卡的动作、主按钮是重测距离；方向提示在方向卡的小按钮上`,
         );
         run.check(
-            (await cardText("plosive")).includes(en ? "3/18 words over the Poor line" : "3/18 个字超过较差线"),
-            `${lang}：喷麦卡上写超过较差线的字数`,
+            (await cardText("plosive")).includes(
+                en ? "3/18 words over the minimum standard line" : "3/18 个字超过最低标准线",
+            ),
+            `${lang}：喷麦卡上写超过最低标准线的字数`,
         );
         const body = await plain(".rp");
         run.check(!/[{}]|undefined|null|NaN/.test(body), `${lang}：报告没有占位符残留`);
@@ -792,7 +789,9 @@ try {
         const once = await text('.rp .rc[data-card="plosive"]');
         run.check(
             once.includes(lang === "en" ? "Fair" : "一般") &&
-                once.includes(lang === "en" ? "1/19 words over the Poor line" : "1/19 个字超过较差线") &&
+                once.includes(
+                    lang === "en" ? "1/19 words over the minimum standard line" : "1/19 个字超过最低标准线",
+                ) &&
                 (await page.eval(`${q(".fix")}.dataset.tone`)) === "green",
             `${lang}：喷麦只有一下超过较差线时卡是一般并写字数，顶部仍可以开始录音`,
         );
@@ -840,7 +839,7 @@ try {
             `${lang}：第一次：只有“可能离远了”，没有前后标尺和三项读数`,
         );
         run.check(
-            (await text('[data-part="distance"] [data-part="hint"]')).includes(en ? "Maybe too far" : "可能离远了"),
+            (await text('[data-part="distance"] [data-part="hint"]')).includes(en ? "Maybe too far" : "可能距离太远"),
             `${lang}：弱提示的字`,
         );
         run.check(
@@ -869,7 +868,7 @@ try {
         const ghost = await mid(".dist__ghost");
         run.check((await mid(".dist__mk")) < ghost, `${lang}：更近：现在的标记在上次的虚影左边`);
         run.check(
-            (await text('[data-part="distance"]')).includes(en ? "Gain changed" : "增益变了，不比"),
+            (await text('[data-part="distance"]')).includes(en ? "Gain changed" : "增益已调整，无法比较"),
             `${lang}：调过增益的齿音写“不比”，不假装比过`,
         );
         run.check((await text('[data-part="distance"]')).includes("+4.1"), `${lang}：比得出来的写差值`);
@@ -941,14 +940,14 @@ try {
     const withDirMutate = `${M}.mutate((s) => Object.assign(s, ${JSON.stringify(withDirection)}, { lang: s.lang }))`;
     const ICON_ZH = [
         ["level", "重测增益（增益）"],
-        ["noise", "重测底噪（底噪）"],
-        ["hum", "重测底噪（电流声）"],
-        ["room", "重测房间（房间 T20）"],
-        ["dr", "重测位置（人声比房间声 D/R）"],
-        ["plosive", "重测位置（喷麦）"],
-        ["sib", "重测位置（齿音）"],
-        ["mouth", "重测位置（口水音）"],
-        ["dir", "重测方向（方向）"],
+        ["noise", "重新测试底噪（底噪）"],
+        ["hum", "重新测试底噪（电流声）"],
+        ["room", "重测房混（房混 T20）"],
+        ["dr", "重测距离（干声房混比 D/R）"],
+        ["plosive", "重测距离（喷麦）"],
+        ["sib", "重测距离（齿音）"],
+        ["mouth", "重测距离（口水音）"],
+        ["dir", "重测话筒指向（指向）"],
     ];
     await load("", "ready");
     await page.eval(withDirMutate);
@@ -956,7 +955,7 @@ try {
     run.eq(
         await icons(),
         ICON_ZH.map(([id, l]) => [id, l, l]),
-        "卡角重测图标的名字（aria-label 与 title）：重测哪一步，为哪张卡；位置四张卡都是“重测位置”",
+        "卡角重测图标的名字（aria-label 与 title）：重测哪一步，为哪张卡；距离四张卡都是“重测距离”",
     );
     run.eq(await exists('[data-part="dir-go"]'), false, "方向有结果：方向卡上不再有文字的“重测”按钮，只有卡角的图标");
     run.eq(
@@ -1103,10 +1102,10 @@ try {
     run.eq(await text(".dt__cta .sc-btn"), "重测增益", "有效的增益卡：详情里有“重测增益”");
     await esc();
     await open("mouth");
-    run.eq(await text(".dt__cta .sc-btn"), "重测位置", "有效的口水音卡：详情里有“重测位置”");
+    run.eq(await text(".dt__cta .sc-btn"), "重测距离", "有效的口水音卡：详情里有“重测距离”");
     await click(".dt__cta .sc-btn");
     await testing("position");
-    run.eq(await measured(), ["position"], "详情的“重测位置”开始整个位置步");
+    run.eq(await measured(), ["position"], "详情的“重测距离”开始整个位置步");
     await load("", "staleGain");
     await open("noise");
     run.eq(await text(".dt__cta .sc-btn"), "重测增益和底噪", "增益过期时的底噪详情：按钮写“重测增益和底噪”");
@@ -1123,7 +1122,7 @@ try {
         if (via === "icon") await click('[data-part="card-retest"][data-card="dir"]');
         else {
             await open("dir");
-            run.eq(await text(".dt__cta .sc-btn"), "重测方向", "方向详情：按钮写“重测方向”");
+            run.eq(await text(".dt__cta .sc-btn"), "重测话筒指向", "方向详情：按钮写“重测话筒指向”");
             await click(".dt__cta .sc-btn");
         }
         await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "direction"`, { label: `${via}：方向准备页` });
@@ -1174,9 +1173,9 @@ try {
         enIcons.filter(([id]) => ["plosive", "dr", "noise", "dir"].includes(id)).map(([id, l]) => [id, l]),
         [
             ["noise", "Re-test noise floor (Noise floor)"],
-            ["dr", "Re-test position (Voice/room D/R)"],
-            ["plosive", "Re-test position (Plosives)"],
-            ["dir", "Re-test direction (Direction)"],
+            ["dr", "Re-test distance (D/R ratio)"],
+            ["plosive", "Re-test distance (Plosives)"],
+            ["dir", "Re-test mic direction (Mic direction)"],
         ],
         "英文的重测图标名字",
     );
