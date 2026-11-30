@@ -97,6 +97,17 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   mic the vowel grows more than the hiss, so the ratio can even rise when you move back.
 - Bridge API version 3: the position readings carry their grade, the old reference flags and reference values are gone, and the
   snapshot gives the two lines of each grade instead.
+- Small text in the plug-in window is easier to read. On the light glass, text of 11.5 px or less and the steps of the step
+  bar that are not the current one are drawn at weight 500 instead of 400. In Chinese that covers all of it: labels, the
+  mic-type and zoom pickers, status pills, chips, meter scale and marks, card notes, small secondary buttons and the footer.
+  In English only the proportional text is heavier (card notes and other short notes, small secondary buttons, the footer,
+  the step bar): labels, pickers, pills, chips and the meter scale use the monospaced font, which has only weight 400. In
+  both languages the small labels and the values of the two pickers are one step darker. Dialogs, the detail view, open
+  menus and the meter tooltip are not made heavier; body text, headings, the main buttons and the large readings are
+  unchanged.
+- The embedded body font (Miciri Sans) is now a variable font with weights 400 to 600, so English text that asks for medium
+  or semibold is drawn with real glyphs; before, every weight looked like 400. In the detail view this makes the highlighted
+  entry of the evidence legend semibold in English, as it already was in Chinese. The monospaced font stays at 400 only.
 
 ### Fixed
 
@@ -129,6 +140,9 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   window is revealed as soon as the shell is drawn instead of after a 3 s timeout. The fallback panel follows the UI language
   (English or Simplified Chinese).
 - Host-test build: the probe JSON also counts `uiReady`, `uiFallback` and `bridgeRoundTrips`.
+- Status pills (for example "Signal OK" in the left column): a style rule for the green, amber and red tones also replaced the
+  pill background and text colour, so the text sat on the bare glass at about 2.4:1. The pills now keep their light backing and
+  darker text, about 6.9:1.
 - Cancelling a retest of a step that had already been done showed "Good, this step is done", because the plug-in puts the step
   back as it was before and the page took that for a finished step; in a retest of several steps it then went on to the next
   one. Cancel now never shows the success screen and stops the retest: a retest started from the report goes back to the

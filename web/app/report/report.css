@@ -204,6 +204,7 @@
 .rc__prev {
     font-family: var(--ff-mono);
     font-size: var(--fs-100);
+    font-weight: var(--fw-ui);
     color: var(--txt-ui);
     font-variant-numeric: tabular-nums;
     letter-spacing: var(--mono-ls-ui);
@@ -211,6 +212,7 @@
 .rc__stale {
     font-family: var(--ff-mono);
     font-size: var(--fs-95);
+    font-weight: var(--fw-ui);
     letter-spacing: var(--mono-ls-tag);
     padding: 1px var(--sp-6);
     border-radius: var(--r-pill);
@@ -239,6 +241,7 @@
 .dist__read {
     margin: 0;
     font-size: var(--fs-110);
+    font-weight: var(--fw-ui);
     line-height: 1.35;
     color: var(--txt-1);
 }
@@ -253,6 +256,7 @@
     gap: var(--sp-4);
     font-family: var(--ff-mono);
     font-size: var(--fs-95);
+    font-weight: var(--fw-ui);
     letter-spacing: var(--mono-ls-ui);
     color: var(--txt-ui);
 }
@@ -323,6 +327,7 @@
     padding: 0 var(--sp-7);
     border-radius: var(--r-xs);
     font-size: var(--fs-110);
+    font-weight: var(--fw-ui);
     line-height: 1.2;
     background: linear-gradient(rgba(var(--tn), 0.18), rgba(var(--tn), 0.18)), var(--slate-bg);
     border: 1px solid rgba(var(--tn), 0.55);

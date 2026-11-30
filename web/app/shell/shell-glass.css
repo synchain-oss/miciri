@@ -66,9 +66,10 @@ button {
 .sc-eyebrow {
     font-family: var(--ff-mono);
     font-size: var(--fs-95);
+    font-weight: var(--fw-ui);
     letter-spacing: var(--eyebrow-ls);
     text-transform: uppercase;
-    color: var(--txt-ui);
+    color: var(--txt-label);
     white-space: nowrap;
 }
 .sc-eyebrow--units {
@@ -76,6 +77,10 @@ button {
 }
 .dk .sc-eyebrow {
     color: var(--txt-dark-mono);
+}
+/* 深色面上的小字保持 400：浅色字在深底上已经够深（渲染出的墨对比度约 5 到 11），加粗反而发糊 */
+.dk {
+    --fw-ui: 400;
 }
 @keyframes livePulse {
     0%,
@@ -315,6 +320,7 @@ button {
     white-space: nowrap;
     font-family: var(--ff-sans);
     font-size: var(--fs-115);
+    font-weight: var(--fw-ui);
     color: var(--txt-ui);
     background: rgba(var(--wh), 0.3);
     border: 1px solid rgba(var(--wh), 0.5);
@@ -375,8 +381,14 @@ button {
     border-radius: var(--r-pill);
     font-family: var(--ff-mono);
     font-size: var(--fs-100);
+    font-weight: var(--fw-ui);
     letter-spacing: var(--mono-ls-pill);
     white-space: nowrap;
+}
+/* 配色单独一条，并且连同 [data-tone] 的形式一起写：base.css 按语气写的 .sc-pill[data-tone=…] 特异度是 0,2,0，
+   比 .sc-pill 高，会把垫底和 --tn-ink 一起盖掉（绿药丸的字只剩约 2.4:1）。尺寸不放进来，免得反过来盖掉 .sc-pill--lg。 */
+.sc-pill,
+.sc-pill[data-tone] {
     background: linear-gradient(rgba(var(--tn), 0.16), rgba(var(--tn), 0.16)), var(--slate-bg);
     border: 1px solid rgba(var(--tn), 0.5);
     color: var(--tn-ink);
@@ -390,6 +402,10 @@ button {
     height: var(--sp-6);
     border-radius: 50%;
     flex: none;
+}
+/* 圆点同理：base.css 的 .sc-dot[data-tone=…] 不得盖过按 --tn 取的颜色 */
+.sc-dot,
+.sc-dot[data-tone] {
     background: rgb(var(--tn));
 }
 .sc-dot[data-pulse="1"] {
@@ -407,6 +423,7 @@ button {
     border: 1px solid var(--card-border);
     font-family: var(--ff-mono);
     font-size: var(--fs-100);
+    font-weight: var(--fw-ui);
     color: var(--txt-ui);
     font-variant-numeric: tabular-nums;
 }
@@ -435,9 +452,10 @@ button {
 .sc-select {
     font-family: var(--ff-mono);
     font-size: var(--fs-100);
+    font-weight: var(--fw-ui);
     letter-spacing: var(--mono-ls-ui);
     line-height: 1.2;
-    color: var(--txt-ui);
+    color: var(--txt-label);
     background-color: rgba(var(--wh), 0.34);
     border: 1px solid rgba(var(--wh), 0.5);
     border-radius: var(--r-micro);

@@ -21,6 +21,7 @@ import { createRun, repoRoot } from "./lib/harness.mjs";
 import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
 import { checkFontsLoaded } from "./lib/fonts.mjs";
+import { checkLegibility } from "./lib/legibility.mjs";
 
 const ROOT = repoRoot();
 const run = createRun("流程页（页面）");
@@ -74,6 +75,22 @@ try {
         await page.send("Input.dispatchKeyEvent", { type: "keyDown", text: "\r", ...key });
         await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
     };
+    // 步骤条是 12.5px，不归小字判据（11.5px 及以下）管，这里单独核对：每一步的字重不低于 --fw-ui（当前步是 600），
+    // “进阶”角标不单写字重，跟所在的步骤一样重
+    const stepWeightProblems = () =>
+        page.eval(`(() => {
+            const w = ${FD}.defaultView;
+            const token = Number(w.getComputedStyle(${FD}.documentElement).getPropertyValue("--fw-ui"));
+            if (!(token >= 400)) return ["--fw-ui 读不出 400 以上的字重"];
+            const fw = (e) => Number(w.getComputedStyle(e).fontWeight);
+            const out = [];
+            for (const b of ${FD}.querySelectorAll(".step")) {
+                if (fw(b) < token) out.push(b.dataset.step + "：字重 " + fw(b) + " < --fw-ui " + token);
+                const adv = b.querySelector(".step__adv");
+                if (adv && fw(adv) !== fw(b)) out.push(b.dataset.step + " 的进阶角标：字重 " + fw(adv) + "，所在步骤是 " + fw(b));
+            }
+            return out;
+        })()`);
     const goStep = async (id) => {
         await click(`.step[data-step="${id}"]`);
         await page.waitFor(`${q(".stk")}?.dataset.step === ${JSON.stringify(id)}`, { label: `翻到 ${id}` });
@@ -94,6 +111,7 @@ try {
     await checkFontsLoaded(run, page, FD, "流程页");
     run.eq(await stackStep(), "connect", "没有结果时落在接通页");
     run.eq(await page.eval(`${q('[data-part="connect"]')}.dataset.mode`), "first", "首次接通页");
+    await checkLegibility(run, page, FD, "接通页（首次）");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没有声音时开始按钮不可用");
     // 接通观察：接通页一出现界面就自己开一轮，不用点；没到“信号正常”就一轮接一轮，开始、结束都不挪焦点
     const connectStarts = () =>
@@ -120,10 +138,12 @@ try {
     await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
     await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "ok"`, { label: "信号正常后接通页应换成 ok" });
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号正常后开始按钮可用");
+    await checkLegibility(run, page, FD, "接通页（信号正常）");
     await call(`mutate((s) => { s.connect.signalState = "no-callback"; s.connect.callbackAgeSec = 3; })`);
     await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "nocb"`, { label: "没收到音频的诊断" });
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没收到音频：开始按钮不可用");
     run.eq(await page.eval(`${q(".dg__ic")}.dataset.tone`), "red", "没收到音频：红色图标");
+    await checkLegibility(run, page, FD, "接通页（没收到音频）");
     run.check((await text(".pn__lead")).includes("3"), "没收到音频：说明里带秒数（来自快照）");
     run.eq(
         await page.eval(`!!${q("#dg-why")} && ${q('[data-part="cta"]')}.getAttribute("aria-describedby") === "dg-why"`),
@@ -134,6 +154,7 @@ try {
         `mutate((s) => { s.connect.signalState = "ok"; s.device.layout = "stereo"; s.connect.channelStatusL = "signal"; s.connect.channelStatusR = "silent"; s.connect.channelPrompt = "one-silent"; })`,
     );
     await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "st1"`, { label: "一路无声的诊断" });
+    await checkLegibility(run, page, FD, "接通页（一路无声）");
     run.eq(await page.eval(`${q('[data-part="pill-action"]')}.hidden`), false, "左栏药丸出现可点的声道提示");
     await click('[data-part="pill-action"]');
     run.eq(await exists('[data-part="channel-prompt"]'), true, "点药丸打开声道提示窗");
@@ -159,6 +180,7 @@ try {
         "step",
         "当前步有 aria-current",
     );
+    run.eq(await stepWeightProblems(), [], "步骤条字重不低于 --fw-ui，“进阶”角标跟所在步骤一样重");
     await click('.stk__peek[data-pos="down"]');
     await page.waitFor(`${q(".stk")}?.dataset.step === "gain"`, { label: "点下面露出的卡翻到增益" });
     run.eq(await page.eval(`${q(".stk__peek[data-pos='up']")}?.dataset.step`), "connect", "上面露出上一步");
@@ -258,6 +280,7 @@ try {
     );
     run.eq(await page.eval(`getComputedStyle(${q("#hdr")}).visibility`), "hidden", "远距离模式下外壳本体不可见");
     run.eq(await page.eval(`${q(".rm")}.dataset.rtone`), "violet", "进行中是紫色");
+    await checkLegibility(run, page, FD, "远距离模式（增益）");
     // 均方根很低（−45）、真峰值很高（−9）：全宽条的液面按峰值画（刻度 −60..0 上约 85%），不跟均方根（约 25%）
     await call(`emitMeters({ levelDbfsL: -45, peakDbfsL: -9 })`);
     await page.waitFor(`parseFloat(${q(".rm__liq")}.style.getPropertyValue("--lv")) > 80`, {
@@ -518,6 +541,7 @@ try {
     run.eq(await text(".rc__word"), "合适", "档位词来自快照里的档位（good → 合适）");
     run.check((await text(".rc__num b")).includes("8.4"), "读数来自快照");
     run.eq(await page.eval(`${FD}.querySelectorAll(".bands__seg").length`), 6, "增益区间条：6 段");
+    await checkLegibility(run, page, FD, "增益结果页");
     run.check(
         (await text(".pn__lead")).includes("−12") || (await text(".pn__lead")).includes("-12"),
         "说明里的目标区数字来自 bands",
@@ -537,12 +561,28 @@ try {
     await call(`sim.complete(["gain", "quiet", "room", "position", "direction"])`);
     await goStep("quiet");
     run.eq(await page.eval(`${FD}.querySelectorAll(".rc").length`), 2, "安静：两张结果卡");
+    await checkLegibility(run, page, FD, "安静结果页");
+    await goStep("room");
+    await checkLegibility(run, page, FD, "房间结果页");
+    // 房间步要再测：结果页里是拍手槽位的小图（.slots-mini），槽位下的字也是浅玻璃上的小字。看完换回原样
+    await call(
+        `mutate((s) => { s.results.reverb.reliability = "retest"; s.live.claps = ["valid", "too-soft", "valid", "noisy"]; })`,
+    );
+    await page.waitFor(`${FD}.querySelectorAll(".slots-mini .slot").length === 4`, {
+        label: "房间要再测：结果页出现拍手槽位",
+    });
+    await checkLegibility(run, page, FD, "房间结果页（要再测）");
+    await call(`mutate((s) => { s.results.reverb.reliability = "trusted"; s.live.claps = []; })`);
+    await page.waitFor(`!${q(".slots-mini")}`, { label: "房间结果换回可信" });
     await goStep("position");
     run.eq(await page.eval(`${FD}.querySelectorAll(".rc").length`), 4, "位置：四张结果卡");
+    await checkLegibility(run, page, FD, "位置结果页");
     await goStep("direction");
     run.eq(await page.eval(`${FD}.querySelectorAll(".radar__lb").length`), 4, "方向：雷达四个标签");
     run.eq(await page.eval(`${FD}.querySelectorAll(".rd__pt").length`), 4, "方向：雷达四个点");
     run.eq(await page.eval(`${q(".rd__pt[data-max='1']")} !== null`), true, "方向：最响的点高亮");
+    await checkLegibility(run, page, FD, "方向结果页");
+    run.eq(await stepWeightProblems(), [], "方向是当前步：步骤条字重不低于 --fw-ui，“进阶”角标跟当前步一样是 600");
     // 重测：显示准备页，开始才走桥
     await click(".pn__cta .sc-btn:not(.sc-btn--cta)");
     await page.waitFor(`!!${q('[data-part="prep"]')}`, { label: "点重测显示准备页" });
@@ -558,6 +598,7 @@ try {
     );
     await page.waitFor(`!${q(".lt-tip")}.hidden`, { label: "悬停标记出现提示" });
     run.check((await text(".lt-tip")).length > 0, "提示里有读数");
+    await checkLegibility(run, page, FD, "左栏结果标记");
 
     // ---- ⑤b 自动推进：各段首尾相接，没有“开始”“结束”（宿主测试的探针就是这样） ----
     await loadPage("?phases=auto");
@@ -678,6 +719,7 @@ try {
         const body = await page.eval(`${q(".stk__cur")}.textContent + ${q(".stk__track")}.textContent`);
         run.check(!/[{}]|null|undefined|\bflow\.|\bmeter\./.test(body), `英文 ${id}：没有占位符或键名残留`);
         run.check(!/[一-鿿]/.test(body), `英文 ${id}：没有汉字`);
+        await checkLegibility(run, page, FD, `英文 ${id}`);
     }
     run.eq(page.errors, [], "不应有页面异常或 console.error");
 } finally {

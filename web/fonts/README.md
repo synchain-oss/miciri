@@ -13,7 +13,7 @@
 | 文件 | 来源 | 字形数 | 字节数 | 用途 |
 | --- | --- | --- | --- | --- |
 | `SpaceGrotesk.woff2` | Space Grotesk 2.000，固定到 wght=600 | 354 | 19200 | 标题、大数字、主按钮 |
-| `MiciriSans.woff2` | IBM Plex Sans 3.201，固定到 wght=400、wdth=100，改名 | 355 | 27820 | 正文 |
+| `MiciriSans.woff2` | IBM Plex Sans 3.201，可变字体，字重轴收窄到 wght=400 到 600（默认 400）、固定到 wdth=100，改名 | 355 | 46436 | 正文与小字 |
 | `MiciriMono.woff2` | IBM Plex Mono 2.3 Regular，改名 | 349 | 18612 | 标签、读数、状态灯 |
 | `NotoSansSC.woff2` | Noto Sans SC 2.004，字重轴收窄到 300 到 700 | 4172 | 1068812 | 汉字与全角标点，三条字体栈共同的内嵌回退 |
 
@@ -23,6 +23,8 @@
 
 IBM Plex 的保留字体名是 "Plex"。子集化属于 Modified Version，按 OFL-1.1 第 3 条不得再用这个名字，
 所以 `name` 表的 nameID 1、3、4、6（以及有则 16、17）、文件名和 CSS 族名都是 Miciri Sans 与 Miciri Mono。
+Miciri Sans 是可变字体，收窄后留下 400、500、600 三个命名实例，上游给它们写的 PostScript 名记录都带 "Plex"，改名时删掉了，
+实例里指向它们的 postscriptNameID 改成 0xFFFF（规范里表示「没有」），不留悬空的引用。
 版权、商标声明、许可证声明与网址（nameID 0、7、13、14）原样保留，按第 2 条随分发物带走。
 Noto Sans SC 的保留字体名是 "Source"，Space Grotesk 没有保留字体名，这两款只改了字重和字符集，没有改名。
 
@@ -48,9 +50,16 @@ Noto Sans SC 自己没有的字符由前面的拉丁字体提供，三条字体�
 
 ## 字重
 
-字重合同只有三条：Space Grotesk 600；Miciri Sans 与 Miciri Mono 400；Noto Sans SC 300 到 700。
-`tokens.css` 里 `@font-face` 声明的区间比实际内嵌的字重宽，是为了让区间内的字重请求落到内嵌字形而不是整族回退，
-配合 `font-synthesis: none`，缺字重时宁可走字体栈，也不合成伪粗体。拉丁文需要加重时用 Space Grotesk 600，不要请求 Miciri Sans 的 500、600。
+字重合同有四条：Space Grotesk 600；Miciri Sans 400 到 600（可变字体，默认 400）；Miciri Mono 400；Noto Sans SC 300 到 700。
+`tokens.css` 里 `@font-face` 声明的区间不窄于实际内嵌的字重，是为了让区间内的字重请求落到内嵌字形而不是整族回退，
+配合 `font-synthesis: none`，缺字重时宁可走字体栈，也不合成伪粗体。
+
+- Miciri Sans 的 500、600 是真字形：浅玻璃面上 11.5px 及以下的小字和步骤条用 `--fw-ui`（500，深色面上设回 400），
+  警示横幅与少数强调用 500、600。
+  英文 500 比 400 宽约 2%，600 宽约 3.5%，给窄位加粗前先看会不会折行。
+- Miciri Mono 只有 400。请求 500 时拉丁字母仍画 400（不合成），只有回退到 Noto Sans SC 的汉字会变粗；
+  英文等宽小标签的可读性靠更深的标签色（`--txt-label`），不靠字重。
+- 标题、大数字与主按钮用 Space Grotesk 600。
 
 ## 核对
 
@@ -68,6 +77,9 @@ node scripts/run-checks.mjs --only fonts
 - 单个 woff2 不超过 1.5 MiB，合计不超过 2 MiB（它们编进每个插件二进制）。
 
 这些检查在 `compliance` 组里，随每个 PR 跑。词条里新增了字体里没有的字，它会判红并列出字符。
+
+字重区间那一条只看声明盖不盖得住内嵌字重，Miciri Sans 退回只有 400 的静态字体时它照样通过。所以页面冒烟里的
+`web-preview/tests/smoke-fonts-core.mjs` 另外钉住 `MiciriSans.woff2` 的 wght 轴是 400 到 600。
 
 ## 重新生成
 

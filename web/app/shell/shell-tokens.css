@@ -5,6 +5,9 @@
     --design-h: 700px;
     /* 文字：在最深的渐变处（左上 #b5acc9 加玻璃）也 ≥4.5:1。--txt-2/--txt-3 在那里不够，所以向 --txt-1 靠拢。 */
     --txt-ui: color-mix(in srgb, var(--txt-2) 50%, var(--txt-1));
+    /* 小标签（eyebrow、话筒类型下拉的值、行内键名、数字的标签）再深一档：--txt-1 占 75%。9.5 到 10px 的标签
+       在 100% 缩放下笔画细，--txt-ui 读起来发灰；仍比读数的 --txt-1 浅，层级再靠字号、字族与大写字距拉开。 */
+    --txt-label: color-mix(in srgb, var(--txt-2) 25%, var(--txt-1));
     /* 状态文字用的语义 ink：各色 ink 向 --txt-1 靠拢 55%，仍可辨色相，又保证对比度 */
     --ink-green: color-mix(in srgb, var(--sem-green-ink) 45%, var(--txt-1));
     --ink-amber: color-mix(in srgb, var(--sem-amber-ink) 45%, var(--txt-1));

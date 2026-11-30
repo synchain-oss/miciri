@@ -24,6 +24,7 @@ import { pathToFileURL } from "node:url";
 import { createRun, repoRoot } from "./lib/harness.mjs";
 import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
+import { checkLegibility } from "./lib/legibility.mjs";
 
 const ROOT = repoRoot();
 const run = createRun("报告页（页面）");
@@ -784,6 +785,7 @@ try {
         ]) {
             await load(lang === "en" ? "?lang=en" : "", scene);
             run.eq(await fitReport(), [], `${lang} 场景 ${scene}：报告里的卡片不溢出`);
+            await checkLegibility(run, page, FD, `${lang} 场景 ${scene}`);
         }
         // 喷麦只有一下超过较差线：一般（琥珀），卡上写 1/19 个字超过较差线，顶部仍是绿的
         await load(lang === "en" ? "?lang=en" : "", "plosiveOnce");

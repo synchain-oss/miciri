@@ -6,7 +6,7 @@
 
 四款字体，源文件都取自 google/fonts 仓的同一个钉死的提交，并校验 sha256：
   - Space Grotesk：可变字体，固定到 wght=600（标题与大数字只用这一档），输出 SpaceGrotesk.woff2；
-  - IBM Plex Sans：可变字体，固定到 wght=400、wdth=100，改名为 Miciri Sans，输出 MiciriSans.woff2；
+  - IBM Plex Sans：可变字体，字重轴收窄到 400 到 600、字宽固定到 wdth=100，改名为 Miciri Sans，输出 MiciriSans.woff2；
   - IBM Plex Mono：静态 Regular，改名为 Miciri Mono，输出 MiciriMono.woff2；
   - Noto Sans SC：可变字体，字重轴收窄到 300 到 700，输出 NotoSansSC.woff2。
 Plex 的保留字体名是 "Plex"，子集化算 Modified Version，按 OFL-1.1 第 3 条不得使用该名字，
@@ -61,7 +61,7 @@ SOURCES = {
 # 保留字体名不为 None 的要去掉上游名字（见 rename_font）。
 OUTPUTS = [
     ("SpaceGrotesk.woff2", "SpaceGrotesk.ttf", {"wght": 600}, ("Space Grotesk", "SemiBold", "SpaceGrotesk-SemiBold", None, 600), "latin"),
-    ("MiciriSans.woff2", "IBMPlexSans.ttf", {"wght": 400, "wdth": 100}, ("Miciri Sans", "Regular", "MiciriSans-Regular", "Plex", 400), "latin"),
+    ("MiciriSans.woff2", "IBMPlexSans.ttf", {"wght": (400, 600), "wdth": 100}, ("Miciri Sans", "Regular", "MiciriSans-Regular", "Plex", 400), "latin"),
     ("MiciriMono.woff2", "IBMPlexMono.ttf", None, ("Miciri Mono", "Regular", "MiciriMono-Regular", "Plex", 400), "latin"),
     ("NotoSansSC.woff2", "NotoSansSC.ttf", {"wght": (300, 700)}, ("Noto Sans SC", "Light", "NotoSansSC-Light", None, 300), "all"),
 ]
@@ -296,7 +296,8 @@ def unique_id(version_string, ps_name):
 
 def rename_font(font, family, style, ps_name, reserved, weight):
     """按输出表重写 name 表与字重。reserved 不为 None 时按 OFL-1.1 第 3 条去掉上游保留字体名并复核。
-    署名记录（NAME_IDS_ATTRIBUTION）原样保留，并补齐缺失的 13。"""
+    署名记录（NAME_IDS_ATTRIBUTION）原样保留，并补齐缺失的 13。删掉记录之后，可变字体里还指向它们的引用由
+    drop_dangling_name_refs 收拾。"""
     name = font["name"]
     keep_before = {
         (r.nameID, r.platformID, r.platEncID, r.langID): r.toUnicode() for r in name.names if r.nameID in NAME_IDS_ATTRIBUTION
@@ -322,13 +323,14 @@ def rename_font(font, family, style, ps_name, reserved, weight):
     font["OS/2"].usWeightClass = weight
     if not reserved:
         return
-    # 可变字体遗留的变体名前缀等记录会带着上游名字，固定轴后它们没有用处，直接删除
+    # 可变字体遗留的变体名前缀、命名实例的 PostScript 名等记录会带着上游名字，直接删除
     needle = reserved.casefold()
     name.names = [
         r
         for r in name.names
         if r.nameID in NAME_IDS_ATTRIBUTION or r.nameID in NAME_IDS_FAMILY or needle not in r.toUnicode().casefold()
     ]
+    drop_dangling_name_refs(font)
     # 复核：署名以外的每一条 name 记录都不得残留保留字体名（失败即不产出）
     stray = sorted({r.toUnicode() for r in name.names if r.nameID not in NAME_IDS_ATTRIBUTION and needle in r.toUnicode().casefold()})
     if stray:
@@ -338,6 +340,32 @@ def rename_font(font, family, style, ps_name, reserved, weight):
     }
     if any(keep_after.get(k) != v for k, v in keep_before.items()):
         raise SystemExit("!! 署名记录（nameID %s）被改动" % (NAME_IDS_ATTRIBUTION,))
+
+
+def drop_dangling_name_refs(font):
+    """改名删掉 name 记录之后，可变字体的 fvar 与 STAT 里不能留下指向已删记录的引用。
+    命名实例的 PostScript 名（postscriptNameID）可以没有，规范用 0xFFFF 表示「没有」，悬空的就改成它，
+    实例照样可选，名字由族名与样式名得出。轴名、实例的样式名和 STAT 的名字是必填的，没有「没有」可选，
+    它们悬空就拒绝产出，而不是交出一个引用坏掉的字体。"""
+    ids = {r.nameID for r in font["name"].names}
+    missing = []
+    if "fvar" in font:
+        fvar = font["fvar"]
+        for inst in fvar.instances:
+            if inst.postscriptNameID != 0xFFFF and inst.postscriptNameID not in ids:
+                inst.postscriptNameID = 0xFFFF
+        missing += [("fvar 轴名", a.axisNameID) for a in fvar.axes if a.axisNameID not in ids]
+        missing += [("fvar 实例样式名", i.subfamilyNameID) for i in fvar.instances if i.subfamilyNameID not in ids]
+    if "STAT" in font:
+        stat = font["STAT"].table
+        axes = stat.DesignAxisRecord.Axis if stat.DesignAxisRecord else []
+        values = stat.AxisValueArray.AxisValue if stat.AxisValueArray else []
+        missing += [("STAT 轴名", a.AxisNameID) for a in axes if a.AxisNameID not in ids]
+        missing += [("STAT 轴值名", v.ValueNameID) for v in values if v.ValueNameID not in ids]
+        if stat.ElidedFallbackNameID not in ids:
+            missing.append(("STAT 省略回退名", stat.ElidedFallbackNameID))
+    if missing:
+        raise SystemExit("!! 改名后这些引用指向已删除的 name 记录：%s" % missing)
 
 
 def alias_nnbsp(font):
