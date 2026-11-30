@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -32,6 +33,13 @@ constexpr std::uint32_t kMaxEvents = 1u << 12;
 constexpr std::size_t kEventBytes = 25;
 constexpr std::size_t kMaxChunks = 1024;
 constexpr std::uint32_t kMaxChannels = 64;
+// 测量时的采样率：宿主实际用的 8 kHz 到 768 kHz 都在里面，留了余量。旧版本把范围外的当坏数据，所以放宽要升 abi
+constexpr double kMinRate = 1000.0;
+constexpr double kMaxRate = 1.0e6;
+// 方向的个数：方向下标指 levelDb、brightnessDb 里的一格。加一个方向要改这两个数组的宽度（升 abi），下标的范围跟着它
+constexpr int kDirections = static_cast<int>(std::tuple_size_v<decltype(core::DirectionMeasures::levelDb)>);
+static_assert(std::tuple_size_v<decltype(core::DirectionMeasures::brightnessDb)> ==
+              static_cast<std::size_t>(kDirections));
 // 这一版自己写的块至多这么多（SESS、PAGE、每步的 STEP 与 EVID、每项结果的两个 RSLT、DIRA 与它的 RSLT），
 // 总长也远在上限以内（证据包按上限算，其余的块加起来不到 64 KiB）：读的上限只会被不认识的块撑破
 constexpr std::size_t kOwnChunksMax = 2 + 2 * kStepCount + 2 * kSectionCount + 2;
@@ -66,6 +74,25 @@ constexpr std::size_t enumCount(Slot)
     return static_cast<std::size_t>(Slot::Count);
 }
 
+// i32 的字段各有自己的范围，字段清单里包一层、读写共用：方向下标（-1 为没有或不明）与计数（≥ 0）。
+// 它们不是枚举：方向下标的范围是格式的一部分（见 kDirections），负的计数哪一版都写不出来，所以读到范围外是坏数据，
+// 不按比自己新处理。写的时候范围外的写成 fallback（核心产不出来，只是不写出自己读不回的）
+struct Ranged
+{
+    int& v;
+    int lo;
+    int hi;
+    int fallback;
+};
+Ranged dirIndex(int& v)
+{
+    return {v, -1, kDirections - 1, -1};
+}
+Ranged nonNegative(int& v)
+{
+    return {v, 0, std::numeric_limits<int>::max(), 0};
+}
+
 // 写：字段按类型定宽（布尔、枚举 1 字节，int 4 字节，计数与 double 8 字节）
 class Out
 {
@@ -89,7 +116,12 @@ private:
     void put(std::uint32_t v) { raw(v, 4); }
     void put(int v) { raw(static_cast<std::uint32_t>(v), 4); }
     void put(std::uint64_t v) { raw(std::min(v, kMaxCount), 8); } // 计数：不写出读的一侧不收的值
-    void put(std::int64_t v) { raw(static_cast<std::uint64_t>(v), 8); }
+    // 这个格式里的 i64 都是计数或时刻：写成 0 到 2^53（电脑时钟再离谱也一样）
+    void put(std::int64_t v)
+    {
+        raw(static_cast<std::uint64_t>(std::clamp<std::int64_t>(v, 0, static_cast<std::int64_t>(kMaxCount))), 8);
+    }
+    void put(const Ranged& r) { put(r.v >= r.lo && r.v <= r.hi ? r.v : r.fallback); }
     // 核心不产出非有限数（dB 下限是 -300）；万一有，写成 0，免得整份读不回来
     void put(double v)
     {
@@ -111,8 +143,8 @@ private:
     }
 };
 
-// 读一块。块尾还缺的字段留默认值（旧版本写得少）；值不合法（布尔不是 0 与 1、非有限数、计数超过上限）时 bad 置位，
-// 整份不用。枚举越界时 newer 置位：那是新版本追加的取值，整份按比自己新处理
+// 读一块。块尾还缺的字段留默认值（旧版本写得少）；值不合法（布尔不是 0 与 1、非有限数、64 位的计数与时刻不在
+// 0 到 2^53、i32 不在自己的范围）时 bad 置位，整份不用。枚举越界时 newer 置位：那是新版本追加的取值，整份按比自己新处理
 class In
 {
 public:
@@ -120,8 +152,9 @@ public:
     bool bad = false;
     bool newer = false;
     std::size_t left() const { return static_cast<std::size_t>(end_ - p_); }
+    // 字段是左值；i32 的字段包着一层 Ranged（临时对象），所以按转发引用收
     template<class... T>
-    void operator()(T&... v)
+    void operator()(T&&... v)
     {
         (get(v), ...);
     }
@@ -159,17 +192,27 @@ private:
         if (std::uint64_t x = 0; raw(x, 1))
             set(v, x <= 1, x == 1);
     }
-    // 整数按自己的宽度读，有符号的按补码；这个格式里的 64 位无符号数都是计数
+    // 整数按自己的宽度读，有符号的按补码。这个格式里的 64 位整数都是计数或时刻：0 到 2^53
+    // （i64 的负数按补码读出来远大于 2^53，同一条比较就挡住了）
     template<class T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, bool>, int> = 0>
     void get(T& v)
     {
+        static_assert(!std::is_same_v<T, int>, "i32 的字段用 dirIndex 或 nonNegative 包一层，写明范围");
         std::uint64_t x = 0;
         if (!raw(x, sizeof(T)))
             return;
-        if constexpr (std::is_same_v<T, std::uint64_t>)
+        if constexpr (sizeof(T) == 8)
             set(v, x <= kMaxCount, x);
         else
             v = static_cast<T>(static_cast<std::make_unsigned_t<T>>(x));
+    }
+    void get(const Ranged& r)
+    {
+        if (std::uint64_t x = 0; raw(x, 4))
+        {
+            const auto i = static_cast<int>(static_cast<std::uint32_t>(x));
+            set(r.v, i >= r.lo && i <= r.hi, i);
+        }
     }
     void get(double& v)
     {
@@ -278,15 +321,15 @@ template<class A>
 void fields(A& a, core::DirectionResult& r)
 {
     auto& m = r.measures;
-    a(m.levelDb, m.brightnessDb, m.currentIndex, m.bestOtherAdvantageDb, r.verdict.kind);
+    a(m.levelDb, m.brightnessDb, dirIndex(m.currentIndex), m.bestOtherAdvantageDb, r.verdict.kind);
 }
 template<class A>
 void fields(A& a, core::DistanceResult& r)
 {
     auto& m = r.measures;
     auto& v = r.verdict;
-    a(m.closeEvidence, m.farEvidence, m.drDeltaDb, m.plosiveDeltaDb, m.sibilanceDeltaDb, m.empiricalLimitM, v.kind,
-      v.drSign, v.plosiveSign, v.sibilanceSign);
+    a(nonNegative(m.closeEvidence), nonNegative(m.farEvidence), m.drDeltaDb, m.plosiveDeltaDb, m.sibilanceDeltaDb,
+      m.empiricalLimitM, v.kind, v.drSign, v.plosiveSign, v.sibilanceSign);
 }
 // 一项结果：置信度在前，再是这一项的字段（证据标记不存）
 template<class A, class R>
@@ -312,7 +355,7 @@ void stepFields(A& a, SavedState& s, std::size_t i)
 template<class A>
 void directionFields(A& a, core::DirectionAnalysis& d)
 {
-    a(d.needsRepeat, d.repeatIndex, d.confirmedAdvantageDb);
+    a(d.needsRepeat, dirIndex(d.repeatIndex), d.confirmedAdvantageDb);
 }
 template<class A>
 void eventFields(A& a, EvidenceEvent& e) // 定长 kEventBytes：事件以后要加字段得换新块
@@ -379,7 +422,10 @@ Bytes encodeChunks(SavedState s)
         body.insert(body.end(), data.begin(), data.end());
     };
     Out sess;
-    auto channels = static_cast<std::uint32_t>(std::clamp<int>(s.channels, 0, kMaxChannels));
+    // 采样率与声道数成对写（见 readChunk）：缺一半、采样率不是有限的正数时写成没有测量条件（0 与 0），否则夹进读的范围
+    const bool measured = std::isfinite(s.sampleRate) && s.sampleRate > 0.0 && s.channels > 0;
+    s.sampleRate = measured ? std::clamp(s.sampleRate, kMinRate, kMaxRate) : 0.0;
+    auto channels = measured ? static_cast<std::uint32_t>(std::min<int>(s.channels, kMaxChannels)) : std::uint32_t{0};
     bool hasSpeech = s.context.speechLevelDbfsA.has_value();
     double speech = s.context.speechLevelDbfsA.value_or(0.0);
     sessFields(sess, s, channels, hasSpeech, speech);
@@ -393,10 +439,9 @@ Bytes encodeChunks(SavedState s)
     }
     for (std::uint8_t i = 0; i < kStepCount; ++i)
     {
-        s.doneAtMs[i] = std::clamp<std::int64_t>(s.doneAtMs[i], 0, kMaxCount); // 时钟再离谱也写成读得回的值
         Out o;
         o(i);
-        stepFields(o, s, i);
+        stepFields(o, s, i); // 做完的时刻是 i64，Out 按 0 到 2^53 写
         chunk(kStep, o.bytes);
     }
     // 过期标志只对现在的结果有意义，其余位置写 0
@@ -458,7 +503,7 @@ enum class Use : std::uint8_t
     Bad,
 };
 
-// 布尔、非有限数、计数这类毛病新版本也写不出来，是坏数据，先于越界的枚举
+// 布尔、非有限数、计数与时刻、方向下标这类毛病新版本也写不出来，是坏数据，先于越界的枚举
 Use done(const In& in)
 {
     return in.bad ? Use::Bad : in.newer ? Use::Newer : Use::Used;
@@ -468,11 +513,10 @@ Use readStep(In& in, SavedState& s, std::uint8_t i)
 {
     if (i >= kStepCount)
         return Use::Unknown; // 以后加的步骤
-    stepFields(in, s, i);
+    stepFields(in, s, i); // 做完的时刻是 i64，0 到 2^53 由 In 查
     const StepStatus st = s.steps[i].status;
-    const std::int64_t at = s.doneAtMs[i];
-    const bool ok = (st == StepStatus::Idle || st == StepStatus::Done || st == StepStatus::Invalid) && at >= 0 &&
-                    static_cast<std::uint64_t>(at) <= kMaxCount && s.steps[i].progressSec >= 0.0;
+    const bool ok = (st == StepStatus::Idle || st == StepStatus::Done || st == StepStatus::Invalid) &&
+                    s.steps[i].progressSec >= 0.0;
     return ok ? done(in) : Use::Bad;
 }
 
@@ -565,7 +609,12 @@ Use readChunk(const std::array<char, 4>& id, In& in, SavedState& s)
         if (hasSpeech)
             s.context.speechLevelDbfsA = speech;
         s.channels = static_cast<int>(std::min(channels, kMaxChannels));
-        return s.sampleRate < 0.0 || channels > kMaxChannels ? Use::Bad : done(in);
+        // 采样率与声道数成对：都为 0 是没有测量条件（prepare 之前存的）；否则采样率在范围内、声道数 1 到 64。
+        // 只有一半的读回来之后，宿主按同一个采样率 prepare 时不会补上声道数，每一步都测不成
+        const bool none = s.sampleRate == 0.0 && channels == 0;
+        const bool measured =
+            s.sampleRate >= kMinRate && s.sampleRate <= kMaxRate && channels >= 1 && channels <= kMaxChannels;
+        return none || measured ? done(in) : Use::Bad;
     }
     if (id == kDira)
     {

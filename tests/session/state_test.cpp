@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <mutex>
 #include <random>
 #include <string>
@@ -271,6 +272,20 @@ Bytes withChunk(Bytes state, const char (&id)[5], const Bytes& data)
     return state;
 }
 
+// 在末尾追加 n 个字节的小端整数（有符号的按补码）、一个 f64
+void appendLe(Bytes& b, std::uint64_t v, int n)
+{
+    for (int i = 0; i < n; ++i)
+        b.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+}
+
+void appendF64(Bytes& b, double v)
+{
+    std::uint64_t bits = 0;
+    std::memcpy(&bits, &v, sizeof bits);
+    appendLe(b, bits, 8);
+}
+
 bool blank(const session::Session& s)
 {
     const auto v = s.view();
@@ -493,6 +508,163 @@ TEST_CASE("lengths beyond their limits are refused before anything is allocated"
     b = small;
     put32(b, 4, 0);
     CHECK(refused(b));
+}
+
+TEST_CASE("the sample rate and channel count measured with the results come as a pair, in a sensible range")
+{
+    // 采样率大于 0 而声道数为 0 的一份读回来之后，宿主按同一个采样率 prepare 时提前返回，声道数一直是 0：
+    // 立体声宿主推来的块声道数对不上、全被拒收，每一步都测不成。两者成对：都为 0（prepare 之前存的，没有测量条件），
+    // 或者采样率在 1 kHz 到 1 MHz、声道数 1 到 64；别的是坏数据，从空白开始
+    using session::state::Read;
+    const Bytes small = smallState();
+    session::SavedState out;
+    auto read = [&out](const Bytes& b) { return session::state::decode(b.data(), b.size(), out); };
+    // 只有采样率与声道数的 SESS（其余字段缺着留默认值），接在原来那块后面，以后一块为准
+    auto sess = [&small](double rate, std::uint32_t channels) {
+        Bytes d;
+        appendF64(d, rate);
+        appendLe(d, channels, 4);
+        return withChunk(small, "SESS", d);
+    };
+    CHECK(read(sess(kFs, 0)) == Read::Blank);
+    CHECK(read(sess(0.0, 2)) == Read::Blank);
+    CHECK(read(sess(-kFs, 2)) == Read::Blank);
+    CHECK(read(sess(999.0, 1)) == Read::Blank);
+    CHECK(read(sess(1.0e6 + 1.0, 2)) == Read::Blank);
+    CHECK(read(sess(1.0e300, 2)) == Read::Blank);
+    CHECK(read(sess(kFs, 65)) == Read::Blank);
+    CHECK(read(sess(0.0, 0)) == Read::Loaded);
+    CHECK(out.results.gain);
+    CHECK(read(sess(1000.0, 1)) == Read::Loaded);
+    CHECK(read(sess(1.0e6, 64)) == Read::Loaded);
+    CHECK(out.sampleRate == 1.0e6);
+    CHECK(out.channels == 64);
+
+    // 只有一半的那份读不出：之后宿主 prepare 的声道数照常记下，立体声的一步按两路收
+    session::Session s;
+    session::StateKeeper keeper;
+    const Bytes half = sess(kFs, 0);
+    keeper.load(s, half.data(), half.size());
+    s.prepare(kFs, 2);
+    REQUIRE(s.startStep(StepId::Gain) == session::Session::Start::Ok);
+    CHECK(s.tap().channels() == 2);
+    s.cancelStep();
+
+    // 写的一侧不写出读不回的：缺一半、采样率不是有限的正数时写成没有测量条件（0 与 0），超出范围的夹进范围
+    struct Case
+    {
+        double rate;
+        int channels;
+        double wantRate;
+        int wantChannels;
+    };
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    for (const Case c : {Case{kFs, 0, 0.0, 0}, Case{0.0, 2, 0.0, 0}, Case{-1.0, 2, 0.0, 0}, Case{nan, 2, 0.0, 0},
+                         Case{5.0e6, 2, 1.0e6, 2}, Case{100.0, 1, 1000.0, 1}, Case{kFs, 99, kFs, 64}})
+    {
+        INFO(c.rate << " Hz, " << c.channels << " channels");
+        session::SavedState w;
+        w.sampleRate = c.rate;
+        w.channels = c.channels;
+        const Bytes bytes = session::state::encode(w);
+        REQUIRE(read(bytes) == Read::Loaded);
+        CHECK(out.sampleRate == c.wantRate);
+        CHECK(out.channels == c.wantChannels);
+    }
+}
+
+TEST_CASE("direction indices and counts out of their range are bad data, not a newer version")
+{
+    // 下标与计数不是枚举。方向下标指 ×4 数组里的一格（-1 为没有），加一个方向要改数组的宽度、升 abi，
+    // 所以同一个 abi 里越界的下标只能是坏的；负的计数哪一版都写不出来。都不按比自己新原样写回，整份不用。
+    // 界面只挡负的下标：currentIndex 是 1000 会显示成“方向 1001”，负的计数也会原样显示
+    using session::Section;
+    using session::state::Read;
+    const Bytes small = smallState();
+    session::SavedState out;
+    auto read = [&out](const Bytes& b) { return session::state::decode(b.data(), b.size(), out); };
+    // 一项结果的块头：位置 0、区段、不过期、可信、没有再测原因
+    auto rslt = [](Section s) { return Bytes{0, static_cast<std::uint8_t>(s), 0, 0, 0}; };
+    // 方向：levelDb、brightnessDb 两个 f64×4，再是 currentIndex（i32）、bestOtherAdvantageDb、kind
+    auto direction = [&](std::int32_t current, std::uint8_t kind = 0) {
+        Bytes d = rslt(Section::Direction);
+        d.resize(d.size() + 64);
+        appendLe(d, static_cast<std::uint32_t>(current), 4);
+        appendF64(d, 0.0);
+        d.push_back(kind);
+        return withChunk(small, "RSLT", d);
+    };
+    // 方向分析：needsRepeat，再是 repeatIndex（i32）
+    auto dira = [&](std::int32_t repeat) {
+        Bytes d{0};
+        appendLe(d, static_cast<std::uint32_t>(repeat), 4);
+        appendF64(d, 0.0);
+        return withChunk(small, "DIRA", d);
+    };
+    // 喷麦：worstRatioDb，再是 events（i64）
+    auto plosive = [&](std::int64_t events) {
+        Bytes d = rslt(Section::Plosive);
+        appendF64(d, 0.0);
+        appendLe(d, static_cast<std::uint64_t>(events), 8);
+        return withChunk(small, "RSLT", d);
+    };
+    // 距离：closeEvidence（i32）在最前
+    auto distance = [&](std::int32_t close) {
+        Bytes d = rslt(Section::Distance);
+        appendLe(d, static_cast<std::uint32_t>(close), 4);
+        return withChunk(small, "RSLT", d);
+    };
+    for (const int i : {-1, 0, 3})
+    {
+        INFO("index " << i);
+        REQUIRE(read(direction(i)) == Read::Loaded);
+        CHECK(out.results.direction->measures.currentIndex == i);
+        REQUIRE(read(dira(i)) == Read::Loaded);
+        CHECK(out.direction->repeatIndex == i);
+    }
+    for (const int i : {-2, 4, 1000, std::numeric_limits<std::int32_t>::min()})
+    {
+        INFO("index " << i);
+        CHECK(read(direction(i)) == Read::Blank);
+        CHECK(read(dira(i)) == Read::Blank);
+    }
+    // 和越界的枚举（新版本追加的方向判定）同时出现：仍是坏数据；只有越界的枚举才是比自己新
+    const auto newKind = static_cast<std::uint8_t>(core::enumCount(core::DirectionCase{}));
+    CHECK(read(direction(1000, newKind)) == Read::Blank);
+    CHECK(read(direction(1, newKind)) == Read::Newer);
+
+    REQUIRE(read(plosive(3)) == Read::Loaded);
+    CHECK(out.results.plosive->measures.events == 3);
+    CHECK(read(plosive(-1)) == Read::Blank);
+    CHECK(read(plosive(std::numeric_limits<std::int64_t>::min())) == Read::Blank);
+    CHECK(read(plosive((std::int64_t{1} << 53) + 1)) == Read::Blank); // 计数不超过 2^53，界面按 JS 的安全整数读
+    REQUIRE(read(distance(2)) == Read::Loaded);
+    CHECK(out.results.distance->measures.closeEvidence == 2);
+    CHECK(read(distance(-1)) == Read::Blank);
+
+    // 写的一侧不写出读不回的：越界的下标写成 -1（没有、不明），负的计数写成 0
+    session::SavedState w;
+    core::DirectionResult dr;
+    dr.measures.currentIndex = 7;
+    w.results.direction = dr;
+    w.direction.emplace();
+    w.direction->repeatIndex = -9;
+    w.direction->result.measures.currentIndex = 4;
+    core::PlosiveResult pr;
+    pr.measures.events = -5;
+    pr.verdict.eventsOverHeavy = -1;
+    w.results.plosive = pr;
+    core::DistanceResult dist;
+    dist.measures.farEvidence = -1;
+    w.results.distance = dist;
+    const Bytes bytes = session::state::encode(w);
+    REQUIRE(read(bytes) == Read::Loaded);
+    CHECK(out.results.direction->measures.currentIndex == -1);
+    CHECK(out.direction->repeatIndex == -1);
+    CHECK(out.direction->result.measures.currentIndex == -1);
+    CHECK(out.results.plosive->measures.events == 0);
+    CHECK(out.results.plosive->verdict.eventsOverHeavy == 0);
+    CHECK(out.results.distance->measures.farEvidence == 0);
 }
 
 TEST_CASE("unknown chunks are kept and written back; a newer abi is not read and its bytes go back unchanged")
