@@ -153,6 +153,16 @@ juce::var respondSetLang(const juce::Array<juce::var>& args, const std::function
     return okResponseWith("lang", code);
 }
 
+juce::var respondSetNav(const juce::Array<juce::var>& args, const std::function<void(const nav::State&)>& accepted)
+{
+    const auto parsed = args.size() >= 1 ? nav::parse(args[0]) : std::nullopt;
+    if (!parsed)
+        return failResponse(kBadArg);
+    if (accepted)
+        accepted(*parsed);
+    return okResponse();
+}
+
 juce::String paintDeltaNote(const juce::var& payload, const char* fieldName)
 {
     const auto delta = payload.getProperty(juce::Identifier(fieldName), juce::var());

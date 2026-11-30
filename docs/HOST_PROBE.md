@@ -153,7 +153,7 @@
 | `actions` | ✓ | ✓ | 已执行完的动作日志：`index`、`at`、`do`、`arg`、`firstTriedSec`（第一次尝试时的样本秒）、`doneSec`（拿到非 `busy` 回执时）、`busyReplies`、`reply` |
 
 `snapshot` 与桥的快照（`requestInitialState` 的回执）出自同一个拼装函数（`src/plugin/BridgeSnapshot.h`，编辑器也用它），
-`micType`、`device`、`recommendedDistance` 等非界面字段都在，键序相同。区别只有三处：没有编辑器才有的界面字段
+`micType`、`device`、`recommendedDistance`、`nav`（页面上报的位置，探针脚本不动它，没有页面时就是接通页）等非界面字段都在，键序相同。区别只有三处：没有编辑器才有的界面字段
 `lang`、`uiScale`、`guideSeen`；`connect.callbackAgeSec` 是会话的占位值（编辑器用墙钟覆盖它）；`fixes` 里没有只有墙钟才看得出的“没有回调”。
 
 音频与它的波形只存在于内存：包络的逐格采样就是录音的波形，所以不写进文件；写出去的只有分析给出的数值（结果、事件的时刻与电平）。

@@ -10,8 +10,10 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 
 #include "Meters.h"
+#include "NavState.h"
 #include "session/Session.h"
 
 namespace miciri
@@ -81,6 +83,21 @@ public:
     int micType() const noexcept { return micType_.load(std::memory_order_relaxed); }
     bool setMicType(int index);
 
+    // 界面的导航状态（页面级位置与“做完回报告”的去处，见 NavState.h）：页面经 setNav 上报，关窗后留在这里，
+    // 重开窗口时随快照取回。不进状态存取：以后存进工程时由那一侧读写这一份。
+    // 编辑器与探针的准备线程都会读，加锁。
+    nav::State navState() const
+    {
+        const std::lock_guard<std::mutex> lock(navMutex_);
+        return nav_;
+    }
+    // 存之前过一遍同一套校验：不合格的值（页面越界、字段互相矛盾）回到接通页，不会存成之后越界读名表的状态
+    void setNavState(const nav::State& next)
+    {
+        const std::lock_guard<std::mutex> lock(navMutex_);
+        nav_ = nav::valid(next) ? next : nav::State{};
+    }
+
     // 测试的状态机与结果。验证宿主下不开始测试；宿主报离线渲染时也不开始（见 offlineRendering）。
     session::Session& session() noexcept { return session_; }
     // 最近一块是不是宿主报的离线渲染
@@ -104,6 +121,8 @@ private:
     std::atomic<int> numChannels_{2};
     std::atomic<int> micType_{0};
     std::atomic<bool> nonRealtime_{false};
+    mutable std::mutex navMutex_;
+    nav::State nav_; // 只在消息线程与准备线程上读写，不在音频线程上碰
     session::Session session_;
 
 #ifdef MICIRI_HOST_PROBE

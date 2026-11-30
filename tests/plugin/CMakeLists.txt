@@ -24,6 +24,12 @@ miciri_add_test(NAME plugin_bridge_snapshot
   SOURCES bridge_snapshot_test.cpp EditorStub.cpp "${_plugin_src}/MiciriProcessor.cpp" "${_plugin_src}/BridgeSnapshot.cpp"
   LINK miciri_session juce::juce_audio_processors)
 
+# 界面的导航状态（重开窗口回到上次的页面）：setNav 的参数校验（未知页面、超长字符串、字段矛盾）、坏值回到接通页、
+# 处理器存取。参数校验在 BridgeBase.cpp 里，所以一起编。
+miciri_add_test(NAME plugin_nav_state
+  SOURCES nav_state_test.cpp EditorStub.cpp "${_plugin_src}/MiciriProcessor.cpp" "${_plugin_src}/BridgeBase.cpp"
+  LINK miciri_session juce::juce_audio_processors)
+
 # 宿主探针的核心逻辑（全 0 判断、分类、JSON、原子写文件、环境变量开关）与自动操作脚本（解析、按样本秒调度）：
 # 不依赖宿主，不看 MICIRI_HOST_PROBE，默认的 OFF 构建里照常编、照常跑。计数部分不依赖 JUCE，JSON 用 juce_core 的解析器核对；
 # 脚本解析本身用 juce_core。

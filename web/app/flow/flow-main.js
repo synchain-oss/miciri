@@ -5,6 +5,8 @@
 // 数据流：页面只由快照驱动。快照到了就重算“该显示哪一页”，用户的操作经桥回到原生，结果再随快照回来；
 // 界面自己记的只有这几样：当前翻到哪一页、哪些步骤被点了“重测”（临时显示准备页）、刚完成的步骤（成功屏的计时）、
 // 从报告发起的重测还剩哪几步，以及正在跑的这一轮开始时的 runs 和界面有没有为它发过“取消”（停下来时据此分清做完与取消）。
+// 其中页面级的两样（停在哪一页、从报告发起的重测去哪）每次变化都经 setNav 报给处理器，窗口关了也留着；
+// 重开窗口时从首份快照的 nav 取回（restoreNav），首屏就是上次停的页面。
 // 测试进行中整窗换成远距离模式，主区不重绘，结束后一次补画。
 // 接通不是测试段：接通页在屏上、还没到“信号正常”时，界面自己一轮接一轮地开接通观察，用户什么都不用做；
 // 离开接通页或开别的步骤时先取消它。它开始、结束都不翻页、不挪焦点。
@@ -22,8 +24,10 @@ import {
     afterRetest,
     connectModel,
     initialView,
+    navPayload,
     REPORT,
     remoteModel,
+    restoreNav,
     runEnd,
     STEP_IDS,
     visibleSteps,
@@ -82,16 +86,49 @@ function start(shell) {
     let queue = [];
     let retesting = false;
     let armed = null;
+    // 点了报告里的重测、第一步的开始还在路上（第一份“在跑”快照没到）时页面还在报告上：这段时间里去处按这第一步报，
+    // 这时关窗重开也接得上
+    let head = null;
     const dropRetest = () => {
         queue = [];
         retesting = false;
         armed = null;
+        head = null;
     };
     // 正在跑的这一轮：开始时快照里的 runs、界面有没有为它发过 cancelStep（停下来时用 runEnd 分清做完与取消）；
     // 成功屏写的去处（报告发起的重测才有），成功屏结束时真的去那里
     let runsAtStart = null;
     let cancelSent = false;
     let after = null;
+    // 开窗后的首份快照：先按处理器带回来的 nav 定首屏与重测的去处，再往下走；之后页面级位置一变就报给处理器
+    let restored = false;
+    let navSent = "";
+    function restoreFromNav(s) {
+        const r = restoreNav(s, s.nav);
+        view = r.view;
+        retesting = r.retest;
+        queue = r.queue;
+        armed = r.armed;
+        if (r.prep) forcePrep.add(r.view);
+    }
+    // 去重后才发；失败（桥调用抛错）不提示、下次渲染再发：记不住页面不影响测试
+    function syncNav() {
+        if (typeof bridge.setNav !== "function") return;
+        const payload = navPayload({
+            view: retesting && head && view === REPORT ? head : view,
+            retesting,
+            queue,
+            armed,
+        });
+        const sig = JSON.stringify(payload);
+        if (sig === navSent) return;
+        navSent = sig;
+        Promise.resolve()
+            .then(() => bridge.setNav(payload))
+            .catch(() => {
+                navSent = "";
+            });
+    }
     const runsOf = (s, id) => {
         const r = s.steps && s.steps[id] && s.steps[id].runs;
         return Number.isInteger(r) ? r : null;
@@ -212,8 +249,13 @@ function start(shell) {
             queue = steps.slice(1);
             retesting = true;
             armed = null;
+            head = steps[0];
+            syncNav();
             const r = await ctx.start(steps[0]);
-            if (!r || r.ok === false) dropRetest();
+            if (!r || r.ok === false) {
+                dropRetest();
+                syncNav();
+            }
         },
         // 报告里的单项重测（report-core 的 cardRetest）：一般直接开始；方向先开准备页（要用户先摆好话筒），
         // 从那一页开始的那一轮也算报告发起的，做完同样回报告
@@ -371,7 +413,12 @@ function start(shell) {
     function renderAll() {
         if (!state) return;
         const ids = pages();
-        if (!view || !ids.includes(view)) view = initialView(state);
+        if (!view || !ids.includes(view)) {
+            // 这一页现在没有了（话筒改成耳机麦，方向步没了）：重测的去处是按那一页记的，一并作废
+            if (view) dropRetest();
+            view = initialView(state);
+        }
+        syncNav();
         syncObserver();
         const model = remoteModel(state, { justFinished: finished, after });
         shell.root.setAttribute("data-remote", model ? "1" : "0");
@@ -395,6 +442,10 @@ function start(shell) {
 
     shell.onState((s) => {
         state = s;
+        if (!restored) {
+            restored = true;
+            restoreFromNav(s);
+        }
         // 接通从进行中变成不在跑：那一轮（不管谁开的）已经结束
         const connectRunning = stepRunning("connect");
         if (connectWasRunning && !connectRunning) ownRound = false;
@@ -412,6 +463,7 @@ function start(shell) {
                 cancelSent = false;
                 if (armed && armed !== running) dropRetest();
                 armed = null;
+                head = null;
             }
             // 开始测试：翻到那一页，旧的成功屏作废
             clearTimeout(successTimer);

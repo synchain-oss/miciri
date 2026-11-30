@@ -15,6 +15,7 @@
 
 #include "BridgeApi.h"
 #include "DesignBox.h"
+#include "NavState.h"
 
 namespace miciri::bridge
 {
@@ -160,6 +161,9 @@ juce::var respondNotReady();
 juce::var respondSetUiScale(UiScaleModel& model, const juce::Array<juce::var>& args, bool& windowChanged);
 juce::var respondCommitUiScale(UiScaleModel& model, const std::function<void(float)>& persist);
 juce::var respondSetLang(const juce::Array<juce::var>& args, const std::function<void(const juce::String&)>& accepted);
+// setNav：参数是一个对象 {page, retest, queue, armed}（见 NavState.h）；不认识的页面、太长的字符串、类型不符、
+// 字段互相矛盾都回 bad-arg，不改任何状态
+juce::var respondSetNav(const juce::Array<juce::var>& args, const std::function<void(const nav::State&)>& accepted);
 
 // 首帧信号里带的“信号到首次绘制”毫秒差，整形成一段日志后缀；缺失或不是有限数时写“无绘制记录”。
 juce::String paintDeltaNote(const juce::var& payload, const char* fieldName);
