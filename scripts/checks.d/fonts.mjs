@@ -247,6 +247,7 @@ export function cssProblems(faces, infos) {
     const valid = faces.filter((f) => f.family && f.weight);
     valid.forEach((a, i) => {
         for (const b of valid.slice(i + 1)) {
+            // 只比同一个样式表里的声明：现在所有 @font-face 都在 tokens.css；以后拆到别的文件，要把这里改成跨文件比较
             if (a.family === b.family && a.css === b.css && a.weight[0] <= b.weight[1] && b.weight[0] <= a.weight[1]) {
                 out.push(
                     `${a.css}：@font-face ${JSON.stringify(a.family)} 的字重区间 ${a.weight.join("–")} 与 ${b.weight.join("–")} 重叠，同一族的字面各声明自己的字重`,

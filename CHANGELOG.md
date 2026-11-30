@@ -115,7 +115,9 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   weight 600 in the monospaced font (the readings beside the marks on the result bars, and the "Advanced" badge of the current
   step) are drawn at 500, the nearest weight the font has. In Chinese the same applies to the Latin letters and digits that
   the interface draws in the monospaced font (the rate chip, the scale numbers, the units and the like): they were Regular and
-  are now Medium, next to Chinese characters that were already at 500. Dialogs and the detail view stay at 400.
+  are now Medium, next to Chinese characters that were already at 500. Dialogs and the detail view stay at 400; in the detail
+  table the short notes shown instead of a reading when there is none (such as “not measured”) were drawn at 500 in Chinese
+  and are now at 400 like the readings beside them.
 - Opening the plug-in window again puts you back on the page you left (a step or the report), instead of always starting at
   Connect. The page is reported to the plug-in each time it changes and kept in memory, so closing the window loses nothing; a
   plug-in that has never been opened, or a project you load again, still starts at Connect (the page is not saved with the
