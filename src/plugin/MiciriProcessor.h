@@ -61,7 +61,7 @@ public:
     // 界面的缩放、语言与指南已看存在全局默认值里，不进工程。
     // 存的内容改了（做完一步、作废、报改动、关声道提示、换话筒类型）就在消息线程上告诉宿主工程改了：
     // 插件没有参数，这是宿主知道要提示保存的唯一途径（VST3 里是 setDirty）。
-    // 宿主给状态不算改了工程，只换了页也不算（不为翻页提示保存）。
+    // 宿主给状态不算改了工程，只换了页、接通观察做完也不算（不为翻页、开窗提示保存）。
     // 页面只存页面，读回来不是重测；窗口开着时宿主给状态（撤销、载入预设）不动页面，以窗口里的为准。
     void getStateInformation(juce::MemoryBlock& dest) override;
     void setStateInformation(const void* data, int size) override;

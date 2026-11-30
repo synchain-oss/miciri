@@ -184,14 +184,15 @@ TEST_CASE("a step done in processor A comes back in processor B, before B is pre
     saver.join();
     REQUIRE(runsOf(a, StepId::Connect) == 1);
     dispatch();
-    CHECK(dirtyA.dirty == 2); // 工作线程上做完，消息线程上通知
-    a.session().reportChange(miciri::core::ChangeKind::Gain);
+    CHECK(dirtyA.dirty == 1); // 接通观察是界面开窗后自己开的，做完不算改了工程，只是开窗不该让宿主提示保存
+    // 改动可能发生在别的线程上（工作线程做完一步），通知总在消息线程上发；消息线程处理之前的几次改动并成一次
+    std::thread([&a] { a.session().reportChange(miciri::core::ChangeKind::Gain); }).join();
     a.session().dismissChannelPrompt();
     dispatch();
-    CHECK(dirtyA.dirty == 3); // 消息线程处理之前的几次改动并成一次通知
+    CHECK(dirtyA.dirty == 2);
     a.session().dismissChannelPrompt(); // 已经关了：存的没变，不算
     dispatch();
-    CHECK(dirtyA.dirty == 3);
+    CHECK(dirtyA.dirty == 2);
     a.removeListener(&dirtyA);
     juce::MemoryBlock state;
     a.getStateInformation(state);

@@ -35,6 +35,8 @@ constexpr std::size_t kMaxChunks = 1024;
 constexpr std::uint32_t kMaxChannels = 64;
 // 测量时的采样率：宿主实际用的 8 kHz 到 768 kHz 都在里面，留了余量。旧版本把范围外的当坏数据，所以放宽要升 abi
 constexpr double kMinRate = 1000.0;
+// 包络每格的取值范围（千分之一满刻度），读写两侧共用
+constexpr std::int16_t kEnvelopeLimit = 1000;
 constexpr double kMaxRate = 1.0e6;
 // 方向的个数：方向下标指 levelDb、brightnessDb 里的一格。加一个方向要改这两个数组的宽度（升 abi），下标的范围跟着它
 constexpr int kDirections = static_cast<int>(std::tuple_size<decltype(core::DirectionMeasures::levelDb)>::value);
@@ -475,10 +477,12 @@ Bytes encodeChunks(SavedState s)
         const auto events = static_cast<std::uint32_t>(std::min<std::size_t>(p.events.size(), kMaxEvents));
         Out o;
         o(i, p.rev, p.durationSec, p.hopSec, cells);
+        // 证据包本来就夹在范围内；这里再夹一次，免得哪天来源变了，写出读的一侧整份不认的工程
+        const auto inside = [](std::int16_t v) { return std::clamp<std::int16_t>(v, -kEnvelopeLimit, kEnvelopeLimit); };
         for (std::uint32_t k = 0; k < cells; ++k)
-            o(p.min[k]);
+            o(inside(p.min[k]));
         for (std::uint32_t k = 0; k < cells; ++k)
-            o(p.max[k]);
+            o(inside(p.max[k]));
         o(events);
         for (std::uint32_t k = 0; k < events; ++k)
             eventFields(o, p.events[k]);
@@ -579,7 +583,7 @@ Use readEvidence(In& in, SavedState& s, std::uint8_t step)
     p->events.resize(events);
     for (auto& e : p->events)
         eventFields(in, e);
-    const auto inRange = [](std::int16_t v) { return v >= -1000 && v <= 1000; };
+    const auto inRange = [](std::int16_t v) { return v >= -kEnvelopeLimit && v <= kEnvelopeLimit; };
     if (!std::all_of(p->min.begin(), p->min.end(), inRange) || !std::all_of(p->max.begin(), p->max.end(), inRange))
         return Use::Bad;
     s.evidence[step] = std::move(p);

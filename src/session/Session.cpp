@@ -854,6 +854,9 @@ void Session::complete(StepId id, StepOutput&& out)
     live_.notice = core::FlowNotice::Success;
     bump();
     lock.unlock();
-    edited();
+    // 接通观察是界面开窗后自己一轮接一轮开的，不是用户测的：做完不告诉宿主，否则只是打开窗口工程就被标成改过。
+    // 它的结果随下一次真正的改动一起存；没存也无妨，下次开窗会重新观察
+    if (id != StepId::Connect)
+        edited();
 }
 } // namespace miciri::session

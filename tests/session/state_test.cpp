@@ -969,6 +969,36 @@ TEST_CASE("the edit listener hears every change that is saved, and nothing else"
     keeper.load(s, small.data(), small.size());
     CHECK(edits == 4);
     CHECK(s.view().restored);
+    // 接通观察是界面开窗后自己一轮接一轮开的，不是用户测的：做完不告诉宿主，否则只是打开窗口工程就被标成改过。
+    // 它的结果随下一次真正的改动一起存；没存也无妨，下次开窗会重新观察
+    SessionTestAccess::complete(s, StepId::Connect,
+                                run(StepId::Connect, voice(kFs, thr::no_signal::low_flat_window_s + 0.5, 0.1, 5)));
+    CHECK(edits == 4);
+    SessionTestAccess::complete(s, StepId::Gain, run(StepId::Gain, voice(kFs, thr::session::gain_s, 0.1, 6)));
+    CHECK(edits == 5);
+}
+
+TEST_CASE("an evidence envelope value outside the read range is clamped when written, so the state still reads back")
+{
+    // 证据包本来就夹在 -1000..1000（Evidence.cpp），写的一侧再夹一次：哪天证据包的来源变了，存下的工程也不会整份读不回
+    session::SavedState in;
+    in.sampleRate = kFs;
+    in.channels = 1;
+    session::EvidencePack p;
+    p.step = StepId::Gain;
+    p.rev = 1;
+    p.durationSec = 0.01;
+    p.hopSec = 0.005;
+    p.min = {-1200, -5};
+    p.max = {1500, 7};
+    in.evidence[static_cast<std::size_t>(StepId::Gain)] = std::make_shared<const session::EvidencePack>(p);
+    const Bytes bytes = session::state::encode(in);
+    session::SavedState out;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), out) == session::state::Read::Loaded);
+    const auto& e = out.evidence[static_cast<std::size_t>(StepId::Gain)];
+    REQUIRE(e);
+    CHECK(e->min == std::vector<std::int16_t>{-1000, -5});
+    CHECK(e->max == std::vector<std::int16_t>{1000, 7});
 }
 
 TEST_CASE("clearing the edit listener waits for a call in flight, and nothing is heard after it")
