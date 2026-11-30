@@ -92,8 +92,8 @@ REAPER 里即使把输出渲染成单声道，插件收到的主总线仍然是�
 
 | 提示 | 中文 | English |
 |---|---|---|
-| 两路是同一个声音 | 两路是同一个声音，通常是同一支话筒。这个软件的轨道都是立体声，不用改，可以直接录。 | Both channels carry the same sound, usually from one microphone. Tracks in this software are always stereo, so there is nothing to change. |
-| 只有一路有声音 | 只有一路有声音，录出来可能只在一边。请检查输入或接线。 | Only one channel has sound, so the recording may only come out on one side. Please check the input or the cable. |
+| 两个声道声音一致 | 两个声道是同一个声音，通常是同一支话筒。这个软件的轨道都是立体声，不用改，可以直接录。 | Both channels carry the same sound, usually from one microphone. Tracks in this software are always stereo, so there is nothing to change. |
+| 只有一个声道接收到了信号 | 只有一个声道有声音，录出来可能只有一个声道有声音。请检查输入或接线。 | Only one channel received a signal, so the recording may only come out on one side. Please check the input or the cable. |
 
 ---
 

@@ -17,10 +17,10 @@ You put Miciri on the track you record vocals on and follow the steps in its win
 | Step | You do | Miciri looks at |
 |---|---|---|
 | Connect | Pick your mic type (or skip) and speak | Whether signal arrives, left and right channels, sample rate and buffer size |
-| Gain | Sing at your loudest, up to about 8 seconds | Peak level, clipping, how much to turn the gain up or down |
-| Quiet | Stay quiet, up to about 8 seconds | Noise floor, mains hum, signs that the device processes the sound |
+| Gain | Use your voice at your loudest, up to about 8 seconds | Peak level, clipping, how much to turn the gain up or down |
+| Noise floor | Stay quiet, up to about 8 seconds | Noise floor, mains hum, signs that the device processes the sound |
 | Room | Clap hard from about 1 metre away | Reverberation time (T20) in four bands |
-| Position | From your singing spot: clap lightly, read two short word lists, then speak a short passage | Direct-to-room ratio, plosives, sibilance, mouth noise, and a before/after check of whether you moved closer or farther |
+| Position | From your recording spot: clap lightly, read two short word lists, then speak a short passage | Direct-to-room ratio, plosives, sibilance, mouth noise, and a before/after check of whether you moved closer or farther |
 | Direction (optional) | Speak toward four directions of the mic | Whether the current direction is the loudest and brightest |
 
 The report starts with **the one thing worth changing first** and one to three concrete actions. Each result shows a single

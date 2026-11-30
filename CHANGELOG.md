@@ -13,7 +13,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 ### Added
 
 - Analysis core (no JUCE dependency, double precision): peak, true peak and clipping; noise floor; mains hum; channel check on
-  stereo tracks; room reverberation (T20); direct-to-room ratio at the singing position; direction check; plosives,
+  stereo tracks; room reverberation (T20); direct-to-room ratio at the recording position; direction check; plosives,
   sibilance and mouth noise; and the choice of "the one thing worth changing first".
 - Distance is a before/after comparison, not a scale: the first time there is only a weak "maybe too far" hint, and after a retest
   at another position the direct-to-room ratio, plosives and sibilance are compared with last time.
@@ -40,8 +40,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - Report: each item can be retested on its own, from a small retest button in the top-right corner of its card or from the
   button at the bottom of its detail, which is now there for every card with a result (it used to appear only on stale cards
   and on cards that needed a retest). The distance card has no retest button. The button reruns the whole step that produced
-  the card and names that step, so the four position cards say "Re-test position" and noise and hum say "Re-test quiet", or
-  "Re-test gain and quiet" when the gain step has to run first. When the step is done, the report shows last time → now.
+  the card and names that step, so the four position cards say "Re-test position" and noise and hum say "Re-test noise floor", or
+  "Re-test gain and noise floor" when the gain step has to run first. When the step is done, the report shows last time → now.
   Direction opens its preparation page first and also returns to the report when done. The English name of the
   direct-to-room card is shortened to "Voice/room D/R" so the button fits beside it.
 - Opening screen of the plug-in window: until the page draws its first frame, the plug-in paints the page's own purple-to-pink
@@ -60,6 +60,16 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- Window wording revised after the maintainer's review (first batch; the later pages are still being reviewed). Chinese: the
+  steps are now called 连接 and 底噪 (they were 接通 and 安静), shown in the step bar, buttons, report and guide; English calls the
+  second one "Noise floor" (it was "Quiet") and French "Bruit de fond" (it was "Silence"). The two sides of a stereo track are
+  always the left and right channel (左声道 and 右声道, never 路 or 通道; French "canal" instead of "voie"). The text no longer assumes
+  the user is singing: it says to use your voice (发声), and "where you record" instead of "where you sing". Chinese writes
+  "峰值" instead of "真峰值" (English and French keep "True peak"; the detail view, which also shows the sample peak, keeps the
+  distinction). On a step's own result page the retest button and the "after adjusting" line say "Re-test" without the step name;
+  the report, the detail view and the report's advice still name the step ("Re-test gain", "Re-test noise floor"), as before.
+  Other wording follows the review: status words (未开始, 进行中), the about box (a free plugin under the GPL, with no warranty),
+  the footer, the connect page and its diagnoses, the gain page and the input panel.
 - You start and finish each part of a test step. The Start button on the preparation page starts the first part; every later
   part waits for Start, with no countdown and no time limit on the wait. Finish becomes available once the part has the minimum
   it needs (for example a few seconds of voice, a few good claps, or six syllables of a word list), so a word list can end as soon
@@ -68,7 +78,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   after Start and right before Finish is left out of the analysis, so the mouse click is not taken for a mouth click or a clap.
   The host-test probe keeps the automatic timeline.
 - The light claps of the position step are no longer timed when you start and finish parts yourself. The part keeps listening,
-  so you can walk back to where you sing after pressing Start; every clap gets feedback on the spot (valid, clap softer, not
+  so you can walk back to where you record after pressing Start; every clap gets feedback on the spot (valid, clap softer, not
   measured), and the part moves on to the word list by itself once it has three valid claps. A clap that clipped no longer
   sends the whole part back at the end: it just does not count. Only if there are still fewer than two valid claps after
   20 seconds (`session.soft_clap_max_s`, new) does the part go back to waiting.

@@ -177,7 +177,7 @@ const stepsOf = (m) => m.cta.steps;
     run.eq(
         [core.fixModel(hum).head.key, stepsOf(core.fixModel(hum))],
         ["report.fx.hum.h", ["quiet"]],
-        "电流声：重测安静",
+        "电流声：重测底噪",
     );
 }
 
@@ -224,7 +224,7 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
             ["mouth", ["position"], "flow.btn.retest.pos", false],
             ["dir", ["direction"], "flow.btn.retest.dir", true],
         ],
-        "每张卡重测产出它的整步：位置四张卡都是重测位置，底噪与电流声是重测安静，方向先开准备页",
+        "每张卡重测产出它的整步：位置四张卡都是重测位置，底噪与电流声是重测底噪，方向先开准备页",
     );
     run.eq(
         core.CARD_ORDER.map((id) => all[id].step),
@@ -236,12 +236,12 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     run.eq(
         [staleGain.noise.steps, staleGain.hum.steps, staleGain.level.steps, staleGain.sib.steps],
         [["gain", "quiet"], ["gain", "quiet"], ["gain"], ["position"]],
-        "增益过期：底噪与电流声先重测增益再重测安静，别的卡不受影响",
+        "增益过期：底噪与电流声先重测增益再重测底噪，别的卡不受影响",
     );
     run.eq(
         [staleGain.noise.key, staleGain.hum.key, staleGain.level.key],
         ["flow.btn.retest.gainQuiet", "flow.btn.retest.gainQuiet", "flow.btn.retest.gain"],
-        "要先补测增益时按钮如实写两步：先开始的是要出声的增益步，不能只写“重测安静”",
+        "要先补测增益时按钮如实写两步：先开始的是要出声的增益步，不能只写“重测底噪”",
     );
     const noGain = measured();
     delete noGain.results.gain;
@@ -259,7 +259,7 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     run.eq(
         [core.cardRetest("noise", lowGain).steps, core.cardRetest("noise", lowGain).key],
         [["quiet"], "flow.btn.retest.quiet"],
-        "增益只是要再测（没过期）：说话电平还在，只重测安静，按钮写“重测安静”",
+        "增益只是要再测（没过期）：说话电平还在，只重测底噪，按钮写“重测底噪”",
     );
     // 没测过的卡没有重测（详情里是“去测”）
     const noRoom = measured();
@@ -285,11 +285,11 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         ]),
         [
             ["重测增益", "Re-test gain"],
-            ["重测安静", "Re-test quiet"],
+            ["重测底噪", "Re-test noise floor"],
             ["重测房间", "Re-test room"],
             ["重测位置", "Re-test position"],
             ["重测方向", "Re-test direction"],
-            ["重测增益和安静", "Re-test gain and quiet"],
+            ["重测增益和底噪", "Re-test gain and noise floor"],
         ],
         "重测按钮的名字写的是步骤",
     );

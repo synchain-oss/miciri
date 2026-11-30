@@ -108,8 +108,8 @@ for (const id of CARD_ORDER) {
         "有效的卡也有重测按钮",
     );
     const lowc = detailOf("noise", SCENES.lowConfidence());
-    run.eq(lowc.cta && lowc.cta.key, "flow.btn.retest.quiet", "要再测的卡也给重测按钮，写“重测安静”");
-    // 底噪要用增益步留下的说话电平：增益过期时只重测安静必然是“再测”，详情的按钮先带上增益
+    run.eq(lowc.cta && lowc.cta.key, "flow.btn.retest.quiet", "要再测的卡也给重测按钮，写“重测底噪”");
+    // 底噪要用增益步留下的说话电平：增益过期时只重测底噪必然是“再测”，详情的按钮先带上增益
     const gainStale = staled(SCENES.ready(), "gain");
     run.eq(
         [detailOf("noise", gainStale).cta.steps, detailOf("hum", gainStale).cta.steps],
@@ -117,12 +117,12 @@ for (const id of CARD_ORDER) {
             ["gain", "quiet"],
             ["gain", "quiet"],
         ],
-        "增益过期：底噪与电流声详情的按钮先重测增益再重测安静",
+        "增益过期：底噪与电流声详情的按钮先重测增益再重测底噪",
     );
     run.eq(
         [detailOf("noise", gainStale).cta.key, detailOf("hum", gainStale).cta.key],
         ["flow.btn.retest.gainQuiet", "flow.btn.retest.gainQuiet"],
-        "增益过期：底噪与电流声详情的按钮写“重测增益和安静”（先开始的是增益步）",
+        "增益过期：底噪与电流声详情的按钮写“重测增益和底噪”（先开始的是增益步）",
     );
     run.check(
         lowc.notes.some((n) => n.key.startsWith("flow.cf.why.")),

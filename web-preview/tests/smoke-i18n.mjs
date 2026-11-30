@@ -88,6 +88,47 @@ export function findFullwidthLiterals(src) {
     return hits;
 }
 
+/**
+ * 维护者审阅后定下的用语：词条里不再出现旧说法。返回违反的规则列表（每条带键与规则名）。
+ * 中文：左右两个声道一律叫“声道”，不用“路”“通道”；界面不预设用户在唱歌；步骤名是“连接”与“底噪”，不再是“接通”与“安静”；
+ *   峰值不写“真峰值”（detail.r.tp 与采样峰值同表对照，要区分，是唯一例外）。
+ * 英文与法语：不再有步骤名 Quiet 与 Silence，不再让人 sing 与 chanter，法语的左右两个声道写 canal，不写 voie。
+ * allow：规则名到允许的键的表；“保持安静”“安静下来”是形容词，“已接通”是动词，都不算步骤名。
+ */
+export const TERM_RULES = {
+    zh: [
+        { name: "左路、右路、两路、一路、每路、{ch}路（应写声道）", re: /[左右两一每]路|\}路/ },
+        { name: "通道（应写声道）", re: /通道/ },
+        { name: "真峰值（应写峰值）", re: /真峰值/, allow: ["detail.r.tp"] },
+        { name: "步骤名接通（应写连接）", re: /(?<!已)接通/ },
+        { name: "步骤名安静（应写底噪）", re: /(?<!保持)安静(?!下来)/ },
+        { name: "唱（不预设用户在唱歌，应写发声或录音）", re: /唱/ },
+    ],
+    en: [
+        {
+            name: "步骤名 Quiet（应写 Noise floor）",
+            re: /\bQuiet\b|\bquiet (?:re-?)?test\b|(?:[Tt]est|[Gg]ain,?(?: and)?|\band) quiet\b/,
+        },
+        { name: "sing（不预设用户在唱歌）", re: /\bsing(?:s|ing)?\b|\bsang\b/i },
+    ],
+    fr: [
+        { name: "步骤名 silence（应写 bruit de fond）", re: /\bsilence\b/i },
+        { name: "voie（应写 canal）", re: /\bvoies?\b/i },
+        { name: "chanter（不预设用户在唱歌）", re: /\bchant(?:e|ez|ons|er|ent|ant)?\b/i },
+    ],
+};
+/** @returns {string[]} 违反的规则，每条形如 “键：规则名” */
+export function termProblems(dict, rules = TERM_RULES) {
+    const out = [];
+    for (const lang of Object.keys(rules)) {
+        for (const [k, v] of Object.entries(dict[lang] || {})) {
+            for (const r of rules[lang])
+                if (r.re.test(v) && !(r.allow || []).includes(k)) out.push(`${lang} ${k}：${r.name}`);
+        }
+    }
+    return out;
+}
+
 const DICT_FILES = [
     "web/shared/strings-common.js",
     "web/app/shell/shell-strings.js",
@@ -102,6 +143,7 @@ for (const f of DICT_FILES) {
     const d = await load(f);
     parts.push(d);
     run.eq(checkDict(d.zh, d.en, d.fr), [], `${f}：三种语言的词条应一致，fr 排版正确`);
+    run.eq(termProblems(d), [], `${f}：词条里不应再有维护者审阅后淘汰的旧说法`);
 }
 
 // 合并：键重名要抛错
@@ -230,6 +272,42 @@ run.check(fr("{n} secondes").length === 0, "正例：secondes 不是单位缩写
 run.check(fr("l'écho {n}").length > 0, "反例：直撇号应当被查出");
 run.check(fr("l’écho {n}").length === 0, "正例：弯撇号");
 run.check(fr("deux  espaces {n}").length > 0, "反例：连续空格应当被查出");
+
+// 旧说法的反例：每条规则都要能变红，形容词与动词的正当用法不能误报
+const tp = (zh, en = "ok", fr = "bon", key = "a") =>
+    termProblems({ zh: { [key]: zh }, en: { [key]: en }, fr: { [key]: fr } });
+run.check(tp("只有左路有声音").length > 0, "反例：左路应当被查出");
+run.check(tp("两路相位相反").length > 0, "反例：两路应当被查出");
+run.check(tp("只有一路有声音").length > 0, "反例：一路应当被查出");
+run.check(tp("每路一根").length > 0, "反例：每路应当被查出");
+run.check(tp("{ch}路有声音，{other}路是空的").length > 0, "反例：{ch}路与{other}路应当被查出");
+run.check(tp("两个通道是同一个声音").length > 0, "反例：通道应当被查出");
+run.check(tp("真峰值").length > 0, "反例：真峰值应当被查出");
+run.check(
+    tp("真峰值，最响处", "ok", "bon", "detail.r.tp").length === 0,
+    "正例：detail.r.tp 与采样峰值对照，保留真峰值",
+);
+run.check(tp("回到接通页").length > 0, "反例：步骤名接通应当被查出");
+run.check(tp("已接通，但电平几乎不动").length === 0, "正例：已接通是动词，不是步骤名");
+run.check(tp("下一步：安静").length > 0, "反例：步骤名安静应当被查出");
+run.check(tp("安静：保持安静 {sec} 秒").length > 0, "反例：开头的步骤名安静应当被查出");
+run.check(tp("保持安静").length === 0, "正例：保持安静是指令，不是步骤名");
+run.check(tp("等周围安静下来再拍").length === 0, "正例：安静下来是形容词，不是步骤名");
+run.check(tp("用最大音量唱").length > 0, "反例：唱应当被查出");
+run.check(tp("左声道和右声道，峰值，连接，底噪，发声").length === 0, "正例：新用语不报");
+run.check(tp("好", "Next: Quiet").length > 0, "反例：en 步骤名 Quiet 应当被查出");
+run.check(tp("好", "Re-test quiet").length > 0, "反例：en 的 re-test quiet 应当被查出");
+run.check(tp("好", "Re-test gain and quiet").length > 0, "反例：en 的 gain and quiet 应当被查出");
+run.check(tp("好", "Gain, quiet and room are in range").length > 0, "反例：en 的 Gain, quiet 应当被查出");
+run.check(tp("好", "Sing at your loudest").length > 0, "反例：en 的 sing 应当被查出");
+run.check(
+    tp("好", "Wait until the surroundings are quiet; the sound is too quiet; using the mic").length === 0,
+    "正例：en 里 quiet 作形容词不报",
+);
+run.check(tp("好", "ok", "Suivant : Silence").length > 0, "反例：fr 步骤名 silence 应当被查出");
+run.check(tp("好", "ok", "La voie gauche").length > 0, "反例：fr 的 voie 应当被查出");
+run.check(tp("好", "ok", "Chantez à pleine voix").length > 0, "反例：fr 的 chanter 应当被查出");
+run.check(tp("好", "ok", "Le canal gauche, le bruit de fond, votre voix").length === 0, "正例：fr 的新用语不报");
 
 // 渲染出来的法语文字：每条规则都要能变红
 const rf = renderedFrenchProblems;

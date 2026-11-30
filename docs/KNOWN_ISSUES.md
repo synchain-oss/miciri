@@ -58,7 +58,7 @@ off, where audio arriving faster than real time voids the step: it is covered by
 | GarageBand、Logic | macOS，AU | 未测 |
 | 其他宿主 | - | 未测 |
 
-插件收到的是宿主送来的音频：宿主没开监听、轨道没 arm、或把轨道静音时，插件收不到信号，接通页会提示“可能”是这些原因。
+插件收到的是宿主送来的音频：宿主没开监听、轨道没 arm、或把轨道静音时，插件收不到信号，连接页会提示“可能”是这些原因。
 插件读不到宿主的监听和 arm 状态，所以这类提示只能写“可能”。具体到每个宿主怎么设置，本项目不教，请看宿主自己的说明。
 
 ## Host compatibility (DAWs)
@@ -111,14 +111,14 @@ None of the following has been tested. Please do not read it as "should work":
 
 ## 没有单声道轨的宿主
 
-REAPER 里即使把输出渲染成单声道，插件收到的主总线仍然是两路，所以“只有一路有声音”“一路明显更响”“两路是同一个声音”这几条提示里
+REAPER 里即使把输出渲染成单声道，插件收到的主总线仍然是两路，所以“只有一个声道接收到了信号”“有一个声道明显更响”“两个声道声音一致”这几条提示里
 “改成单声道轨道”的建议，在 REAPER 里做不到。这些提示仍然只说“可能”，也不影响测试。FL Studio 等宿主是否也没有单声道轨，未测。
 [DAW_COMPATIBILITY.md](DAW_COMPATIBILITY.md) 里记着改写这类提示的建议文案，等手测确认后再采用。
 
 ## Hosts without mono tracks
 
 In REAPER the plug-in's main bus is two channels even when the output is rendered to a mono file, so the advice "switch to a mono
-track" in the notices "only one channel has sound", "one channel is much louder" and "both channels carry the same sound" cannot be
+track" in the notices "only one channel received a signal", "one channel is much louder" and "both channels carry the same sound" cannot be
 followed there. Those notices still only say "possibly", and they do not affect the tests. Whether FL Studio and similar hosts are
 the same is untested. Suggested rewording for such notices is in [DAW_COMPATIBILITY.md](DAW_COMPATIBILITY.md); it will be adopted
 once a manual test confirms it.

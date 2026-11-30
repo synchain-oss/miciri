@@ -403,7 +403,7 @@ try {
         await showScene(scene);
         await scan(`报告（${scene}）`);
     }
-    // 句子里的步骤名小写（“mesurer à nouveau seulement gain, silence”），导航里的步骤名仍是大写开头
+    // 句子里的步骤名小写（“mesurer à nouveau seulement gain, bruit de fond”），导航里的步骤名仍是大写开头
     await showScene("staleGain");
     const staleText = await page.eval(`${FD}.body.innerText`);
     run.check(/à nouveau seulement [a-zé]/.test(staleText), "报告（staleGain）：句子里的步骤名小写");

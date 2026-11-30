@@ -579,6 +579,41 @@ const gainClip = R("gain", ["gain"], (s) => {
     s.results.gain = { ...s.results.gain, digitalClip: true, band: "too-loud", tone: "red" };
 });
 run.check(gainClip.cards[0].note && gainClip.ctas[0].retest === "gain", "增益削波：带说明，主按钮是重测");
+// 步骤自己的结果页上重测的就是这一步，按钮与建议不带步骤名；报告与详情里仍写步骤名（flow.btn.retest.<步骤> 与 flow.gr.retest）
+{
+    const fs2 = (await at("web/app/flow/flow-strings.js")).default;
+    const pages = [
+        [
+            "gain",
+            R(
+                "gain",
+                ["gain"],
+                (s) => (s.results.gain = { ...s.results.gain, digitalClip: true, band: "too-loud", tone: "red" }),
+            ),
+        ],
+        ["quiet", R("quiet", ["quiet"])],
+        ["room", R("room", ["room"])],
+    ];
+    for (const [id, m] of pages) {
+        const keys = m.ctas.filter((c) => c.retest).map((c) => c.key);
+        run.eq(keys, ["flow.btn.retest.here"], `${id} 结果页：重测按钮只用不带步骤名的 flow.btn.retest.here`);
+    }
+    run.eq(
+        pages[0][1].acts.map((a) => a.key).filter((k) => k.startsWith("flow.gr.retest")),
+        ["flow.gr.retest.here"],
+        "增益结果页的“调完后重测”建议用不带步骤名的 flow.gr.retest.here",
+    );
+    run.eq(
+        [
+            fs2.zh["flow.btn.retest.here"],
+            fs2.zh["flow.gr.retest.here"],
+            fs2.zh["flow.btn.retest.gain"],
+            fs2.zh["flow.gr.retest"],
+        ],
+        ["重新测试", "调完后重新测试", "重测增益", "调完后重测增益"],
+        "步骤结果页写“重新测试”，报告里带步骤名的“重测增益”“调完后重测增益”保留",
+    );
+}
 run.eq(
     R("quiet", ["quiet"]).cards.map((c) => c.id),
     ["noise", "hum"],

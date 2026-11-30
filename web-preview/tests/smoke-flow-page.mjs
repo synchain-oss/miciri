@@ -638,17 +638,17 @@ try {
     await call(`sim.setInput("all-zero-from-start")`);
     await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "开窗：接通观察开了一轮" });
     await call(`sim.advance(6)`);
-    await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "zero"`, { label: "一轮做完：样本全是零" });
+    await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "zero"`, { label: "一轮做完：没有检测到信号" });
     run.eq(await pillTone(), "red", "全零：左栏药丸是红色");
     await reopen("全零做完一轮后关窗再开");
     run.eq(await stackStep(), "connect", "全零做完一轮后再开窗：落在接通页，不跳到增益");
-    run.eq(await page.eval(`${q('[data-part="connect"]')}.dataset.mode`), "zero", "再开窗：接通页仍写样本全是零");
+    run.eq(await page.eval(`${q('[data-part="connect"]')}.dataset.mode`), "zero", "再开窗：连接页仍写没有检测到信号");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "再开窗：开始增益测试仍不可用");
     // 无信号时别的步骤也不能开始：写原因，给回接通页的按钮；步骤条和折叠摘要不说“信号正常”
     await goStep("gain");
     run.eq(await connectStep(), "fail", "全零：步骤条上的接通是失败，不打勾");
-    run.check((await connectPeek()).includes("样本全是零"), "全零：折叠的接通摘要写诊断");
-    run.check(!(await connectPeek()).includes("信号正常"), "全零：折叠的接通摘要不写信号正常");
+    run.check((await connectPeek()).includes("没有检测到信号"), "全零：折叠的连接摘要写诊断");
+    run.check(!(await connectPeek()).includes("信号正常"), "全零：折叠的连接摘要不写信号正常");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "全零：增益准备页的开始不可用");
     run.eq(
         await page.eval(`!!${q("#pp-why")} && ${q('[data-part="cta"]')}.getAttribute("aria-describedby") === "pp-why"`),

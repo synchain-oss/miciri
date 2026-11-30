@@ -12,7 +12,7 @@
 //   ⑨ 证据画布：按 evidenceRev 取数、图例、Ctrl+滚轮横向缩放、Alt+滚轮与 ↑ ↓ 纵向放大（读数、截断红线、复位）、键盘、快照更新后缩放与焦点不丢、没有证据时整块不渲染；
 //   ⑩ getEvidence 回 no-evidence、回 null、抛错：详情窗照常，没有画布与空框，页面不报错，恢复后能画出来；
 //   ⑬ 单项重测：有结果的卡右上角有重测图标（名字写重测哪一步、为哪张卡，在卡内、不压住卡名，各场景 zh 与 en 都量），
-//      点了开始产出它的整步、做完回报告，成功屏写“下一步：回到报告”；底噪在增益过期时先测增益（名字写“重测增益和安静”）；方向先开准备页，做完也回报告；
+//      点了开始产出它的整步、做完回报告，成功屏写“下一步：回到报告”；底噪在增益过期时先测增益（名字写“重测增益和底噪”）；方向先开准备页，做完也回报告；
 //      详情里有结果的卡都有重测按钮；取消（报告发起的、队列里的、准备页开始的）不显示成功屏，报告发起的回报告；
 //      取消的桥调用抛错时这一步还在跑，之后正常做完仍算完成；不能测时去接通页。
 // 没有浏览器时整套跳过（退出码 2），不是通过。
@@ -941,8 +941,8 @@ try {
     const withDirMutate = `${M}.mutate((s) => Object.assign(s, ${JSON.stringify(withDirection)}, { lang: s.lang }))`;
     const ICON_ZH = [
         ["level", "重测增益（增益）"],
-        ["noise", "重测安静（底噪）"],
-        ["hum", "重测安静（电流声）"],
+        ["noise", "重测底噪（底噪）"],
+        ["hum", "重测底噪（电流声）"],
         ["room", "重测房间（房间 T20）"],
         ["dr", "重测位置（人声比房间声 D/R）"],
         ["plosive", "重测位置（喷麦）"],
@@ -988,22 +988,22 @@ try {
     run.eq(await measured(), ["gain"], "点增益卡的重测图标：直接开始增益步");
     run.eq(await finishRun(), null, "增益步走完");
     await backOnReport("做完回到报告");
-    run.eq(await successes(), ["下一步：回到报告"], "成功屏写“下一步：回到报告”（不是步骤条上的下一步“安静”）");
+    run.eq(await successes(), ["下一步：回到报告"], "成功屏写“下一步：回到报告”（不是步骤条上的下一步“底噪”）");
     run.eq(await exists('[data-part="report-page"]'), true, "回到的是报告页");
     await click('[data-part="card-retest"][data-card="plosive"]');
     await testing("position");
     run.eq(await measured(), ["gain", "position"], "点喷麦卡的重测图标：开始的是整个位置步");
 
-    // 底噪：增益过期时先测增益，做完落在安静的准备页（成功屏写“下一步：安静”），安静做完回报告
+    // 底噪：增益过期时先测增益，做完落在安静的准备页（成功屏写“下一步：底噪”），安静做完回报告
     await load("", "staleGain");
     run.eq(
         (await icons()).filter(([id]) => ["level", "noise", "hum"].includes(id)),
         [
             ["level", "重测增益（增益）", "重测增益（增益）"],
-            ["noise", "重测增益和安静（底噪）", "重测增益和安静（底噪）"],
-            ["hum", "重测增益和安静（电流声）", "重测增益和安静（电流声）"],
+            ["noise", "重测增益和底噪（底噪）", "重测增益和底噪（底噪）"],
+            ["hum", "重测增益和底噪（电流声）", "重测增益和底噪（电流声）"],
         ],
-        "增益过期：底噪与电流声的重测图标写“重测增益和安静”（先开始的是要出声的增益步）",
+        "增益过期：底噪与电流声的重测图标写“重测增益和底噪”（先开始的是要出声的增益步）",
     );
     await watchSuccess();
     await click('[data-part="card-retest"][data-card="noise"]');
@@ -1014,7 +1014,7 @@ try {
         `${q('[data-part="prep"]')}?.dataset.step === "quiet" && ${FD}.getElementById("shell").dataset.remote === "0"`,
         { timeout: 8000, label: "增益做完落在安静的准备页" },
     );
-    run.eq(await successes(), ["下一步：安静"], "增益做完：成功屏写队列的下一步（安静）");
+    run.eq(await successes(), ["下一步：底噪"], "增益做完：成功屏写队列的下一步（安静）");
     run.eq(await measured(), ["gain"], "安静由用户自己点开始");
     await click('[data-part="prep"] [data-part="cta"]');
     await testing("quiet");
@@ -1023,7 +1023,7 @@ try {
     run.eq(
         [await successes(), await measured()],
         [
-            ["下一步：安静", "下一步：回到报告"],
+            ["下一步：底噪", "下一步：回到报告"],
             ["gain", "quiet"],
         ],
         "安静做完：成功屏写“下一步：回到报告”，回到报告",
@@ -1083,7 +1083,7 @@ try {
     await page.eval(`${q('.step[data-step="quiet"]')}.click()`);
     await page.waitFor(`${q('[data-part="result"]')}?.dataset.step === "quiet"`, { label: "安静结果页" });
     await page.eval(
-        `[...${qa('[data-part="result"] .pn__cta .sc-btn')}].find((b) => b.textContent.includes("重测安静")).click()`,
+        `[...${qa('[data-part="result"] .pn__cta .sc-btn')}].find((b) => b.textContent.includes("重新测试")).click()`,
     );
     await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "quiet"`, { label: "安静准备页" });
     await click('[data-part="prep"] [data-part="cta"]');
@@ -1109,7 +1109,7 @@ try {
     run.eq(await measured(), ["position"], "详情的“重测位置”开始整个位置步");
     await load("", "staleGain");
     await open("noise");
-    run.eq(await text(".dt__cta .sc-btn"), "重测增益和安静", "增益过期时的底噪详情：按钮写“重测增益和安静”");
+    run.eq(await text(".dt__cta .sc-btn"), "重测增益和底噪", "增益过期时的底噪详情：按钮写“重测增益和底噪”");
     await click(".dt__cta .sc-btn");
     await testing("gain");
     run.eq(await measured(), ["gain"], "增益过期：底噪详情的重测先开始增益步（不然信噪比必然是“再测”）");
@@ -1145,7 +1145,7 @@ try {
     await page.eval(`${q('.step[data-step="direction"]')}.click()`);
     await page.waitFor(`${q('[data-part="result"]')}?.dataset.step === "direction"`, { label: "再翻回方向（结果页）" });
     await page.eval(
-        `[...${qa('[data-part="result"] .pn__cta .sc-btn')}].find((b) => b.textContent.includes("重测方向")).click()`,
+        `[...${qa('[data-part="result"] .pn__cta .sc-btn')}].find((b) => b.textContent.includes("重新测试")).click()`,
     );
     await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "direction"`, {
         label: "方向准备页（步骤页的重测）",
@@ -1173,7 +1173,7 @@ try {
     run.eq(
         enIcons.filter(([id]) => ["plosive", "dr", "noise", "dir"].includes(id)).map(([id, l]) => [id, l]),
         [
-            ["noise", "Re-test quiet (Noise floor)"],
+            ["noise", "Re-test noise floor (Noise floor)"],
             ["dr", "Re-test position (Voice/room D/R)"],
             ["plosive", "Re-test position (Plosives)"],
             ["dir", "Re-test direction (Direction)"],

@@ -79,14 +79,14 @@ The window opens with a large level bar. Speak, and when the bar moves, the sign
   the liquid is the average level), the buffer size, a clip lamp that goes out by itself 5 seconds after the last clip (or when you
   click it), and the microphone type (dynamic, condenser, USB, headset or not sure; you can skip it). After tests, the meter also
   shows marks for the noise floor, hum and the loudest mouth click; hover over a mark to see what it is.
-- **The step bar** across the top: Connect, Gain, Quiet, Room, Position, Direction (advanced) and Report. Each step is marked not done,
-  current, done, stale or failed. Click a step, a card above or below, or "Next" to move; scrolling also turns the page.
+- **The step bar** across the top: Connect, Gain, Noise floor, Room, Position, Direction (advanced) and Report. Each step is marked not started,
+  in progress, done, stale or failed. Click a step, a card above or below, or "Next" to move; scrolling also turns the page.
 - **The corner buttons**: language (Simplified Chinese, English or French; it follows your system language the first time, and
   your choice is remembered), window scale, the "?" button that opens the in-app guide, and
   "About". The window scale asks you to confirm and goes back by itself after about 10 seconds if you do not.
 
 While a test runs, the window shows a single large instruction and a block of color for start, success and "try again", so you
-can read it from your singing position.
+can read it from your recording position.
 
 ## The steps
 
@@ -122,16 +122,16 @@ If something looks wrong, the card says what it may be; see [If no signal arrive
 
 ### 2. Gain (about 8 seconds)
 
-Sing as loudly as you will record. After a few seconds Finish becomes available; if you do not press it, the step ends at its
+Use your voice as loudly as you will when recording. After a few seconds Finish becomes available; if you do not press it, the step ends at its
 time limit. Miciri reads the peak level (true peak) and whether the signal clipped. The target zone is shown on the meter, and
-the top of the blue liquid is the same true peak that the step judges, so the highest you sing should reach the zone. If you clipped, lower the input volume by a good margin and test
+the top of the blue liquid is the same true peak that the step judges, so your loudest should reach the zone. If you clipped, lower the input volume by a good margin and test
 again; if you are far below the zone, raise it. Miciri does not tell you which knob to turn, because it cannot read your
 hardware: for a USB microphone it is the system input volume.
 
-### 3. Quiet (about 8 seconds)
+### 3. Noise floor (about 8 seconds)
 
 Press Start, then stay silent and still; after a few seconds you may press Finish. Miciri measures the noise floor (as a
-signal-to-noise ratio against your singing level) and looks for mains hum. The step does not restart by itself when it hears a
+signal-to-noise ratio against your voice level) and looks for mains hum. The step does not restart by itself when it hears a
 sound: if someone spoke or something was bumped, test again afterwards. It also looks for signs that your device is processing the sound (a noise gate or heavy
 noise reduction), which would make the other results look better than the room really is.
 
@@ -145,16 +145,16 @@ If the card says the device may have a noise gate or noise reduction on, turn it
 
 ### 5. Position (about 1.5 minutes)
 
-Go back to the place where you sing, at the distance you normally use. There are four parts. The first one starts with the
+Go back to the place where you record, at the distance you normally use. There are four parts. The first one starts with the
 Start button on the preparation page; for each later part press Start, and press Finish when you are done. You may finish a
 word list as soon as you have read it, without waiting for the time to run out.
 
-1. Clap lightly three times. After pressing Start you can walk back to where you sing before you clap: this part keeps
+1. Clap lightly three times. After pressing Start you can walk back to where you record before you clap: this part keeps
    listening, gives feedback on every clap (valid, clap softer, not measured) and moves on by itself once it has three valid
    ones, so you do not need to come back to press Finish. Claps that clipped or could not be measured do not count; just clap
    again. At two valid ones it says one more moves on by itself, and Finish is available if you can't get one more. If it does
    not have enough after about 20 seconds, it asks you to clap the set again.
-2. Read the first word list twice, each word on its own, at your singing strength. You do not need a rhythm. For example
+2. Read the first word list twice, each word on its own, at the strength you will record at. You do not need a rhythm. For example
    "pop pick pay / top tea key".
 3. Read the second word list twice in the same way. For example "see say so / she shoe show".
 4. Read a passage the way you normally speak, for 30 seconds: when you reach the end, start again from the top. It ends by itself
@@ -214,8 +214,8 @@ The two readouts above the waveform show the current zoom in time and in height,
 - **Retest one item.** Every card with a result, except the distance card, has a small retest button in its top-right corner,
   and its detail has the same button at the bottom. It reruns the whole step that produced the card, then brings you back to the
   report to compare last time and now. The button names the step: the four position cards (direct-to-room ratio, plosives,
-  sibilance, mouth clicks) all rerun the whole position step (about 1.5 minutes), and noise and hum rerun the quiet step. If the
-  gain result is missing or stale, noise and hum run the gain step first and the button says *Re-test gain and quiet*, because
+  sibilance, mouth clicks) all rerun the whole position step (about 1.5 minutes), and noise and hum rerun the noise floor step. If the
+  gain result is missing or stale, noise and hum run the gain step first and the button says *Re-test gain and noise floor*, because
   the noise reading needs your speaking level from it. Direction opens its preparation page first so you can set up the mic.
   Cancel during a retest takes you back to the report, and the previous results stay.
 - **Last time → now.** Each card keeps the previous value so you can see whether the change helped. When one problem is solved,

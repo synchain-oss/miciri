@@ -1167,7 +1167,8 @@ export function resultModel(state, id) {
               ? "flow.btn.next.dir"
               : `flow.btn.next.${STEP_KEY[next]}`;
     const goNext = { key: nextKey, to: next, icon: "arrow-r" };
-    const retest = (k) => ({ key: `flow.btn.retest.${k}`, retest: id, icon: "retry" });
+    // 步骤自己的结果页：重测的就是这一步，按钮只写“重新测试”；报告与详情里要写步骤名，用 flow.btn.retest.<步骤>
+    const retest = () => ({ key: "flow.btn.retest.here", retest: id, icon: "retry" });
     // 依赖档位边界的说明和建议：没有 bands 时整条不写
     const needB = (a) => (bands ? [a] : []);
     const noBands = act("flow.rs.nobands");
@@ -1182,10 +1183,10 @@ export function resultModel(state, id) {
         if (g.digitalClip) {
             const usb = state.micType === "usb";
             expl = act(usb ? "flow.gr.clip.usb.e" : "flow.gr.clip.e");
-            acts = [...clipA(usb ? "flow.gr.clip.usb.a" : "flow.gr.clip.a"), act("flow.gr.retest")];
+            acts = [...clipA(usb ? "flow.gr.clip.usb.a" : "flow.gr.clip.a"), act("flow.gr.retest.here")];
         } else if (g.maybeFlatTop) {
             expl = act("flow.gr.flat.e");
-            acts = [...clipA("flow.gr.clip.a"), act("flow.gr.retest")];
+            acts = [...clipA("flow.gr.clip.a"), act("flow.gr.retest.here")];
         } else if (g.band === "good") {
             expl = bands
                 ? act("flow.gr.green.e", { lo: fmtDb(bands.tpQuietDbfs, 0), hi: fmtDb(bands.tpLoudDbfs, 0) })
@@ -1195,10 +1196,10 @@ export function resultModel(state, id) {
             expl = bands
                 ? act(g.band === "quiet" ? "flow.gr.low.e" : "flow.gr.toolow.e", { target: fmtDb(target, 0) })
                 : noBands;
-            acts = [...needB(act("flow.gr.low.a", { n })), act("flow.gr.retest")];
+            acts = [...needB(act("flow.gr.low.a", { n })), act("flow.gr.retest.here")];
         } else {
             expl = bands ? act("flow.gr.hot.e", { target: fmtDb(target, 0) }) : noBands;
-            acts = [...needB(act("flow.gr.hot.a", { n })), act("flow.gr.retest")];
+            acts = [...needB(act("flow.gr.hot.a", { n })), act("flow.gr.retest.here")];
         }
         const ok = g.band === "good" && !g.digitalClip && !g.maybeFlatTop;
         return {
@@ -1208,7 +1209,7 @@ export function resultModel(state, id) {
             expl,
             acts,
             viz: bands ? gainViz(bands, tp) : null,
-            ctas: ok ? [{ ...goNext, primary: true }] : [{ ...retest("gain"), primary: true }, goNext],
+            ctas: ok ? [{ ...goNext, primary: true }] : [{ ...retest(), primary: true }, goNext],
         };
     }
     if (id === "quiet" && r.noise) {
@@ -1248,7 +1249,7 @@ export function resultModel(state, id) {
             expl,
             acts,
             viz: bands ? snrViz(bands, nz.snrDb) : null,
-            ctas: [{ ...goNext, primary: true }, retest("quiet")],
+            ctas: [{ ...goNext, primary: true }, retest()],
         };
     }
     if (id === "room" && r.reverb) {
@@ -1269,7 +1270,7 @@ export function resultModel(state, id) {
                     : act("flow.rf.e.retest"),
                 acts: [act("flow.rf.a1"), act("flow.rf.a2"), act("flow.rf.a3")],
                 viz: { kind: "slots", slots: claps, title: "flow.ms.t20" },
-                ctas: [{ ...retest("room"), primary: true }, goNext],
+                ctas: [{ ...retest(), primary: true }, goNext],
             };
         }
         const labels = ((bands && bands.t20BandsHz) || []).map(hz);
@@ -1288,7 +1289,7 @@ export function resultModel(state, id) {
                 width: Math.round((v / tmax) * 100),
             })),
             below: labels[0] ? act("flow.rr.below", { b: labels[0] }) : null,
-            ctas: [{ ...goNext, primary: true }, retest("room")],
+            ctas: [{ ...goNext, primary: true }, retest()],
         };
     }
     if (id === "position" && r.directRatio) {
@@ -1318,7 +1319,7 @@ export function resultModel(state, id) {
             ],
             rec: recDistance(state),
             viz: null,
-            ctas: [{ ...goNext, primary: true }, retest("pos")],
+            ctas: [{ ...goNext, primary: true }, retest()],
         };
     }
     if (id === "direction" && r.direction) {
@@ -1356,7 +1357,7 @@ export function resultModel(state, id) {
                           names: level.map((_, k) => dirNameOf((cur + k) % level.length)),
                       }
                     : null,
-            ctas: [{ ...goNext, primary: true }, retest("dir")],
+            ctas: [{ ...goNext, primary: true }, retest()],
         };
     }
     return null;
