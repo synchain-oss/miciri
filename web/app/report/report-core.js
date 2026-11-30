@@ -461,7 +461,11 @@ export function directionSlot(state, fix = fixModel(state)) {
 // ---------------------------------------------------------------------------------------------------------------------
 // 单项重测（卡角的图标与详情里的按钮）
 
-/** 重测按钮写的步骤名：按钮如实写重测的是哪一步（位置四张卡都是“重测位置”，底噪和电流声是“重测安静”）。 */
+/**
+ * 重测按钮写的步骤名：按钮如实写重测的是哪一步（位置四张卡都是“重测位置”，底噪和电流声是“重测安静”）。
+ * 底噪和电流声要先补测增益时写“重测增益和安静”：点下去先开始的是增益步，要用户出声，只写“安静”会让人以为该保持安静。
+ */
+const RETEST_GAIN_QUIET = "flow.btn.retest.gainQuiet";
 const RETEST_KEY = {
     gain: "flow.btn.retest.gain",
     quiet: "flow.btn.retest.quiet",
@@ -474,7 +478,7 @@ const RETEST_KEY = {
  * 一张卡的重测：重测产出这一项的整步（位置步只能整步测，四段一起；口水音要三段说话拼起来算）。
  * 没测过的卡没有（详情里是“去测”，走准备页，照常的流程）。返回 {key, step, steps, prep}：
  *   steps 是要依次做的步骤；底噪的信噪比要用增益步留下的说话电平，增益没有结果或已过期（过期时原生已清掉旧的说话电平）
- *   时只重测安静必然得到“再测”，所以先带上增益；
+ *   时只重测安静必然得到“再测”，所以先带上增益，key 也随之写两步；
  *   prep 为真时先开准备页（方向要用户先摆好话筒），其余直接开始。
  */
 export function cardRetest(id, state) {
@@ -482,7 +486,7 @@ export function cardRetest(id, state) {
     if (!step || cardOf(id, state).missing) return null;
     const gain = results(state).gain;
     const steps = step === "quiet" && (!gain || gain.stale) ? ["gain", "quiet"] : [step];
-    return { key: RETEST_KEY[step], step, steps, prep: step === "direction" };
+    return { key: steps.length > 1 ? RETEST_GAIN_QUIET : RETEST_KEY[step], step, steps, prep: step === "direction" };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

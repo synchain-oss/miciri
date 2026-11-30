@@ -119,6 +119,11 @@ for (const id of CARD_ORDER) {
         ],
         "增益过期：底噪与电流声详情的按钮先重测增益再重测安静",
     );
+    run.eq(
+        [detailOf("noise", gainStale).cta.key, detailOf("hum", gainStale).cta.key],
+        ["flow.btn.retest.gainQuiet", "flow.btn.retest.gainQuiet"],
+        "增益过期：底噪与电流声详情的按钮写“重测增益和安静”（先开始的是增益步）",
+    );
     run.check(
         lowc.notes.some((n) => n.key.startsWith("flow.cf.why.")),
         "要再测的卡把原因写在说明里",
