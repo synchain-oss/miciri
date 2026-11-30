@@ -95,7 +95,8 @@ so it can only say "possibly". How to set that up in each host is not covered he
 - 运行中改采样率，以及 48 kHz、512 个样本以外的采样率和缓冲大小；
 - macOS 上的任何宿主，包括 Audio Unit 格式；
 - 关掉宿主的离线通知后，靠“收到的音频明显快于实时”作废离线渲染的那一支：只有单元测试，没有在宿主里试过；
-- 所有宿主上的手测：走带、arm、监听的各种状态，反复开关编辑器，离线导出。
+- 所有宿主上的手测：走带、arm、监听的各种状态，反复开关编辑器，离线导出；
+- 结果存进工程、重开工程读回来：只有单元测试与插件层的测试（两个处理器之间来回），还没有在宿主里存盘、重开、撤销试过。
 
 ## Not tested yet
 
@@ -108,6 +109,8 @@ None of the following has been tested. Please do not read it as "should work":
 - The branch that voids an offline render when the host's offline notice is turned off and the audio arrives clearly faster than
   real time: it has unit tests only and has not been tried in a host.
 - Manual tests in any host: every transport, arm and monitoring state, opening and closing the editor repeatedly, offline export.
+- Saving results in the project and reading them back on reopen: covered by unit tests and plug-in level tests (state passed
+  between two processors) only; saving, reopening and undo have not been tried in a host.
 
 ## 没有单声道轨的宿主
 
@@ -288,3 +291,23 @@ tested. The folder holds only web page cache, no recordings and no measurement r
 
 With monitoring on and speakers playing, the microphone picks the speakers up. That can cause feedback and it disturbs the
 measurements. Wear headphones, or turn the speakers down. This is not a plug-in defect, and the first screen reminds you.
+
+## 工程里存的结果
+
+测试结果跟着工程存（格式见 [contracts/STATE.md](contracts/STATE.md)）。局限：
+
+- 用旧版本的 Miciri 打开新版本存的工程：旧版本读不懂新格式，报告从空白开始；存工程时它把新版本存的那份原样写回，
+  所以之后再用新版本打开，结果还在。代价是在旧版本里新测的结果存不进去。
+- 房间步拍手的逐下判定只在测的时候有，不存：重开工程后房间卡和失败说明都在，但那一组拍手的小图要重测才有。
+- “测于”的时刻取的是做完那一步时电脑的时钟，时钟不对它也不对。
+
+## Results saved in the project
+
+Test results are saved with the project (format in [contracts/STATE.md](contracts/STATE.md)). Limits:
+
+- Opening a project saved by a newer Miciri in an older one: the older version cannot read the newer format, so the report starts
+  empty; when the project is saved it writes the newer version's data back unchanged, so the results are still there the next
+  time the newer version opens it. The cost is that results measured in the older version meanwhile are not saved.
+- The per-clap verdicts of the room step exist only while it runs and are not saved: after reopening, the room card and its
+  failure explanation are there, but the small clap chart needs a retest.
+- "Measured at" uses the computer's clock when the step finished; if the clock was wrong, so is the time.

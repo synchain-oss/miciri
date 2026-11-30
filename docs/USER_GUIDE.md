@@ -221,6 +221,11 @@ The two readouts above the waveform show the current zoom in time and in height,
   the distance card compares the readings with last time. It never becomes the one thing to change first.
 - **Copy results** puts a one-line summary on the clipboard to paste into a message or a forum post.
 - A stale card means its measurement no longer applies, for example after the sample rate changed or you moved the microphone.
+- **Results are saved with the project.** When you save the project, the results go with it (numbers and the evidence envelope,
+  not audio). Reopen it and the report is still there, with a line at the top saying these are the saved results and when they
+  were measured. If you changed the gain, moved or changed rooms since then, press the matching button under *Made a change?*
+  and retest. If the project now runs at a different sample rate or channel count, the affected cards are marked stale for you.
+  The line goes away once you finish a new test.
 
 ## If no signal arrives
 
@@ -274,7 +279,8 @@ with "Back to Connect" next to it.
 No. Audio passes through bit for bit. Miciri only analyzes a copy of what arrives and never mutes, filters or processes the signal.
 
 **Does it record my voice or send it anywhere?**
-No. Audio is analyzed in memory while it arrives and is not kept. The plug-in makes no network requests. See [PRIVACY.md](PRIVACY.md).
+No. Audio is analyzed in memory while it arrives and is not kept. The plug-in makes no network requests. The test results
+(numbers, not audio) are saved in your DAW project. See [PRIVACY.md](PRIVACY.md).
 
 **Why does macOS say the plug-in cannot be opened or is damaged?**
 Miciri for macOS is not signed or notarized, so Gatekeeper blocks downloaded files. Follow the steps in [Install](#install) to allow

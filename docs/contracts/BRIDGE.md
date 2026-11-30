@@ -123,6 +123,11 @@ status: frozen
     两个布尔为假，`again` 是 `none`。
 - `steps.<id>.durationSec` 在 `idle` 时也给出这一步的计划时长（准备页写“约 N 秒”）。
 - `steps.<id>.evidenceRev`、`steps.<id>.runs`（追加）：见下文“证据波形”。
+- `steps.<id>.doneAtMs`（追加）：这一步最近一次做完的墙钟时刻（Unix 毫秒，工作线程上取），没做完过为 0；作废、取消不动它。
+  跟着结果存进工程，报告页顶那一行写“测于”用它。
+- `restored`（根上追加，布尔）：现在的结果是重开工程时从插件 state 读回来的（读回来的结果里有接通以外的一步做完过），
+  而且之后还没做完接通以外的新的一步。接通观察是界面在没有信号时自己开的，它做完不清掉这个标志。报告页据此在顶上写一行
+  “这些是工程里存的上次结果，测于 …”，时刻取接通以外各步 `doneAtMs` 的最大值；为假时不写。格式与恢复规则见 `STATE.md`。
 
 ## 一段的开始与结束（追加：`startPhase`、`endPhase`、`live` 末尾五个字段）
 
@@ -186,8 +191,8 @@ status: frozen
   还有步骤没测时，灰色那句不说“已测的几项没有要改的”。四项仍不进 `fixes`，“复制结果”里也不把这句写成“最该改”。
 - `recommendedDistance`（`SNAPSHOT_RECOMMENDED_DISTANCE`，根上追加）：`aroundLowCm`、`aroundHighCm` 是“约 …”（两端相等时是一个数，
   不等时是一段），`minCm`、`maxCm` 是范围。按 `micType` 给，耳机麦为 `null`。不是测量值，位置步与距离卡显示它。
-- `previous`：形状与 `results` 相同，每个区段是被最近一次新结果换下来的那一次（“上次→现在”），没有上次的区段不出现。只在内存里，
-  卸载插件就没了，不进插件 state；`stale` 恒为 `false`，`direction` 的 `repeatIndex` 为 -1。
+- `previous`：形状与 `results` 相同，每个区段是被最近一次新结果换下来的那一次（“上次→现在”），没有上次的区段不出现。
+  跟着结果存进插件 state（`STATE.md`），重开工程后还在；`stale` 恒为 `false`，`direction` 的 `repeatIndex` 为 -1。
 - `results.direction` 追加 `repeatIndex`、`confirmedAdvantageDb`：那一对是当前方向与 `repeatIndex`，只在还要重唱这一对、
   或重唱后确认成立（`kind` 为 `maybe-reversed`）时给出，其余为 -1；`confirmedAdvantageDb` 只在确认成立时给出两次里较小的
   优势（dB），其余为 `null`（重唱后没确认也是 `null`）。
@@ -197,8 +202,11 @@ status: frozen
 报告详情里画的波形与事件标记。界面看到 `steps.<id>.evidenceRev` 变了再调 `getEvidence(stepId)` 取一次，不要每帧取。
 
 - `steps.<id>.runs`：这一步做完过几次，0 表示没做过；作废、取消的不算。`steps.<id>.evidenceRev`：这一步的证据更新过几次，没有证据为 0。
-  两者都只在这一步做完时加 1，各步各自单调、不回退。作废（`invalid`）、取消、过期（用户说动过了、换了房间、采样率或声道数变了）都不动证据，
-  它和这一步留着的旧结果是同一次测试；卸载插件就没了，下次从 0 起。每步只留最近一份（包络最多 `evidence_cells_max` 格 × 2 个 16 位整数，约 32 KB，加事件）。
+  两者都在这一步做完时加 1。作废（`invalid`）、取消、过期（用户说动过了、换了房间、采样率或声道数变了）都不动证据，
+  它和这一步留着的旧结果是同一次测试。两者都跟着结果存进插件 state（`STATE.md`）。宿主给状态时 `runs` 换成存的值；
+  每份读回来的证据的 `rev` 取存的值与这一步此前用过的最大值加 1 中较大的，所以一个插件实例里同一步的两份不同证据
+  不会有相同的 `rev`，界面按（步骤，`rev`）缓存不会拿到旧图；读回来的状态里没有某一步的证据时，它的 `evidenceRev` 是 0（没有证据），
+  之后新做完的那份仍接着此前用过的最大值往上数。每步只留最近一份（包络最多 `evidence_cells_max` 格 × 2 个 16 位整数，约 32 KB，加事件）。
 - 回执载荷 `EvidencePack`（`EVIDENCE_PACK`）：`stepId`、`rev`（等于取的那一刻的 `evidenceRev`）、`durationSec`、`envelope`、`events`。
 - 时间轴：相对这一步开始的采样计时，只算分析实际用到的样本：阶段重来时倒数的那段与被丢掉的那次不算，`durationSec` 就是这些样本的时长。
   事件与包络在同一条轴上；位置步的喷麦、齿音、口水音标记由会话换算到这条轴（三项分析各自从自己那段音频的开头计时）。
@@ -212,7 +220,8 @@ status: frozen
   - `plosive`：起音段低频峰值相对同音节元音稳态低频电平，dB（相对值）；
   - `sibilance`：这个擦音 6–12 kHz 减底噪后的均方电平，dBFS；高频项关闭（`highBandDisabled`）时是 3–6 kHz；
   - `mouth`（口水音）：约 `click.highpass_hz` 高通之后的峰值，dBFS，与 `click.loudestDbfs` 同口径。
-- 隐私：包络是由录到的音频派生的数据，只在内存里：不写盘、不进插件 state、不上传、不进“复制结果”、不写日志、不进 issue。
+- 隐私：包络是由录到的音频派生的数据（每格只有最小、最大两个千分之一满刻度的整数，还原不出声音）。它跟着结果存进插件 state，
+  也就是宿主的工程文件里（`STATE.md`）；除此之外不写盘、不上传、不进“复制结果”、不写日志、不进 issue。
 
 ## 口水音的口径与三档的显示
 

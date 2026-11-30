@@ -10,6 +10,7 @@ what the plug-in keeps. If any of it changes, this page changes in the same pull
 ## In short
 
 - Audio is analysed in memory. It is **never written to disk, never uploaded, never logged**.
+- Your test results (numbers, verdicts and the evidence envelope, not audio) are saved in your DAW project.
 - The plug-in does not use the network: no telemetry, no accounts, no update check, no crash upload.
 - Audio passes through the plug-in unchanged, bit for bit.
 
@@ -18,14 +19,24 @@ what the plug-in keeps. If any of it changes, this page changes in the same pull
 - The audio of a test step is analysed while it arrives and then discarded. The plug-in does not record a take.
 - The results of your tests (levels, ratios, bands, and the evidence the detail view draws: marked times, frequencies and
   levels, and the waveform envelope behind the evidence view) are held in memory while the plug-in is loaded.
-  Closing the plug-in window keeps them; unloading the plug-in discards them.
-- As of this version the plug-in saves nothing in your DAW project.
+  Closing the plug-in window keeps them. They are also saved with your DAW project, as described next.
+
+## What is saved in your DAW project
+
+- Your test results are saved in the plug-in's state, which your DAW writes into the project file: the numbers and verdicts
+  of each test, which steps are done and when they finished, which results are out of date, the microphone type you chose,
+  and the waveform envelope behind the evidence view (each small slice of time keeps only a minimum and a maximum whole number).
+  No audio is saved, and the sound cannot be rebuilt from what is saved.
+- When you reopen the project the results come back, and the report says at the top that these are the saved results and when
+  they were measured.
+- To remove them, delete the plug-in from the track (or replace it with a new instance) and save the project; deleting the
+  project file removes them too. The interface language, window scale and guide setting are not in the project.
 
 ## What is written to disk
 
 - One small per-user settings file, in your per-user application-data folder under `Synchain/Miciri`
   (on macOS: `~/Library/Application Support/Synchain/Miciri`). It holds three things: the interface language,
-  whether you have seen the in-app guide, and the window scale. No audio and no measurement results.
+  whether you have seen the in-app guide, and the window scale. No audio and no measurement results (those are in the project, see above).
 - The web view that draws the plug-in window (Microsoft Edge WebView2 on Windows, WKWebView on macOS) keeps its own
   profile and cache folder on your machine, like any browser does. The plug-in only loads pages that ship inside it,
   so that folder holds those pages and nothing from your recordings.
