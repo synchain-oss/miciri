@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// 兜底面板文案与启动阶段记录的实现。中文串一律经 fromUTF8 构造：juce::String 的 const char* 构造只收 ASCII。
+// 兜底面板文案与启动阶段记录的实现。中文与法语串一律经 fromUTF8 构造：juce::String 的 const char* 构造只收 ASCII。
+// 法语的窄不换行空格（U+202F）用宏拼进字面量：直接写字符在源码里看不见，十六进制转义又会吞掉后面的十六进制字符。
 #include "StartupText.h"
 
 namespace miciri::webview
 {
 namespace
 {
-juce::String zh(const char* utf8)
+#define MICIRI_NNBSP "\xE2\x80\xAF"
+
+juce::String utf8(const char* text)
 {
-    return juce::String::fromUTF8(utf8);
+    return juce::String::fromUTF8(text);
 }
 
 juce::String messageZh(FallbackKind kind, WebEngine engine)
@@ -18,35 +21,35 @@ juce::String messageZh(FallbackKind kind, WebEngine engine)
     switch (kind)
     {
     case FallbackKind::missingRuntime:
-        return wv2 ? zh("没有找到 Microsoft Edge WebView2 运行时，完整界面加载不了。\n"
-                        "安装一次运行时，再重新打开插件窗口。")
-                   : zh("系统网页视图（WebKit）不可用，完整界面加载不了。\n"
-                        "更新 macOS 后再重新打开插件窗口。");
+        return wv2 ? utf8("没有找到 Microsoft Edge WebView2 运行时，完整界面加载不了。\n"
+                          "安装一次运行时，再重新打开插件窗口。")
+                   : utf8("系统网页视图（WebKit）不可用，完整界面加载不了。\n"
+                          "更新 macOS 后再重新打开插件窗口。");
     case FallbackKind::runtimeTooOld:
-        return wv2 ? zh("已安装的 Microsoft Edge WebView2 运行时太旧，这个插件用不了。\n"
-                        "更新到常青版（Evergreen）运行时，再重新打开插件窗口。")
-                   : zh("系统网页视图（WebKit）太旧，这个插件用不了。\n"
-                        "更新 macOS 后再重新打开插件窗口。");
+        return wv2 ? utf8("已安装的 Microsoft Edge WebView2 运行时太旧，这个插件用不了。\n"
+                          "更新到常青版（Evergreen）运行时，再重新打开插件窗口。")
+                   : utf8("系统网页视图（WebKit）太旧，这个插件用不了。\n"
+                          "更新 macOS 后再重新打开插件窗口。");
     case FallbackKind::pageMissing:
-        return zh("这个版本的插件里缺少界面页面。\n"
-                  "请重新安装插件；如果还是这样，请把下面的诊断信息反馈给我们。");
+        return utf8("这个版本的插件里缺少界面页面。\n"
+                    "请重新安装插件；如果还是这样，请把下面的诊断信息反馈给我们。");
     case FallbackKind::bootError:
-        return zh("插件界面启动失败（页面脚本出错）。\n"
-                  "点“重试”；如果一直这样，请把下面的诊断信息反馈给我们。");
+        return utf8("插件界面启动失败（页面脚本出错）。\n"
+                    "点“重试”；如果一直这样，请把下面的诊断信息反馈给我们。");
     case FallbackKind::envNotStarted:
-        return wv2 ? zh("WebView2 环境没有启动（页面导航一直没开始）。\n"
-                        "常见原因：用户数据目录不可写，或被另一个用不同网页视图设置打开它的程序占着；\n"
-                        "也可能是宿主拦住了 msedgewebview2.exe 子进程。")
-                   : zh("系统网页视图（WebKit）没有启动（页面导航一直没开始）。\n"
-                        "常见原因：宿主拦住了 WebKit 的网页内容进程，或系统内存不足。\n"
-                        "点“重试”，或关掉插件窗口再打开。");
+        return wv2 ? utf8("WebView2 环境没有启动（页面导航一直没开始）。\n"
+                          "常见原因：用户数据目录不可写，或被另一个用不同网页视图设置打开它的程序占着；\n"
+                          "也可能是宿主拦住了 msedgewebview2.exe 子进程。")
+                   : utf8("系统网页视图（WebKit）没有启动（页面导航一直没开始）。\n"
+                          "常见原因：宿主拦住了 WebKit 的网页内容进程，或系统内存不足。\n"
+                          "点“重试”，或关掉插件窗口再打开。");
     case FallbackKind::navStalled:
-        return zh("页面开始加载了，但一直没有加载完。\n"
-                  "点“重试”，或关掉插件窗口再打开。");
+        return utf8("页面开始加载了，但一直没有加载完。\n"
+                    "点“重试”，或关掉插件窗口再打开。");
     case FallbackKind::bridgeStalled:
     default:
-        return zh("页面加载完了，但插件界面一直没有完成启动。\n"
-                  "点“重试”；如果一直这样，请把下面的诊断信息反馈给我们。");
+        return utf8("页面加载完了，但插件界面一直没有完成启动。\n"
+                    "点“重试”；如果一直这样，请把下面的诊断信息反馈给我们。");
     }
 }
 
@@ -89,20 +92,87 @@ juce::String messageEn(FallbackKind kind, WebEngine engine)
     }
 }
 
-constexpr std::array<const char*, StartupTrace::kStageCount> kLineNames{"script", "frame", "bridge", "ready"};
-} // namespace
-
-bool isChineseUi(const juce::String& lang)
+juce::String messageFr(FallbackKind kind, WebEngine engine)
 {
-    return lang.startsWithIgnoreCase("zh");
+    const bool wv2 = (engine == WebEngine::webView2);
+    switch (kind)
+    {
+    case FallbackKind::missingRuntime:
+        return wv2 ? utf8("Le runtime Microsoft Edge WebView2 est introuvable" MICIRI_NNBSP
+                          ": l’interface complète ne peut pas se charger.\n"
+                          "Installez le runtime une fois, puis rouvrez la fenêtre du plugin.")
+                   : utf8("La vue web du système (WebKit) n’est pas disponible" MICIRI_NNBSP
+                          ": l’interface complète ne peut pas se charger.\n"
+                          "Mettez à jour macOS, puis rouvrez la fenêtre du plugin.");
+    case FallbackKind::runtimeTooOld:
+        return wv2 ? utf8("Le runtime Microsoft Edge WebView2 installé est trop ancien pour ce plugin.\n"
+                          "Passez au runtime Evergreen, puis rouvrez la fenêtre du plugin.")
+                   : utf8("La vue web du système (WebKit) est trop ancienne pour ce plugin.\n"
+                          "Mettez à jour macOS, puis rouvrez la fenêtre du plugin.");
+    case FallbackKind::pageMissing:
+        return utf8("La page de l’interface est absente de cette version du plugin.\n"
+                    "Réinstallez le plugin" MICIRI_NNBSP
+                    "; si le problème persiste, signalez les diagnostics ci-dessous.");
+    case FallbackKind::bootError:
+        return utf8("L’interface du plugin n’a pas pu démarrer (erreur de script).\n"
+                    "Cliquez sur Réessayer" MICIRI_NNBSP
+                    "; si le problème persiste, signalez les diagnostics ci-dessous.");
+    case FallbackKind::envNotStarted:
+        return wv2 ? utf8("L’environnement WebView2 n’a pas démarré (aucune navigation n’a commencé).\n"
+                          "C’est souvent un dossier de données utilisateur inaccessible en écriture, ou utilisé par un "
+                          "autre\n"
+                          "programme avec d’autres réglages de vue web" MICIRI_NNBSP
+                          "; ou l’hôte qui bloque le processus enfant msedgewebview2.exe.")
+                   : utf8("La vue web du système (WebKit) n’a pas démarré (aucune navigation n’a commencé).\n"
+                          "C’est souvent l’hôte qui bloque le processus de contenu web de WebKit, ou un manque de "
+                          "mémoire.\n"
+                          "Cliquez sur Réessayer, ou fermez puis rouvrez la fenêtre du plugin.");
+    case FallbackKind::navStalled:
+        return utf8("La page a commencé à se charger sans jamais terminer.\n"
+                    "Cliquez sur Réessayer, ou fermez puis rouvrez la fenêtre du plugin.");
+    case FallbackKind::bridgeStalled:
+    default:
+        return utf8("La page est chargée, mais l’interface du plugin n’a jamais fini de démarrer.\n"
+                    "Cliquez sur Réessayer" MICIRI_NNBSP
+                    "; si le problème persiste, signalez les diagnostics ci-dessous.");
+    }
 }
 
-FallbackText fallbackText(FallbackKind kind, bool chinese, WebEngine engine)
+constexpr std::array<const char*, StartupTrace::kStageCount> kLineNames{"script", "frame", "bridge", "ready"};
+#undef MICIRI_NNBSP
+} // namespace
+
+UiLang uiLangOf(const juce::String& lang)
+{
+    if (lang.startsWithIgnoreCase("zh"))
+        return UiLang::zh;
+    if (lang.startsWithIgnoreCase("fr"))
+        return UiLang::fr;
+    return UiLang::en;
+}
+
+FallbackText fallbackText(FallbackKind kind, UiLang lang, WebEngine engine)
 {
     FallbackText t;
-    t.message = chinese ? messageZh(kind, engine) : messageEn(kind, engine);
-    t.retry = chinese ? zh("重试") : juce::String("Retry");
-    t.install = chinese ? zh("安装 WebView2 运行时") : juce::String("Install WebView2 Runtime");
+    switch (lang)
+    {
+    case UiLang::zh:
+        t.message = messageZh(kind, engine);
+        t.retry = utf8("重试");
+        t.install = utf8("安装 WebView2 运行时");
+        break;
+    case UiLang::fr:
+        t.message = messageFr(kind, engine);
+        t.retry = utf8("Réessayer");
+        t.install = utf8("Installer le runtime WebView2");
+        break;
+    case UiLang::en:
+    default:
+        t.message = messageEn(kind, engine);
+        t.retry = "Retry";
+        t.install = "Install WebView2 Runtime";
+        break;
+    }
     return t;
 }
 

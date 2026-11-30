@@ -24,6 +24,15 @@ bool fits(double f, int availW, int availH)
 }
 } // namespace
 
+juce::String langForSystem(const juce::String& systemLanguage)
+{
+    if (systemLanguage.startsWithIgnoreCase("zh"))
+        return "zh";
+    if (systemLanguage.startsWithIgnoreCase("fr"))
+        return "fr";
+    return "en";
+}
+
 float clampUiScale(float scale)
 {
     return juce::jlimit(static_cast<float>(design::kPresets.front()), static_cast<float>(design::kPresets.back()),

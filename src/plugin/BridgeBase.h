@@ -50,10 +50,14 @@ float clampUiScale(float scale);
 // 存盘的缩放百分比是否落在档位表的范围内。
 bool percentInRange(int percent);
 
+// 界面语言：中文、英文、法语。
 inline bool isSupportedLang(const juce::String& code)
 {
-    return code == "zh" || code == "en";
+    return code == "zh" || code == "en" || code == "fr";
 }
+
+// 首次启动（没存过语言）按系统语言选界面语言：zh 开头用中文，fr 开头用法语，其余用英文。
+juce::String langForSystem(const juce::String& systemLanguage);
 
 struct DesignBoxSize
 {

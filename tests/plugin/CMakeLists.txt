@@ -31,10 +31,16 @@ miciri_add_test(NAME plugin_host_probe
   SOURCES host_probe_test.cpp host_probe_script_test.cpp "${_plugin_src}/HostProbe.cpp" "${_plugin_src}/HostProbeScript.cpp"
   LINK juce::juce_core)
 
-# 兜底面板的中英文案与启动阶段的诊断行：纯数据，只用 juce_core。
+# 兜底面板的中英法文案与启动阶段的诊断行：纯数据，只用 juce_core。
 miciri_add_test(NAME plugin_startup_text
   SOURCES startup_text_test.cpp "${_plugin_src}/StartupText.cpp"
   LINK juce::juce_core)
+
+# 界面语言：桥的 setLang 只认 zh、en、fr，首次启动按系统语言选语言，用户级默认值里存下来的语言读得回。
+# 默认值的存储借用测试目录，不碰用户真实的设置文件。
+miciri_add_test(NAME plugin_bridge_lang
+  SOURCES bridge_lang_test.cpp "${_plugin_src}/BridgeBase.cpp" "${_plugin_src}/UiDefaultsStore.cpp"
+  LINK juce::juce_data_structures)
 
 # 带探针的处理器：同一份 MiciriProcessor.cpp 在 MICIRI_HOST_PROBE=1 下再编一遍，守住处理器里的接线（计数、写文件的时机、
 # 定时器）。数据块的内容、逐位直通同样在这个配置下验证。测试里要自己跑一会儿消息循环，需要放开模态循环。

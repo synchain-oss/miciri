@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// 编辑器启动的两样纯数据：兜底面板的中英文案，和启动各阶段的毫秒记录（写进诊断行）。
+// 编辑器启动的两样纯数据：兜底面板的中英法文案，和启动各阶段的毫秒记录（写进诊断行）。
 // 不碰组件、不碰 WebView，单元测试直接断言。
 #pragma once
 
@@ -37,10 +37,18 @@ struct FallbackText
     juce::String install;
 };
 
-// 界面语言代码是不是中文。兜底面板跟随界面语言：中文界面显示中文，其余显示英文。
-bool isChineseUi(const juce::String& lang);
+// 兜底面板能用的界面语言。
+enum class UiLang
+{
+    en,
+    zh,
+    fr
+};
 
-FallbackText fallbackText(FallbackKind kind, bool chinese, WebEngine engine);
+// 界面语言代码对应的兜底面板语言：zh 开头是中文，fr 开头是法语，其余（含空串）是英文。
+UiLang uiLangOf(const juce::String& lang);
+
+FallbackText fallbackText(FallbackKind kind, UiLang lang, WebEngine engine);
 
 // 诊断信息从 udf 行往下的几行：udf 行（数据目录有问题时，方括号说明紧跟在这一行末尾）、启动阶段行、
 // 页面报告的出错位置（有才写）。每条说明跟着它所属的那一行，用户贴回来时不会读串。
