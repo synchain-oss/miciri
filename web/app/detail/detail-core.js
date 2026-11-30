@@ -116,6 +116,7 @@ const BODY = {
             ],
             notes: [
                 A("detail.n.dbfs"),
+                A("detail.n.aw"),
                 ...(b ? [A("detail.n.noise", { lo: fmtDb(b.snrBadBelowDb), hi: fmtDb(b.snrGoodAboveDb) })] : []),
             ],
         };
@@ -205,7 +206,7 @@ const BODY = {
                 row("detail.r.bw", cell(integer(s.effectiveBandwidthHz), "Hz")),
                 ...(fin(s.events) ? [row("detail.r.count", times(s.events))] : []),
             ],
-            notes: [...voiceNotes(state, card), A("detail.sib.lv"), A("detail.sib.dist")],
+            notes: [...voiceNotes(state, card), A("detail.sib.lv")],
         };
     },
     mouth(state, r, card) {

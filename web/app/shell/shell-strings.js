@@ -14,9 +14,10 @@ export default {
         "shell.err.scaleLocked": "现在不能缩放窗口，请稍后再试。",
         "shell.err.generic": "操作失败，请再试一次。",
         "about.title": "关于 Miciri",
-        "about.body": "Miciri 帮你检查你的录音条件：增益、距离、方向、房间和噪声。它在不改变你的声音的情况下进行测量。",
+        "about.body":
+            "Miciri 帮你检查你的录音条件：增益、距离、话筒指向、房混和噪声。它在不改变你的声音的情况下进行测量。",
         "about.copyright": "© 2026 Synchain",
-        "about.gpl": "Miciri 是免费插件，按 GNU 通用公共许可证（GPL）发布，不提供任何担保。",
+        "about.gpl": "Miciri 是免费的开源插件，按 GNU 通用公共许可证（GPL）发布，不提供任何担保。",
         "about.contact": "联系：{mail}",
         "about.license": "查看许可证",
     },
@@ -31,9 +32,10 @@ export default {
         "shell.err.generic": "The operation failed. Please try again.",
         "about.title": "About Miciri",
         "about.body":
-            "Miciri helps you check your recording conditions: gain, distance, direction, room and noise. It measures without changing your sound.",
+            "Miciri helps you check your recording conditions: gain, distance, mic direction, room reverb and noise. It measures without changing your sound.",
         "about.copyright": "© 2026 Synchain",
-        "about.gpl": "Miciri is a free plugin released under the GNU General Public License (GPL), with no warranty.",
+        "about.gpl":
+            "Miciri is a free and open-source plugin released under the GNU General Public License (GPL), with no warranty.",
         "about.contact": "Contact: {mail}",
         "about.license": "View license",
     },
@@ -48,10 +50,10 @@ export default {
         "shell.err.generic": "L’opération a échoué. Réessayez.",
         "about.title": "À propos de Miciri",
         "about.body":
-            "Miciri vous aide à vérifier vos conditions d’enregistrement\u202f: gain, distance, orientation, pièce et bruit. Il mesure sans modifier votre son.",
+            "Miciri vous aide à vérifier vos conditions d’enregistrement\u202f: gain, distance, orientation du micro, réverbération et bruit. Il mesure sans modifier votre son.",
         "about.copyright": "© 2026 Synchain",
         "about.gpl":
-            "Miciri est un plugin gratuit publié sous la licence publique générale GNU (GPL), sans aucune garantie.",
+            "Miciri est un plugin gratuit et open source publié sous la licence publique générale GNU (GPL), sans aucune garantie.",
         "about.contact": "Contact\u202f: {mail}",
         "about.license": "Voir la licence",
     },
