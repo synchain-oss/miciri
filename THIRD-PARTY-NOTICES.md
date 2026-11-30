@@ -22,7 +22,7 @@ Windows 安装包走。所以某个包里可能带着它的二进制并不含的
 | [pocketfft](https://github.com/mreineck/pocketfft) (C++ header-only edition) | commit `4d865cb` | BSD-3-Clause | The spectrum estimate in the mains-hum check. Copied unmodified into `third_party/pocketfft/`. | `third_party/pocketfft/` |
 | [Microsoft.Web.WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2) (loader) | 1.0.2957.106 | BSD-3-Clause | Windows build only: the loader is linked statically as a binary. The WebView2 Runtime itself is not bundled. | `third_party/webview2/` |
 | [Space Grotesk](https://github.com/floriankarsten/space-grotesk) | 2.000, subset, weight fixed at 600 | OFL-1.1 | The embedded web interface (all formats): headings and large numbers. | `third_party/fonts/` |
-| [IBM Plex Sans](https://github.com/IBM/plex), shipped as Miciri Sans | 3.201, subset, weight 400 and width 100, renamed | OFL-1.1 | The embedded web interface (all formats): body text. | `third_party/fonts/` |
+| [IBM Plex Sans](https://github.com/IBM/plex), shipped as Miciri Sans | 3.201, subset, weight axis 400 to 600 and width 100, renamed | OFL-1.1 | The embedded web interface (all formats): body text. | `third_party/fonts/` |
 | [IBM Plex Mono](https://github.com/IBM/plex), shipped as Miciri Mono | 2.3 Regular, subset, renamed | OFL-1.1 | The embedded web interface (all formats): labels and readouts. | `third_party/fonts/` |
 | [Noto Sans SC](https://github.com/notofonts/noto-cjk) | 2.004, subset, weight axis 300 to 700 | OFL-1.1 | The embedded web interface (all formats): Chinese characters and full-width punctuation. | `third_party/fonts/` |
 
@@ -45,9 +45,10 @@ OFL: they are bundled with the GPL-licensed program, not relicensed by it.
 - **Source and changes.** `scripts/fetch_fonts.py` builds the four files from the upstream fonts in google/fonts at commit
   `bd8f81ddb5c74d5c8897b36ad88b440266245103` and checks the SHA-256 of every source file. The changes are: subsetting to the
   characters the interface uses plus the common Chinese characters (GB 2312 level 1) and the Latin-1 and Latin Extended-A blocks;
-  fixing the weight of Space Grotesk at 600 and the weight and width of IBM Plex Sans at 400 and 100; narrowing the weight axis of
-  Noto Sans SC to 300 to 700; mapping U+202F (narrow no-break space) onto the thin-space or no-break-space glyph where the font
-  lacks it; renaming the two IBM Plex subsets. The files, versions and sizes are listed in `web/fonts/README.md`.
+  fixing the weight of Space Grotesk at 600; narrowing the weight axis of IBM Plex Sans to 400 to 600 and fixing its width at 100;
+  narrowing the weight axis of Noto Sans SC to 300 to 700; mapping U+202F (narrow no-break space) onto the thin-space or
+  no-break-space glyph where the font lacks it; renaming the two IBM Plex subsets, which also leaves the named instances of
+  Miciri Sans without a PostScript name, because the upstream ones contain the Reserved Font Name. The files, versions and sizes are listed in `web/fonts/README.md`.
 - **Copyright lines**, as recorded in the font files (name ID 0) and in `REUSE.toml` (`scripts/checks.d/fonts.mjs` compares them):
 
   | File | Copyright line |
@@ -67,8 +68,9 @@ OFL: they are bundled with the GPL-licensed program, not relicensed by it.
   （含版权行与保留字体名声明）在 `third_party/fonts/NOTICE.*.txt`，满足 OFL-1.1 第 2 条。
 - **来源与改动。** `scripts/fetch_fonts.py` 从 google/fonts 的提交 `bd8f81ddb5c74d5c8897b36ad88b440266245103` 取上游字体生成这四个文件，
   并校验每个源文件的 SHA-256。改动：子集化为界面用到的字符加常用汉字（GB 2312 一级）、Latin-1 与拉丁扩展 A；
-  Space Grotesk 固定到字重 600，IBM Plex Sans 固定到字重 400、字宽 100；Noto Sans SC 的字重轴收窄到 300 至 700；
-  字体里没有 U+202F（窄不换行空格）时把它指向细空格或不换行空格的字形；两个 IBM Plex 子集改名。
+  Space Grotesk 固定到字重 600，IBM Plex Sans 的字重轴收窄到 400 至 600、字宽固定到 100；Noto Sans SC 的字重轴收窄到 300 至 700；
+  字体里没有 U+202F（窄不换行空格）时把它指向细空格或不换行空格的字形；两个 IBM Plex 子集改名，
+  因为上游的实例 PostScript 名带着保留字体名，Miciri Sans 的命名实例不再有 PostScript 名。
   文件、版本与大小见 `web/fonts/README.md`。
 - **版权行**见上表：字体文件里的 nameID 0 与 `REUSE.toml` 的登记逐字一致，由 `scripts/checks.d/fonts.mjs` 核对。
 
