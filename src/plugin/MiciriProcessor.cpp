@@ -47,6 +47,23 @@ bool inflateState(const std::uint8_t* data, std::size_t size, std::size_t rawSiz
     std::uint8_t extra = 0;
     return got == rawSize && z.read(&extra, 1) <= 0;
 }
+
+// 存进工程的页面名（STATE.md 的 PAGE 块）就是桥上的页面名：两边的长度上限相同，每个页面名都是格式层收的
+// 1 到 kMaxPageChars 个可打印 ASCII 字符。以后加一页、改一边的上限，在这里编译不过，不会存不下或读不回
+static_assert(nav::kMaxNameChars == session::state::kMaxPageChars, "桥上的页面名与存进工程的页面名是同一个长度上限");
+constexpr bool navPagesFitState()
+{
+    for (const auto name : bridge::kNavPageNames)
+    {
+        if (name.empty() || name.size() > session::state::kMaxPageChars)
+            return false;
+        for (const char c : name)
+            if (c <= 0x20 || c >= 0x7F)
+                return false;
+    }
+    return true;
+}
+static_assert(navPagesFitState(), "页面名要存得进工程：与 STATE.md 的 PAGE 块同一个长度上限与字符集");
 } // namespace
 
 MiciriProcessor::MiciriProcessor()

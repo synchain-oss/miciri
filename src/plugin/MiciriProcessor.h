@@ -56,12 +56,12 @@ public:
     const juce::String getProgramName(int) override { return {}; }
     void changeProgramName(int, const juce::String&) override {}
 
-    // 工程状态：测试结果、证据包络、话筒类型与界面停的那一页（格式见 docs/contracts/STATE.md，读写在
-    // session::StateKeeper）。 宿主可能在任何线程、prepare
-    // 之前、一步进行中调用。界面的缩放、语言与指南已看存在全局默认值里，不进工程。
-    // 存的内容改了（做完一步、作废、报改动、关声道提示、换话筒类型）就在消息线程上告诉宿主工程改了：插件没有参数，
-    // 这是宿主知道要提示保存的唯一途径（VST3 里是
-    // setDirty）。宿主给状态不算改了工程，只换了页也不算（不为翻页提示保存）。
+    // 工程状态：测试结果、证据包络、话筒类型与界面停的那一页。格式见 docs/contracts/STATE.md，
+    // 读写在 session::StateKeeper。宿主可能在任何线程、prepare 之前、一步进行中调用。
+    // 界面的缩放、语言与指南已看存在全局默认值里，不进工程。
+    // 存的内容改了（做完一步、作废、报改动、关声道提示、换话筒类型）就在消息线程上告诉宿主工程改了：
+    // 插件没有参数，这是宿主知道要提示保存的唯一途径（VST3 里是 setDirty）。
+    // 宿主给状态不算改了工程，只换了页也不算（不为翻页提示保存）。
     // 页面只存页面，读回来不是重测；窗口开着时宿主给状态（撤销、载入预设）不动页面，以窗口里的为准。
     void getStateInformation(juce::MemoryBlock& dest) override;
     void setStateInformation(const void* data, int size) override;

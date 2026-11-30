@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// 存进工程（插件 state）的那一份，和它的二进制格式（docs/contracts/STATE.md）。不依赖
-// JUCE：压缩与解压的函数由插件层传入， 这里只认标志位，所以 ctest 可以直接测格式本身。
+// 存进工程（插件 state）的那一份，和它的二进制格式（docs/contracts/STATE.md）。
+// 不依赖 JUCE：压缩与解压的函数由插件层传入，这里只认标志位，所以 ctest 可以直接测格式本身。
 //
 // 读的一侧把宿主给的字节当不可信数据：每个长度先和剩下的字节、各自的上限比过再分配；枚举、布尔查范围；
 // 魔数不符、截断、长度越界、数值非有限一律整份不用（从空白开始）。
@@ -58,7 +58,8 @@ namespace state
 {
 inline constexpr std::uint32_t kAbi = 1;
 inline constexpr std::size_t kMaxBytes = std::size_t{4} << 20; // 块的总长（解压后）上限
-inline constexpr std::size_t kMaxPageChars = 16; // 页面名的长度上限（与桥契约里名字的上限相同）
+// 页面名的长度上限：与桥上名字的上限（nav::kMaxNameChars）相同，每个页面名都放得下，MiciriProcessor.cpp 编译期核对
+inline constexpr std::size_t kMaxPageChars = 16;
 
 // 压缩：返回压缩后的字节，失败时返回空（按不压缩存）
 using Deflate = std::vector<std::uint8_t> (*)(const std::uint8_t* data, std::size_t size);
@@ -83,9 +84,10 @@ class StateKeeper
 public:
     explicit StateKeeper(state::Deflate deflate = nullptr, state::Inflate inflate = nullptr);
 
-    // 宿主取状态（可能不在消息线程）。page 是界面此刻停的那一页（名字），跟着存。
+    // 宿主取状态（可能不在消息线程）。page 是界面此刻停的那一页（名字），跟着存；空串不写 PAGE 块（PAGE 之前的格式）。
+    // 不给默认值：漏传页面编译不过，不会悄悄存成没有页面、重开工程回接通页。
     // 按 Session::version()、话筒类型与页面缓存，宿主频繁取时不重算
-    std::vector<std::uint8_t> save(const Session& session, core::MicType mic, const std::string& page = {});
+    std::vector<std::uint8_t> save(const Session& session, core::MicType mic, const std::string& page);
 
     // 读回来的、不归会话管的两样：话筒类型与界面停的那一页（没存、读不出时为空）
     struct Loaded
