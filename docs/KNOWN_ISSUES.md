@@ -288,3 +288,25 @@ tested. The folder holds only web page cache, no recordings and no measurement r
 
 With monitoring on and speakers playing, the microphone picks the speakers up. That can cause feedback and it disturbs the
 measurements. Wear headphones, or turn the speakers down. This is not a plug-in defect, and the first screen reminds you.
+
+## 法语界面还没有请母语者审校
+
+插件窗口的法语文案（含应用内指南和原生兜底面板）由维护者写成，没有请母语者审校，措辞可能不地道，也可能留有拼写或排版的疏漏。
+发现问题请开 issue，写明哪一页、哪一句。
+
+- 法语的爆破音字表和齿音字表是按发音挑的，还没有拿检测器在真实录音上标定过：哪些词最容易触发读数、读数能不能和中英文字表直接比，都没有测过。
+- 版面只在预览页上按 1120×700 逐个状态核对过，没有在宿主（REAPER 等）里看过法语界面。
+- 安装向导和使用指南没有法语版。
+
+## French UI has not been reviewed by a native speaker
+
+The French text of the plug-in window (the in-app guide and the native fallback panel included) was written by a maintainer and has
+not been reviewed by a native speaker, so some wording may be unidiomatic and there may be spelling or typography slips. If you
+find one, open an issue and say which page and which sentence.
+
+- The French plosive and sibilant word lists were chosen by sound and have not been calibrated against the detector on real
+  recordings: which words trigger the readings most easily, and whether the readings compare directly with the Chinese and English
+  lists, have not been tested.
+- The layout was checked state by state on the preview page at 1120×700 only; the French window has not been looked at inside a
+  host such as REAPER.
+- The installer wizard and the user guide are not translated into French.

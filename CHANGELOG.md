@@ -27,7 +27,13 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   the limits of the real recordings behind it, and lists the thresholds, generated from `thresholds.json`.
 - Plug-in: VST3 for Windows and macOS, Audio Unit for macOS, with bit-for-bit pass-through. Tests do not run while the host
   renders offline. A host-test build option writes counters to a JSON file; releases do not contain it.
-- Plug-in window (English and Simplified Chinese): the step bar and stacked cards, the level meter with result marks, the
+- French plug-in window: every string of the window, the in-app guide and the native fallback panel, using "vous". The language
+  switch gets a third button; the first launch picks French when the system language is French. Numbers use a decimal comma and a
+  no-break space before units, through one shared formatter, and the text follows French punctuation (a narrow no-break space
+  before `:`, `;`, `?`, `!` and inside « »). The bridge accepts `"fr"` for `setLang` and stores it as the global default;
+  see `docs/contract-changes/20261130-french-ui.md`. The French text has not been reviewed by a native speaker, and the installer and the user guide
+  are not translated.
+- Plug-in window (English, Simplified Chinese and French): the step bar and stacked cards, the level meter with result marks, the
   large-type mode for testing from a distance, the report with retest and "last time → now", the detail view with evidence
   waveforms (Ctrl + wheel zooms in time; Alt or Option + wheel, or the up and down arrow keys, zoom the height), and a
   seven-step in-app guide that opens once on first launch.
@@ -138,7 +144,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - Plug-in window start-up: the page reports its start-up stages, so a failure switches to the fallback panel at once instead of
   after the 15 s watchdog, and the diagnostics show which stage was reached (`script … > frame … > bridge … > ready …`). The
   window is revealed as soon as the shell is drawn instead of after a 3 s timeout. The fallback panel follows the UI language
-  (English or Simplified Chinese).
+  (English, Simplified Chinese or French).
 - Host-test build: the probe JSON also counts `uiReady`, `uiFallback` and `bridgeRoundTrips`.
 - Status pills (for example "Signal OK" in the left column): a style rule for the green, amber and red tones also replaced the
   pill background and text colour, so the text sat on the bare glass at about 2.4:1. The pills now keep their light backing and

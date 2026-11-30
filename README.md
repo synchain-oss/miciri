@@ -34,6 +34,8 @@ affected items and see "last time → now".
 - Windows 10 or 11 (x64) with the Microsoft Edge WebView2 Runtime (part of current Windows), or macOS on Apple silicon (arm64).
 - A host that loads VST3 plug-ins (Windows, macOS) or Audio Units (macOS).
 - Mono and stereo tracks. See [Known issues](docs/KNOWN_ISSUES.md) for what is and is not supported.
+- The plug-in window is in English, Simplified Chinese or French (the first launch follows your system language). The French
+  text has not been reviewed by a native speaker; the installer and the user guide are English and Simplified Chinese only.
 
 ## Supported DAWs
 
