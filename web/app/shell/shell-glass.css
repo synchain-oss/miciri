@@ -377,6 +377,11 @@ button {
     font-size: var(--fs-100);
     letter-spacing: var(--mono-ls-pill);
     white-space: nowrap;
+}
+/* 配色单独一条，并且连同 [data-tone] 的形式一起写：base.css 按语气写的 .sc-pill[data-tone=…] 特异度是 0,2,0，
+   比 .sc-pill 高，会把垫底和 --tn-ink 一起盖掉（绿药丸的字只剩约 2.4:1）。尺寸不放进来，免得反过来盖掉 .sc-pill--lg。 */
+.sc-pill,
+.sc-pill[data-tone] {
     background: linear-gradient(rgba(var(--tn), 0.16), rgba(var(--tn), 0.16)), var(--slate-bg);
     border: 1px solid rgba(var(--tn), 0.5);
     color: var(--tn-ink);
@@ -390,6 +395,10 @@ button {
     height: var(--sp-6);
     border-radius: 50%;
     flex: none;
+}
+/* 圆点同理：base.css 的 .sc-dot[data-tone=…] 不得盖过按 --tn 取的颜色 */
+.sc-dot,
+.sc-dot[data-tone] {
     background: rgb(var(--tn));
 }
 .sc-dot[data-pulse="1"] {
