@@ -1218,7 +1218,7 @@ try {
     await load("?lang=en", "restored");
     run.eq(
         await line(),
-        "Last results saved in this project, measured Nov 30, 14:05. Changed the gain, position or room since? Press the matching button below and re-test.",
+        "Last results saved in this project, measured Nov 30, 14:05. Changed the gain, position or room since? Re-test with the matching button below.",
         "英文的那一行",
     );
     run.check((await lineHeight()) <= 17, "英文只占一行");
@@ -1233,6 +1233,24 @@ try {
     );
     run.check((await lineHeight()) <= 17, "英文带年份也只占一行");
     run.eq(await fitReport(), [], "英文带年份：报告不溢出");
+    // 各步不在同一天：写日期范围；最长的是两头都带年份的英文，仍只占一行
+    const spread = restoredFrom(SCENES.ready(), new Date(new Date().getFullYear(), 10, 30, 14, 5).getTime());
+    spread.steps.gain.doneAtMs = new Date(new Date().getFullYear() - 1, 11, 30, 8, 0).getTime();
+    await page.eval(`${M}.mutate((s) => Object.assign(s, ${JSON.stringify(spread)}, { lang: "en" }))`);
+    const range = `measured Dec 30, ${new Date().getFullYear() - 1} – Nov 30, ${new Date().getFullYear()}.`;
+    await page.waitFor(`${q('[data-part="restored"]')}?.textContent.includes(${JSON.stringify(range)})`, {
+        label: "跨年的日期范围",
+    });
+    run.check((await lineHeight()) <= 17, "英文跨年的日期范围也只占一行");
+    run.eq(await fitReport(), [], "英文跨年的日期范围：报告不溢出");
+    await page.eval(`${M}.mutate((s) => Object.assign(s, ${JSON.stringify(spread)}, { lang: "zh" }))`);
+    await page.waitFor(
+        `${q('[data-part="restored"]')}?.textContent.includes("至 ${new Date().getFullYear()}年11月30日")`,
+        {
+            label: "中文日期范围",
+        },
+    );
+    run.check((await lineHeight()) <= 17, "中文跨年的日期范围也只占一行");
     // 页顶多了一行：最挤的几个场景加上它，卡片仍不溢出
     for (const lang of ["zh", "en"]) {
         for (const scene of ["veryBoomy", "room1Dir", "lowConfidence", "voicePoor", "closer", "sibNarrow"]) {

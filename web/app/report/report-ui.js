@@ -243,14 +243,14 @@ function dirGo(state, ctx) {
     );
 }
 
-/** 结果是工程里存的上次结果时的页顶一行：测于何时；之后动过什么，点“做了改动？”里对应的按钮再重测。 */
+/** 结果是工程里存的上次结果时的页顶一行：测于何时（或哪几天）；之后动过什么，点“做了改动？”里对应的按钮再重测。 */
 function restoredLine(m, ctx) {
-    return el(
-        "p",
-        { class: "rp__restored", data: { part: "restored" } },
-        ic("stale", 14),
-        el("span", { text: m.when ? ctx.t("report.restored", { when: m.when }) : ctx.t("report.restored.undated") }),
-    );
+    const text = m.from
+        ? ctx.t("report.restored.range", { from: m.from, to: m.to })
+        : m.when
+          ? ctx.t("report.restored", { when: m.when })
+          : ctx.t("report.restored.undated");
+    return el("p", { class: "rp__restored", data: { part: "restored" } }, ic("stale", 14), el("span", { text }));
 }
 
 /** 整页报告。返回根节点（tabindex -1，翻页后把焦点交给它）。 */

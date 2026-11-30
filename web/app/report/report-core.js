@@ -518,21 +518,41 @@ export function copyParts(state, cards = cardsOf(state), fix = fixModel(state)) 
 
 /**
  * 页顶那一行：结果是重开工程时从工程里读回来的、之后还没做完接通以外的新的一步（快照 restored 为真）才有，否则返回 null。
- * when 是接通以外最近一步做完的时刻（接通观察是界面在没有信号时自己开的，它做完不说明结果是新的），按界面语言写
- * （中文“11月30日 14:05”，英文“Nov 30, 14:05”），不是今年的带上年份；时刻不知道（没有记录或超出日期范围）时为 null，
- * 那一行就不写时刻。
+ * 时刻取接通以外各步做完的时刻（接通观察是界面在没有信号时自己开的，它做完不说明结果是新的），按界面语言写，
+ * 不是今年的带上年份：
+ *   - 都在同一天：when 是最近的那个，带时分（中文“11月30日 14:05”，英文“Nov 30, 14:05”）；
+ *   - 不在同一天：from、to 是最早与最近的日期，不带时分，免得一个月前测的卡看着像今天测的；
+ *   - 一个也不知道（没有记录、超出日期范围、非数）：when 为 null，那一行不写时刻。
  */
 export function restoredModel(state, now = Date.now()) {
     if (!state || state.restored !== true) return null;
-    const times = Object.entries(state.steps || {})
-        .filter(([id]) => id !== "connect")
-        .map(([, s]) => (s && Number.isFinite(s.doneAtMs) ? s.doneAtMs : 0));
-    const d = new Date(Math.max(0, ...times));
-    if (!(d.getTime() > 0)) return { when: null };
+    const days = Object.entries(state.steps || {})
+        .filter(([id, s]) => id !== "connect" && s && Number.isFinite(s.doneAtMs) && s.doneAtMs > 0)
+        .map(([, s]) => new Date(s.doneAtMs))
+        .filter((d) => Number.isFinite(d.getTime()))
+        .sort((a, b) => a - b);
+    if (days.length === 0) return { when: null };
+    const first = days[0];
+    const last = days[days.length - 1];
     const en = state.lang === "en";
-    const opts = { month: en ? "short" : "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
-    if (d.getFullYear() !== new Date(now).getFullYear()) opts.year = "numeric";
-    return { when: new Intl.DateTimeFormat(en ? "en-US" : "zh-CN", opts).format(d) };
+    const year = new Date(now).getFullYear();
+    const fmt = (d, opts) =>
+        new Intl.DateTimeFormat(en ? "en-US" : "zh-CN", {
+            month: en ? "short" : "long",
+            day: "numeric",
+            ...opts,
+        }).format(d);
+    if (first.toDateString() === last.toDateString())
+        return {
+            when: fmt(last, {
+                hour: "2-digit",
+                minute: "2-digit",
+                hourCycle: "h23",
+                ...(last.getFullYear() !== year ? { year: "numeric" } : {}),
+            }),
+        };
+    const opts = first.getFullYear() !== year || last.getFullYear() !== year ? { year: "numeric" } : {};
+    return { from: fmt(first, opts), to: fmt(last, opts) };
 }
 
 export { STEP_IDS };

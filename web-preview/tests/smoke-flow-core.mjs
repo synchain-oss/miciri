@@ -1092,6 +1092,26 @@ run.eq(flow.resultModel(snap(), "gain"), null, "没有结果时结果页没有�
         !um.acts.some((a) => a.key === "flow.rr.a.ok") && um.ctas[0].retest === "room",
         "房间读数要再测：不给“房间正常”的动作，主按钮重测房间",
     );
+    // 重开工程读回来的房间失败结果：逐下的判定只在测的时候有、不存，live.claps 是空的。说明句不能写“0 次里只有 0 次有效”，
+    // 也不画空的拍手小图
+    const saved = done(snap({ restored: true }), ["room"]);
+    saved.results.reverb = { ...saved.results.reverb, gated: true, tMidSec: null };
+    saved.live = { ...saved.live, claps: [], clapDetails: [] };
+    const sm = flow.resultModel(saved, "room");
+    run.eq(
+        [sm.expl.key, sm.viz, sm.side],
+        ["flow.rf.e.retest", null, true],
+        "读回来的房间失败结果：说明句不写次数，不画空的拍手小图，说明放到右栏",
+    );
+    const counted = done(snap(), ["room"]);
+    counted.results.reverb = { ...counted.results.reverb, gated: true, tMidSec: null };
+    counted.live = { ...counted.live, claps: ["valid", "too-soft", "valid"] };
+    const cm = flow.resultModel(counted, "room");
+    run.eq(
+        [cm.expl.key, cm.expl.vars.total, cm.expl.vars.valid, cm.viz.kind, cm.side],
+        ["flow.rf.e", 3, 2, "slots", false],
+        "刚测完的房间失败结果：说明句写几次里几次有效，画拍手小图",
+    );
     const unsure2 = done(snap(), ["room"]);
     unsure2.results.reverb = { ...unsure2.results.reverb, reliability: "retest", retestReason: "ambiguous" };
     run.eq(

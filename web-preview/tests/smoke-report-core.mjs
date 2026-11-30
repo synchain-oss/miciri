@@ -14,7 +14,8 @@
 //   ⑤ 复制结果、方向确认文案（点出两个方向、不写角度）、频率常量与 thresholds.json 同值；
 //   ⑥ 缺 bands 时结果页不退回准备页，设备降噪作废时写设备原因；快照缺字段不写 NaN；方向动作最多占第 3 条；
 //   ⑦ 反例：检查要能变红；
-//   ⑧ 工程里存的上次结果：只有 restored 为真才有那一行，时刻取最近做完的一步，按界面语言写，不是今年带年份，没有时刻或超出日期范围不写。
+//   ⑧ 工程里存的上次结果：只有 restored 为真才有那一行，时刻取最近做完的一步，按界面语言写，不是今年带年份，没有时刻或超出日期范围不写；
+//      各步不在同一天时写日期范围。
 //
 // 用法：node web-preview/tests/smoke-report-core.mjs [仓库根]
 
@@ -958,6 +959,23 @@ run.eq(flow.CLICK_HIGHPASS_HZ, thresholds.click.highpass_hz.value, "口水音高
         "2025年1月3日 09:07",
         "不是今年：带年份",
     );
+    // 各步不是同一天测的：只写最近的那天会让一个月前的增益卡看着像今天测的，改写日期范围（只写日期）
+    const spread = restoredFrom(SCENES.ready(), at);
+    spread.steps.gain.doneAtMs = new Date(2026, 10, 1, 20, 30).getTime();
+    run.eq(core.restoredModel(spread, now), { from: "11月1日", to: "11月30日" }, "各步不在同一天：中文写日期范围");
+    run.eq(
+        core.restoredModel({ ...spread, lang: "en" }, now),
+        { from: "Nov 1", to: "Nov 30" },
+        "各步不在同一天：英文写日期范围",
+    );
+    spread.steps.gain.doneAtMs = new Date(2025, 11, 30, 8, 0).getTime();
+    run.eq(
+        core.restoredModel({ ...spread, lang: "en" }, now),
+        { from: "Dec 30, 2025", to: "Nov 30, 2026" },
+        "范围里有不是今年的：两头都带年份",
+    );
+    spread.steps.gain.doneAtMs = Number.NaN;
+    run.eq(core.restoredModel(spread, now).when, "11月30日 14:05", "坏的时刻不算进范围");
     const connectLater = restoredFrom(SCENES.ready(), at);
     connectLater.steps.connect.doneAtMs = at + 86400000;
     run.eq(core.restoredModel(connectLater, now).when, "11月30日 14:05", "接通观察后来又做完一轮：时刻不跟着它变");
@@ -974,6 +992,10 @@ run.eq(flow.CLICK_HIGHPASS_HZ, thresholds.click.highpass_hz.value, "口水音高
         reportStrings.zh["report.restored"].includes("{when}") &&
             reportStrings.en["report.restored"].includes("{when}"),
         "词条里有时刻的占位符",
+    );
+    run.check(
+        ["zh", "en"].every((l) => /\{from\}.*\{to\}/.test(reportStrings[l]["report.restored.range"] || "")),
+        "日期范围的词条里两头的占位符都在",
     );
 }
 
