@@ -289,7 +289,7 @@ No. Audio passes through bit for bit. Miciri only analyzes a copy of what arrive
 
 **Does it record my voice or send it anywhere?**
 No. Audio is analyzed in memory while it arrives and is not kept. The plug-in makes no network requests. The test results
-(numbers, not audio) are saved in your DAW project. See [PRIVACY.md](PRIVACY.md).
+(numbers and the evidence envelope, not audio) are saved in your DAW project. See [PRIVACY.md](PRIVACY.md).
 
 **Why does macOS say the plug-in cannot be opened or is damaged?**
 Miciri for macOS is not signed or notarized, so Gatekeeper blocks downloaded files. Follow the steps in [Install](#install) to allow

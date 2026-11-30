@@ -60,6 +60,7 @@ step-by-step instructions, including how to clear the macOS quarantine flag.
 ## Privacy
 
 Audio is analysed in memory only. It is never written to disk, uploaded or logged, and the plug-in makes no network requests.
+Test results are saved in your DAW project: numbers, verdicts and the envelope behind the evidence view, not audio.
 Details: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Build from source

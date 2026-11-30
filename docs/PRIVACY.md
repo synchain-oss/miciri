@@ -31,6 +31,8 @@ what the plug-in keeps. If any of it changes, this page changes in the same pull
   and a maximum whole number).
 - No audio is saved, and nobody can hear what you said from what is saved. The slices of the envelope are fine, though (about
   2 ms each in the shorter steps): they show how loud and how fast you spoke, and give a rough idea of how your pitch rose and fell.
+  Saving the envelope is the maintainer's decision, so that the evidence view in the details still works after you reopen
+  the project. It is derived from the audio, but it is not audio.
 - When you reopen the project the results come back, and the report says at the top that these are the saved results and when
   they were measured.
 - To remove them, delete the plug-in from the track (or replace it with a new instance) and save the project; deleting the
