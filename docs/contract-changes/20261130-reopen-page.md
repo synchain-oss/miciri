@@ -13,7 +13,7 @@
 | 追加 | 内容 |
 |---|---|
 | `BRIDGE_FUNCTIONS` 末尾 | `setNav`：参数是一个对象 `{page, retest, queue, armed}`，页面每次换了页、或回报告的去处变了就调一次；只记下，不推快照 |
-| `SNAPSHOT_ROOT` 末尾 | `nav`：与 `setNav` 的参数同形（新表 `SNAPSHOT_NAV`：`page`、`retest`、`queue`、`armed`），重开窗口时页面从首份快照读它 |
+| `SNAPSHOT_ROOT` 末尾 | `nav`：与 `setNav` 的参数同形（新表 `SNAPSHOT_NAV`：`page`、`retest`、`queue`、`armed`），重开窗口时页面从首份快照读它（之后 `restored` 又追加在它后面，见 `20261130-saved-results.md`） |
 | 新枚举 `ENUM_NAV_PAGE` | `connect`、`gain`、`quiet`、`room`、`position`、`direction`、`report`：步骤条上的六页加报告，前六项与 `ENUM_STEP_ID` 同名同序 |
 | `BRIDGE_REASONS` 的用法 | 不认识的页面、超长的字符串、类型不符、字段互相矛盾，`setNav` 回 `bad-arg`，不改已记着的 |
 
