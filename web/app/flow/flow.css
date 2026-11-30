@@ -158,9 +158,9 @@
     text-decoration-thickness: 1px;
 }
 .step__adv {
+    /* 字重不单写：跟所在的步骤走，没到的步是 --fw-ui，当前步是 600 */
     font-family: var(--ff-mono);
     font-size: var(--fs-95);
-    font-weight: var(--fw-ui);
     letter-spacing: var(--mono-ls-tag);
     padding: 1px var(--sp-5);
     border-radius: var(--r-tag);
