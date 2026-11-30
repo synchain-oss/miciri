@@ -90,6 +90,13 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   mic the vowel grows more than the hiss, so the ratio can even rise when you move back.
 - Bridge API version 3: the position readings carry their grade, the old reference flags and reference values are gone, and the
   snapshot gives the two lines of each grade instead.
+- Small text in the plug-in window is easier to read, in Chinese and in English: labels, the mic-type and zoom pickers, status
+  pills, chips, meter scale and marks, card notes, small secondary buttons, the footer and the not-yet-current steps of the step
+  bar are drawn at weight 500 instead of 400 (only on the light glass; dialogs, the detail view and open menus keep 400), and
+  the small labels and the values of the two pickers are one step darker. Body text, headings, the main buttons and the large
+  readings are unchanged.
+- The embedded body font (Miciri Sans) is now a variable font with weights 400 to 600, so medium and semibold English text is
+  drawn with real glyphs; before, every weight looked like 400. The monospaced font stays at 400 only.
 
 ### Fixed
 
@@ -118,6 +125,9 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   window is revealed as soon as the shell is drawn instead of after a 3 s timeout. The fallback panel follows the UI language
   (English or Simplified Chinese).
 - Host-test build: the probe JSON also counts `uiReady`, `uiFallback` and `bridgeRoundTrips`.
+- Status pills (for example "Signal OK" in the left column): a style rule for the green, amber and red tones also replaced the
+  pill background and text colour, so the text sat on the bare glass at about 2.4:1. The pills now keep their light backing and
+  darker text, about 6.9:1.
 
 ### Known limits
 
