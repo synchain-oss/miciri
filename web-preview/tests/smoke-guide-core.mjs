@@ -42,7 +42,7 @@ for (const lang of ["zh", "en", "fr"]) {
 run.eq(Object.keys(dict.zh).sort(), Object.keys(dict.en).sort(), "中英词条的键一致");
 run.eq(Object.keys(dict.zh).sort(), Object.keys(dict.fr).sort(), "中法词条的键一致");
 
-// 词条里不写数字：目标区、确认时限这类量由界面和快照负责；占位符 {n} {total} 不算
+// 词条里不写数字：目标区间、确认时限这类量由界面和快照负责；占位符 {n} {total} 不算
 const digitsIn = (d) =>
     Object.entries(d)
         .filter(([, v]) => /\d/.test(String(v).replace(/\{\w+\}/g, "")))

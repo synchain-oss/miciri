@@ -284,10 +284,10 @@ try {
     // 均方根很低（−45）、真峰值很高（−9）：全宽条的液面按峰值画（刻度 −60..0 上约 85%），不跟均方根（约 25%）
     await call(`emitMeters({ levelDbfsL: -45, peakDbfsL: -9 })`);
     await page.waitFor(`parseFloat(${q(".rm__liq")}.style.getPropertyValue("--lv")) > 80`, {
-        label: "全宽电平条的液面跟真峰值走",
+        label: "全宽电平表的液面跟真峰值走",
     });
     run.check((await fontPx(".rm__cmd")) >= 48, "指令字号 ≥ 48 px（1.5 米可读）");
-    run.eq(await page.eval(`!!${q(".rm__zone")}`), true, "增益测试时电平条上有目标区");
+    run.eq(await page.eval(`!!${q(".rm__zone")}`), true, "增益测试时电平表上有目标区间");
     run.eq(await text(".rm__num"), "8", "倒计时是总时长（来自快照）");
     await call(`sim.advance(3)`);
     await page.waitFor(`${q(".rm__num")}?.textContent === "5"`, { label: "倒计时随进度减少" });
@@ -326,7 +326,7 @@ try {
     });
     run.eq(
         [await text('[data-part="cmd"]'), await text('[data-part="sub"]'), await text(".rm__num")],
-        ["再拍一下就自动结束", "拍不出来也可以现在点“结束”", "3 / 4"],
+        ["再拍一下就自动结束", "拍不出来也可以现在点“结束”。", "3 / 4"],
         "第 3 下有效：主句说再拍一下就自动结束，下面说拍不出来也可以现在点“结束”，不说“够了”",
     );
     await click('[data-part="cancel"]');
@@ -362,7 +362,7 @@ try {
     run.eq(await slots(), ["clip", "valid", "miss", "valid", "wait"], "有效、没量出各有判定");
     run.eq(
         [await text('[data-part="cmd"]'), await text('[data-part="sub"]'), await text(".rm__num")],
-        ["再拍一下就自动继续", "拍不出来也可以现在点“结束”", "2 / 3"],
+        ["再拍一下就自动继续", "拍不出来也可以现在点“结束”。", "2 / 3"],
         "收够两下：再拍一下就自动继续，也可以现在点“结束”，不说“够了”",
     );
     await call(`sim.advance(2)`);
@@ -544,7 +544,7 @@ try {
     await checkLegibility(run, page, FD, "增益结果页");
     run.check(
         (await text(".pn__lead")).includes("−12") || (await text(".pn__lead")).includes("-12"),
-        "说明里的目标区数字来自 bands",
+        "说明里的目标区间数字来自 bands",
     );
     run.eq(
         await page.eval(

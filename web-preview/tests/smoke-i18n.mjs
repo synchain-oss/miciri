@@ -196,7 +196,10 @@ export function docTermProblems(text, rules = DOC_TERM_RULES) {
 
 /**
  * 句号：完整的句子句末有句号（中文“。”，英文与法语“.”）；按钮、标题、药丸、标签、步骤名、短语式的提示不加。
- * 只靠键名分不出“整句”和“短语”，所以分四层：
+ * 只靠键名分不出“整句”和“短语”，所以分五层：
+ *   0. SENTENCE_SUFFIX：按键名后缀认整句：.e（说明）、.b（正文）、.l（导语）、.sub（副句）、.body（正文）这几类键本来就是整段的话，
+ *      三种语言句末都要有句末标点；清单漏掉某一条时，由后缀这一层兜住（大字页的副句 flow.rm.one.sub 三种语言同时漏了，
+ *      “三种语言一致”那一层就查不出来）；
  *   1. SENTENCE_KEYS：已定为整句的词条，三种语言句末都要有句末标点（句号、问号或感叹号，后面可跟收尾的引号或括号）；
  *   2. PHRASE_KEYS：按键名认出的按钮、步骤名、标题、药丸、指令行，句末不得写句号（药丸的三个句点“...”不算句号）；
  *   3. 中文一条词条里已经有两句（句号后面还有字），末尾就必须也有句末标点，不能只给前一句收尾；读屏名（.aria）是拼接出来的，不管；
@@ -217,6 +220,7 @@ export const SENTENCE_KEYS = [
     "flow.pp.dir.3",
     "flow.rm.need.ready",
 ];
+export const SENTENCE_SUFFIX = /\.(e|b|l|sub|body)$/;
 export const PHRASE_KEYS =
     /^flow\.step\.|^flow\.btn\.|\.t0?$|\.cmd$|\.h$|^meter\.sig\.(?!.*aria)|^common\.(cancel|close|scale\.(title|overflow|keep))$|^flow\.rm\.(start|end|cancel)$|^flow\.rs\.nobands$/;
 // 药丸的三个句点“...”不是句号：句点前面还是句点就不算
@@ -231,12 +235,19 @@ const PLAIN_PERIOD = {
     fr: /(?<!\.)\.$/,
 };
 /** @returns {string[]} 违反的规则，每条形如 “语言 键：规则名” */
-export function periodProblems(dict, sentenceKeys = SENTENCE_KEYS, phraseKeys = PHRASE_KEYS) {
+export function periodProblems(
+    dict,
+    sentenceKeys = SENTENCE_KEYS,
+    phraseKeys = PHRASE_KEYS,
+    sentenceSuffix = SENTENCE_SUFFIX,
+) {
     const out = [];
     const LANGS = ["zh", "en", "fr"];
     for (const lang of LANGS) {
         for (const [k, v] of Object.entries(dict[lang] || {})) {
             if (sentenceKeys.includes(k) && !SENT_END[lang].test(v)) out.push(`${lang} ${k}：整句，句末要有句号`);
+            else if (sentenceSuffix.test(k) && !SENT_END[lang].test(v))
+                out.push(`${lang} ${k}：.e .b .l .sub .body 是整段的话，句末要有句号`);
             if (phraseKeys.test(k) && PLAIN_PERIOD[lang].test(v))
                 out.push(`${lang} ${k}：按钮、标题、药丸、指令不写句号`);
         }
@@ -582,6 +593,27 @@ run.check(
     ).length === 0,
     "正例：读屏名是拼接出来的，不查句末",
 );
+
+// 按后缀认整句：.e .b .l .sub .body 的键不在清单里也要有句号（三种语言同时漏掉也要能查出）
+run.check(
+    pp("拍不出来也可以点结束", "You can press Finish", "Cliquez sur Terminer", "x.one.sub", []).length === 3,
+    "反例：.sub 键三种语言同时没有句号，每种语言各报一条",
+);
+run.check(
+    pp("拍不出来也可以点结束。", "You can press Finish.", "Cliquez sur Terminer.", "x.one.sub", []).length === 0,
+    "正例：.sub 键三种语言都有句号",
+);
+for (const suf of ["e", "b", "l", "body"])
+    run.check(
+        pp("没有句号", "No period", "Sans point", `x.y.${suf}`, []).length === 3,
+        `反例：.${suf} 键没有句号应当被查出`,
+    );
+run.check(pp("没有句号", "No period", "Sans point", "x.y.t", []).length === 0, "正例：.t 标题不按后缀查");
+run.check(
+    pp("没有句号", "No period", "Sans point", "x.y.bar", []).length === 0,
+    "正例：后缀要整段匹配（.bar 不是 .b）",
+);
+run.check(pp("这个要收。", "Ends here.", "Ça finit.", "x.y.e", []).length === 0, "正例：.e 键三种语言都有句号");
 
 // 渲染出来的法语文字：每条规则都要能变红
 const rf = renderedFrenchProblems;

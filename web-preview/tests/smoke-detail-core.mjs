@@ -190,7 +190,7 @@ function buildMissingRoom() {
     const nb = measured();
     delete nb.bands;
     const d = detailOf("level", nb);
-    run.eq([d.expl.key, d.rows[0].rel], ["detail.level.e0", null], "缺 bands：增益不写目标区，也没有相对值");
+    run.eq([d.expl.key, d.rows[0].rel], ["detail.level.e0", null], "缺 bands：增益不写目标区间，也没有相对值");
     run.check(!detailOf("noise", nb).notes.some((n) => n.key === "detail.n.noise"), "缺 bands：底噪不写档位边界");
     const z = withSection(measured(), "click", { count: 0, perMinute: 0, loudestRelDb: 0, loudestDbfs: 0 });
     const m = detailOf("mouth", z);
