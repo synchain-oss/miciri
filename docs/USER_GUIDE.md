@@ -207,6 +207,13 @@ The two readouts above the waveform show the current zoom in time and in height,
 
 - **Retest only what you changed.** After "Report" you will see "Made a change?" with three buttons: *I changed the gain*, *I moved*,
   *I changed the room*. They mark the affected cards stale, and one click retests only those.
+- **Retest one item.** Every card with a result, except the distance card, has a small retest button in its top-right corner,
+  and its detail has the same button at the bottom. It reruns the whole step that produced the card, then brings you back to the
+  report to compare last time and now. The button names the step: the four position cards (direct-to-room ratio, plosives,
+  sibilance, mouth clicks) all rerun the whole position step (about 1.5 minutes), and noise and hum rerun the quiet step. If the
+  gain result is missing or stale, noise and hum run the gain step first and the button says *Re-test gain and quiet*, because
+  the noise reading needs your speaking level from it. Direction opens its preparation page first so you can set up the mic.
+  Cancel during a retest takes you back to the report, and the previous results stay.
 - **Last time → now.** Each card keeps the previous value so you can see whether the change helped. When one problem is solved,
   the next one moves up, and at the end the report says you can start recording. While any of the four position readings is
   poor, the top of the report says how many are poor instead, with their tips; they never become the one thing to change first.

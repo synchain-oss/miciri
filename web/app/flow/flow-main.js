@@ -3,7 +3,8 @@
 // 流程页入口：外壳就绪后把左栏输入卡、页眉步骤条、主区叠卡和远距离模式挂上去，并接上滚轮与 PageUp/PageDown 翻页。
 //
 // 数据流：页面只由快照驱动。快照到了就重算“该显示哪一页”，用户的操作经桥回到原生，结果再随快照回来；
-// 界面自己记的只有三样：当前翻到哪一页、哪些步骤被点了“重测”（临时显示准备页）、刚完成的步骤（成功屏的计时）。
+// 界面自己记的只有这几样：当前翻到哪一页、哪些步骤被点了“重测”（临时显示准备页）、刚完成的步骤（成功屏的计时）、
+// 从报告发起的重测还剩哪几步，以及正在跑的这一轮开始时的 runs 和界面有没有为它发过“取消”（停下来时据此分清做完与取消）。
 // 测试进行中整窗换成远距离模式，主区不重绘，结束后一次补画。
 // 接通不是测试段：接通页在屏上、还没到“信号正常”时，界面自己一轮接一轮地开接通观察，用户什么都不用做；
 // 离开接通页或开别的步骤时先取消它。它开始、结束都不翻页、不挪焦点。
@@ -17,7 +18,16 @@ import commonStrings from "../../shared/strings-common.js";
 import { createMeterCard } from "../meter/meter-ui.js";
 import meterStrings from "../meter/meter-strings.js";
 import shellStrings from "../shell/shell-strings.js";
-import { connectModel, initialView, REPORT, remoteModel, STEP_IDS, visibleSteps } from "./flow-core.js";
+import {
+    afterRetest,
+    connectModel,
+    initialView,
+    REPORT,
+    remoteModel,
+    runEnd,
+    STEP_IDS,
+    visibleSteps,
+} from "./flow-core.js";
 import { renderStack, renderSteps } from "./flow-ui.js";
 import flowStrings from "./flow-strings.js";
 import { createRemote } from "./remote-ui.js";
@@ -65,9 +75,27 @@ function start(shell) {
     let focusCur = false;
     let lastSig = "";
     let pagePending = true;
-    // “重测这几项”：第一步直接开始，其余的在前一步做完后落在它们的准备页，由用户自己点开始
+    // 从报告发起的重测（顶部卡的“重测这几项”、卡角的重测图标、详情里的重测按钮）：第一步直接开始（方向先开准备页，
+    // 要用户先摆好话筒），其余的在前一步做完后落在它们的准备页，由用户自己点开始；全部做完回报告看“上次 → 现在”。
+    // retesting：正在跑的这一轮（或停着等用户点开始的那一页）是报告发起的；queue：之后还要做的几步；
+    // armed：停着等用户点开始的那一页（队列的下一步，或方向）。用户从那一页翻走就不算重测了，队列清空
     let queue = [];
     let retesting = false;
+    let armed = null;
+    const dropRetest = () => {
+        queue = [];
+        retesting = false;
+        armed = null;
+    };
+    // 正在跑的这一轮：开始时快照里的 runs、界面有没有为它发过 cancelStep（停下来时用 runEnd 分清做完与取消）；
+    // 成功屏写的去处（报告发起的重测才有），成功屏结束时真的去那里
+    let runsAtStart = null;
+    let cancelSent = false;
+    let after = null;
+    const runsOf = (s, id) => {
+        const r = s.steps && s.steps[id] && s.steps[id].runs;
+        return Number.isInteger(r) ? r : null;
+    };
 
     // 接通观察：界面自动开的那一轮正在路上、用户正在开别的步骤、被拒（回 disabled）之后到什么时候再试；
     // 正在跑的接通是不是本页开的（自动开的或“再检查一次”开的）。只取消本页开的，别处（宿主测试的探针脚本）开的不动
@@ -101,11 +129,21 @@ function start(shell) {
         host: remoteHost,
         t,
         getLang: () => shell.getLang(),
-        onCancel: () =>
-            Promise.resolve()
+        onCancel: () => {
+            // 记下这一轮是用户取消的：做过的步骤取消后原生恢复成 done，单看状态分不出来（见 flow-core 的 runEnd）
+            if (prevRunning) cancelSent = true;
+            return Promise.resolve()
                 .then(() => bridge.cancelStep())
-                .then(receipt)
-                .catch(bridgeFailed),
+                .then((r) => {
+                    if (r && r.ok === false) cancelSent = false;
+                    return receipt(r);
+                })
+                .catch(() => {
+                    // 桥调用抛错时取消没有送到，这一步还在跑；不撤回的话它之后正常做完会被当成取消
+                    cancelSent = false;
+                    bridgeFailed();
+                });
+        },
         onStart: () => phase(() => bridge.startPhase()),
         onEnd: () => phase(() => bridge.endPhase()),
         onBack: () => phase(() => bridge.backPhase()),
@@ -118,6 +156,8 @@ function start(shell) {
     const pages = () => [...visibleSteps(state), REPORT];
     function go(id, animate = true) {
         if (!state || id === view || !pages().includes(id)) return;
+        // 从报告重测时停着等开始的那一页：翻到别处就不重测了
+        if (retesting && id !== armed) dropRetest();
         const from = pages().indexOf(view);
         const to = pages().indexOf(id);
         forcePrep.delete(view);
@@ -171,11 +211,19 @@ function start(shell) {
             }
             queue = steps.slice(1);
             retesting = true;
+            armed = null;
             const r = await ctx.start(steps[0]);
-            if (!r || r.ok === false) {
-                queue = [];
-                retesting = false;
-            }
+            if (!r || r.ok === false) dropRetest();
+        },
+        // 报告里的单项重测（report-core 的 cardRetest）：一般直接开始；方向先开准备页（要用户先摆好话筒），
+        // 从那一页开始的那一轮也算报告发起的，做完同样回报告
+        retestItem(r) {
+            if (!r.prep) return ctx.retestSteps(r.steps);
+            if (!state || !pages().includes(r.step)) return;
+            queue = r.steps.slice(1);
+            retesting = true;
+            armed = r.step;
+            ctx.openPrep(r.step);
         },
         reportChange(kind) {
             return Promise.resolve()
@@ -325,7 +373,7 @@ function start(shell) {
         const ids = pages();
         if (!view || !ids.includes(view)) view = initialView(state);
         syncObserver();
-        const model = remoteModel(state, { justFinished: finished });
+        const model = remoteModel(state, { justFinished: finished, after });
         shell.root.setAttribute("data-remote", model ? "1" : "0");
         remote.render(model, state.bands);
         if (model) {
@@ -358,40 +406,51 @@ function start(shell) {
         const running =
             ids.find((id) => id !== "connect" && s.steps && s.steps[id] && s.steps[id].status === "running") || null;
         if (running) {
+            if (running !== prevRunning) {
+                // 新的一轮：记下开始时的 runs。报告发起的重测停在准备页等开始的，开始的应当就是那一步，别的步骤开始了就不算
+                runsAtStart = runsOf(s, running);
+                cancelSent = false;
+                if (armed && armed !== running) dropRetest();
+                armed = null;
+            }
             // 开始测试：翻到那一页，旧的成功屏作废
             clearTimeout(successTimer);
             finished = null;
+            after = null;
             view = running;
             forcePrep.delete(running);
         } else if (prevRunning) {
-            // 刚结束：成功了先显示成功屏，然后落在这一步的结果页；取消或作废就直接落回这一页
-            view = prevRunning;
+            // 刚结束：做完了先显示成功屏，然后落在这一步的结果页（报告发起的重测去队列的下一步或回报告）；
+            // 取消的不显示成功屏、重测队列到此为止，报告发起的回报告；作废的落在这一步的页面，那里写着原因
+            const id = prevRunning;
+            const end = runEnd(s, id, { runsAtStart, cancelSent });
+            cancelSent = false;
+            view = id;
             focusCur = true;
-            const ended = s.steps[prevRunning] && s.steps[prevRunning].status;
-            if (ended !== "done") {
-                queue = [];
-                retesting = false;
-            }
-            if (ended === "done") {
-                finished = prevRunning;
+            if (end === "done") {
+                finished = id;
+                after = retesting ? afterRetest(queue, pages()) : null;
                 clearTimeout(successTimer);
                 successTimer = setTimeout(() => {
                     finished = null;
-                    if (retesting) {
-                        // 重测队列：还有就落在下一步的准备页，做完了回报告看“上次 → 现在”
-                        const next = queue.shift();
-                        if (next && pages().includes(next)) {
-                            forcePrep.add(next);
-                            view = next;
-                        } else {
-                            view = REPORT;
-                            retesting = false;
-                        }
-                        focusCur = true;
+                    if (after === REPORT) {
+                        view = REPORT;
+                        dropRetest();
+                    } else if (after) {
+                        // 成功屏写的就是这一步：落在它的准备页，由用户自己点开始
+                        queue = queue.slice(queue.indexOf(after) + 1);
+                        forcePrep.add(after);
+                        view = after;
+                        armed = after;
                     }
+                    if (after) focusCur = true;
+                    after = null;
                     pagePending = true;
                     renderAll();
                 }, SUCCESS_MS);
+            } else {
+                if (end === "cancelled" && retesting) view = REPORT;
+                dropRetest();
             }
         }
         prevRunning = running;

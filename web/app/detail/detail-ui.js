@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // 详情面板：点结果卡打开的深色玻璃窗。表头（卡名、词、数字、已过期）、一句话解释、表格、说明、方向的雷达，
-// 过期或要再测时底部有重测按钮。背景 inert、点遮罩与 Esc 关闭、焦点还回打开它的卡，由 shared/modal.js 负责。
+// 底部是重测按钮（有结果的卡，和卡角的重测图标同一个动作）或“去测”（没测过的卡）。背景 inert、点遮罩与 Esc 关闭、焦点还回打开它的卡，由 shared/modal.js 负责。
 // 只用 DOM API，文字走词条；内容全由 detailOf 给出，这里不读桥。
 //
 // 有证据的卡（增益、喷麦、齿音、口水音）在表格下面画证据画布：按这一步的 evidenceRev 变化才取一次数，取到之前、
 // 取不到或这张卡不画，都整块不渲染，不留空框。画布节点在面板重画时原样搬进新结构，缩放状态不丢。
 //
-// ctx：{ t, retestSteps(steps), openPrep(step), getEvidence(stepId) → Promise<EvidencePack|null> }
+// ctx：{ t, retestItem(retest), openPrep(step), getEvidence(stepId) → Promise<EvidencePack|null> }
 
 import { el } from "../../shared/dom.js";
 import { createModal } from "../../shared/modal.js";
@@ -199,8 +199,8 @@ export function createDetail(o) {
 
     function act(cta) {
         close();
-        if (cta.prep) ctx.openPrep(cta.step);
-        else ctx.retestSteps([cta.step]);
+        if (cta.first) ctx.openPrep(cta.step);
+        else ctx.retestItem(cta);
     }
 
     function close() {

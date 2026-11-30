@@ -162,6 +162,36 @@ export function neighbour(state, view, dir) {
     return i < 0 || j < 0 || j >= pages.length ? null : pages[j];
 }
 
+/** 从报告发起的重测做完一步之后去哪：队列里第一个还在步骤条上的步骤（落在它的准备页），没有了就回报告。 */
+export function afterRetest(queue, pages) {
+    return queue.find((id) => id !== REPORT && pages.includes(id)) || REPORT;
+}
+
+/**
+ * 一轮测试停下来以后算哪一种：done（做完了，显示成功屏）、cancelled（取消了）、stopped（作废，或做完时又报了改动、
+ * 结果仍是过期的：落在这一步的页面，由那一页说明）。
+ *
+ * 不能只看“停下来时是不是 done”：原生取消时把这一步恢复成开始前的状态（桥契约 cancelStep），做过的步骤取消后
+ * 仍是 done，只看状态会把取消当成完成，显示假的成功屏，重测队列还会往下一步走。所以取消有两条判据，任一成立就算：
+ *   ① 界面为这一轮发过 cancelStep（cancelSent）。原生那边这一步恰好同时收完、取消成了空操作时也算取消：
+ *      用户点的是“取消”，不该看到“这一步完成了”，也不该被带去队列的下一步；新结果照样在页面和报告上。
+ *   ② runs 没有加 1（runsAtStart 是这一轮开始时快照里的 runs；契约：runs 只数做完的，作废、取消都不加）。
+ *      这一条也认得出别处发的取消（宿主测试的探针）。作废时 runs 同样不加，状态是 invalid，单独算 stopped。
+ *      旧的原生端快照里没有 runs 时只靠 ①。
+ * @param {object} state 停下来之后的快照
+ * @param {string} id 停下来的那一步
+ * @param {{runsAtStart?: number|null, cancelSent?: boolean}} [o]
+ * @returns {"done"|"cancelled"|"stopped"}
+ */
+export function runEnd(state, id, o = {}) {
+    const step = (state && state.steps && state.steps[id]) || {};
+    const status = step.status || "idle";
+    const known = Number.isInteger(o.runsAtStart) && Number.isInteger(step.runs);
+    const advanced = known && step.runs > o.runsAtStart;
+    if (o.cancelSent || (known && !advanced && status !== "invalid")) return "cancelled";
+    return status === "done" ? "done" : "stopped";
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // 档位词（词条键）
 
@@ -482,8 +512,10 @@ export const manualPhase = (live) => !!live && (live.waiting === true || (!!live
  * 测试中视图的数据；没有步骤在跑且没有刚完成的步骤时返回 null。
  * 手动分段时多两样：待开始（live.waiting）给 go（大的“开始”），不倒数；进行中给 end（“结束”，收够最低量 canEnd 才能按）
  * 和 need（还差什么，或者“够了”）。
+ * 成功屏的“下一步”一般是步骤条上的下一页；从报告发起的重测由调用方给 after（afterRetest 算出的真实去处：
+ * 队列的下一步，或回报告），写的就是界面接下来真的会去的地方。
  * @param {object} state
- * @param {{justFinished?: string|null}} [o] 刚完成的步骤（界面短暂显示成功屏）
+ * @param {{justFinished?: string|null, after?: string|null}} [o] 刚完成的步骤（界面短暂显示成功屏）、之后去哪
  */
 export function remoteModel(state, o = {}) {
     const ids = visibleSteps(state);
@@ -495,14 +527,17 @@ export function remoteModel(state, o = {}) {
     const live = state.live;
     if (!running) {
         if (!o.justFinished) return null;
-        const next = neighbour(state, o.justFinished, 1);
+        const next = o.after || neighbour(state, o.justFinished, 1);
         return {
             struct: "success",
             tone: "green",
             step: o.justFinished,
             icon: "check",
             cmd: { key: "flow.rm.ok" },
-            sub: { key: "flow.rm.next", vars: { name: { word: `flow.step.${STEP_KEY[next || REPORT]}` } } },
+            sub:
+                o.after === REPORT
+                    ? { key: "flow.rm.back" }
+                    : { key: "flow.rm.next", vars: { name: { word: `flow.step.${STEP_KEY[next || REPORT]}` } } },
             bar: false,
         };
     }

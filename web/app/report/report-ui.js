@@ -3,13 +3,13 @@
 // 报告页的组件：最该改的一件事、距离卡（前后对比）、九张结果卡加一个“做了改动？”格。
 // 只把 report-core 算出的数据画成 DOM；不读桥，动作经 ctx 回调交给 flow-main。全程只用 DOM API，文字走词条。
 //
-// ctx：{ t, go(view), openPrep(step), retestSteps(steps), reportChange(kind), copy(text), openDetail(cardId) }
+// ctx：{ t, go(view), openPrep(step), retestSteps(steps), retestItem(retest), reportChange(kind), copy(text), openDetail(cardId) }
 
 import { el } from "../../shared/dom.js";
 import { ctaBtn, ghostBtn, recDistLine, resultCard } from "../flow/flow-ui.js";
 import { STEP_KEY } from "../flow/flow-core.js";
 import { ic } from "../flow/icons.js";
-import { CHANGE_KINDS, cardsOf, copyParts, directionSlot, distanceModel, fixModel } from "./report-core.js";
+import { CHANGE_KINDS, cardRetest, cardsOf, copyParts, directionSlot, distanceModel, fixModel } from "./report-core.js";
 
 const TONE_ICON = { red: "alert", amber: "info", green: "circle-check", gray: "stale" };
 
@@ -166,10 +166,36 @@ function changeCell(ctx, state) {
     );
 }
 
-/** 一张卡加它的“查看详情”按钮：按钮是卡的兄弟节点，铺满整张卡，叠在卡上；方向卡的小按钮再叠在它上面。 */
-function cardSlot(card, extra, ctx) {
+/**
+ * 卡右上角的重测：只有图标（卡里没有放一行文字按钮的地方，英文的 D/R 卡与要再测的卡尤其挤），名字写在 aria-label 与 title 里：
+ * 重测的是哪一步、为的是哪张卡。和“查看详情”按钮是兄弟节点，叠在它上面，不占卡里的行；卡名那一行右端要给它留出位置
+ * （英文 D/R 的卡名因此用短的写法）。
+ */
+function retestIcon(card, r, ctx) {
+    const { t } = ctx;
+    const label = t("report.retest.card", { action: t(r.key), name: t(`flow.card.${card.id}`) });
+    return el(
+        "button",
+        {
+            type: "button",
+            class: "rc-slot__retest",
+            title: label,
+            aria: { label },
+            data: { glow: "1", part: "card-retest", card: card.id, step: r.step },
+            on: { click: () => ctx.retestItem(r) },
+        },
+        ic("retry", 14),
+    );
+}
+
+/**
+ * 一张卡加它的“查看详情”按钮：按钮是卡的兄弟节点，铺满整张卡，叠在卡上；方向卡的小按钮和卡角的重测图标再叠在它上面。
+ * 有结果的卡才有重测图标（没测过的卡点开详情是“去测”）。
+ */
+function cardSlot(card, extra, ctx, state) {
     const { t } = ctx;
     const face = resultCard(card, false, true, ctx);
+    const retest = cardRetest(card.id, state);
     // 首次测量：写在可信度的上面，和“上次 → 现在”同一个位置、同一个样式
     if (card.first) {
         const note = el("div", { class: "rc__prev", data: { part: "first" }, text: t("report.first") });
@@ -189,14 +215,13 @@ function cardSlot(card, extra, ctx) {
             on: { click: () => ctx.openDetail(card.id) },
         }),
         extra,
+        retest ? retestIcon(card, retest, ctx) : null,
     );
 }
 
-/** 方向卡上的小按钮：叠在数字和可信度之间。 */
-function dirGo(kind, state, ctx) {
+/** 方向卡上的“测一下方向”（方向还没测过时）：叠在数字和可信度之间。测过以后由卡角的重测图标负责。 */
+function dirGo(state, ctx) {
     const sec = state.steps && state.steps.direction ? Math.round(state.steps.direction.durationSec || 0) : 0;
-    const again = kind === "again";
-    const key = again ? "report.dir.again" : sec > 0 ? "report.dir.card" : "report.dir.go";
     return el(
         "button",
         {
@@ -205,8 +230,7 @@ function dirGo(kind, state, ctx) {
             data: { glow: "1", part: "dir-go" },
             on: { click: () => ctx.openPrep("direction") },
         },
-        again ? ic("retry", 14) : null,
-        el("span", { text: ctx.t(key, { n: sec }) }),
+        el("span", { text: ctx.t(sec > 0 ? "report.dir.card" : "report.dir.go", { n: sec }) }),
     );
 }
 
@@ -228,7 +252,7 @@ export function renderReport(state, ctx) {
         el(
             "div",
             { class: "rp__grid", data: { n: String(cards.length) } },
-            cards.map((c) => cardSlot(c, c.id === "dir" && slot ? dirGo(slot, state, ctx) : null, ctx)),
+            cards.map((c) => cardSlot(c, c.id === "dir" && slot ? dirGo(state, ctx) : null, ctx, state)),
             changeCell(ctx, state),
         ),
     );

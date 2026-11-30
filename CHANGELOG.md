@@ -31,6 +31,13 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   large-type mode for testing from a distance, the report with retest and "last time → now", the detail view with evidence
   waveforms (Ctrl + wheel zooms in time; Alt or Option + wheel, or the up and down arrow keys, zoom the height), and a
   seven-step in-app guide that opens once on first launch.
+- Report: each item can be retested on its own, from a small retest button in the top-right corner of its card or from the
+  button at the bottom of its detail, which is now there for every card with a result (it used to appear only on stale cards
+  and on cards that needed a retest). The distance card has no retest button. The button reruns the whole step that produced
+  the card and names that step, so the four position cards say "Re-test position" and noise and hum say "Re-test quiet", or
+  "Re-test gain and quiet" when the gain step has to run first. When the step is done, the report shows last time → now.
+  Direction opens its preparation page first and also returns to the report when done. The English name of the
+  direct-to-room card is shortened to "Voice/room D/R" so the button fits beside it.
 - Opening screen of the plug-in window: until the page draws its first frame, the plug-in paints the page's own purple-to-pink
   gradient with its three soft halos, instead of a pale grey that looked like a white window. A page smoke test checks that its
   colours, angle and halo positions match the page's design tokens.
@@ -122,6 +129,15 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   window is revealed as soon as the shell is drawn instead of after a 3 s timeout. The fallback panel follows the UI language
   (English or Simplified Chinese).
 - Host-test build: the probe JSON also counts `uiReady`, `uiFallback` and `bridgeRoundTrips`.
+- Cancelling a retest of a step that had already been done showed "Good, this step is done", because the plug-in puts the step
+  back as it was before and the page took that for a finished step; in a retest of several steps it then went on to the next
+  one. Cancel now never shows the success screen and stops the retest: a retest started from the report goes back to the
+  report, and one started from a step's preparation page stays on that step.
+- After a retest started from the report, the success screen said "Next:" with the following step in the step bar, then went
+  back to the report. It now names where it really goes: the next step of the retest, or back to the report.
+- Retesting noise or hum from a card's detail while the gain result was stale always gave a noise reading to measure again,
+  because a stale gain result no longer carries your speaking level. The gain step now runs first in that case, and also when
+  there is no gain result, and the button says so.
 
 ### Known limits
 
