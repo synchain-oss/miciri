@@ -15,6 +15,9 @@
 //   - 测试中宿主报离线渲染、或音频到得明显快于实时（有的宿主关掉“通知插件离线渲染”后离线渲染也报实时），
 //     这一步作废（offline-render）。环满（overflow）、没有回调（callback-gap）、声道数变了（layout-changed）同样作废。
 //   - 采样率变化：当前步作废（rate-changed），已有结果全部标过期。声道布局变化：按过期规则处理。
+//
+// 工程状态（save、restore，格式见 ProjectState.h）：恢复时进行中的一步先按取消处理；结果原样恢复、过期标记按存的，
+// 之后宿主 prepare 的采样率或声道数和测量时不同，照上面的规则处理。
 #pragma once
 
 #include <array>
@@ -81,6 +84,13 @@ public:
     void positionStarted();
     // 一次位置步做完：返回它与上一次位置步之间报过的改动，并从这一次起重新记
     ChangesBetween positionDone();
+    // 工程状态：上一次位置步做完以来报过的改动（进行中那一次的另一份不存，恢复时按取消处理）
+    ChangesBetween sinceLast() const { return since_; }
+    void restore(const ChangesBetween& since)
+    {
+        since_ = since;
+        during_ = ChangesBetween{};
+    }
 
 private:
     ChangesBetween since_; // 上一次位置步做完以来
@@ -95,6 +105,8 @@ std::optional<core::DistanceResult> deriveDistance(const core::AllResults& resul
 // 重算后没有距离时 previous.distance 一并撤掉（和声道一样，不留只有“上次”的项）
 void refreshDistance(core::AllResults& results, core::AllResults& previous, core::StepId completed,
                      const ChangesBetween& changes, const SectionSet& stale);
+
+struct SavedState; // 存进工程的那一份，见 ProjectState.h
 
 struct HostTraits
 {
@@ -115,9 +127,11 @@ struct SessionView
     std::array<StepState, kStepCount> steps{};
     std::array<double, kStepCount> durationSec{};
     std::array<std::uint64_t, kStepCount> runs{}; // 每步做完过几次（作废、取消的不算）
-    std::array<std::uint64_t, kStepCount> evidenceRev{}; // 每步的证据更新过几次，没有证据为 0
+    std::array<std::uint64_t, kStepCount> evidenceRev{}; // 每步现有证据的 rev，没有证据为 0
+    std::array<std::int64_t, kStepCount> doneAtMs{}; // 每步最近一次做完的墙钟时刻（Unix 毫秒），没做完过为 0
+    bool restored = false; // 结果来自工程状态，恢复之后还没有新做完接通以外的任何一步
     core::AllResults results;
-    core::AllResults previous; // 每一项被新结果换下来之前的那一次（“上次→现在”），只在内存里
+    core::AllResults previous; // 每一项被新结果换下来之前的那一次（“上次→现在”），跟着工程状态存
     std::optional<core::DirectionAnalysis> direction; // 最近一次方向步的分析：确认的那一对与较小的优势
     SectionSet stale{};
     Live live;
@@ -182,13 +196,23 @@ public:
     // 这一步最近一次做完时的证据波形，没做完过为空。存下的那份不再改动，调用方可以放开锁慢慢读。
     // 生命周期：只在做完一步时换成新的一份，rev 加 1（每步各自单调，从 1
     // 起）；作废、取消、过期（用户说动过了、换了房间、
-    // 采样率或声道数变了）都不动它，和这一步留着的旧结果一致；没有写盘的路径，卸载插件就没了。
+    // 采样率或声道数变了）都不动它，和这一步留着的旧结果一致。它跟着结果存进工程状态（restore 时 rev 的取法见下）。
     std::shared_ptr<const EvidencePack> evidence(core::StepId id) const;
 
+    // ---- 工程状态（见 ProjectState.h）----
+    // 存的那一份，任何线程可调；进行中的一步按它开始前的状态。话筒类型与不认识的块由调用方补
+    SavedState save() const;
+    // 换成存的那一份（控制函数，可以在 prepare 之前、一步进行中或连续多次调用）。进行中的一步先按取消处理；
+    // 证据 rev 取 max(存的 rev, 这一步此前的 rev + 1)，打开着的界面按 (步, rev) 缓存的证据不会和恢复的撞上
+    void restore(const SavedState& saved);
+
 private:
+    friend struct SessionTestAccess; // 测试不起线程、把一步的产出直接交给 complete()；只在 tests/ 里定义
     struct Worker;
     void signalStop();
     void cancelLocked(); // 调用方已拿着控制锁
+    // 宿主的采样率或声道数和结果测量时不同：按过期规则处理（调用方拿着状态锁，进行中的一步已经作废）
+    void hostChanged(bool rateChanged, bool layoutChanged);
     bool reapWorker();
     void run(Worker& w);
     void publishLive(const StepScript& script);
@@ -205,7 +229,8 @@ private:
 
     // ---- 以下由 state_ 保护 ----
     HostTraits traits_;
-    double sampleRate_ = 0.0;
+    bool prepared_ = false; // 宿主 prepare 过；之前恢复的工程状态只带来测量时的采样率与声道数，不能开始测试
+    double sampleRate_ = 0.0; // 宿主的；prepare 之前是工程状态里测量时的
     int channels_ = 0;
     std::array<StepState, kStepCount> steps_{};
     std::optional<core::StepId> current_;
@@ -215,8 +240,10 @@ private:
     core::AllResults previous_;
     std::optional<core::DirectionAnalysis> direction_;
     std::array<std::uint64_t, kStepCount> runs_{};
-    std::array<std::uint64_t, kStepCount> evidenceRev_{};
+    std::array<std::uint64_t, kStepCount> evidenceRev_{}; // 每步发过的最大 rev，只增不减（恢复成没有证据时也不回退）
     std::array<std::shared_ptr<const EvidencePack>, kStepCount> evidence_{};
+    std::array<std::int64_t, kStepCount> doneAtMs_{};
+    bool restored_ = false;
     SectionSet stale_{};
     SectionSet changedDuring_{}; // 当前这一步进行中，用户上报的改动让哪几项过期；这一步的这几项产出照样过期
     Live live_;
@@ -229,7 +256,7 @@ private:
     std::atomic<std::uint64_t> version_{0};
 };
 
-// 快照 JSON：键是 steps、results、bands、live、connect、offlineRender，
-// 字段名与顺序按桥契约（BridgeApi.h）。编辑器把它并进 miciri.state，再补上墙钟给的 callbackAgeSec。
+// 快照 JSON：键是 steps、results、bands、live、connect、offlineRender、fixes、advice、previous、recommendedDistance、
+// restored，字段名与顺序按桥契约（BridgeApi.h）。编辑器把它并进 miciri.state，再补上墙钟给的 callbackAgeSec。
 std::string snapshotJson(const SessionView& view, core::MicType mic = core::MicType::Unknown);
 } // namespace miciri::session

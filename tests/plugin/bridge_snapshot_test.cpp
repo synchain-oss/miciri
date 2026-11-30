@@ -99,7 +99,8 @@ juce::var referenceSnapshot(MiciriProcessor& processor_, const juce::String& hos
                        {"fixes", fixes},
                        {"advice", part("advice")},
                        {"previous", part("previous")},
-                       {"recommendedDistance", parsed.getProperty("recommendedDistance", {})}});
+                       {"recommendedDistance", parsed.getProperty("recommendedDistance", {})},
+                       {"restored", parsed.getProperty("restored", false)}}); // 追加：结果来自工程状态
 }
 // ---- 参照到此 ----
 
@@ -197,4 +198,6 @@ TEST_CASE("snapshot keys follow the contract, and without the UI only the three 
     }
     CHECK(probe.getProperty("micType", {}).toString() == "condenser");
     CHECK(probe.getProperty("recommendedDistance", {}).isObject());
+    CHECK(probe.getProperty("restored", {}).isBool());
+    CHECK(keys(probe.getProperty("steps", {}).getProperty("gain", {})) == names(bridge::kSnapshotStep));
 }

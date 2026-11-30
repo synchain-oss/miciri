@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// 处理器的工程状态：A 按实时做完接通一步（音频经 processBlock 进采集环，工作线程分析），期间另一个线程反复取状态；
+// B 在 prepare 之前读回，快照、证据与话筒类型都和 A 一致，之后 prepare 的采样率不同全部过期。块串经 zlib 压缩；
+// 压缩数据坏了、比自己新的 abi、空数据。格式本身的测试在 tests/session/state_test.cpp。
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstring>
+#include <thread>
+#include <vector>
+
+#include "config/Thresholds.h"
+#include "core/level/Synth.h"
+#include "plugin/MiciriProcessor.h"
+#include "session/ProjectState.h"
+
+namespace
+{
+using miciri::MiciriProcessor;
+using miciri::core::StepId;
+using Clock = std::chrono::steady_clock;
+namespace session = miciri::session;
+constexpr double kFs = 48000.0;
+
+void configure(MiciriProcessor& p, int channels, double sampleRate)
+{
+    const auto set = channels == 1 ? juce::AudioChannelSet::mono() : juce::AudioChannelSet::stereo();
+    juce::AudioProcessor::BusesLayout layout;
+    layout.inputBuses.add(set);
+    layout.outputBuses.add(set);
+    REQUIRE(p.setBusesLayout(layout));
+    p.prepareToPlay(sampleRate, 512);
+}
+
+// 按实时把立体声送进 processBlock（右路是左路的一半），直到这一步收完；本线程扮演宿主的音频线程
+void pumpUntilDone(MiciriProcessor& p, const std::vector<double>& x)
+{
+    constexpr int kBlock = 512;
+    juce::AudioBuffer<float> buf(2, kBlock);
+    juce::MidiBuffer midi;
+    const auto start = Clock::now();
+    const auto until = start + std::chrono::seconds(60);
+    for (std::size_t at = 0; p.session().running() && Clock::now() < until; at += kBlock)
+    {
+        for (int i = 0; i < kBlock; ++i)
+        {
+            const double v = at + static_cast<std::size_t>(i) < x.size() ? x[at + static_cast<std::size_t>(i)] : 0.0;
+            buf.setSample(0, i, static_cast<float>(v));
+            buf.setSample(1, i, static_cast<float>(0.5 * v));
+        }
+        p.processBlock(buf, midi);
+        std::this_thread::sleep_until(start + std::chrono::duration<double>(static_cast<double>(at + kBlock) / kFs));
+    }
+}
+
+std::string comparable(MiciriProcessor& p)
+{
+    auto v = p.session().view();
+    v.live = session::Live{};
+    v.restored = false;
+    return session::snapshotJson(v, static_cast<miciri::core::MicType>(p.micType()));
+}
+
+std::uint32_t word(const juce::MemoryBlock& b, std::size_t at)
+{
+    const auto* p = static_cast<const std::uint8_t*>(b.getData());
+    return static_cast<std::uint32_t>(p[at] | p[at + 1] << 8 | p[at + 2] << 16 | p[at + 3] << 24);
+}
+
+void setWord(juce::MemoryBlock& b, std::size_t at, std::uint32_t v)
+{
+    auto* p = static_cast<std::uint8_t*>(b.getData());
+    for (std::size_t i = 0; i < 4; ++i)
+        p[at + i] = static_cast<std::uint8_t>(v >> (8 * i));
+}
+
+std::uint64_t runsOf(MiciriProcessor& p, StepId id)
+{
+    return p.session().view().runs[static_cast<std::size_t>(id)];
+}
+
+// 有结果与证据包的一份状态（不压缩），交给处理器后它再存出来的就是压缩的
+juce::MemoryBlock injectedState()
+{
+    session::SavedState s;
+    s.sampleRate = kFs;
+    s.channels = 2;
+    s.mic = miciri::core::MicType::Usb;
+    const auto gain = static_cast<std::size_t>(StepId::Gain);
+    s.steps[gain].status = miciri::core::StepStatus::Done;
+    s.runs[gain] = 1;
+    s.doneAtMs[gain] = 1764513900000;
+    s.results.gain = miciri::core::GainResult{};
+    auto p = std::make_shared<session::EvidencePack>();
+    p->step = StepId::Gain;
+    p->rev = 1;
+    p->durationSec = 4.0;
+    p->hopSec = 0.002;
+    for (int i = 0; i < 2000; ++i)
+    {
+        p->min.push_back(static_cast<std::int16_t>(-(i * 7) % 900));
+        p->max.push_back(static_cast<std::int16_t>((i * 13) % 1000));
+    }
+    s.evidence[gain] = p;
+    const auto bytes = session::state::encode(s);
+    MiciriProcessor proc;
+    proc.setStateInformation(bytes.data(), static_cast<int>(bytes.size()));
+    REQUIRE(runsOf(proc, StepId::Gain) == 1);
+    juce::MemoryBlock out;
+    proc.getStateInformation(out);
+    return out;
+}
+} // namespace
+
+TEST_CASE("a step done in processor A comes back in processor B, before B is prepared", "[plugin]")
+{
+    MiciriProcessor a;
+    configure(a, 2, kFs);
+    REQUIRE(a.setMicType(2)); // 电容
+    REQUIRE(a.session().startStep(StepId::Connect) == session::Session::Start::Ok);
+    // 宿主可能在别的线程上取状态：一步进行中反复取，存的是这一步开始前的状态
+    juce::MemoryBlock during;
+    std::atomic<bool> stop{false};
+    std::thread saver([&] {
+        while (!stop.load())
+        {
+            juce::MemoryBlock b;
+            a.getStateInformation(b);
+            if (a.session().running())
+                during = b;
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+    });
+    pumpUntilDone(a, miciri::testing::voice(kFs, miciri::thr::no_signal::low_flat_window_s + 3.0, 0.1, 5));
+    stop = true;
+    saver.join();
+    REQUIRE(runsOf(a, StepId::Connect) == 1);
+    juce::MemoryBlock state;
+    a.getStateInformation(state);
+
+    // 块串压缩了：标志位 1，解压后的总长比存的字节多
+    REQUIRE(state.getSize() > 16);
+    CHECK(std::memcmp(state.getData(), "MCRS", 4) == 0);
+    CHECK(word(state, 4) == session::state::kAbi);
+    CHECK(word(state, 8) == 1);
+    CHECK(word(state, 12) > state.getSize());
+
+    MiciriProcessor b;
+    b.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    CHECK(b.micType() == 2);
+    CHECK(comparable(b) == comparable(a));
+    const auto ea = a.session().evidence(StepId::Connect);
+    const auto eb = b.session().evidence(StepId::Connect);
+    REQUIRE((ea && eb));
+    CHECK(session::evidenceJson(*ea) == session::evidenceJson(*eb));
+    CHECK_FALSE(b.session().view().restored); // 只做过接通：报告上没有读回来的卡，不算
+    CHECK_FALSE(a.session().view().restored);
+    // 写回去是同样的字节，再取一次也一样（按版本号缓存）
+    juce::MemoryBlock again, third;
+    b.getStateInformation(again);
+    b.getStateInformation(third);
+    CHECK(again == state);
+    CHECK(third == state);
+
+    // 一步进行中取到的：按开始前的状态，接通还没做过
+    MiciriProcessor c;
+    REQUIRE(during.getSize() > 16);
+    c.setStateInformation(during.getData(), static_cast<int>(during.getSize()));
+    CHECK(c.micType() == 2);
+    CHECK(runsOf(c, StepId::Connect) == 0);
+    CHECK_FALSE(c.session().view().restored);
+
+    // prepare 之后的采样率和测量时不同：全部过期
+    configure(b, 2, 44100.0);
+    const auto v = b.session().view();
+    CHECK(v.stale[static_cast<std::size_t>(session::Section::NoSignal)]);
+    CHECK(v.stale[static_cast<std::size_t>(session::Section::Channels)]);
+}
+
+TEST_CASE("corrupt compressed data, a newer abi and empty data are handled without loading", "[plugin]")
+{
+    const juce::MemoryBlock state = injectedState();
+    REQUIRE(word(state, 8) == 1); // 压缩了
+    auto blankAfter = [](const juce::MemoryBlock& bytes) {
+        MiciriProcessor p;
+        REQUIRE(p.setMicType(1));
+        p.setStateInformation(bytes.getData(), static_cast<int>(bytes.getSize()));
+        return runsOf(p, StepId::Gain) == 0 && p.micType() == 0 && !p.session().view().results.gain;
+    };
+    CHECK_FALSE(blankAfter(state));
+    {
+        // 读回来的增益结果：报告页顶写“工程里存的上次结果”；prepare 的采样率和测量时不同，过期但仍是读回来的那一份
+        MiciriProcessor p;
+        p.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+        CHECK(p.session().view().restored);
+        CHECK(p.session().view().doneAtMs[static_cast<std::size_t>(StepId::Gain)] == 1764513900000);
+        configure(p, 2, 44100.0);
+        const auto v = p.session().view();
+        CHECK(v.stale[static_cast<std::size_t>(session::Section::Gain)]);
+        CHECK(v.restored);
+    }
+    juce::MemoryBlock b = state;
+    setWord(b, 12, word(state, 12) + 1); // 解出来比说的少
+    CHECK(blankAfter(b));
+    b = state;
+    setWord(b, 12, word(state, 12) - 1); // 比说的多
+    CHECK(blankAfter(b));
+    b = state;
+    b.setSize(state.getSize() - 7); // 截断
+    CHECK(blankAfter(b));
+    b = state;
+    std::memset(static_cast<char*>(b.getData()) + 16, 0x5A, 8); // 压缩流的开头坏了
+    CHECK(blankAfter(b));
+    CHECK(blankAfter(juce::MemoryBlock()));
+
+    // 比自己新的 abi：不读，取状态时原样写回，在这一版里换了话筒类型也不覆盖它
+    juce::MemoryBlock newer = state;
+    setWord(newer, 4, session::state::kAbi + 1);
+    MiciriProcessor p;
+    p.setStateInformation(newer.getData(), static_cast<int>(newer.getSize()));
+    CHECK(runsOf(p, StepId::Gain) == 0);
+    REQUIRE(p.setMicType(3));
+    juce::MemoryBlock out;
+    p.getStateInformation(out);
+    CHECK(out == newer);
+    // 下一次给的是这一版能读的，就照常
+    p.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    CHECK(p.micType() == static_cast<int>(miciri::core::MicType::Usb));
+    p.getStateInformation(out);
+    CHECK(out == state);
+}

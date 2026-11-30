@@ -472,6 +472,7 @@ std::string snapshotJson(const SessionView& v, core::MicType mic)
         j.key("durationSec").num(v.durationSec[i]).key("invalidReason").wire(s.invalidReason);
         j.key("evidenceRev").integer(static_cast<long long>(v.evidenceRev[i]));
         j.key("runs").integer(static_cast<long long>(v.runs[i]));
+        j.key("doneAtMs").integer(static_cast<long long>(v.doneAtMs[i]));
         j.close();
     }
     j.close();
@@ -499,6 +500,7 @@ std::string snapshotJson(const SessionView& v, core::MicType mic)
     }
     else
         j.key("recommendedDistance").null();
+    j.key("restored").boolean(v.restored);
     j.close();
     return j.str();
 }

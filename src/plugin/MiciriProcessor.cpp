@@ -14,12 +14,47 @@
 
 namespace miciri
 {
+namespace
+{
+// 工程状态的块串用 zlib 压缩（STATE.md）：证据包络占大头，压缩后约为原来的五分之一到三分之一
+std::vector<std::uint8_t> deflateState(const std::uint8_t* data, std::size_t size)
+{
+    juce::MemoryOutputStream out;
+    {
+        juce::GZIPCompressorOutputStream z(out, 6);
+        if (!z.write(data, size))
+            return {};
+        z.flush();
+    }
+    const auto* p = static_cast<const std::uint8_t*>(out.getData());
+    return {p, p + out.getDataSize()};
+}
+
+// 恰好解出 rawSize 个字节才算数：最多分配 rawSize（读的一侧已经核过它的上限），解出来多了、少了都不要
+bool inflateState(const std::uint8_t* data, std::size_t size, std::size_t rawSize, std::vector<std::uint8_t>& out)
+{
+    juce::MemoryInputStream in(data, size, false);
+    juce::GZIPDecompressorInputStream z(&in, false, juce::GZIPDecompressorInputStream::zlibFormat);
+    out.assign(rawSize, 0);
+    std::size_t got = 0;
+    while (got < rawSize)
+    {
+        const int n = z.read(out.data() + got, static_cast<int>(std::min<std::size_t>(rawSize - got, 1 << 16)));
+        if (n <= 0)
+            break;
+        got += static_cast<std::size_t>(n);
+    }
+    std::uint8_t extra = 0;
+    return got == rawSize && z.read(&extra, 1) <= 0;
+}
+} // namespace
 
 MiciriProcessor::MiciriProcessor()
     : juce::AudioProcessor(BusesProperties()
                                .withInput("Input", juce::AudioChannelSet::stereo(), true)
                                .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      session_(&probe::noteAnalysis) // 发布构建里是空函数；宿主测试构建里每次分析给探针计一次数
+      session_(&probe::noteAnalysis), // 发布构建里是空函数；宿主测试构建里每次分析给探针计一次数
+      state_(&deflateState, &inflateState)
 {
     // 验证宿主（pluginval）下不开始测试。FL Studio 与 REAPER 的轨道可能没有单声道选项，声道提示换一种说法。
     const juce::PluginHostType host;
@@ -157,6 +192,19 @@ void MiciriProcessor::clearClipLatch()
 {
     for (int ch = 0; ch < kMeterChannels; ++ch)
         lamps_[ch].clear(meters_[ch].clipBlocks.load(std::memory_order_relaxed));
+}
+
+void MiciriProcessor::getStateInformation(juce::MemoryBlock& dest)
+{
+    const auto bytes = state_.save(session_, static_cast<core::MicType>(micType()));
+    dest.replaceAll(bytes.data(), bytes.size());
+}
+
+void MiciriProcessor::setStateInformation(const void* data, int size)
+{
+    const auto n = data != nullptr && size > 0 ? static_cast<std::size_t>(size) : std::size_t{0};
+    const auto mic = state_.load(session_, static_cast<const std::uint8_t*>(data), n);
+    micType_.store(static_cast<int>(mic), std::memory_order_relaxed);
 }
 
 bool MiciriProcessor::setMicType(int index)

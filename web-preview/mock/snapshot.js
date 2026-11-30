@@ -116,6 +116,7 @@ export function buildSnapshot(o = {}) {
                     invalidReason: "none",
                     evidenceRev: 0,
                     runs: 0,
+                    doneAtMs: 0,
                 },
                 `steps.${id}`,
             ),
@@ -174,6 +175,7 @@ export function buildSnapshot(o = {}) {
             ),
             previous: {},
             recommendedDistance: recommendedDistanceOf("unknown"),
+            restored: false,
         },
         "snapshot",
     );

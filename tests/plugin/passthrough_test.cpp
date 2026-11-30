@@ -427,7 +427,7 @@ TEST_CASE("only mono and stereo are declared, with matching input and output", "
         p.isBusesLayoutSupported(layoutOf(juce::AudioChannelSet::disabled(), juce::AudioChannelSet::disabled())));
 }
 
-TEST_CASE("zero latency, no parameters, no MIDI, no state", "[plugin]")
+TEST_CASE("zero latency, no parameters, no MIDI", "[plugin]")
 {
     MiciriProcessor p;
     CHECK(p.getLatencySamples() == 0);
@@ -436,12 +436,7 @@ TEST_CASE("zero latency, no parameters, no MIDI, no state", "[plugin]")
     CHECK_FALSE(p.producesMidi());
     CHECK(p.getTailLengthSeconds() == 0.0);
     CHECK(p.supportsDoublePrecisionProcessing());
-
-    juce::MemoryBlock state;
-    p.getStateInformation(state);
-    CHECK(state.getSize() == 0);
-    const char junk[] = "not a state";
-    p.setStateInformation(junk, static_cast<int>(sizeof junk)); // 忽略，不崩
+    // 工程状态见 state_test.cpp
 }
 
 TEST_CASE("the device snapshot follows prepareToPlay", "[plugin]")

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // 结果与桥共用的枚举，一处定义标识符与线上名字（界面看到的字符串）。MICIRI_DEFINE_ENUM(名, 列表) 生成：
-//   enum class 名、k<名>Names（按取值顺序排列的线上名字）、toString(名)。
+//   enum class
+//   名、k<名>Names（按取值顺序排列的线上名字）、toString(名)、enumCount(名)（取值个数，读插件状态时查范围用）。
 // 取值必须从 0 连续排列；新增取值只能追加在末尾，已有的不改名、不调换顺序，否则要升桥契约版本（见
 // docs/contracts/BRIDGE.md）。 线上名字对应 web/shared/bridge-api.js 里同名的 ENUM_* 数组，由 tests/contracts 对拍。
 #pragma once
@@ -24,6 +25,10 @@
     constexpr std::string_view toString(Name v)                                                                \
     {                                                                                                          \
         return k##Name##Names[static_cast<std::size_t>(v)];                                                    \
+    }                                                                                                          \
+    constexpr std::size_t enumCount(Name)                                                                      \
+    {                                                                                                          \
+        return k##Name##Names.size();                                                                          \
     }
 
 namespace miciri::core

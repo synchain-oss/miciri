@@ -36,13 +36,13 @@ inline constexpr auto kReasons = names("bad-lang", "bad-scale", "bad-step", "bad
 
 inline constexpr auto kSnapshotRoot =
     names("apiVersion", "lang", "uiScale", "guideSeen", "micType", "device", "connect", "steps", "results", "bands",
-          "live", "fixes", "advice", "previous", "recommendedDistance");
+          "live", "fixes", "advice", "previous", "recommendedDistance", "restored");
 inline constexpr auto kSnapshotDevice = names("sampleRate", "bufferSize", "layout", "hostName", "offlineRender");
 inline constexpr auto kSnapshotConnect =
     names("signalState", "callbackAgeSec", "allZero", "noiseDbfs", "channelStatusL", "channelStatusR", "channelPrompt",
           "channelPromptDismissed", "analysedChannel");
 inline constexpr auto kSnapshotStep =
-    names("status", "progressSec", "durationSec", "invalidReason", "evidenceRev", "runs");
+    names("status", "progressSec", "durationSec", "invalidReason", "evidenceRev", "runs", "doneAtMs");
 
 inline constexpr auto kResultSections =
     names("noSignal", "channels", "gain", "noise", "hum", "deviceProcessing", "reverb", "directRatio", "plosive",

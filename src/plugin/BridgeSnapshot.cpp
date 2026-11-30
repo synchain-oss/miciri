@@ -97,6 +97,7 @@ juce::var buildBridgeSnapshot(MiciriProcessor& processor, const juce::String& ho
     root->setProperty("advice", part("advice"));
     root->setProperty("previous", part("previous"));
     root->setProperty("recommendedDistance", parsed.getProperty("recommendedDistance", {}));
+    root->setProperty("restored", parsed.getProperty("restored", false));
     return juce::var(root);
 }
 } // namespace miciri

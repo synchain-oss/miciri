@@ -19,6 +19,11 @@ miciri_add_test(NAME plugin_passthrough
   SOURCES passthrough_test.cpp EditorStub.cpp "${_plugin_src}/MiciriProcessor.cpp"
   LINK miciri_session juce::juce_audio_processors)
 
+# 工程状态：处理器 A 做完一步后取状态、处理器 B 读回，快照一致；zlib 压缩与坏数据（读写本身在 tests/session/state_test.cpp）。
+miciri_add_test(NAME plugin_state
+  SOURCES state_test.cpp EditorStub.cpp "${_plugin_src}/MiciriProcessor.cpp"
+  LINK miciri_session juce::juce_audio_processors)
+
 # 桥快照的拼装（编辑器与宿主探针共用）：键序按契约，输出与抽成共用函数之前的编辑器逐字节相同。
 miciri_add_test(NAME plugin_bridge_snapshot
   SOURCES bridge_snapshot_test.cpp EditorStub.cpp "${_plugin_src}/MiciriProcessor.cpp" "${_plugin_src}/BridgeSnapshot.cpp"

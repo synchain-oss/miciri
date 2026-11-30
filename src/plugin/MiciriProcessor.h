@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "Meters.h"
+#include "session/ProjectState.h"
 #include "session/Session.h"
 
 namespace miciri
@@ -53,9 +54,10 @@ public:
     const juce::String getProgramName(int) override { return {}; }
     void changeProgramName(int, const juce::String&) override {}
 
-    // 状态格式尚未定义：不写任何内容，也忽略传入的内容。界面的缩放与语言存在全局默认值里，不进工程。
-    void getStateInformation(juce::MemoryBlock&) override {}
-    void setStateInformation(const void*, int) override {}
+    // 工程状态：测试结果、证据包络与话筒类型（格式见 docs/contracts/STATE.md，读写在 session::StateKeeper）。
+    // 宿主可能在任何线程、prepare 之前、一步进行中调用。界面的缩放、语言与指南已看存在全局默认值里，不进工程。
+    void getStateInformation(juce::MemoryBlock& dest) override;
+    void setStateInformation(const void* data, int size) override;
 
     // 以下给消息线程用。
     struct DeviceInfo
@@ -105,6 +107,7 @@ private:
     std::atomic<int> micType_{0};
     std::atomic<bool> nonRealtime_{false};
     session::Session session_;
+    session::StateKeeper state_;
 
 #ifdef MICIRI_HOST_PROBE
     std::atomic<std::uint64_t> probeSamples_{0}; // 本实例处理过的样本数：探针脚本的时钟，音频线程只做 relaxed 加法
