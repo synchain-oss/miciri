@@ -219,8 +219,9 @@ void StepScript::retake(std::size_t index, core::TakeAgain again)
     const Segment& seg = plan_[segment_];
     dropSegment(seg);
     const SegmentMark m = index < marks_.size() ? marks_[index] : SegmentMark{};
-    consumed_ = m.consumed;
-    envelope_.rewindTo(m.envelope);
+    // 进度和证据包络一起退。记下的位置不会比现在晚；万一晚了，两样都不动，进度和证据波形的时长仍然对得上
+    if (envelope_.rewindTo(m.envelope))
+        consumed_ = m.consumed;
     inSegment_ = 0;
     segmentForwarded_ = 0;
     reached_ = false;

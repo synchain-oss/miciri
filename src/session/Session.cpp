@@ -428,7 +428,8 @@ Session::Phase Session::endPhase()
 {
     const std::lock_guard<std::mutex> control(control_);
     const std::lock_guard<std::mutex> lock(state_);
-    if (!current_ || worker_ == nullptr || live_.waiting || live_.need == core::PhaseNeed::None)
+    // 收完停住时没有在进行的一段：回 no-phase，不是 not-enough
+    if (!current_ || worker_ == nullptr || live_.waiting || live_.held || live_.need == core::PhaseNeed::None)
         return Phase::NoPhase;
     if (!live_.canEnd)
         return Phase::NotEnough;

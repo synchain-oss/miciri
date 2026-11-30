@@ -362,6 +362,9 @@ run.check(
     // 自动推进（宿主测试的探针）：没有这三样，照旧倒数
     const auto = dir({ need: "none", needLeft: 0, phaseElapsedSec: 1 });
     run.check(!auto.back && !auto.finish && !auto.redo && auto.count === 2, "自动推进：没有回到上一个和停住");
+    // 自动推进没有待开始：念的这一页仍写怎么转
+    const autoSecond = dir({ need: "none", needLeft: 0, phaseElapsedSec: 1, directionIndex: 1 });
+    run.eq(autoSecond.cmd.key, "flow.rm.dir.cmd", "自动推进：念的时候仍写转动的说法");
 }
 
 // ---- 手动分段：待开始给“开始”、不倒数；进行中给“结束”和还差什么；够了写“够了”；重来退回待开始 ----

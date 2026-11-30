@@ -300,10 +300,12 @@ TEST_CASE("a script with manual phases hands the session manual phases, and the 
     TempDir scriptDir;
     TempDir out;
     const auto script = scriptDir.path() / "script.json";
-    // 增益步的第一段随 startStep 开始：0.5 秒时还没收够有声秒数，也没有在等开始的一段
+    // 增益步的第一段随 startStep 开始：0.5 秒时还没收够有声秒数，也没有在等开始的一段。
+    // finishPhase 写在增益步里：只有方向步会停住，当场回 no-phase，不等这一步跑完
     writeText(script, R"({"schema":1,"phases":"manual","actions":[
         {"at":0,"do":"startStep","arg":"gain"},
         {"at":0.5,"do":"endPhase"},
+        {"at":0.55,"do":"finishPhase"},
         {"at":0.6,"do":"startPhase"},
         {"at":0.65,"do":"backPhase"},
         {"at":0.7,"do":"cancelStep"}]})");
@@ -326,10 +328,12 @@ TEST_CASE("a script with manual phases hands the session manual phases, and the 
     CHECK(str(fin, {"script", "state"}) == "ok");
     const auto* actions = at(fin, {"actions"}).getArray();
     REQUIRE(actions != nullptr);
-    REQUIRE(actions->size() == 5);
+    REQUIRE(actions->size() == 6);
     CHECK(static_cast<bool>(at((*actions)[0], {"reply", "ok"})));
     CHECK(str((*actions)[1], {"reply", "reason"}) == "not-enough"); // 自动推进时这里是 no-phase
     CHECK(str((*actions)[2], {"reply", "reason"}) == "no-phase");
-    CHECK(str((*actions)[3], {"reply", "reason"}) == "no-phase"); // 增益步没有上一段，不等
-    CHECK(static_cast<bool>(at((*actions)[4], {"reply", "ok"})));
+    CHECK(static_cast<int>(at((*actions)[2], {"busyReplies"})) == 0);
+    CHECK(str((*actions)[3], {"reply", "reason"}) == "no-phase");
+    CHECK(str((*actions)[4], {"reply", "reason"}) == "no-phase"); // 增益步没有上一段，不等
+    CHECK(static_cast<bool>(at((*actions)[5], {"reply", "ok"})));
 }

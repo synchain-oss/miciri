@@ -593,7 +593,8 @@ export function remoteModel(state, o = {}) {
             return m;
         }
         // 回到上一个、重测最后一个：只说要哪一面朝你，不说怎么转（按下时可能已经转过了）。开始以后也只说哪一面朝你、
-        // 念几秒：已经转好了，转动的说法只留在待开始（念的时候还写“再转四分之一圈”，会被读成要再转）
+        // 念几秒：已经转好了，转动的说法只留在待开始（念的时候还写“再转四分之一圈”，会被读成要再转）。
+        // 自动推进（宿主测试的探针）没有待开始，各段首尾相接，转动的说法只能写在念的这一页，照旧用
         const again = live.again === "back" || live.again === "redo" ? live.again : null;
         const here = { word: dirNameOf(Math.max(0, live.directionIndex)) };
         const sec = Math.round(live.phaseDurationSec);
@@ -601,7 +602,9 @@ export function remoteModel(state, o = {}) {
             live.directionIndex < 0
                 ? null
                 : !live.waiting
-                  ? { key: "flow.rm.dir.at", vars: { d: here, sec } }
+                  ? manual
+                      ? { key: "flow.rm.dir.at", vars: { d: here, sec } }
+                      : null
                   : again
                     ? { key: `flow.rm.dir.${again}`, vars: { d: here } }
                     : null;
