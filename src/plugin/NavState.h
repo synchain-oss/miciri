@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// 界面的导航状态：页面级的位置，留在处理器里，关窗不丢；重开窗口时随快照（根上的 nav）带回，页面据此决定首屏。
+// 只有两样东西：停在哪一页（步骤条上的六页或报告），以及“这一轮重测是从报告发起的、做完要回报告”的去处
+// （含队列里还没做的几步，和“正停在准备页等用户点开始”）。详情弹窗、远距离大字模式、成功屏、指南气泡这类瞬时状态不记。
+//
+// 页面经桥函数 setNav 上报，这里只管校验与存取，不懂页面逻辑。取值范围固定、可校验：以后这份状态要从工程里读出来，
+// 读出来的值不可信，坏值一律回到接通页（sanitised）。不依赖 JUCE 以外的东西，不碰音频线程。
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <array>
+#include <optional>
+#include <string_view>
+#include <vector>
+
+#include "BridgeApi.h"
+
+namespace miciri::nav
+{
+// 页面 id：与 BridgeApi.h 的 kNavPageNames 同序，前六项就是 core::StepId 的顺序
+enum class Page : std::uint8_t
+{
+    Connect,
+    Gain,
+    Quiet,
+    Room,
+    Position,
+    Direction,
+    Report
+};
+
+inline constexpr std::size_t kPageCount = bridge::kNavPageNames.size();
+inline constexpr std::size_t kStepCount = core::kStepIdNames.size();
+// 页面名与队列里的步骤名都不会超过这个长度；更长的字符串不比较、不拷贝，直接拒绝
+inline constexpr std::size_t kMaxNameChars = 16;
+
+constexpr bool pageNamesMatchSteps()
+{
+    if (kPageCount != kStepCount + 1 || bridge::kNavPageNames[kStepCount] != "report")
+        return false;
+    for (std::size_t i = 0; i < kStepCount; ++i)
+        if (bridge::kNavPageNames[i] != core::kStepIdNames[i])
+            return false;
+    return static_cast<std::size_t>(Page::Report) == kStepCount;
+}
+static_assert(pageNamesMatchSteps(), "导航页面表必须是步骤表加报告");
+
+struct State
+{
+    Page page = Page::Connect;
+    // 这一轮重测是从报告发起的：做完回报告（有队列时先走完队列）
+    bool retest = false;
+    // 正停在这一页的准备页，等用户点开始（队列的下一步，或方向）；只在 retest 时才有
+    bool armed = false;
+    // 之后还要做的几步，按顺序；只在 retest 时才有，不含当前页
+    std::vector<core::StepId> queue;
+
+    bool operator==(const State& o) const noexcept
+    {
+        return page == o.page && retest == o.retest && armed == o.armed && queue == o.queue;
+    }
+    bool operator!=(const State& o) const noexcept { return !(*this == o); }
+};
+
+// 各字段互相一致：不是重测时没有 armed 与队列；重测时当前页是一个步骤页（不是报告），队列里是互不相同、
+// 不含接通、不含当前页的步骤
+inline bool valid(const State& s)
+{
+    if (static_cast<std::size_t>(s.page) >= kPageCount)
+        return false;
+    if (!s.retest)
+        return !s.armed && s.queue.empty();
+    if (s.page == Page::Report || s.queue.size() > kStepCount)
+        return false;
+    for (std::size_t i = 0; i < s.queue.size(); ++i)
+    {
+        const auto step = static_cast<std::size_t>(s.queue[i]);
+        if (step >= kStepCount || s.queue[i] == core::StepId::Connect || step == static_cast<std::size_t>(s.page))
+            return false;
+        for (std::size_t j = 0; j < i; ++j)
+            if (s.queue[j] == s.queue[i])
+                return false;
+    }
+    return true;
+}
+
+namespace detail
+{
+// 参数是某个名表里的名字：返回下标，不认识（类型不符、太长、不在表里）返回 -1
+template<std::size_t N>
+int indexOfName(const juce::var& v, const std::array<std::string_view, N>& names)
+{
+    if (!v.isString())
+        return -1;
+    const auto text = v.toString();
+    if (text.length() > static_cast<int>(kMaxNameChars))
+        return -1;
+    const auto wanted = text.toStdString();
+    for (std::size_t i = 0; i < N; ++i)
+        if (names[i] == wanted)
+            return static_cast<int>(i);
+    return -1;
+}
+} // namespace detail
+
+// 从桥参数（或将来从工程里读出的值）解析：page 必填；retest、armed 是布尔，queue 是步骤名数组，缺省为假与空；
+// 类型不符、名字不认识或太长、数组太长、字段互相矛盾都返回空。多出来的字段忽略。
+inline std::optional<State> parse(const juce::var& v)
+{
+    const auto* o = v.getDynamicObject();
+    if (o == nullptr)
+        return std::nullopt;
+    State s;
+    const int page = detail::indexOfName(o->getProperty("page"), bridge::kNavPageNames);
+    if (page < 0)
+        return std::nullopt;
+    s.page = static_cast<Page>(page);
+    // 缺省为假；给了就必须是布尔（不收整数与字符串）
+    const auto flag = [o](const char* key, bool& out) {
+        if (!o->hasProperty(key))
+            return true;
+        const auto v = o->getProperty(key);
+        if (!v.isBool())
+            return false;
+        out = static_cast<bool>(v);
+        return true;
+    };
+    if (!flag("retest", s.retest) || !flag("armed", s.armed))
+        return std::nullopt;
+    if (o->hasProperty("queue"))
+    {
+        const auto queue = o->getProperty("queue");
+        const auto* list = queue.getArray();
+        if (list == nullptr || list->size() > static_cast<int>(kStepCount))
+            return std::nullopt;
+        for (const auto& item : *list)
+        {
+            const int step = detail::indexOfName(item, core::kStepIdNames);
+            if (step < 0)
+                return std::nullopt;
+            s.queue.push_back(static_cast<core::StepId>(step));
+        }
+    }
+    if (!valid(s))
+        return std::nullopt;
+    return s;
+}
+
+// 不可信来源（比如以后从工程里读出的值）：坏值回到接通页
+inline State sanitised(const juce::var& v)
+{
+    return parse(v).value_or(State{});
+}
+
+// 快照里的 nav：键名与键序按 BridgeApi.h 的 kSnapshotNav
+inline juce::var toVar(const State& s)
+{
+    juce::Array<juce::var> queue;
+    for (const auto step : s.queue)
+        queue.add(juce::String(core::toString(step).data(), core::toString(step).size()));
+    auto* o = new juce::DynamicObject();
+    const auto page = bridge::kNavPageNames[static_cast<std::size_t>(s.page)];
+    o->setProperty("page", juce::String(page.data(), page.size()));
+    o->setProperty("retest", s.retest);
+    o->setProperty("queue", queue);
+    o->setProperty("armed", s.armed);
+    return juce::var(o);
+}
+} // namespace miciri::nav

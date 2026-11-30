@@ -108,6 +108,15 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - The embedded body font (Miciri Sans) is now a variable font with weights 400 to 600, so English text that asks for medium
   or semibold is drawn with real glyphs; before, every weight looked like 400. In the detail view this makes the highlighted
   entry of the evidence legend semibold in English, as it already was in Chinese. The monospaced font stays at 400 only.
+- Opening the plug-in window again puts you back on the page you left (a step or the report), instead of always starting at
+  Connect. The page is reported to the plug-in each time it changes and kept in memory, so closing the window loses nothing; a
+  plug-in that has never been opened, or a project you load again, still starts at Connect (the page is not saved with the
+  project). A retest started from the report (a card's retest button, "Re-test these", or a queued "Re-test gain and quiet")
+  that is still running when you close the window is still running when you open it, and when it finishes you go back to the
+  report as before; if it finished while the window was closed, you land on the next step to re-test, or on the report. If the
+  signal is not fine when you open the window, you stay on the page you left; its Start button is locked as before, with the
+  reason and a button back to Connect. New bridge function `setNav` and snapshot field `nav`
+  ([contract change](docs/contract-changes/20261130-reopen-page.md)).
 
 ### Fixed
 

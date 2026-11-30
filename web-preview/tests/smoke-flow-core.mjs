@@ -280,6 +280,143 @@ run.eq(
     ];
     for (const [label, s, o, want] of cases) run.eq(flow.runEnd(s, "gain", o), want, `停下来：${label}`);
 }
+{
+    // 重开窗口：由 nav 算首屏和“从报告发起的重测”的去处（restoreNav）。nav 来自处理器，不可信，坏值回接通页
+    const base = (patch = {}) => ({ page: "connect", retest: false, queue: [], armed: false, ...patch });
+    const view = (s, nav) => flow.restoreNav(s, nav);
+    const plainAt = (v) => ({ view: v, retest: false, queue: [], armed: null, prep: false });
+    const measuredAll = done(snap(), ["gain", "quiet", "room", "position"]);
+    measuredAll.connect.signalState = "ok";
+    run.eq(view(snap(), base()), plainAt("connect"), "新实例：接通页");
+    for (const page of ["connect", "gain", "quiet", "room", "position", "direction", "report"])
+        run.eq(view(measuredAll, base({ page })).view, page, `停在 ${page} 再开窗：首屏就是 ${page}`);
+    run.eq(
+        view(measuredAll, undefined),
+        plainAt(flow.initialView(measuredAll)),
+        "旧的原生端没有 nav：照旧按结果挑首屏",
+    );
+    for (const bad of [
+        { page: "elsewhere" },
+        { page: 3 },
+        { page: null },
+        {},
+        { page: "Report" },
+        { page: "x".repeat(500) },
+    ])
+        run.eq(view(measuredAll, bad), plainAt("connect"), `坏值回到接通页：${JSON.stringify(bad).slice(0, 30)}`);
+    for (const bad of ["report", 7, null, ["gain"]])
+        run.eq(view(measuredAll, bad), plainAt("connect"), `nav 写成了 ${JSON.stringify(bad)}：回到接通页`);
+    run.eq(
+        view({ ...measuredAll, micType: "headset" }, base({ page: "direction" })),
+        plainAt("connect"),
+        "这一页现在没有（耳机麦没有方向步）：接通页",
+    );
+    // 有一步在跑：首屏是这一步，不管 nav 记着哪一页；从报告发起的重测只在那一步就是 nav 记的那一页时接着算
+    const gainRunning = running("gain", {}, {});
+    run.eq(
+        view(gainRunning, base({ page: "gain", retest: true, queue: ["quiet"] })),
+        { view: "gain", retest: true, queue: ["quiet"], armed: null, prep: false },
+        "关窗时从报告重测的增益还在跑：首屏是增益，回报告的去处与队列都在",
+    );
+    run.eq(
+        view(gainRunning, base({ page: "report" })),
+        plainAt("gain"),
+        "关窗时停在报告、别处开的一步在跑：首屏是这一步",
+    );
+    run.eq(
+        view(gainRunning, base({ page: "quiet", retest: true })),
+        plainAt("gain"),
+        "在跑的不是 nav 记的那一页：不恢复重测",
+    );
+    run.eq(
+        view(gainRunning, base({ page: "gain", retest: true, armed: true })).armed,
+        null,
+        "在准备页点了开始、窗口随即关了：这一步在跑，不再是等开始",
+    );
+    run.eq(
+        view(running("connect", {}, {}), base({ page: "report" })).view,
+        "report",
+        "接通观察在跑不算测试：仍回上次的页面",
+    );
+    // 没有步骤在跑，nav 记着从报告发起的重测
+    run.eq(
+        view(measuredAll, base({ page: "quiet", retest: true, queue: ["room"], armed: true })),
+        { view: "quiet", retest: true, queue: ["room"], armed: "quiet", prep: true },
+        "停在队列下一步的准备页等开始：回到那一页的准备页，队列照旧",
+    );
+    const finishedNav = base({ page: "gain", retest: true, queue: ["quiet"] });
+    run.eq(
+        view(measuredAll, finishedNav),
+        { view: "quiet", retest: true, queue: [], armed: "quiet", prep: true },
+        "窗口关着时增益做完了、队列还有安静：去安静的准备页等开始",
+    );
+    run.eq(
+        view(measuredAll, base({ page: "gain", retest: true })),
+        plainAt("report"),
+        "窗口关着时单项重测做完了：回报告，不再算重测",
+    );
+    const gainFailed = {
+        ...measuredAll,
+        steps: { ...measuredAll.steps, gain: { ...measuredAll.steps.gain, status: "invalid" } },
+    };
+    run.eq(view(gainFailed, finishedNav), plainAt("gain"), "窗口关着时这一步作废了：停在这一页，不再算重测");
+    run.eq(
+        view(measuredAll, base({ page: "report", retest: true, queue: ["quiet"] })),
+        plainAt("report"),
+        "报告页上的重测（第一步还没开始）不恢复",
+    );
+    for (const queue of [["gain"], ["report"], ["connect"], ["quiet", "quiet"], ["x"], [3], [null]])
+        run.eq(
+            view(measuredAll, base({ page: "gain", retest: true, queue })),
+            plainAt("gain"),
+            `队列写坏了（${JSON.stringify(queue)}）：整个重测的去处作废，只留页面`,
+        );
+    run.eq(
+        view(
+            { ...measuredAll, micType: "headset" },
+            base({ page: "gain", retest: true, queue: ["direction", "quiet"] }),
+        ),
+        { view: "quiet", retest: true, queue: [], armed: "quiet", prep: true },
+        "队列里的步骤此刻不在步骤条上（耳机麦没有方向）：跳过它，不算写坏",
+    );
+    run.eq(
+        view(measuredAll, base({ page: "gain", retest: true, queue: "quiet" })).retest,
+        false,
+        "队列不是数组：不当重测",
+    );
+    // 页面此刻的位置 -> setNav 的参数
+    const here = { view: "gain", retesting: true, queue: ["quiet", "room"], armed: null };
+    run.eq(
+        flow.navPayload(here),
+        { page: "gain", retest: true, queue: ["quiet", "room"], armed: false },
+        "上报：从报告重测增益加队列",
+    );
+    run.eq(
+        flow.navPayload({ ...here, view: "quiet", armed: "quiet", queue: ["room"] }),
+        { page: "quiet", retest: true, queue: ["room"], armed: true },
+        "上报：停在准备页等开始",
+    );
+    run.eq(
+        flow.navPayload({ ...here, view: flow.REPORT }),
+        { page: "report", retest: false, queue: [], armed: false },
+        "上报：报告页上没有重测",
+    );
+    run.eq(
+        flow.navPayload({ view: "room", retesting: false, queue: ["quiet"], armed: "quiet" }),
+        { page: "room", retest: false, queue: [], armed: false },
+        "上报：不是重测时没有队列也没有 armed",
+    );
+    run.eq(
+        flow.navPayload({ ...here, queue: ["gain", "connect", "quiet", "quiet", "x"] }).queue,
+        ["quiet"],
+        "上报：队列里的当前页、接通、重复、不认识的都不报",
+    );
+    run.eq(
+        Object.keys(flow.navPayload(here)),
+        (await at("web/shared/bridge-api.js")).SNAPSHOT_NAV,
+        "上报的字段与顺序是 SNAPSHOT_NAV",
+    );
+}
 run.eq(flow.remoteModel(running("connect", {})), null, "接通观察不进测试中视图");
 run.eq(
     flow.remoteModel(running("connect", {}, {}), { justFinished: "gain" })?.struct,

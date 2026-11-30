@@ -67,6 +67,8 @@ try {
         })()`);
         run.eq(r, [true, true, true], `${lang}：自然念的整段用小一号的字，整窗不溢出`);
     };
+    // 页面级位置的上报（setNav）夹在别的调用之间，查调用顺序时不算
+    const notNav = (name) => name !== "setNav";
     const phaseCalls = async () =>
         (await page.eval(`${M}.calls.map((c) => c.name)`)).filter((n) => n === "startPhase" || n === "endPhase");
     // 真的按键（经浏览器的输入管线），落在页面里有焦点的元素上：按钮按 Enter 会触发 click
@@ -218,7 +220,8 @@ try {
     await click('[data-part="cta"]');
     await page.waitFor(`${M}.sim.runningStep() === "gain"`, { label: "准备页：先取消接通观察，再开增益" });
     run.check(
-        (await page.eval(`${M}.calls.map((c) => c.name)`)).slice(-2).join(",") === "cancelStep,startStep",
+        (await page.eval(`${M}.calls.map((c) => c.name)`)).filter(notNav).slice(-2).join(",") ===
+            "cancelStep,startStep",
         "准备页开增益之前先取消接通观察",
     );
     run.eq(await cancelCalls(), cancelsBefore + 1, "只取消了一次");
@@ -245,7 +248,8 @@ try {
     await click('[data-part="cta"]');
     await page.waitFor(`${M}.sim.runningStep() === "gain"`, { label: "先取消接通观察，再开增益" });
     run.check(
-        (await page.eval(`${M}.calls.map((c) => c.name)`)).slice(-2).join(",") === "cancelStep,startStep",
+        (await page.eval(`${M}.calls.map((c) => c.name)`)).filter(notNav).slice(-2).join(",") ===
+            "cancelStep,startStep",
         "开增益之前先取消接通观察",
     );
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "1"`, { label: "增益进入远距离模式" });
@@ -673,14 +677,18 @@ try {
     run.eq(await exists("#pp-why"), false, "信号恢复：不再写不能开始的原因");
     await sleep(200);
     run.eq(await page.eval(`${M}.sim.runningStep()`), null, "信号正常后不再开新的一轮");
-    // 做过增益、信号正常时再开窗：落在第一个没做完的步骤
+    // 做过增益、信号正常时再开窗：落在关窗前停的那一页（上面翻到了增益），不挑“第一个没做完的步骤”
     await call(`sim.complete(["gain"])`);
     await reopen("信号正常时关窗再开");
-    run.eq(await stackStep(), "quiet", "信号正常再开窗：落在第一个没做完的步骤");
-    // 先有后零：再开窗回到接通页；报告里的“重测”开不了时翻到接通页，不开始测量
+    run.eq(await stackStep(), "gain", "信号正常再开窗：落在关窗前停的那一页");
+    // 先有后零：再开窗仍是关窗前那一页，不被拽回接通页；那一页的开始是锁着的，写原因、给回接通页的按钮。
+    // 报告里的“重测”开不了时翻到接通页，不开始测量
     await call(`mutate((s) => { s.connect.signalState = "all-zero-after-signal"; })`);
     await reopen("先有后零时关窗再开");
-    run.eq(await stackStep(), "connect", "先有后零再开窗：落在接通页");
+    run.eq(await stackStep(), "gain", "先有后零再开窗：仍落在关窗前停的那一页");
+    await goStep("quiet");
+    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "先有后零再开窗：别的步骤的开始仍锁着");
+    run.check(await exists("#pp-why"), "先有后零再开窗：那一页写着不能开始的原因");
     await call(`sim.complete(["quiet", "room", "position"])`);
     await goStep("report");
     // “我调了增益”之后顶部是“重测这几项”
@@ -690,6 +698,81 @@ try {
     await click(".fix__btns .sc-btn--cta");
     await page.waitFor(`${q(".stk")}?.dataset.step === "connect"`, { label: "无信号：报告的“重测”翻到接通页" });
     run.eq(await measuredStarts(), before, "无信号：报告的“重测”不开始测量");
+
+    // ---- ⑥b 重开窗口回到上次的页面（页面级位置存在“处理器”里，关窗不丢） ----
+    const navNow = () => call(`currentNav()`);
+    const settleNav = async () => {
+        // 页面级位置的上报在渲染之后发出，等它到
+        await page.waitFor(`${M}.calls.some((c) => c.name === "setNav")`, { label: "页面上报了位置" });
+    };
+    for (const lang of ["zh", "en"]) {
+        await loadPage(lang === "en" ? "?lang=en" : "");
+        run.eq(await stackStep(), "connect", `${lang}：新实例（从没开过窗）从接通页开始`);
+        await settleNav();
+        run.eq(
+            await navNow(),
+            { page: "connect", retest: false, queue: [], armed: false },
+            `${lang}：新实例上报的是接通页，没有重测`,
+        );
+        await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
+        await call(`sim.complete(["gain", "quiet", "room", "position", "direction"])`);
+        for (const id of ["room", "direction", "report", "gain", "connect"]) {
+            await goStep(id);
+            await page.waitFor(`${M}.currentNav().page === "${id}"`, { label: `${lang}：上报了停在 ${id}` });
+            await reopen(`${lang}：停在 ${id} 时关窗再开`);
+            run.eq(await stackStep(), id, `${lang}：停在 ${id} 再开窗：首屏就是 ${id}`);
+        }
+        await goStep("room");
+        await reopen(`${lang}：停在房间结果页时关窗再开`);
+        run.eq(
+            await page.eval(`${q('[data-part="result"]')}?.dataset.step ?? null`),
+            "room",
+            `${lang}：停在房间结果页再开窗：画的是房间的结果页，不是准备页`,
+        );
+        run.eq(await page.eval(`${FD}.documentElement.dataset.bootError ?? null`), null, `${lang}：重开没有启动错误`);
+    }
+    // 从步骤页开始的增益在跑时关窗再开：首屏是测试中，不是从报告发起的，处理器没有记“回报告”
+    await loadPage();
+    await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
+    await goStep("gain");
+    await click('[data-part="cta"]');
+    await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "1"`, { label: "增益进入远距离模式" });
+    await reopen("增益进行中关窗再开");
+    run.eq(await page.eval(`${q(".rm")}?.dataset.step ?? null`), "gain", "增益进行中再开窗：首屏是这一步的测试中视图");
+    run.eq((await navNow()).retest, false, "从步骤页开始的增益：没有“做完回报告”");
+    await click('[data-part="cancel"]');
+    await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消增益" });
+    // 旧的原生端（快照里没有 nav）：照旧按结果挑首屏
+    await loadPage();
+    await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
+    await call(`sim.complete(["gain"])`);
+    await call(`setNavRaw(undefined)`);
+    await reopen("快照里没有 nav 时关窗再开");
+    run.eq(await stackStep(), "quiet", "快照里没有 nav：落在第一个没做完的步骤");
+    // 处理器给了坏值：回到接通页
+    await call(`setNavRaw({ page: "nowhere" })`);
+    await reopen("处理器给了未知页面");
+    run.eq(await stackStep(), "connect", "未知的页面 id：回到接通页");
+
+    // 停在报告时关窗、再开时没有信号：仍落在报告；接通观察照常在报告页上听，左栏的信号状态跟着变，各步的“开始”照常锁住
+    await loadPage();
+    await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
+    await call(`sim.complete(["gain"])`);
+    await goStep("report");
+    await page.waitFor(`${M}.currentNav().page === "report"`, { label: "上报了停在报告" });
+    await call(`mutate((s) => { s.connect.signalState = "all-zero-after-signal"; })`);
+    await call(`sim.setInput("all-zero-after-signal")`);
+    await reopen("停在报告、再开时没有信号");
+    run.eq(await stackStep(), "report", "再开窗时没有信号：仍落在报告，不被拽去接通页");
+    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "报告页上也在听：开了一轮接通观察" });
+    await call(`sim.advance(6)`);
+    await page.waitFor(`${q('[data-part="signal-pill"]')}?.dataset.tone === "red"`, {
+        label: "报告页上：左栏的信号状态跟着变成红色",
+    });
+    run.eq(await stackStep(), "report", "接通观察做完一轮不翻页");
+    await goStep("quiet");
+    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没有信号：别的步骤的开始照常锁住");
+    run.check(await exists("#pp-why"), "没有信号：写着不能开始的原因");
 
     // ---- ⑦ 英文 ----
     await loadPage("?lang=en");
