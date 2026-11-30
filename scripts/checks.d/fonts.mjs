@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// 界面字体门禁。web/fonts/ 里的四个 woff2 是 OFL-1.1 的子集，插件离线，页面缺字或字体对不上就是方块或回退，
+// 界面字体门禁。web/fonts/ 里的五个 woff2（四个字体族）是 OFL-1.1 的子集，插件离线，页面缺字或字体对不上就是方块或回退，
 // 许可上也有硬要求，这些都靠人眼审 diff 看不出来，所以直接读 woff2 的 name 与 cmap 表核对（零依赖：woff2 的
 // name、cmap、OS/2、fvar 表不做变换，Node 自带的 brotli 就够解出来）。判据：
-//   1. 四个字体都在、都能解析；web/ 下不许有这四个之外的字体文件（没有登记许可与来源）；
+//   1. 五个字体文件都在、都能解析；web/ 下不许有这五个之外的字体文件（没有登记许可与来源）；
 //   2. name 表：族名（有排版族名 16 就看它，否则看 1）与 PostScript 名（6）等于登记值；署名记录 0、13、14 都在；
 //      署名记录（0、7、13、14）以外不得出现上游的保留字体名（Plex 与 Source，OFL-1.1 第 3 条，大小写不敏感）；
 //   3. nameID 0 的版权行去掉 Copyright、(c)、© 前缀后，与 REUSE.toml 里该文件的登记逐字相同；
-//   4. web/ 下 js、mjs、html、css 去掉注释后的每个非 ASCII 字符，四个字体合起来至少有一个有字形；
-//   5. 每个 @font-face 指向 web/fonts/ 里的登记文件，族名等于登记值，声明的字重区间盖住内嵌的字重；四个字体都有声明；
+//   4. web/ 下 js、mjs、html、css 去掉注释后的每个非 ASCII 字符，五个字体合起来至少有一个有字形；
+//   5. 每个 @font-face 指向 web/fonts/ 里的登记文件，族名等于登记值，声明的字重区间盖住内嵌的字重；五个字体文件都有声明；
+//      同一族的几个 @font-face 字重区间不得重叠（Miciri Mono 的 400 与 500 是两个静态文件，区间一重叠，500 落到哪个文件就取决于声明顺序）；
 //   6. 单个 woff2 ≤ 1.5 MiB，合计 ≤ 2 MiB：它们编进每个插件二进制，字符集放宽之前先想想这个代价。
 // 期望值（文件名、族名、PostScript 名、保留字体名）与 scripts/fetch_fonts.py 的 OUTPUTS 各存一份，改字体时两边一起改。
 // 注释剥离与 fetch_fonts.py 是同一套算法，重跑字体后字符覆盖由这里把关。重新生成见 web/fonts/README.md。
@@ -18,11 +19,12 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { caseResult } from "../lib/check-kit.mjs";
 
-/** 登记的四个字体。reserved 是上游的保留字体名，没有就是 null。 */
+/** 登记的五个字体文件（四个族，Miciri Mono 有 Regular 与 Medium 两个静态文件）。reserved 是上游的保留字体名，没有就是 null。 */
 export const FONTS = [
     { file: "SpaceGrotesk.woff2", family: "Space Grotesk", ps: "SpaceGrotesk-SemiBold", reserved: null },
     { file: "MiciriSans.woff2", family: "Miciri Sans", ps: "MiciriSans-Regular", reserved: "Plex" },
     { file: "MiciriMono.woff2", family: "Miciri Mono", ps: "MiciriMono-Regular", reserved: "Plex" },
+    { file: "MiciriMono-Medium.woff2", family: "Miciri Mono", ps: "MiciriMono-Medium", reserved: "Plex" },
     { file: "NotoSansSC.woff2", family: "Noto Sans SC", ps: "NotoSansSC-Light", reserved: "Source" },
 ];
 export const MAX_FILE = 1536 * 1024;
@@ -200,7 +202,7 @@ export function nameProblems(spec, info, reuseLine) {
     return out;
 }
 
-/** 必需字符里四个字体都没有字形的（调用方给出每个字符是否有字形）。 */
+/** 必需字符里五个字体文件都没有字形的（调用方给出每个字符是否有字形）。 */
 export function coverageProblems(required, have) {
     const missing = [...required].filter((c) => !have.has(c.codePointAt(0)));
     if (!missing.length) return [];
@@ -209,7 +211,7 @@ export function coverageProblems(required, have) {
         .map((c) => `${c}(U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")})`)
         .join(" ");
     return [
-        `${missing.length} 个界面用到的字符四个字体都没有字形，运行期会落到系统字体或方块：${list}。重跑 scripts/fetch_fonts.py`,
+        `${missing.length} 个界面用到的字符所有界面字体都没有字形，运行期会落到系统字体或方块：${list}。重跑 scripts/fetch_fonts.py`,
     ];
 }
 
@@ -241,6 +243,18 @@ export function cssProblems(faces, infos) {
         }
     }
     for (const s of FONTS) if (!seen.has(s.file)) out.push(`没有任何 @font-face 引用 ${s.file}`);
+    // 同一族的字面各声明自己的字重：区间重叠时，请求落在重叠处用哪个文件取决于声明顺序，改个顺序字重就悄悄变了
+    const valid = faces.filter((f) => f.family && f.weight);
+    valid.forEach((a, i) => {
+        for (const b of valid.slice(i + 1)) {
+            // 只比同一个样式表里的声明：现在所有 @font-face 都在 tokens.css；以后拆到别的文件，要把这里改成跨文件比较
+            if (a.family === b.family && a.css === b.css && a.weight[0] <= b.weight[1] && b.weight[0] <= a.weight[1]) {
+                out.push(
+                    `${a.css}：@font-face ${JSON.stringify(a.family)} 的字重区间 ${a.weight.join("–")} 与 ${b.weight.join("–")} 重叠，同一族的字面各声明自己的字重`,
+                );
+            }
+        }
+    });
     return out;
 }
 
@@ -251,11 +265,11 @@ export function sizeProblems(sizes) {
         total += size;
         if (size > MAX_FILE) out.push(`${file}：${size} 字节，单个上限 ${MAX_FILE}`);
     }
-    if (total > MAX_TOTAL) out.push(`四个字体合计 ${total} 字节，上限 ${MAX_TOTAL}`);
+    if (total > MAX_TOTAL) out.push(`界面字体合计 ${total} 字节，上限 ${MAX_TOTAL}`);
     return out;
 }
 
-/** web/ 下的字体文件必须是登记的那四个。paths 是仓内相对路径。 */
+/** web/ 下的字体文件必须是登记的那五个。paths 是仓内相对路径。 */
 export function strayProblems(paths) {
     return paths
         .filter((p) => FONT_EXT.test(p) && !FONTS.some((s) => p === `web/fonts/${s.file}`))
@@ -482,13 +496,15 @@ export function selfTest(ctx) {
     const allFaces = () => [
         face({ family: "Space Grotesk", urls: ["../fonts/SpaceGrotesk.woff2"], weight: [400, 700] }),
         face(),
-        face({ family: "Miciri Mono", urls: ["../fonts/MiciriMono.woff2"], weight: [400, 500] }),
+        face({ family: "Miciri Mono", urls: ["../fonts/MiciriMono.woff2"], weight: [400, 400] }),
+        face({ family: "Miciri Mono", urls: ["../fonts/MiciriMono-Medium.woff2"], weight: [500, 500] }),
         face({ family: "Noto Sans SC", urls: ["../fonts/NotoSansSC.woff2"], weight: [300, 700] }),
     ];
     const infos = {
         "SpaceGrotesk.woff2": { weight: [600, 600] },
         "MiciriSans.woff2": { weight: [400, 400] },
         "MiciriMono.woff2": { weight: [400, 400] },
+        "MiciriMono-Medium.woff2": { weight: [500, 500] },
         "NotoSansSC.woff2": { weight: [300, 700] },
     };
     const swap = (i, over) => allFaces().map((f, k) => (k === i ? { ...f, ...over } : f));
@@ -536,7 +552,7 @@ export function selfTest(ctx) {
                 : ["解析结果不对"],
         ],
         ["字符：全部有字形", false, coverageProblems(new Set(["中", "A"]), new Set([0x4e2d, 0x41]))],
-        ["字符：一个字四个字体都没有", true, coverageProblems(new Set(["中", "ꙮ"]), new Set([0x4e2d]))],
+        ["字符：一个字五个字体都没有", true, coverageProblems(new Set(["中", "ꙮ"]), new Set([0x4e2d]))],
         ["扫描：JS 行注释与块注释里的字不算", false, scan("a.js", "// 注释☃\n/* 块☃ */ const a = 1;")],
         ["扫描：字符串里的字要算", true, scan("a.js", 'const a = "☃";').split("")],
         ["扫描：字符串里的 // 不当注释", true, scan("a.js", 'const u = "http://☃";').split("")],
@@ -548,25 +564,35 @@ export function selfTest(ctx) {
             scan("a.html", "<!-- ☃ --><style>/* ☃ */</style><script>// ☃\n</script>"),
         ],
         ["扫描：HTML 正文里的字要算", true, scan("a.html", "<p>☃</p>").split("")],
-        ["CSS：四个都对", false, cssProblems(allFaces(), infos)],
+        ["CSS：五个都对", false, cssProblems(allFaces(), infos)],
         ["CSS：族名与登记名不符", true, cssProblems(swap(1, { family: "Rinne Sans" }), infos)],
         ["CSS：指向未登记的文件", true, cssProblems(swap(1, { urls: ["../fonts/Other.woff2"] }), infos)],
         ["CSS：目录不对", true, cssProblems(swap(1, { urls: ["fonts/MiciriSans.woff2"] }), infos)],
         ["CSS：字重区间没盖住内嵌字重", true, cssProblems(swap(0, { weight: [700, 900] }), infos)],
-        ["CSS：Noto 的区间比内嵌窄", true, cssProblems(swap(3, { weight: [400, 700] }), infos)],
+        ["CSS：Noto 的区间比内嵌窄", true, cssProblems(swap(4, { weight: [400, 700] }), infos)],
         ["CSS：缺 font-weight", true, cssProblems(swap(2, { weight: null }), infos)],
         ["CSS：有一个字体没人引用", true, cssProblems(allFaces().slice(0, 3), infos)],
+        [
+            "CSS：Medium 的声明被删（500 的请求没有对应字面）",
+            true,
+            cssProblems(
+                allFaces().filter((_, k) => k !== 3),
+                infos,
+            ),
+        ],
+        ["CSS：Medium 声明的字重没盖住内嵌的 500", true, cssProblems(swap(3, { weight: [600, 700] }), infos)],
+        ["CSS：Regular 的区间回到 400–500，与 Medium 重叠", true, cssProblems(swap(2, { weight: [400, 500] }), infos)],
         [
             "CSS：解析 @font-face 并忽略注释里的声明",
             false,
             (() => {
                 const f = parseFontFaces(
-                    '/* @font-face { font-family: "X"; } */\n@font-face { font-family: "Miciri Mono"; src: url("../fonts/MiciriMono.woff2") format("woff2"); font-weight: 400 500; }',
+                    '/* @font-face { font-family: "X"; } */\n@font-face { font-family: "Miciri Mono"; src: url("../fonts/MiciriMono.woff2") format("woff2"); font-weight: 400; }',
                     "web/shared/tokens.css",
                 );
                 return f.length === 1 &&
                     f[0].family === "Miciri Mono" &&
-                    f[0].weight.join() === "400,500" &&
+                    f[0].weight.join() === "400,400" &&
                     f[0].urls[0] === "../fonts/MiciriMono.woff2"
                     ? []
                     : ["解析结果不对"];

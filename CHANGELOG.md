@@ -100,14 +100,24 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - Small text in the plug-in window is easier to read. On the light glass, text of 11.5 px or less and the steps of the step
   bar that are not the current one are drawn at weight 500 instead of 400. In Chinese that covers all of it: labels, the
   mic-type and zoom pickers, status pills, chips, meter scale and marks, card notes, small secondary buttons and the footer.
-  In English only the proportional text is heavier (card notes and other short notes, small secondary buttons, the footer,
-  the step bar): labels, pickers, pills, chips and the meter scale use the monospaced font, which has only weight 400. In
-  both languages the small labels and the values of the two pickers are one step darker. Dialogs, the detail view, open
+  In English the same holds: the proportional text (card notes and other short notes, small secondary buttons, the footer, the
+  step bar) and the monospaced labels, pickers, pills, chips and meter scale are all drawn at 500. In both languages the small
+  labels and the values of the two pickers are one step darker. Dialogs, the detail view, open
   menus and the meter tooltip are not made heavier; body text, headings, the main buttons and the large readings are
   unchanged.
 - The embedded body font (Miciri Sans) is now a variable font with weights 400 to 600, so English text that asks for medium
   or semibold is drawn with real glyphs; before, every weight looked like 400. In the detail view this makes the highlighted
-  entry of the evidence legend semibold in English, as it already was in Chinese. The monospaced font stays at 400 only.
+  entry of the evidence legend semibold in English, as it already was in Chinese.
+- The embedded monospaced font (Miciri Mono) now comes in two files, Regular (400) and Medium (500), because IBM Plex Mono has no
+  variable version. The small monospaced labels in English (input, mic type, true peak and the other labels, the signal pill, the
+  rate and buffer chips, the meter scale and units) are drawn at weight 500 instead of 400, as the proportional text already
+  was. The two weights have the same character width, so no line wraps or clips differently. The two numbers that ask for
+  weight 600 in the monospaced font (the readings beside the marks on the result bars, and the "Advanced" badge of the current
+  step) are drawn at 500, the nearest weight the font has. In Chinese the same applies to the Latin letters and digits that
+  the interface draws in the monospaced font (the rate chip, the scale numbers, the units and the like): they were Regular and
+  are now Medium, next to Chinese characters that were already at 500. Dialogs and the detail view stay at 400; in the detail
+  table the short notes shown instead of a reading when there is none (such as “not measured”) were drawn at 500 in Chinese
+  and are now at 400 like the readings beside them.
 - Opening the plug-in window again puts you back on the page you left (a step or the report), instead of always starting at
   Connect. The page is reported to the plug-in each time it changes and kept in memory, so closing the window loses nothing; a
   plug-in that has never been opened, or a project you load again, still starts at Connect (the page is not saved with the

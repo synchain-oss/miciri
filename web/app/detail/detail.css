@@ -118,7 +118,10 @@
     font-weight: 400;
 }
 .dt__tbl td b {
-    font-weight: 500;
+    /* 读数是等宽的拉丁数字：Miciri Mono 有了 500 的字面，写死 500 会让这张深色面里的读数第一次画成半粗；
+       跟 --fw-ui 走，深色面（.dk）里它是 400，数字画出来和以前一样。读不到时这一格写的说明（如“测不到”）由
+       Noto Sans SC 画，以前按 500 画，现在也是 400，和同一列的数字一致 */
+    font-weight: var(--fw-ui);
     font-variant-numeric: tabular-nums;
     color: var(--txt-dark-1);
 }
