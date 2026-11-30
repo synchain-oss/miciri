@@ -90,6 +90,38 @@ try {
         run.eq(await page.eval(`!!${q(`[data-part="${part}"]`)}`), true, `应有挂载点 ${part}`);
     }
 
+    // ---- ①b 单独的 Alt：页面拦掉默认动作，免得宿主进入菜单模式、把焦点从页面挪走 ----
+    // 无头里没有菜单栏，这里只核对拦了谁、放了谁（派发返回 false = 默认动作被拦）；效果要在真实宿主里看
+    {
+        const altDefault = (type, init, target = `${FD}.body`) =>
+            page.eval(
+                `${target}.dispatchEvent(new KeyboardEvent(${JSON.stringify(type)}, { ...${JSON.stringify(init)}, bubbles: true, cancelable: true }))`,
+            );
+        run.eq(await altDefault("keydown", { key: "Alt", altKey: true }), false, "单独按下 Alt：默认动作被拦");
+        run.eq(await altDefault("keyup", { key: "Alt" }), false, "单独松开 Alt：默认动作被拦（菜单模式由松开触发）");
+        // 停止冒泡的控件挡不住：拦截挂在捕获阶段。临时控件用完就摘，不留给后面的可访问名检查
+        const stopped = await page.eval(`(() => {
+            const d = ${FD};
+            const b = d.createElement("span");
+            b.addEventListener("keyup", (e) => e.stopPropagation());
+            d.body.append(b);
+            const r = b.dispatchEvent(new KeyboardEvent("keyup", { key: "Alt", bubbles: true, cancelable: true }));
+            b.remove();
+            return r;
+        })()`);
+        run.eq(stopped, false, "控件停止冒泡时仍被拦（捕获阶段）");
+        run.eq(
+            await altDefault("keyup", { key: "Alt", ctrlKey: true }),
+            true,
+            "Ctrl + Alt：放行（宿主与系统的组合键）",
+        );
+        run.eq(await altDefault("keyup", { key: "Alt", shiftKey: true }), true, "Shift + Alt：放行");
+        run.eq(await altDefault("keyup", { key: "Alt", metaKey: true }), true, "Cmd + Alt：放行");
+        run.eq(await altDefault("keydown", { key: "F4", altKey: true }), true, "Alt + F4：放行（key 是 F4）");
+        run.eq(await altDefault("keydown", { key: "f", altKey: true }), true, "Alt + F：放行（key 是那个字母）");
+        run.eq(await altDefault("keydown", { key: "a" }), true, "普通键：放行");
+    }
+
     // ---- ② 语言 ----
     await click('[data-lang="en"]');
     await page.waitFor(`${FD}.documentElement.lang === "en"`, { label: "切到 EN 后 html lang 应为 en" });

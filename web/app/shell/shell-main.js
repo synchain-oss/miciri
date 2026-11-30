@@ -10,8 +10,13 @@
 // 首帧信号让宿主揭开窗口，ready 让宿主记下启动完成，失败让宿主立刻换兜底面板而不是等看门狗超时。
 // 外壳就绪后在 document 上派发 miciri:shell-ready（detail 是外壳对象），后面的页面由它拿到挂载点。
 
+import { guardBareAlt } from "../../shared/alt-menu.js";
 import { createBridge } from "../../shared/bridge.js";
 import { createShell } from "./shell-app.js";
+
+// 单独按 Alt 不让宿主进入菜单模式（否则 Alt + 滚轮之后 Ctrl + 滚轮会失灵），见 alt-menu.js。
+// 在启动之前挂上：页面没起来、停在兜底之前也一样
+guardBareAlt(document);
 
 const de = document.documentElement;
 // 启动信号脚本没加载上时用空实现，页面照常启动
