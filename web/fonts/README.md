@@ -3,18 +3,19 @@
 
 # web/fonts/
 
-界面用的四个离线字体子集。插件完全离线，`web/` 一律经本地 `@font-face`（`web/shared/tokens.css`）引用它们，
+界面用的五个离线字体文件（四个字体族，Miciri Mono 有 Regular 与 Medium 两个）。插件完全离线，`web/` 一律经本地 `@font-face`（`web/shared/tokens.css`）引用它们，
 不得出现任何在线字体服务的域名。文件由 CMake 编进插件二进制（`src/plugin/CMakeLists.txt` 按 `web/fonts/*` 的 woff2 扩展名收录，
 `ResourceProvider` 按 `font/woff2` 提供），不需要改清单。
 
-许可：四款都是 SIL Open Font License 1.1，逐个版权行见 `REUSE.toml`，来源、改动与改名依据见 `THIRD-PARTY-NOTICES.md` 和
+许可：四个字体族都是 SIL Open Font License 1.1，逐个版权行见 `REUSE.toml`，来源、改动与改名依据见 `THIRD-PARTY-NOTICES.md` 和
 `third_party/fonts/`。
 
 | 文件 | 来源 | 字形数 | 字节数 | 用途 |
 | --- | --- | --- | --- | --- |
 | `SpaceGrotesk.woff2` | Space Grotesk 2.000，固定到 wght=600 | 354 | 19200 | 标题、大数字、主按钮 |
 | `MiciriSans.woff2` | IBM Plex Sans 3.201，可变字体，字重轴收窄到 wght=400 到 600（默认 400）、固定到 wdth=100，改名 | 355 | 46436 | 正文与小字 |
-| `MiciriMono.woff2` | IBM Plex Mono 2.3 Regular，改名 | 349 | 18612 | 标签、读数、状态灯 |
+| `MiciriMono.woff2` | IBM Plex Mono 2.3 Regular（400），改名 | 349 | 18612 | 标签、读数、状态灯 |
+| `MiciriMono-Medium.woff2` | IBM Plex Mono 2.3 Medium（500），改名，字符集与 Regular 相同 | 349 | 19224 | 浅玻璃面上的英文等宽小标签（字重 500） |
 | `NotoSansSC.woff2` | Noto Sans SC 2.004，字重轴收窄到 300 到 700 | 4172 | 1068812 | 汉字与全角标点，三条字体栈共同的内嵌回退 |
 
 字形数是 cmap 里的码位数；字节数是 `scripts/fetch_fonts.py` 当前产出的大小，重跑后在同一个 PR 里更新这张表。
@@ -23,6 +24,8 @@
 
 IBM Plex 的保留字体名是 "Plex"。子集化属于 Modified Version，按 OFL-1.1 第 3 条不得再用这个名字，
 所以 `name` 表的 nameID 1、3、4、6（以及有则 16、17）、文件名和 CSS 族名都是 Miciri Sans 与 Miciri Mono。
+Medium 文件按 Medium 不是 Regular、Bold、Italic 的惯例写：排版族名（nameID 16）Miciri Mono，样式名（17）Medium，族名（1）与全名（4）
+Miciri Mono Medium，PostScript 名（6）MiciriMono-Medium，OS/2 的 usWeightClass 为 500；族内样式名（2）仍是 Regular。
 Miciri Sans 是可变字体，收窄后留下 400、500、600 三个命名实例，上游给它们写的 PostScript 名记录都带 "Plex"，改名时删掉了，
 实例里指向它们的 postscriptNameID 改成 0xFFFF（规范里表示「没有」），不留悬空的引用。
 版权、商标声明、许可证声明与网址（nameID 0、7、13、14）原样保留，按第 2 条随分发物带走。
@@ -50,15 +53,19 @@ Noto Sans SC 自己没有的字符由前面的拉丁字体提供，三条字体�
 
 ## 字重
 
-字重合同有四条：Space Grotesk 600；Miciri Sans 400 到 600（可变字体，默认 400）；Miciri Mono 400；Noto Sans SC 300 到 700。
+字重合同有四条：Space Grotesk 600；Miciri Sans 400 到 600（可变字体，默认 400）；Miciri Mono 400 与 500（两个静态文件）；Noto Sans SC 300 到 700。
 `tokens.css` 里 `@font-face` 声明的区间不窄于实际内嵌的字重，是为了让区间内的字重请求落到内嵌字形而不是整族回退，
 配合 `font-synthesis: none`，缺字重时宁可走字体栈，也不合成伪粗体。
 
 - Miciri Sans 的 500、600 是真字形：浅玻璃面上 11.5px 及以下的小字和步骤条用 `--fw-ui`（500，深色面上设回 400），
   警示横幅与少数强调用 500、600。
   英文 500 比 400 宽约 2%，600 宽约 3.5%，给窄位加粗前先看会不会折行。
-- Miciri Mono 只有 400。请求 500 时拉丁字母仍画 400（不合成），只有回退到 Noto Sans SC 的汉字会变粗；
-  英文等宽小标签的可读性靠更深的标签色（`--txt-label`），不靠字重。
+- Miciri Mono 是 400 与 500 两个静态文件：IBM Plex Mono 没有可变版本，所以 500 要单独带一个文件。两个 `@font-face` 各声明自己的那一档
+  （`font-weight: 400` 与 `font-weight: 500`），区间不重叠：Regular 若写成 400 到 500，500 的请求落到哪个文件取决于声明顺序。
+  浏览器的字体匹配会把请求 300 落到 400，请求 600 及以上落到 500（不合成）。界面里只有两处请求了 600：增益、安静、房间结果页里
+  刻度条标记旁的 15px 数字（`.bands__mkv` 里的 `.sc-num`，字重从父级的 600 继承）和当前步骤的“进阶”角标，它们现在画成 500，比以前的 400 更接近写的 600。
+  浅玻璃面上的英文等宽小标签、下拉、药丸、芯片、刻度与读数单位用 `--fw-ui`（500）；深色面上设回 400。
+  Plex Mono 是等宽字体，Regular 与 Medium 里每个字符的字宽都是 600 单位，所以加重不会让任何一处折行或被裁切。
 - 标题、大数字与主按钮用 Space Grotesk 600。
 
 ## 核对
@@ -67,19 +74,22 @@ Noto Sans SC 自己没有的字符由前面的拉丁字体提供，三条字体�
 node scripts/run-checks.mjs --only fonts
 ```
 
-`scripts/checks.d/fonts.mjs` 直接读四个 woff2 的 `name`、`cmap`、`OS/2`、`fvar` 表（只需要钉版 Node），核对：
+`scripts/checks.d/fonts.mjs` 直接读五个 woff2 的 `name`、`cmap`、`OS/2`、`fvar` 表（只需要钉版 Node），核对：
 
-- 四个字体都在，`web/` 下没有它们之外的字体文件；
+- 五个字体文件都在，`web/` 下没有它们之外的字体文件；
 - 族名与 PostScript 名等于登记名，署名记录（nameID 0、13、14）都在，署名记录之外没有保留字体名（Plex、Source）；
 - nameID 0 的版权行与 `REUSE.toml` 里该文件的登记逐字一致；
-- `web/` 里去掉注释后的每个非 ASCII 字符，四个字体合起来至少有一个有字形；
-- 每个 `@font-face` 指向登记的文件，族名一致，声明的字重区间盖住内嵌的字重，四个字体都被声明；
+- `web/` 里去掉注释后的每个非 ASCII 字符，五个字体合起来至少有一个有字形；
+- 每个 `@font-face` 指向登记的文件，族名一致，声明的字重区间盖住内嵌的字重，五个字体文件都被声明，同一族的字重区间不重叠；
 - 单个 woff2 不超过 1.5 MiB，合计不超过 2 MiB（它们编进每个插件二进制）。
 
 这些检查在 `compliance` 组里，随每个 PR 跑。词条里新增了字体里没有的字，它会判红并列出字符。
 
 字重区间那一条只看声明盖不盖得住内嵌字重，Miciri Sans 退回只有 400 的静态字体时它照样通过。所以页面冒烟里的
-`web-preview/tests/smoke-fonts-core.mjs` 另外钉住 `MiciriSans.woff2` 的 wght 轴是 400 到 600。
+`web-preview/tests/smoke-fonts-core.mjs` 另外钉住 `MiciriSans.woff2` 的 wght 轴是 400 到 600、`MiciriMono.woff2` 是 400、
+`MiciriMono-Medium.woff2` 是 500（以及它的 name 表），`tokens.css` 里两个 Miciri Mono 的 `@font-face` 各声明恰好一档。
+页面冒烟（`web-preview/tests/lib/fonts.mjs`）在页面里核对 Miciri Mono 的 400 与 500 两个字面都已加载，
+`web-preview/tests/lib/legibility.mjs` 另用画布按 `--ff-mono` 把同一行拉丁字画成 400 与 500，500 的墨量必须多出至少 6%（实测 10px 时约 16%）。
 
 ## 重新生成
 
