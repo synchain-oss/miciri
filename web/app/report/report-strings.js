@@ -241,11 +241,11 @@ export default {
         "report.prev": "Avant {a} → Maintenant {b}",
         "report.first": "Première mesure",
         "report.restored":
-            "Derniers résultats du projet, mesurés le {when}. Gain, position ou pièce modifiés\u202f? Cliquez sur le bouton correspondant.",
+            "Derniers résultats du projet, mesurés le {when}. Gain, position ou pièce modifiés\u202f? Retestez avec le bouton concerné.",
         "report.restored.range":
-            "Derniers résultats du projet, mesurés du {from} au {to}. Gain, position ou pièce modifiés\u202f? Cliquez sur le bouton correspondant.",
+            "Derniers résultats du projet, mesurés du {from} au {to}. Gain, position ou pièce modifiés\u202f? Retestez avec le bouton concerné.",
         "report.restored.undated":
-            "Derniers résultats du projet. Gain, position ou pièce modifiés\u202f? Cliquez sur le bouton correspondant.",
+            "Derniers résultats du projet. Gain, position ou pièce modifiés\u202f? Retestez avec le bouton concerné.",
         "report.cd.noise.note": "Plus le nombre est grand, plus le bruit de fond est faible",
         "report.cp.head": "Miciri\u202f: ",
         "report.cp.level": "gain {v}\u00a0dBTP",

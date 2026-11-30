@@ -338,7 +338,7 @@ Test results are saved with the project (format in [contracts/STATE.md](contract
 发现问题请开 issue，写明哪一页、哪一句。
 
 - 法语的爆破音字表和齿音字表是按发音挑的，还没有拿检测器在真实录音上标定过：哪些词最容易触发读数、读数能不能和中英文字表直接比，都没有测过。
-- 版面只在预览页上按 1120×700 逐个状态核对过，没有在宿主（REAPER 等）里看过法语界面。
+- 版面在预览页上按 1120×700 逐个状态核对过；在宿主里只在 REAPER 里看过连接页首屏和报告页（读回来的结果）。详情窗、远程模式、其他各步的页面，以及 macOS 上的 WebKit，还没有看过。
 - 安装向导和使用指南没有法语版。
 
 ## French UI has not been reviewed by a native speaker
@@ -350,6 +350,7 @@ find one, open an issue and say which page and which sentence.
 - The French plosive and sibilant word lists were chosen by sound and have not been calibrated against the detector on real
   recordings: which words trigger the readings most easily, and whether the readings compare directly with the Chinese and English
   lists, have not been tested.
-- The layout was checked state by state on the preview page at 1120×700 only; the French window has not been looked at inside a
-  host such as REAPER.
+- The layout was checked state by state on the preview page at 1120×700. Inside a host, only the first screen of the connect page and
+  the report page (results read back from a project) have been looked at, in REAPER. The detail window, the remote mode, the other
+  steps, and WebKit on macOS have not.
 - The installer wizard and the user guide are not translated into French.

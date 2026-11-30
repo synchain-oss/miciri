@@ -1264,11 +1264,23 @@ try {
         },
     );
     run.check((await lineHeight()) <= 17, "中文跨年的日期范围也只占一行");
-    // 法语：句子最长，日期也最长（月份全名，范围两头各带年份，九月最长）；仍只占一行，卡片不溢出
+    // 那一行不折行时要多宽（量一份不折行的副本，不动页面上的那一行），与它能用的宽度（容器右边界减去文字左边）
+    const lineWidths = () =>
+        page.eval(`(() => {
+        const p = ${q('[data-part="restored"]')};
+        const s = p.querySelector("span");
+        const c = s.cloneNode(true);
+        c.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap";
+        p.appendChild(c);
+        const w = c.getBoundingClientRect().width;
+        c.remove();
+        return { w, avail: p.getBoundingClientRect().right - s.getBoundingClientRect().left };
+    })()`);
+    // 法语：句子最长，日期也最长（月份全名，范围两头各带年份，“1er”比别的日子长，九月最长）；仍只占一行，卡片不溢出
     await load("?lang=fr", "restored");
     run.eq(
         await line(),
-        "Derniers résultats du projet, mesurés le 30\u00a0novembre à 14:05. Gain, position ou pièce modifiés\u202f? Cliquez sur le bouton correspondant.",
+        "Derniers résultats du projet, mesurés le 30\u00a0novembre à 14:05. Gain, position ou pièce modifiés\u202f? Retestez avec le bouton concerné.",
         "法语的那一行",
     );
     run.check((await lineHeight()) <= 17, "法语只占一行");
@@ -1281,23 +1293,46 @@ try {
         { label: "法语：去年的结果带年份" },
     );
     run.check((await lineHeight()) <= 17, "法语带年份也只占一行");
-    const frSpread = restoredFrom(SCENES.ready(), new Date(frYear, 8, 30, 14, 5).getTime());
-    frSpread.steps.gain.doneAtMs = new Date(frYear - 1, 8, 30, 8, 0).getTime();
-    await page.eval(`${M}.mutate((s) => Object.assign(s, ${JSON.stringify(frSpread)}, { lang: "fr" }))`);
-    await page.waitFor(
-        `${q('[data-part="restored"]')}?.textContent.includes("mesurés du 30\u00a0septembre\u00a0${frYear - 1} au 30\u00a0septembre\u00a0${frYear}.")`,
-        { label: "法语：跨年的日期范围" },
-    );
-    run.check((await lineHeight()) <= 17, "法语跨年的日期范围（九月最长）也只占一行");
+    // 起止两头的月份由 m1、m2 给（从 0 数，起在去年、止在今年）；日取每月一日，“1er”比别的日子写得长
+    const frRange = async (m1, m2) => {
+        const snap = restoredFrom(SCENES.ready(), new Date(frYear, m2, 1, 14, 5).getTime());
+        snap.steps.gain.doneAtMs = new Date(frYear - 1, m1, 1, 8, 0).getTime();
+        await page.eval(`${M}.mutate((s) => Object.assign(s, ${JSON.stringify(snap)}, { lang: "fr" }))`);
+        const name = (m) => new Date(2000, m, 1).toLocaleDateString("fr-FR", { month: "long" });
+        await page.waitFor(
+            `${q('[data-part="restored"]')}?.textContent.includes("mesurés du 1er\u00a0${name(m1)}\u00a0${frYear - 1} au 1er\u00a0${name(m2)}\u00a0${frYear}.")`,
+            { label: `法语：${name(m1)} ${frYear - 1} 到 ${name(m2)} ${frYear}` },
+        );
+        return (await lineWidths()).w;
+    };
+    // 九月到九月、每月一日：折成两行会把下面的卡片顶出去，所以不只要一行，还要留余量（别的 WebView 的排版可能略宽）
+    const sepSep = await frRange(8, 8);
+    const { avail } = await lineWidths();
+    run.check((await lineHeight()) <= 17, "法语跨年的日期范围（九月、每月一日）也只占一行");
     run.eq(await fitReport(["top", "icon"]), [], "法语跨年的日期范围：页顶那一行没有把卡片挤出主区");
+    run.check(
+        sepSep <= avail * 0.98,
+        `法语九月到九月的那一行宽 ${sepSep.toFixed(1)} px，不超过可用宽度 ${avail.toFixed(1)} px 的 98%`,
+    );
+    // 九月真的是最宽的：两头的月份宽度相加，各扫一头（另一头固定九月）就能推出最宽的组合
+    const fromScan = [];
+    const toScan = [];
+    for (let m = 0; m < 12; m++) fromScan.push(await frRange(m, 8));
+    for (let m = 0; m < 12; m++) toScan.push(await frRange(8, m));
+    const widest = Math.max(...fromScan) + Math.max(...toScan) - sepSep;
+    run.check(
+        widest <= avail * 0.98,
+        `法语最宽的日期组合宽 ${widest.toFixed(1)} px（起 ${fromScan.indexOf(Math.max(...fromScan)) + 1} 月、止 ${toScan.indexOf(Math.max(...toScan)) + 1} 月），不超过可用宽度的 98%`,
+    );
+    run.check(widest <= sepSep + 0.5, "九月到九月就是最宽的组合");
     // 页顶多了一行：最挤的几个场景加上它，卡片仍不溢出
     for (const lang of ["zh", "en", "fr"]) {
         for (const scene of ["veryBoomy", "room1Dir", "lowConfidence", "voicePoor", "closer", "sibNarrow"]) {
             await load(lang === "zh" ? "" : `?lang=${lang}`, scene);
             const at = new Date(new Date().getFullYear(), 10, 30, 14, 5).getTime();
-            // 法语用最长的写法：增益是去年九月测的、其余是今年九月，页顶是两头带年份的日期范围
-            const gainAt = lang === "fr" ? new Date(new Date().getFullYear() - 1, 8, 30, 8, 0).getTime() : at;
-            const restAt = lang === "fr" ? new Date(new Date().getFullYear(), 8, 30, 14, 5).getTime() : at;
+            // 法语用最长的写法：增益是去年九月一日测的、其余是今年九月一日，页顶是两头带年份的日期范围
+            const gainAt = lang === "fr" ? new Date(new Date().getFullYear() - 1, 8, 1, 8, 0).getTime() : at;
+            const restAt = lang === "fr" ? new Date(new Date().getFullYear(), 8, 1, 14, 5).getTime() : at;
             await page.eval(
                 `${M}.mutate((s) => { s.restored = true; for (const k of Object.keys(s.steps)) s.steps[k].doneAtMs = ${restAt}; s.steps.gain.doneAtMs = ${gainAt}; })`,
             );
