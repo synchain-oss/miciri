@@ -94,7 +94,8 @@ export function createMeterCard(o) {
     const zoneText = el("span", { data: { k: "zone" } });
     const marks = el("div", { class: "lt-marks" });
     zoneLabel.append(zoneText, marks);
-    const tip = el("div", { class: "lt-tip", role: "tooltip", hidden: true });
+    // 提示是深色底：挂 dk，和菜单、模态、提示条一样归深色面（小字字重设回 400，页面冒烟的小字判据也按 .dk 排除）
+    const tip = el("div", { class: "lt-tip dk", role: "tooltip", hidden: true });
     // 电平表里有可点的削波灯（button）。role=img 的子节点按规范是展示性的，里面不能再放可聚焦控件（axe nested-interactive），
     // 所以外层用 group：名字照旧带电平表与结果标记，削波灯作为独立的按钮被读到。
     const meter = el(
