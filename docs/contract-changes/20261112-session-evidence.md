@@ -32,5 +32,6 @@ C++ 一侧是 `src/plugin/BridgeApi.h`，与 JS 同一提交改，`bridge_parity
 - 旧界面不认识新键、新函数时忽略即可；`getEvidence` 只读，不改任何状态。
 - 阈值只在 `session` 分组末尾追加，不改已有键。
 - 包络只在内存里：不进插件 state、不写盘、不上传、不进“复制结果”、不写日志、不进 issue。
+  （后来按维护者的决定改为跟着结果存进插件 state，见 `20261130-saved-results.md`；其余几条不变。）
 
 contract-neutral 不适用：这是契约追加，故附本文件。

@@ -13,7 +13,7 @@
 | 追加 | 内容 |
 |---|---|
 | `BRIDGE_FUNCTIONS` 末尾 | `setNav`：参数是一个对象 `{page, retest, queue, armed}`，页面每次换了页、或回报告的去处变了就调一次；只记下，不推快照 |
-| `SNAPSHOT_ROOT` 末尾 | `nav`：与 `setNav` 的参数同形（新表 `SNAPSHOT_NAV`：`page`、`retest`、`queue`、`armed`），重开窗口时页面从首份快照读它 |
+| `SNAPSHOT_ROOT` 末尾 | `nav`：与 `setNav` 的参数同形（新表 `SNAPSHOT_NAV`：`page`、`retest`、`queue`、`armed`），重开窗口时页面从首份快照读它（之后 `restored` 又追加在它后面，见 `20261130-saved-results.md`） |
 | 新枚举 `ENUM_NAV_PAGE` | `connect`、`gain`、`quiet`、`room`、`position`、`direction`、`report`：步骤条上的六页加报告，前六项与 `ENUM_STEP_ID` 同名同序 |
 | `BRIDGE_REASONS` 的用法 | 不认识的页面、超长的字符串、类型不符、字段互相矛盾，`setNav` 回 `bad-arg`，不改已记着的 |
 
@@ -26,10 +26,11 @@
 含排队的几步（“重测增益和安静”停在增益时队列里还有安静）和“正停在准备页等用户点开始”。详情弹窗、远距离大字模式、成功屏、
 指南气泡这类瞬时状态不恢复；指南首次启动的自动打开不受影响。
 
-存在处理器内存里，一个处理器实例一份；新插件实例（从没开过窗）仍从接通页开始。**不进插件 state**：`getStateInformation`、
-`setStateInformation` 没有动，卸载插件、重新载入工程都回到接通页。处理器一侧是一个小结构（`src/plugin/NavState.h`：页面、
-是不是从报告发起的重测、队列、是否停着等开始），自带校验，处理器存之前也过这一套（不合格的存成接通页）。以后这份状态若存进工程，它就是一个字段：从工程里读出来的值不可信，
-校验不过的一律当作接通页、没有重测（`sanitised`）。
+存在处理器里，一个处理器实例一份；新插件实例（从没开过窗）仍从接通页开始。这一次没有动 `getStateInformation`、
+`setStateInformation`；之后测试结果存进工程时（`20261130-saved-results.md`），其中的页面也跟着存了：重开工程落在存的那一页、
+不是重测，从报告发起的重测、队列、等开始不存（见 `STATE.md` 的“界面停的那一页”）。处理器一侧是一个小结构（`src/plugin/NavState.h`：页面、
+是不是从报告发起的重测、队列、是否停着等开始），自带校验，处理器存之前也过这一套（不合格的存成接通页）。从工程里读出来的页面不可信，
+校验不过的一律当作接通页、没有重测（`fromSavedPage` 经 `sanitised`）。
 
 ## 重开时页面怎么落
 

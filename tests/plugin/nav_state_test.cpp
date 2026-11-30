@@ -3,7 +3,8 @@
 // 导航状态（NavState.h）与桥函数 setNav 的参数校验：
 //   - 合法的页面与“做完回报告”的去处解析得出，转成快照里的 nav 再解析回来逐项相同；
 //   - 未知页面、超长字符串、类型不符、字段互相矛盾都拒绝，回执是 bad-arg，且不改任何状态；
-//   - 不可信来源（sanitised）的坏值一律回到接通页；
+//   - 不可信来源（sanitised）的坏值一律回到接通页；从工程里读回的页面名（fromSavedPage）只得到那一页、不是重测，
+//     没存、不认得、太长、不是 ASCII 的回到接通页；
 //   - 处理器存取这份状态：新实例从接通页开始。
 #include <catch2/catch_test_macros.hpp>
 
@@ -237,6 +238,29 @@ TEST_CASE("an untrusted value falls back to the connect page", "[plugin][nav]")
     // 好值原样留下
     const auto kept = nav::sanitised(object({{"page", "position"}}));
     CHECK(kept.page == nav::Page::Position);
+}
+
+TEST_CASE("a page name read back from a project gives that page and nothing else", "[plugin][nav]")
+{
+    const nav::State home;
+    for (std::size_t i = 0; i < nav::kPageCount; ++i)
+    {
+        const auto page = static_cast<nav::Page>(i);
+        INFO(std::string(nav::pageName(page)));
+        CHECK(nav::pageName(page) == bridge::kNavPageNames[i]);
+        const auto s = nav::fromSavedPage(nav::pageName(page));
+        CHECK(s.page == page);
+        CHECK_FALSE(s.retest); // 工程只存页面：读回来不是重测
+        CHECK_FALSE(s.armed);
+        CHECK(s.queue.empty());
+    }
+    for (const std::string_view bad :
+         {std::string_view{}, std::string_view{"Report"}, std::string_view{"mastery"}, std::string_view{"report "},
+          std::string_view{"connectconnectcon"}, std::string_view{"r\xC3\xA9port"}, std::string_view{"gain\0", 5}})
+    {
+        INFO(std::string(bad));
+        CHECK(nav::fromSavedPage(bad) == home);
+    }
 }
 
 TEST_CASE("a state outside the allowed ranges is not valid", "[plugin][nav]")

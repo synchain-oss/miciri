@@ -117,6 +117,7 @@ export function buildSnapshot(o = {}) {
                     invalidReason: "none",
                     evidenceRev: 0,
                     runs: 0,
+                    doneAtMs: 0,
                 },
                 `steps.${id}`,
             ),
@@ -177,6 +178,7 @@ export function buildSnapshot(o = {}) {
             recommendedDistance: recommendedDistanceOf("unknown"),
             // 导航状态归“处理器”（假后端的闭包），出快照时由 backend.js 换成它记着的那一份；这里只是新实例的样子
             nav: defaultNav(),
+            restored: false,
         },
         "snapshot",
     );

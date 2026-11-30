@@ -95,7 +95,11 @@ so it can only say "possibly". How to set that up in each host is not covered he
 - 运行中改采样率，以及 48 kHz、512 个样本以外的采样率和缓冲大小；
 - macOS 上的任何宿主，包括 Audio Unit 格式；
 - 关掉宿主的离线通知后，靠“收到的音频明显快于实时”作废离线渲染的那一支：只有单元测试，没有在宿主里试过；
-- 所有宿主上的手测：走带、arm、监听的各种状态，反复开关编辑器，离线导出。
+- 所有宿主上的手测：走带、arm、监听的各种状态，反复开关编辑器，离线导出；
+- 结果与停的页面存进工程：在 Windows 的 REAPER（VST3）里只试过“读”这一半：载入一份带着已存结果的工程，结果、话筒类型和
+  停的页面都读回来了，开窗首屏落在存的那一页，REAPER 另存、重开后插件写回的字节不变。那份工程里的 state 是照格式说明另写的，
+  不是在宿主里测出来的；“在宿主里测完一步、存工程、再打开”、撤销，以及测完之后宿主有没有把工程标成已修改
+  （关工程时提示保存），都还没在宿主里试过。
 
 ## Not tested yet
 
@@ -108,6 +112,12 @@ None of the following has been tested. Please do not read it as "should work":
 - The branch that voids an offline render when the host's offline notice is turned off and the audio arrives clearly faster than
   real time: it has unit tests only and has not been tried in a host.
 - Manual tests in any host: every transport, arm and monitoring state, opening and closing the editor repeatedly, offline export.
+- Saving results and the page the window was on in the project: only the reading half has been tried in a host (REAPER on
+  Windows, VST3). Loading a project that holds saved results brings back the results, the mic type and the page, the window
+  opens on that page, and the bytes the plug-in writes back stay the same through REAPER saving and reopening the project.
+  The state in that project was written from the format description, not measured in the host. Measuring a step in a host,
+  saving and reopening, undo, and whether the host marks the project as modified after a test (so that it asks to save on
+  close) have not been tried.
 
 ## 没有单声道轨的宿主
 
@@ -288,3 +298,36 @@ tested. The folder holds only web page cache, no recordings and no measurement r
 
 With monitoring on and speakers playing, the microphone picks the speakers up. That can cause feedback and it disturbs the
 measurements. Wear headphones, or turn the speakers down. This is not a plug-in defect, and the first screen reminds you.
+
+## 工程里存的结果
+
+测试结果跟着工程存（格式见 [contracts/STATE.md](contracts/STATE.md)）。局限：
+
+- 用旧版本的 Miciri 打开新版本存的工程：旧版本读不懂新格式（或者读到它不认识的取值），报告从空白开始；存工程时它把新版本存的
+  那份原样写回，所以之后再用新版本打开，结果还在。代价是在旧版本里新测的结果存不进去。
+- 房间步拍手的逐下判定只在测的时候有，不存：重开工程后房间卡还在，房间没测成时说明换成一句不带次数的“读数不够确定”，
+  那一组拍手的小图要重测才有。
+- “测于”的时刻取的是做完那一步时电脑的时钟，时钟不对它也不对。
+- 一步进行中宿主给插件状态（比如撤销、载入预设）时，这一步按取消处理，要重新开始：宿主给的状态会换掉结果，测到一半的数据
+  不能接到换过的结果上。界面上不另行说明为什么停了。
+- 插件测完会告诉宿主工程改了，宿主关工程时才会提示保存。macOS 的 AU 版做不到（插件所用的 JUCE 8.0.8 的 AU 部分不转这个通知）：
+  测完请自己在宿主里存一次工程。
+
+## Results saved in the project
+
+Test results are saved with the project (format in [contracts/STATE.md](contracts/STATE.md)). Limits:
+
+- Opening a project saved by a newer Miciri in an older one: the older version cannot read the newer format (or finds a value it
+  does not know), so the report starts empty; when the project is saved it writes the newer version's data back unchanged, so
+  the results are still there the next time the newer version opens it. The cost is that results measured in the older version
+  meanwhile are not saved.
+- The per-clap verdicts of the room step exist only while it runs and are not saved: after reopening, the room card is there;
+  if the room could not be judged, the explanation becomes a general "this reading is not certain enough" without the clap
+  counts, and the small clap chart needs a retest.
+- "Measured" uses the computer's clock when the step finished; if the clock was wrong, so is the time.
+- If the host hands the plug-in its state while a step is running (for example on undo or when loading a preset), that step is
+  cancelled and has to be started again: the host's state replaces the results, and half-measured data cannot be joined to
+  them. The window does not say why the step stopped.
+- After a test the plug-in tells the host that the project changed, so the host asks to save when you close it. The macOS Audio
+  Unit cannot do this (the Audio Unit part of JUCE 8.0.8, which the plug-in uses, does not pass the notice on): after testing,
+  save the project in the host yourself.

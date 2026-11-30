@@ -4,15 +4,17 @@
 // 只有两样东西：停在哪一页（步骤条上的六页或报告），以及“这一轮重测是从报告发起的、做完要回报告”的去处
 // （含队列里还没做的几步，和“正停在准备页等用户点开始”）。详情弹窗、远距离大字模式、成功屏、指南气泡这类瞬时状态不记。
 //
-// 页面经桥函数 setNav 上报，这里只管校验与存取，不懂页面逻辑。取值范围固定、可校验：以后这份状态要从工程里读出来，
-// 读出来的值不可信，坏值一律回到接通页（sanitised）。不依赖 JUCE 以外的东西，不碰音频线程。
+// 页面经桥函数 setNav 上报，这里只管校验与存取，不懂页面逻辑。取值范围固定、可校验。其中的页面跟着工程存
+// （docs/contracts/STATE.md 的 PAGE 块），从工程里读出来的值不可信，坏值一律回到接通页（fromSavedPage 经 sanitised）。
+// 不依赖 JUCE 以外的东西，不碰音频线程。
 #pragma once
 
 #include <juce_core/juce_core.h>
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <array>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -160,10 +162,29 @@ inline std::optional<State> parse(const juce::var& v)
     return s;
 }
 
-// 不可信来源（比如以后从工程里读出的值）：坏值回到接通页
+// 不可信来源（比如从工程里读出的值）：坏值回到接通页
 inline State sanitised(const juce::var& v)
 {
     return parse(v).value_or(State{});
+}
+
+// 页面名（桥契约 ENUM_NAV_PAGE 里的名字）：存进工程的就是它
+inline std::string_view pageName(Page p)
+{
+    return bridge::kNavPageNames[static_cast<std::size_t>(p)];
+}
+
+// 从工程里读回来的页面：工程只存页面，读回来不是重测（读回时不会有正在跑的步骤，回报告的去处、队列、等开始都没有意义）。
+// 名字经 sanitised 校验：没存（空）、不认得（以后加的页面）、太长的都回到接通页
+inline State fromSavedPage(std::string_view name)
+{
+    // 只把可打印的 ASCII 交给 juce::String：别的字节本来也不是页面名
+    if (name.size() > kMaxNameChars ||
+        !std::all_of(name.begin(), name.end(), [](char c) { return c > 0x20 && c < 0x7F; }))
+        return State{};
+    auto* o = new juce::DynamicObject();
+    o->setProperty("page", juce::String::fromUTF8(name.data(), static_cast<int>(name.size())));
+    return sanitised(juce::var(o));
 }
 
 // 快照里的 nav：键名与键序按 BridgeApi.h 的 kSnapshotNav
@@ -173,7 +194,7 @@ inline juce::var toVar(const State& s)
     for (const auto step : s.queue)
         queue.add(juce::String(core::toString(step).data(), core::toString(step).size()));
     auto* o = new juce::DynamicObject();
-    const auto page = bridge::kNavPageNames[static_cast<std::size_t>(s.page)];
+    const auto page = pageName(s.page);
     o->setProperty("page", juce::String(page.data(), page.size()));
     o->setProperty("retest", s.retest);
     o->setProperty("queue", queue);

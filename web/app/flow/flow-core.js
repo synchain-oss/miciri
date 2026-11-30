@@ -1319,17 +1319,20 @@ export function resultModel(state, id) {
         const failed = unreadable || rv.reliability === "retest";
         const live = state.live || {};
         if (failed) {
-            const claps = clapSlots({ claps: live.claps, clapsMax: (live.claps || []).length });
-            const valid = (live.claps || []).filter((c) => c === "valid").length;
+            // 逐下的判定只在测的时候有、不存进工程：重开工程读回来的结果没有它，说明句不写次数，也不画空的小图
+            const heard = live.claps || [];
+            const claps = clapSlots({ claps: heard, clapsMax: heard.length });
+            const valid = heard.filter((c) => c === "valid").length;
             return {
                 cards: [resultCards.room(state, rv, true)],
                 cols: 1,
-                side: false,
-                expl: unreadable
-                    ? act("flow.rf.e", { total: (live.claps || []).length, valid, need: live.clapsNeeded })
-                    : act("flow.rf.e.retest"),
+                side: heard.length === 0, // 没有小图：说明与动作放到右边那一栏，不留一个空框
+                expl:
+                    unreadable && heard.length > 0
+                        ? act("flow.rf.e", { total: heard.length, valid, need: live.clapsNeeded })
+                        : act("flow.rf.e.retest"),
                 acts: [act("flow.rf.a1"), act("flow.rf.a2"), act("flow.rf.a3")],
-                viz: { kind: "slots", slots: claps, title: "flow.ms.t20" },
+                viz: heard.length > 0 ? { kind: "slots", slots: claps, title: "flow.ms.t20" } : null,
                 ctas: [{ ...retest("room"), primary: true }, goNext],
             };
         }

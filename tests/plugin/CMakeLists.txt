@@ -19,6 +19,14 @@ miciri_add_test(NAME plugin_passthrough
   SOURCES passthrough_test.cpp EditorStub.cpp "${_plugin_src}/MiciriProcessor.cpp"
   LINK miciri_session juce::juce_audio_processors)
 
+# 工程状态：处理器 A 做完一步后取状态、处理器 B 读回，快照一致；zlib 压缩与坏数据（读写本身在 tests/session/state_test.cpp）；
+# 界面停的那一页跟着存，读回后快照的 nav 是它（所以一起编快照的拼装）。
+# 测试线程跑一会儿消息循环，等“工程改了”的通知送到，需要放开模态循环。
+miciri_add_test(NAME plugin_state
+  SOURCES state_test.cpp EditorStub.cpp "${_plugin_src}/MiciriProcessor.cpp" "${_plugin_src}/BridgeSnapshot.cpp"
+  LINK miciri_session juce::juce_audio_processors
+  DEFINITIONS JUCE_MODAL_LOOPS_PERMITTED=1)
+
 # 桥快照的拼装（编辑器与宿主探针共用）：键序按契约，输出与抽成共用函数之前的编辑器逐字节相同。
 miciri_add_test(NAME plugin_bridge_snapshot
   SOURCES bridge_snapshot_test.cpp EditorStub.cpp "${_plugin_src}/MiciriProcessor.cpp" "${_plugin_src}/BridgeSnapshot.cpp"

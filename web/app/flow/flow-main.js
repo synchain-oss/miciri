@@ -408,6 +408,7 @@ function start(shell) {
             without(state.results, ["noSignal", "channels"]),
             state.bands,
             state.live && [state.live.claps, state.live.clapsNeeded, state.live.clapsMax],
+            state.restored,
         ]);
 
     function renderAll() {

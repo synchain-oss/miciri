@@ -71,6 +71,7 @@ export const SNAPSHOT_ROOT = [
     "previous",
     "recommendedDistance",
     "nav",
+    "restored",
 ];
 export const SNAPSHOT_DEVICE = ["sampleRate", "bufferSize", "layout", "hostName", "offlineRender"];
 export const SNAPSHOT_CONNECT = [
@@ -85,7 +86,15 @@ export const SNAPSHOT_CONNECT = [
     "analysedChannel",
 ];
 // steps.<StepId>.<字段>；invalidReason 取 ENUM_RETEST_REASON
-export const SNAPSHOT_STEP = ["status", "progressSec", "durationSec", "invalidReason", "evidenceRev", "runs"];
+export const SNAPSHOT_STEP = [
+    "status",
+    "progressSec",
+    "durationSec",
+    "invalidReason",
+    "evidenceRev",
+    "runs",
+    "doneAtMs",
+];
 
 // results.<区段>.<字段>：每个区段 = 该结果的连续量 + 档位 + RESULT_COMMON；字段名即 Result 结构的 camelCase 名
 export const RESULT_SECTIONS = [

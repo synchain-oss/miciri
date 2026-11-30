@@ -111,11 +111,14 @@ export function createFlowSim(snap, io, o = {}) {
     let input = null;
     let tapPattern = TAP_PATTERN;
 
-    // 做完一步：次数与证据版本各加 1（作废、取消不加，和真插件一样）
+    // 做完一步：次数与证据版本各加 1，记下做完的时刻；接通以外的一步做完，结果就不再只是工程里存的上次结果
+    // （作废、取消都不算，和真插件一样）
     const done = (id) => {
         snap.steps[id].status = "done";
         snap.steps[id].runs += 1;
         snap.steps[id].evidenceRev += 1;
+        snap.steps[id].doneAtMs = Date.now();
+        if (id !== "connect") snap.restored = false;
     };
 
     const finish = (id) => {
