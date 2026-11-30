@@ -31,8 +31,9 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   switch gets a third button; the first launch picks French when the system language is French. Numbers use a decimal comma and a
   no-break space before units, through one shared formatter, and the text follows French punctuation (a narrow no-break space
   before `:`, `;`, `?`, `!` and inside « »). The bridge accepts `"fr"` for `setLang` and stores it as the global default;
-  see `docs/contract-changes/20261130-french-ui.md`. The French text has not been reviewed by a native speaker, and the installer and the user guide
-  are not translated.
+  see `docs/contract-changes/20261130-french-ui.md`. The line at the top of the report that says when the saved results were
+  measured is in French too, with the date written in French ("30 novembre à 14:05", "1er décembre", a range as "du … au …").
+  The French text has not been reviewed by a native speaker, and the installer and the user guide are not translated.
 - Plug-in window (English, Simplified Chinese and French): the step bar and stacked cards, the level meter with result marks, the
   large-type mode for testing from a distance, the report with retest and "last time → now", the detail view with evidence
   waveforms (Ctrl + wheel zooms in time; Alt or Option + wheel, or the up and down arrow keys, zoom the height), and a

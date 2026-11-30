@@ -18,7 +18,7 @@
 //   ⑭ 重开窗口回到上次的页面（关窗重开，导航状态留在“处理器”里）：停在报告、结果页、准备页重开还在原处；从报告发起的重测进行中、
 //      排队中途、等开始的准备页、成功屏上关窗重开，照样按队列走完回报告；重开后取消回报告；连续重开两次不丢；点重测到第一份“在跑”
 //      快照之间关窗也接得上；页面被强制换页（耳机麦没有方向步）时重测的去处作废；处理器给了坏值回接通页。
-//   ⑮ 工程里存的上次结果：页顶一行写测于何时（中英文、不是今年带年份），只占一行，最挤的场景加上它卡片仍不溢出；
+//   ⑮ 工程里存的上次结果：页顶一行写测于何时（中英法文、不是今年带年份、法语的最长写法），只占一行，最挤的场景加上它卡片仍不溢出；
 //      “我动过了”不让它消失，做完新的一步就没了。重开工程时“处理器”读回了结果和存的页面：存的是报告，开窗首屏就是报告、
 //      页顶那一行在；存的是别的页（或没存，回接通页）就落在那一页。
 // 没有浏览器时整套跳过（退出码 2），不是通过。
@@ -71,7 +71,7 @@ try {
         await page.waitFor(`${FD}?.documentElement.dataset.ready === "1"`, {
             label: "首个快照应用后 data-ready 应为 1",
         });
-        await show(scene, query.includes("lang=en") ? "en" : "zh");
+        await show(scene, (/lang=(en|fr)/.exec(query) || [])[1] || "zh");
     };
     const show = async (scene, lang = "zh") => {
         const snap = SCENES[scene]();
@@ -99,13 +99,16 @@ try {
     run.eq(await page.eval(`${q('[data-part="distance"]')}.dataset.st`), "fresh", "距离卡");
     run.eq(await exists(".stk--report .rp"), true, "报告在整页容器里，没有叠卡的上下露出");
     run.eq(await page.eval(`${qa(".stk__peek")}.length`), 0, "报告页没有摘要卡");
-    const fitReport = () =>
+    // skip：法语下顶部卡的高度、重测图标与小标题的间距另由 smoke-fr-page 的版面检查把关，这里不判；
+    // 法语只用本函数核对“页顶那一行没有把卡片挤出主区、挤得内容溢出”
+    const fitReport = (skip = []) =>
         page.eval(`(() => {
+        const skip = ${JSON.stringify(skip)};
         const main = ${q("#main")}.getBoundingClientRect();
         const bad = [];
         // 顶部一行的高度是固定的：卡里的内容不能把它撑出去压到下面的卡上
         const top = ${q(".rp__top")}.getBoundingClientRect();
-        for (const n of ${qa(".rp .fix, .rp .dist")}) {
+        for (const n of skip.includes("top") ? [] : ${qa(".rp .fix, .rp .dist")}) {
             if (n.getBoundingClientRect().bottom > top.bottom + 1) bad.push(n.className + " 超出顶部一行");
         }
         for (const n of ${qa(".rp .rc, .rp .fix, .rp .dist, .rp .chg, .rp__restored")}) {
@@ -114,7 +117,7 @@ try {
             if (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1) bad.push(n.className + " 内容溢出");
         }
         // 卡角的重测图标叠在卡上：整个在卡内，不压住卡名、词和数字
-        for (const b of ${qa(".rp .rc-slot__retest")}) {
+        for (const b of skip.includes("icon") ? [] : ${qa(".rp .rc-slot__retest")}) {
             const card = b.parentElement.querySelector(".rc");
             const c = card.getBoundingClientRect();
             const r = b.getBoundingClientRect();
@@ -1261,14 +1264,45 @@ try {
         },
     );
     run.check((await lineHeight()) <= 17, "中文跨年的日期范围也只占一行");
+    // 法语：句子最长，日期也最长（月份全名，范围两头各带年份，九月最长）；仍只占一行，卡片不溢出
+    await load("?lang=fr", "restored");
+    run.eq(
+        await line(),
+        "Derniers résultats du projet, mesurés le 30\u00a0novembre à 14:05. Gain, position ou pièce modifiés\u202f? Cliquez sur le bouton correspondant.",
+        "法语的那一行",
+    );
+    run.check((await lineHeight()) <= 17, "法语只占一行");
+    run.eq(await fitReport(["top", "icon"]), [], "法语：页顶那一行没有把卡片挤出主区");
+    const frYear = new Date().getFullYear();
+    const frLast = restoredFrom(SCENES.ready(), new Date(frYear - 1, 11, 31, 23, 59).getTime());
+    await page.eval(`${M}.mutate((s) => Object.assign(s, ${JSON.stringify(frLast)}, { lang: "fr" }))`);
+    await page.waitFor(
+        `${q('[data-part="restored"]')}?.textContent.includes("31\u00a0décembre\u00a0${frYear - 1} à 23:59")`,
+        { label: "法语：去年的结果带年份" },
+    );
+    run.check((await lineHeight()) <= 17, "法语带年份也只占一行");
+    const frSpread = restoredFrom(SCENES.ready(), new Date(frYear, 8, 30, 14, 5).getTime());
+    frSpread.steps.gain.doneAtMs = new Date(frYear - 1, 8, 30, 8, 0).getTime();
+    await page.eval(`${M}.mutate((s) => Object.assign(s, ${JSON.stringify(frSpread)}, { lang: "fr" }))`);
+    await page.waitFor(
+        `${q('[data-part="restored"]')}?.textContent.includes("mesurés du 30\u00a0septembre\u00a0${frYear - 1} au 30\u00a0septembre\u00a0${frYear}.")`,
+        { label: "法语：跨年的日期范围" },
+    );
+    run.check((await lineHeight()) <= 17, "法语跨年的日期范围（九月最长）也只占一行");
+    run.eq(await fitReport(["top", "icon"]), [], "法语跨年的日期范围：页顶那一行没有把卡片挤出主区");
     // 页顶多了一行：最挤的几个场景加上它，卡片仍不溢出
-    for (const lang of ["zh", "en"]) {
+    for (const lang of ["zh", "en", "fr"]) {
         for (const scene of ["veryBoomy", "room1Dir", "lowConfidence", "voicePoor", "closer", "sibNarrow"]) {
-            await load(lang === "en" ? "?lang=en" : "", scene);
+            await load(lang === "zh" ? "" : `?lang=${lang}`, scene);
             const at = new Date(new Date().getFullYear(), 10, 30, 14, 5).getTime();
-            await page.eval(`${M}.mutate((s) => { s.restored = true; s.steps.gain.doneAtMs = ${at}; })`);
+            // 法语用最长的写法：增益是去年九月测的、其余是今年九月，页顶是两头带年份的日期范围
+            const gainAt = lang === "fr" ? new Date(new Date().getFullYear() - 1, 8, 30, 8, 0).getTime() : at;
+            const restAt = lang === "fr" ? new Date(new Date().getFullYear(), 8, 30, 14, 5).getTime() : at;
+            await page.eval(
+                `${M}.mutate((s) => { s.restored = true; for (const k of Object.keys(s.steps)) s.steps[k].doneAtMs = ${restAt}; s.steps.gain.doneAtMs = ${gainAt}; })`,
+            );
             await page.waitFor(`!!${q('[data-part="restored"]')}`, { label: `${lang} ${scene} 加上那一行` });
-            run.eq(await fitReport(), [], `${lang} 场景 ${scene} 加上那一行：报告不溢出`);
+            run.eq(await fitReport(lang === "fr" ? ["top", "icon"] : []), [], `${lang} 场景 ${scene} 加上那一行：报告不溢出`);
         }
     }
     // “我动过了”只标过期，那一行还在；做完新的一步，那一行就没了
