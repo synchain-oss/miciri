@@ -93,6 +93,10 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Fixed
 
+- Evidence waveform: after Alt + wheel (vertical zoom), Ctrl + wheel no longer stops working until you click the waveform again.
+  Pressing and releasing Alt on its own puts a Windows host into menu mode, which takes keyboard focus away from the plug-in
+  window, and the Alt + wheel gesture always ends with releasing Alt. The window now blocks a bare Alt key; Alt with any other
+  key, and Ctrl, Shift or Cmd with Alt, still reach the host.
 - Connect page: it never started listening by itself, so even with sound coming in it stayed on "Waiting for sound" and "Start
   the gain test" stayed grayed out. It now listens as soon as the plug-in window opens, one round after another until the
   signal is fine, on whichever page you are, and stops when you close the plug-in window. If the plug-in cannot start yet (for
