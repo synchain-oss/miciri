@@ -519,6 +519,7 @@ void Session::reportChange(core::ChangeKind kind)
     positionChanges_.report(changesOf(kind), current_ == StepId::Position);
     bump();
     lock.unlock();
+    // 重复报同一个改动也通知（存的没变）：不逐项比对改前改后，以后多存一项漏比了就会少通知、丢掉没存的改动
     edited();
 }
 

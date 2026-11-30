@@ -423,6 +423,7 @@ Bytes encodeChunks(SavedState s)
     };
     Out sess;
     // 采样率与声道数成对写（见 readChunk）：缺一半、采样率不是有限的正数时写成没有测量条件（0 与 0），否则夹进读的范围
+    // （超出的不写成 0 与 0：同一个宿主重开会全部过期，但换到别的采样率时，那时测的结果不会被当成现在的）
     const bool measured = std::isfinite(s.sampleRate) && s.sampleRate > 0.0 && s.channels > 0;
     s.sampleRate = measured ? std::clamp(s.sampleRate, kMinRate, kMaxRate) : 0.0;
     auto channels = measured ? static_cast<std::uint32_t>(std::min<int>(s.channels, kMaxChannels)) : std::uint32_t{0};
