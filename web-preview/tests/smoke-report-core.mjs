@@ -685,7 +685,8 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     );
     s.live = { ...s.live, round: 2, directionIndex: -1 };
     run.eq(flow.remoteModel(s).cmd.key, "flow.rm.dir.cf.2.gen", "不知道哪个方向更响时第 2 遍用通用文案");
-    s.live = { ...s.live, round: 2, directionIndex: 2, waiting: false, phaseElapsedSec: 1 };
+    // 手动开始时正在念的一段带着还差什么（need）；自动推进没有它，那时仍写转动的说法
+    s.live = { ...s.live, round: 2, directionIndex: 2, waiting: false, phaseElapsedSec: 1, need: "voice-seconds" };
     run.eq(
         flow.remoteModel(s).cmd,
         { key: "flow.rm.dir.at", vars: { d: back, sec: 3 } },

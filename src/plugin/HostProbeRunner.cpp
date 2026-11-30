@@ -262,7 +262,8 @@ probe::Reply ProbeRunner::execute(const probe::Action& a)
     case probe::Op::RedoPhase:
     case probe::Op::FinishPhase: {
         // 重测与完成只在方向步收完停住时有效。方向步正在收一段时回 busy、每一拍重试，脚本可以写在最后一段收完之前；
-        // 别的步骤在跑、方向步在等开始时，这一段停不住（要的 startPhase 又排在它后面），当场回 no-phase，不拖住后面的动作
+        // 别的步骤在跑、方向步在等开始时停不住（要的 startPhase 又排在它后面），
+        // 当场回 no-phase，不拖住后面的动作
         const auto r = a.op == probe::Op::RedoPhase ? s.redoPhase() : s.finishPhase();
         if (r == session::Session::Phase::Ok)
             return {};
