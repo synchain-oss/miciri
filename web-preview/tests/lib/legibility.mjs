@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// 页面冒烟共用：浅玻璃面上的小字不能发虚。两条判据：
+// 页面冒烟共用：浅玻璃面上的小字不能发虚。三条判据：
 //   ① 计算字号 11.5px 及以下的可见文字，计算字重不得低于 --fw-ui。内嵌的 Noto Sans SC 没有 hinting，
 //      100% 缩放下 400 的小号汉字笔画画不到标称颜色；新组件写小字时漏了字重，这里会列出它。
 //      深色面（.dk：模态、详情面板、提示条、引导说明框、展开菜单、电平表的悬停提示）不在此列：浅色字在深底上已经够深。
@@ -8,10 +8,20 @@
 //      步骤条是 12.5px，不归这条管（它的字重由 smoke-flow-page 单独核对）。
 //   ② 状态药丸的字色等于它的语气墨 --tn-ink，底色垫着 --slate-bg。base.css 按语气写的规则特异度更高，
 //      曾经把这两样一起盖掉，绿药丸的字在玻璃上只剩约 2.4:1。
+//   ③ 英文等宽小字真的画成 500：①只看计算字重，Miciri Mono 没有 500 的字面时（@font-face 被删，或 Regular 的声明区间盖住 500）
+//      计算字重照样是 500，画出来却是 400，所以另外用画布按 --ff-mono 这条字体栈画同一行拉丁字，500 的墨量要比 400 多出一截。
+//      Plex Mono 的 Medium 比 Regular 约多 16%（10px 时），没有 500 的字面时两者逐像素相同。只比 400 与 500：
+//      画布不认 font-synthesis:none，600 以上会合成粗体，那个数没有意义。
 // 判读函数是纯函数（smoke-legibility-core 用坏样例与正例核对），页面里的采集只读计算样式，不改页面。
 
 /** 小字的上限（px）：计算字号不大于它的文字要用 --fw-ui。 */
 export const SMALL_TEXT_MAX_PX = 11.5;
+/** 等宽字体画 500 与 400 的墨量比的下限：真的有 500 字面时约 1.16 到 1.22，没有时恰为 1。 */
+export const MONO_MEDIUM_MIN_RATIO = 1.06;
+/** 画布探针画的行：只用拉丁字母与数字，保证全部由 Miciri Mono 画，不会回退到 Noto Sans SC。 */
+const MONO_INK_TEXT = "INPUT MIC TYPE TRUE PEAK 48 kHz 0123";
+/** 画布探针的字号（px）：取小字的实际字号，小字号下的差别才是界面上看到的差别。 */
+const MONO_INK_PX = 10;
 /** 不受小字字重约束的深色面。 */
 export const DARK_SURFACES = ".dk";
 
@@ -20,7 +30,7 @@ export const DARK_SURFACES = ".dk";
  * 读屏专用的隐藏文字（.sr、.sr-only）、[hidden] 里的、visibility 不是 visible 的、没有排版框的都不算。
  * @param {{ eval: (js: string) => Promise<any> }} page 无头页面
  * @param {string} docExpr 取得目标 document 的表达式
- * @returns {Promise<{ token: string, items: { sig: string, text: string, size: number, weight: number }[] }>}
+ * @returns {Promise<{ token: string, items: { sig: string, text: string, family: string, size: number, weight: number }[] }>}
  */
 export function readSmallText(page, docExpr) {
     return page.eval(`(() => {
@@ -46,6 +56,7 @@ export function readSmallText(page, docExpr) {
             items.push({
                 sig: (p ? sigOf(p) + " > " : "") + sigOf(el),
                 text: texts.map((t) => t.textContent.trim()).join(" ").slice(0, 24),
+                family: cs.fontFamily.split(",")[0].replace(/["']/g, "").trim(),
                 size: parseFloat(cs.fontSize),
                 weight: parseFloat(cs.fontWeight),
             });
@@ -112,10 +123,66 @@ export function pillProblems(pills) {
     return out;
 }
 
-/** 两条判据一起跑，结果记进 run。label 写进断言说明，便于区分是哪个页面、哪个状态。 */
+/**
+ * 在页面里按 --ff-mono 这条字体栈，用画布把同一行拉丁字分别画成 400 与 500，数各自的墨量（不透明度之和）。
+ * 先按两个字重各加载一次字面，没加载好画出来的是回退字体，那样两个字重也会相同，判读时会报成「500 没有字面」。
+ * @returns {Promise<{ stack: string, ink400: number, ink500: number }>}
+ */
+export function readMonoInk(page, docExpr) {
+    return page.eval(`(async () => {
+        const d = ${docExpr};
+        const stack = d.defaultView.getComputedStyle(d.documentElement).getPropertyValue("--ff-mono").trim();
+        const text = ${JSON.stringify(MONO_INK_TEXT)};
+        for (const w of [400, 500]) await d.fonts.load(w + " 16px " + stack, text).catch(() => {});
+        await d.fonts.ready;
+        const ink = (weight) => {
+            const c = d.createElement("canvas");
+            c.width = 420;
+            c.height = 40;
+            const x = c.getContext("2d");
+            x.font = weight + " ${MONO_INK_PX}px " + stack;
+            x.textBaseline = "top";
+            x.fillStyle = "#000";
+            x.fillText(text, 2, 4);
+            const px = x.getImageData(0, 0, c.width, c.height).data;
+            let sum = 0;
+            for (let i = 3; i < px.length; i += 4) sum += px[i];
+            return sum;
+        };
+        return { stack, ink400: ink(400), ink500: ink(500) };
+    })()`);
+}
+
+/**
+ * 判读③：Miciri Mono 画 500 的墨量要比 400 多出 minRatio 倍；读不到字体栈、画不出东西、两者相同都算问题。
+ * @param {{ stack: string, ink400: number, ink500: number }} got readMonoInk 的结果
+ */
+export function monoWeightProblems(got, minRatio = MONO_MEDIUM_MIN_RATIO) {
+    if (!got.stack || !got.stack.includes("Miciri Mono")) {
+        return [`--ff-mono 应以 Miciri Mono 打头，实际 ${JSON.stringify(got.stack)}`];
+    }
+    if (!(got.ink400 > 0) || !(got.ink500 > 0)) return ["画布没画出等宽字（字体没加载好，或探针坏了）"];
+    const ratio = got.ink500 / got.ink400;
+    if (ratio < minRatio) {
+        return [
+            `Miciri Mono 画 500 的墨量只有 400 的 ${ratio.toFixed(3)} 倍，应不小于 ${minRatio}：500 的字面没起作用` +
+                "（Medium 的 @font-face 被删，或 Regular 的字重声明盖住了 500），英文等宽小字实际仍是 400",
+        ];
+    }
+    return [];
+}
+
+/** 三条判据一起跑，结果记进 run。label 写进断言说明，便于区分是哪个页面、哪个状态。 */
 export async function checkLegibility(run, page, docExpr, label) {
     const small = await readSmallText(page, docExpr);
     run.check(small.items.length > 0, `${label}：应采集到浅玻璃面上的文字`);
     run.eq(smallTextProblems(small), [], `${label}：浅玻璃面上 ${SMALL_TEXT_MAX_PX}px 及以下的字不低于 --fw-ui`);
+    run.check(
+        small.items.some(
+            (it) => it.family === "Miciri Mono" && it.size <= SMALL_TEXT_MAX_PX && it.weight >= Number(small.token),
+        ),
+        `${label}：应采集到至少一处 ${SMALL_TEXT_MAX_PX}px 及以下、字重不低于 --fw-ui 的等宽小字（判据③有东西可管）`,
+    );
     run.eq(pillProblems(await readPills(page, docExpr)), [], `${label}：状态药丸用语气墨、垫 --slate-bg`);
+    run.eq(monoWeightProblems(await readMonoInk(page, docExpr)), [], `${label}：等宽小字的 500 真的画得比 400 深`);
 }

@@ -273,6 +273,12 @@ try {
     run.eq(await text("#dt-title"), "增益", "面板标题是卡名");
     run.check((await page.eval(`${qa(".dt__tbl tbody tr")}.length`)) >= 3, "表格有读数行");
     run.eq(await page.eval(`${qa('.dt__tbl tr[data-hl="1"]')}.length`), 1, "表格有一行高亮");
+    // 详情面板是深色面，小字保持 400（shell-glass.css 的 .dk 把 --fw-ui 设回 400）。表格里的读数是等宽拉丁数字，
+    // Miciri Mono 有了 500 的字面之后，写死 500 会让它们在深色面上第一次画成半粗。
+    const tableWeights = await page.eval(
+        `[...new Set([...${qa(".dt__tbl td b")}].map((e) => ${FD}.defaultView.getComputedStyle(e).fontWeight))]`,
+    );
+    run.eq(tableWeights, ["400"], "详情表格里的读数在深色面上保持 400，不因 Miciri Mono 有了 500 而变半粗");
     run.eq(await inert(), true, "打开后背景 inert");
     run.eq(await page.eval(`${FD}.activeElement.dataset.part`), "detail-close", "焦点在关闭按钮上");
     run.eq(await exists(".dt__stale"), false, "有效的卡不写“已过期”");
