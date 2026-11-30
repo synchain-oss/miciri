@@ -74,6 +74,14 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   "plage cible"; it was 目标区 and 目标区域, "target zone" and "zone cible"), the microphone is 话筒 and never 麦克风, the meter is
   the "level meter" (电平表; it was also called 电平条 and "level bar" in the guide), and a complete sentence ends with a full
   stop while buttons, titles, pills, labels and short hints do not.
+- Window wording revised after the maintainer's second review, in all three languages. Steps and results are named for what they
+  measure: the room step is 房混 ("Room reverb", French "Réverb"; the word 房间 now only means the actual room), the position
+  step is 距离 ("Distance"), and the direction step is 指向 ("Mic direction", French "Orientation"), which is now "optional"
+  (可选, it was "advanced"). Chinese reads aloud with 朗读 (it was 念) and calls the word lists "material" (素材). The grade words are
+  优秀 and 良好 (the top grade is Excellent in all three languages), 房混较大 and 房混严重, 无法得出结论, 指向正确 and
+  话筒可能指向错误. The hum lines say how far a peak stands above the background noise (背景噪声), the waveform is the sample
+  waveform and the plosive reading takes the most prominent sample, and A-weighting has a one-line explanation. The long note about the
+  distance comparison was removed from the sibilance detail, and the native fallback panel text was reworded as well.
 - You start and finish each part of a test step. The Start button on the preparation page starts the first part; every later
   part waits for Start, with no countdown and no time limit on the wait. Finish becomes available once the part has the minimum
   it needs (for example a few seconds of voice, a few good claps, or six syllables of a word list), so a word list can end as soon

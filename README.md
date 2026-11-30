@@ -2,7 +2,7 @@
 
 # Synchain Miciri
 
-> An open-source plugin that checks your vocal recording setup: gain, distance, mic direction, room and noise.
+> An open-source plugin that checks your vocal recording setup: gain, distance, mic direction, room reverb and noise.
 
 **Miciri** (pronounced *MIC-i-ri*; Chinese name 见切, "judging the distance") is for people who are new to recording vocals. It
 walks you through a few short tests, then tells you the one thing worth changing first and shows the numbers behind it.
@@ -19,9 +19,9 @@ You put Miciri on the track you record vocals on and follow the steps in its win
 | Connect | Pick your mic type (or skip) and speak | Whether signal arrives, left and right channels, sample rate and buffer size |
 | Gain | Use your voice at your loudest, up to about 8 seconds | Peak level, clipping, how much to turn the gain up or down |
 | Noise floor | Stay quiet, up to about 8 seconds | Noise floor, mains hum, signs that the device processes the sound |
-| Room | Clap hard from about 1 metre away | Reverberation time (T20) in four bands |
-| Position | From your recording spot: clap lightly, read two short word lists, then speak a short passage | Direct-to-room ratio, plosives, sibilance, mouth noise, and a before/after check of whether you moved closer or farther |
-| Direction (optional) | Speak toward four directions of the mic | Whether the current direction is the loudest and brightest |
+| Room reverb | Clap hard from about 1 metre away | Reverberation time (T20) in four bands |
+| Distance | From your recording spot: clap lightly, read the plosive and sibilant material aloud, then read a short passage | Direct-to-room ratio, plosives, sibilance, mouth noise, and a before/after check of whether you moved closer or farther |
+| Mic direction (optional) | Read aloud toward four directions of the mic | Whether the current direction is the loudest and brightest |
 
 The report starts with **the one thing worth changing first** and one to three concrete actions. Each result shows a single
 word and a single number; the readings, ratios and evidence are one click deeper. After you change something, retest only the
@@ -56,7 +56,7 @@ step-by-step instructions, including how to clear the macOS quarantine flag.
 
 1. Put Miciri on the track you record into, and turn on monitoring so audio reaches the plug-in. Wear headphones.
 2. Open the plug-in window and speak. When the level meter on the left moves, the signal is arriving.
-3. Follow the steps from Gain to Position. Direction is optional.
+3. Follow the steps from Gain to Distance. Mic direction is optional.
 4. Read the report, change the one thing it names, and retest that part.
 
 ## Privacy

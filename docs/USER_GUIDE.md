@@ -79,7 +79,7 @@ The window opens with a large level meter. Speak, and when the meter moves, the 
   the liquid is the average level), the buffer size, a clip lamp that goes out by itself 5 seconds after the last clip (or when you
   click it), and the microphone type (dynamic, condenser, USB, headset or not sure; you can skip it). After tests, the meter also
   shows marks for the noise floor, hum and the loudest mouth click; hover over a mark to see what it is.
-- **The step bar** across the top: Connect, Gain, Noise floor, Room, Position, Direction (advanced) and Report. Each step is marked not started,
+- **The step bar** across the top: Connect, Gain, Noise floor, Room reverb, Distance, Mic direction (optional) and Report. Each step is marked not started,
   in progress, done, stale or failed. Click a step, a card above or below, or "Next" to move; scrolling also turns the page.
 - **The corner buttons**: language (Simplified Chinese, English or French; it follows your system language the first time, and
   your choice is remembered), window scale, the "?" button that opens the in-app guide, and
@@ -90,15 +90,14 @@ can read it from your recording position.
 
 ## The steps
 
-Each step is short, and some have several parts (for example the light claps, the two word lists and the natural reading of
-the position step). You start and finish each part yourself:
+Each step is short, and some have several parts (for example the light claps, the plosive and sibilant material and the natural reading of the distance step). You start and finish each part yourself:
 
-- The Start button on the preparation page starts the first part (except in the direction step, where the first direction also
+- The Start button on the preparation page starts the first part (except in the mic direction step, where the first direction also
   tells you how to set the microphone and waits for Start). Each later part first tells you what to do and waits for you to press
   Start. While it waits nothing counts down, so take your time.
 - Once a part has enough (for example about 3 seconds of voice, or enough words), Finish becomes available and takes you to the
   next part. Until then Finish is grayed out and the page says what is still needed.
-- The two parts that count claps (the room claps and the light claps of the position step) end by themselves once they have
+- The two parts that count claps (the room reverb claps and the light claps of the distance step) end by themselves once they have
   enough, so you do not need to come back to press Finish. While they run the big number is "n / N valid" instead of a
   countdown. One short of the end it says "one more and it finishes (moves on) by itself"; if Finish is already available, a
   line below says you can press it now if you can't get one more.
@@ -135,7 +134,7 @@ signal-to-noise ratio against your voice level) and looks for mains hum. The ste
 sound: if someone spoke or something was bumped, test again afterwards. It also looks for signs that your device is processing the sound (a noise gate or heavy
 noise reduction), which would make the other results look better than the room really is.
 
-### 4. Room (about 20 seconds)
+### 4. Room reverb (about 20 seconds)
 
 Stand about 1 meter from the microphone and clap hard. Every clap gets feedback, and the card shows how many valid claps it has
 out of four. With four valid claps the step ends by itself, and Miciri accepts up to eight; a round that is spoiled is marked
@@ -143,40 +142,39 @@ void. At the third valid clap it says one more clap finishes the step; Finish is
 each clap it estimates how long the room rings (T20) in four bands. Clapping hard is what this step wants, so loud claps are fine.
 If the card says the device may have a noise gate or noise reduction on, turn it off and clap again.
 
-### 5. Position (about 1.5 minutes)
+### 5. Distance (about 1.5 minutes)
 
 Go back to the place where you record, at the distance you normally use. There are four parts. The first one starts with the
-Start button on the preparation page; for each later part press Start, and press Finish when you are done. You may finish a
-word list as soon as you have read it, without waiting for the time to run out.
+Start button on the preparation page; for each later part press Start, and press Finish when you are done. You may finish a part as soon as you have read the material, without waiting for the time to run out.
 
 1. Clap lightly three times. After pressing Start you can walk back to where you record before you clap: this part keeps
    listening, gives feedback on every clap (valid, clap softer, not measured) and moves on by itself once it has three valid
    ones, so you do not need to come back to press Finish. Claps that clipped or could not be measured do not count; just clap
    again. At two valid ones it says one more moves on by itself, and Finish is available if you can't get one more. If it does
    not have enough after about 20 seconds, it asks you to clap the set again.
-2. Read the first word list twice, each word on its own, at the strength you will record at. You do not need a rhythm. For example
+2. Read the plosive material twice, each word on its own, at the strength you will record at. You do not need a rhythm. For example
    "pop pick pay / top tea key".
-3. Read the second word list twice in the same way. For example "see say so / she shoe show".
+3. Read the sibilant material twice in the same way. For example "see say so / she shoe show".
 4. Read a passage the way you normally speak, for 30 seconds: when you reach the end, start again from the top. It ends by itself
    and counts down the seconds left; after about 20 seconds of voice you may also press Finish. If you pause a lot and have
    less than 20 seconds of voice at 30 seconds, it still ends, and mouth clicks are counted over what it heard.
 
-You do not need to memorize the lists and Miciri does not judge whether you said them correctly. It measures how much of what the
+You do not need to memorize the material and Miciri does not judge whether you said them correctly. It measures how much of what the
 microphone hears is the direct voice versus the room (D/R), plosives (the puffs of air on p, t, k), sibilance (the hiss on s and sh),
 and mouth clicks. Each is graded good, fair or poor against two lines that are rules of thumb, not a standard; the lines are in
-the card's details. A poor card gives one short tip. Plosives are graded on the heaviest single pop, but poor needs at least two
+the card's details. A poor card gives one short tip. Plosives are graded on the most prominent sample, but poor needs at least two
 words over the poor line; with only one it is fair, and the card says how many words went over the line.
 The sibilance card shows "6–12 kHz vs vowel": how loud the high hiss of s and sh is against the vowel right after it, in decibels;
 the higher the number, the more the sibilance stands out. The levels of the two bands (3–6 kHz and 6–12 kHz) are only in the
 details. They move with gain and distance, so on their own they are neither good nor bad, and are only for comparing with last
 time at the same gain. The mouth-click card shows the clicks per minute and how many seconds of recording they were counted over
-(both word lists and the natural reading together, pauses included); the loudest click is in the details.
+(the reading material together, pauses included); the most prominent sample is in the details.
 Miciri also shows a suggested distance for your microphone type: about 15 cm for condenser and USB microphones, about 5–10 cm for
 dynamic ones, and none for a headset. It is common practice, not a measurement.
-After you move and measure the position again, Miciri compares D/R, plosives and sibilance with last time and says whether you
+After you move and measure the distance again, Miciri compares D/R, plosives and sibilance with last time and says whether you
 seem closer, seem farther, or have not changed noticeably. The first time it can only hint that you may be too far.
 
-### 6. Direction (optional, about 25 seconds)
+### 6. Mic direction (optional, about 25 seconds)
 
 Speak toward the microphone for a few seconds in each of four directions, one part per direction: turn, press Start, speak,
 press Finish when you have enough, then turn to the next one. The first direction works the same way: after the Start button on
@@ -185,13 +183,12 @@ you: the side facing you at the start is the front, and each later direction is 
 side, the back and the other side.
 Keep the same distance from your mouth and the same voice level as in the first direction: the step compares the four
 directions with each other, so leaning in or speaking louder would show up as a difference that is not the microphone's.
-From the second direction on, a Back one button sits next to Start. Press it if a take went wrong or you turned the wrong way,
+From the second direction on, a Redo the previous one button sits next to Start. Press it if a take went wrong or you turned the wrong way,
 even halfway through: that take and the previous direction are both thrown away, and you go back to the previous direction,
 turn that side towards you as shown, and press Start. After the fourth direction the step stops: press Done to see the result,
-or Redo the last one to say it again in place, without turning. The confirming pair works the same way, and each take says which take it is and which side should face you.
+or Redo the last one to read it again in place, without turning. The confirming pair works the same way, and each take says which take it is and which side should face you.
 Miciri only answers one question: is the current
-direction the loudest and brightest one? If another direction is clearly louder it repeats that pair to be sure, and only then
-says the microphone may be the wrong way round. It does not guess your microphone model. If you chose "headset" as the microphone
+direction the loudest and brightest one? If another direction is clearly louder it repeats that pair to be sure, and only then says the microphone may face the wrong way. It does not guess your microphone model. If you chose "headset" as the microphone
 type, this step is hidden.
 The number on the direction card is always positive: when the direction is right, it is how much louder it is than the loudest
 other direction; when another direction is louder, the card says which side and by how much. It is the same difference the
@@ -200,29 +197,29 @@ Not testing direction never stops the report from saying you are ready to record
 
 ## The report and retesting
 
-The first screen of the report is **the one thing worth changing first**, with one to three concrete actions. Below it are the
+The first screen of the report is **the suggested adjustment**, with one to three concrete actions. Below it are the
 result cards. Each shows one word and one main number; click a card to open its detail (readings, ratios and the evidence behind them).
 
-A detail with an evidence waveform can be zoomed. **Ctrl + scroll wheel** zooms in time around the pointer, **Alt + scroll wheel**
+A detail with a sample waveform can be zoomed. **Ctrl + scroll wheel** zooms in time around the pointer, **Alt + scroll wheel**
 (Option on a Mac) zooms the height in steps of 1×, 2×, 4×, 8× and 16×, and the plain wheel moves left and right. Click the waveform
 and the keyboard works too: + and − zoom in time, ↑ and ↓ zoom the height (use these if your host takes the Alt key for its menu),
 ← and → move, and 0 resets both. Where a zoomed-in waveform is cut off at the top or bottom edge, a short red line marks the cut.
 The two readouts above the waveform show the current zoom in time and in height, and the markers stay on the same moments either way.
 
-- **Retest only what you changed.** After "Report" you will see "Made a change?" with three buttons: *I changed the gain*, *I moved*,
+- **Retest only what you changed.** After "Report" you will see "Made an adjustment?" with three buttons: *I changed the gain*, *I moved*,
   *I changed the room*. They mark the affected cards stale, and one click retests only those.
 - **Retest one item.** Every card with a result, except the distance card, has a small retest button in its top-right corner,
   and its detail has the same button at the bottom. It reruns the whole step that produced the card, then brings you back to the
-  report to compare last time and now. The button names the step: the four position cards (direct-to-room ratio, plosives,
-  sibilance, mouth clicks) all rerun the whole position step (about 1.5 minutes), and noise and hum rerun the noise floor step. If the
+  report to compare last time and now. The button names the step: the four distance cards (direct-to-reverb ratio, plosives,
+  sibilance, mouth clicks) all rerun the whole distance step (about 1.5 minutes), and noise and hum rerun the noise floor step. If the
   gain result is missing or stale, noise and hum run the gain step first and the button says *Re-test gain and noise floor*, because
-  the noise reading needs your speaking level from it. Direction opens its preparation page first so you can set up the mic.
+  the noise reading needs your speaking level from it. Mic direction opens its preparation page first so you can set up the mic.
   Cancel during a retest takes you back to the report, and the previous results stay.
 - **Last time → now.** Each card keeps the previous value so you can see whether the change helped. When one problem is solved,
-  the next one moves up, and at the end the report says you can start recording. While any of the four position readings is
-  poor, the top of the report says how many are poor instead, with their tips; they never become the one thing to change first.
-- **Distance has no good or bad range.** The first test can only say "maybe too far". After you move and retest the position,
-  the distance card compares the readings with last time. It never becomes the one thing to change first.
+  the next one moves up, and at the end the report says you can start recording. While any of the four distance readings is
+  poor, the top of the report says how many are poor instead, with their tips; they never become the first suggested adjustment.
+- **Distance has no good or bad range.** The first test can only say "maybe too far". After you move and retest the distance,
+  the distance card compares the readings with last time. It never becomes the first suggested adjustment.
 - **Copy results** puts a one-line summary on the clipboard to paste into a message or a forum post.
 - A stale card means its measurement no longer applies, for example after the sample rate changed or you moved the microphone.
 
@@ -255,16 +252,15 @@ with "Back to Connect" next to it.
 - **Hum**: a steady low tone (and its harmonics) at the mains frequency, 50 or 60 Hz, usually from wiring or power supplies.
 - **T20 (reverberation time)**: an estimate of how long a sound takes to die away in the room, taken from the first 20 dB of the
   fade after a clap. Longer means a livelier, more echoey room.
-- **D/R (direct-to-room ratio)**: how loud the direct voice is compared with the room's reflections at your position. It falls as you
+- **D/R (direct-to-reverb ratio)**: how loud the direct voice is compared with the room's reflections at your position. It falls as you
   move away. +12 dB or more is good and under +5 dB is poor (rules of thumb); when it is poor, move a little closer. When only a
   lower bound under +12 dB is known, it is not graded. Miciri also uses it to compare before and after you move.
-- **Plosive**: the puff of air on p, t and k that overloads the microphone with a low thump. Graded on the heaviest pop: 9 dB or
+- **Plosive**: the puff of air on p, t and k that overloads the microphone with a low thump. Graded on the most prominent sample: 9 dB or
   less is good, and at least two words over 15 dB is poor (one alone is fair; rules of thumb); when it is poor, add a pop filter or step back within the suggested distance.
 - **Sibilance**: the sharp hiss on s and sh. Too much sounds piercing. Miciri gives it as how loud the 6–12 kHz hiss is against
   the vowel right after it. −3 dB or less is good and over +2 dB is poor (rules of thumb); when it is poor, angle the microphone
   slightly off the front of your mouth, say the s a little softer, and de-ess after recording.
-- **Mouth noise**: small clicks and wet sounds from the mouth. They are usually worse when you are very close. The count over both
-  word lists and the natural reading is turned into a rate per minute. 45 per minute or less is good and over 75 is poor (rules of
+- **Mouth noise**: small clicks and wet sounds from the mouth. They are usually worse when you are very close. The count over the reading material is turned into a rate per minute. 45 per minute or less is good and over 75 is poor (rules of
   thumb; breathy t and k can be counted by mistake). When it is poor, step back a little within the suggested distance; if it is
   still poor the next time, drink some water, because a dry mouth makes it worse.
 - **Dynamic / condenser microphone**: a dynamic microphone is rugged and needs more gain; a condenser is more sensitive and needs
@@ -297,7 +293,7 @@ The compatibility table is in
 
 **A part went back and asks me to redo it. Is that a bug?**
 No. When something spoils a part, it goes back to waiting so you can redo it: time ran out before there were enough valid light
-claps (clipped ones do not count), or room claps cut short
+claps (clipped ones do not count), or room reverb claps cut short
 by a noise gate in your device. The card says why; press Start when you are ready.
 
 **Why does it say it cannot test while I render?**
