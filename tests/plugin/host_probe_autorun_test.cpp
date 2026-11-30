@@ -288,7 +288,10 @@ TEST_CASE("with automatic phases, the phase actions are answered no-phase at onc
         CHECK(str((*actions)[i], {"reply", "reason"}) == "no-phase");
         CHECK(static_cast<int>(at((*actions)[i], {"busyReplies"})) == 0);
     }
-    CHECK(static_cast<double>(at((*actions)[5], {"doneSec"})) < 0.6);
+    // 没有等增益步跑完（约 8 秒）。不卡在下一个动作的 0.6 秒：动作在消息线程上按拍执行，
+    // 慢的 runner 上会比排定的样本秒晚几十毫秒，离 0.55 秒排定的这一个只有 0.05 秒余量
+    CHECK(static_cast<double>(at((*actions)[1], {"doneSec"})) < 0.6);
+    CHECK(static_cast<double>(at((*actions)[5], {"doneSec"})) < 2.0);
     CHECK(static_cast<bool>(at((*actions)[6], {"reply", "ok"})));
     CHECK(str(fin, {"snapshot", "steps", "gain", "status"}) == "idle"); // 是取消的，不是跑完的
 }
