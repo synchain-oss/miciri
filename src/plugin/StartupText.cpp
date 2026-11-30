@@ -64,7 +64,8 @@ juce::String messageEn(FallbackKind kind, WebEngine engine)
                    : "The system web view (WebKit) is not available, so the full UI cannot load.\n"
                      "Update macOS, then reopen this plugin window.";
     case FallbackKind::runtimeTooOld:
-        return wv2 ? "The installed Microsoft Edge WebView2 Runtime is too old and is not compatible with this plugin.\n"
+        return wv2 ? "The installed Microsoft Edge WebView2 Runtime is too old and is not compatible with this "
+                     "plugin.\n"
                      "Update to the latest (Evergreen) runtime, then reopen this plugin window."
                    : "The system web view (WebKit) is too old, so the full UI cannot load.\n"
                      "Update macOS, then reopen this plugin window.";
