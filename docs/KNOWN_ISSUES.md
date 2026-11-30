@@ -96,9 +96,10 @@ so it can only say "possibly". How to set that up in each host is not covered he
 - macOS 上的任何宿主，包括 Audio Unit 格式；
 - 关掉宿主的离线通知后，靠“收到的音频明显快于实时”作废离线渲染的那一支：只有单元测试，没有在宿主里试过；
 - 所有宿主上的手测：走带、arm、监听的各种状态，反复开关编辑器，离线导出；
-- 结果与停的页面存进工程、重开工程读回来：只有单元测试、插件层的测试（两个处理器之间来回）和真页面的开窗测试，
-  还没有在宿主里存盘、重开、撤销试过；
-  测完之后宿主有没有把工程标成已修改（关工程时提示保存），也还没在宿主里看过。
+- 结果与停的页面存进工程：在 Windows 的 REAPER（VST3）里只试过“读”这一半：载入一份带着已存结果的工程，结果、话筒类型和
+  停的页面都读回来了，开窗首屏落在存的那一页，REAPER 另存、重开后插件写回的字节不变。那份工程里的 state 是照格式说明另写的，
+  不是在宿主里测出来的；“在宿主里测完一步、存工程、再打开”、撤销，以及测完之后宿主有没有把工程标成已修改
+  （关工程时提示保存），都还没在宿主里试过。
 
 ## Not tested yet
 
@@ -111,9 +112,12 @@ None of the following has been tested. Please do not read it as "should work":
 - The branch that voids an offline render when the host's offline notice is turned off and the audio arrives clearly faster than
   real time: it has unit tests only and has not been tried in a host.
 - Manual tests in any host: every transport, arm and monitoring state, opening and closing the editor repeatedly, offline export.
-- Saving results and the page the window was on in the project, and reading them back on reopen: covered by unit tests,
-  plug-in level tests (state passed between two processors) and a test that opens the real page only; saving, reopening and undo have not been tried in a host, and neither has whether the host marks
-  the project as modified after a test (so that it asks to save on close).
+- Saving results and the page the window was on in the project: only the reading half has been tried in a host (REAPER on
+  Windows, VST3). Loading a project that holds saved results brings back the results, the mic type and the page, the window
+  opens on that page, and the bytes the plug-in writes back stay the same through REAPER saving and reopening the project.
+  The state in that project was written from the format description, not measured in the host. Measuring a step in a host,
+  saving and reopening, undo, and whether the host marks the project as modified after a test (so that it asks to save on
+  close) have not been tried.
 
 ## 没有单声道轨的宿主
 
