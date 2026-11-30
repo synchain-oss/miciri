@@ -40,9 +40,11 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   direct-to-room card is shortened to "Voice/room D/R" so the button fits beside it.
 - Test results are saved with the DAW project (the plug-in state; format in `docs/contracts/STATE.md`): the numbers and verdicts,
   last time → now, the step states, which cards are stale, the microphone type and the evidence envelopes, but no audio. Reopen the
-  project and the report is still there, with a line at the top saying these are the saved results and when they were measured.
-  If the project now runs at another sample rate or channel count, the affected cards are marked stale. A state saved by a newer
-  version is not read and is written back unchanged.
+  project and the report is still there, with a line at the top saying these are the saved results and when they were measured
+  (the range of dates when the steps were done on different days). After a test the plug-in tells the host that the project
+  changed, so the host asks to save on close (not in the macOS Audio Unit). If the project now runs at another sample rate or
+  channel count, the affected cards are marked stale. A state saved by a newer version, including one that uses a value this
+  version does not know, is not read and is written back unchanged.
 - Opening screen of the plug-in window: until the page draws its first frame, the plug-in paints the page's own purple-to-pink
   gradient with its three soft halos, instead of a pale grey that looked like a white window. A page smoke test checks that its
   colours, angle and halo positions match the page's design tokens.

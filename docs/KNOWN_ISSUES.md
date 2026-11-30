@@ -96,7 +96,8 @@ so it can only say "possibly". How to set that up in each host is not covered he
 - macOS 上的任何宿主，包括 Audio Unit 格式；
 - 关掉宿主的离线通知后，靠“收到的音频明显快于实时”作废离线渲染的那一支：只有单元测试，没有在宿主里试过；
 - 所有宿主上的手测：走带、arm、监听的各种状态，反复开关编辑器，离线导出；
-- 结果存进工程、重开工程读回来：只有单元测试与插件层的测试（两个处理器之间来回），还没有在宿主里存盘、重开、撤销试过。
+- 结果存进工程、重开工程读回来：只有单元测试与插件层的测试（两个处理器之间来回），还没有在宿主里存盘、重开、撤销试过；
+  测完之后宿主有没有把工程标成已修改（关工程时提示保存），也还没在宿主里看过。
 
 ## Not tested yet
 
@@ -110,7 +111,8 @@ None of the following has been tested. Please do not read it as "should work":
   real time: it has unit tests only and has not been tried in a host.
 - Manual tests in any host: every transport, arm and monitoring state, opening and closing the editor repeatedly, offline export.
 - Saving results in the project and reading them back on reopen: covered by unit tests and plug-in level tests (state passed
-  between two processors) only; saving, reopening and undo have not been tried in a host.
+  between two processors) only; saving, reopening and undo have not been tried in a host, and neither has whether the host marks
+  the project as modified after a test (so that it asks to save on close).
 
 ## 没有单声道轨的宿主
 
@@ -296,18 +298,26 @@ measurements. Wear headphones, or turn the speakers down. This is not a plug-in 
 
 测试结果跟着工程存（格式见 [contracts/STATE.md](contracts/STATE.md)）。局限：
 
-- 用旧版本的 Miciri 打开新版本存的工程：旧版本读不懂新格式，报告从空白开始；存工程时它把新版本存的那份原样写回，
-  所以之后再用新版本打开，结果还在。代价是在旧版本里新测的结果存不进去。
-- 房间步拍手的逐下判定只在测的时候有，不存：重开工程后房间卡和失败说明都在，但那一组拍手的小图要重测才有。
+- 用旧版本的 Miciri 打开新版本存的工程：旧版本读不懂新格式（或者读到它不认识的取值），报告从空白开始；存工程时它把新版本存的
+  那份原样写回，所以之后再用新版本打开，结果还在。代价是在旧版本里新测的结果存不进去。
+- 房间步拍手的逐下判定只在测的时候有，不存：重开工程后房间卡还在，房间没测成时说明换成一句不带次数的“读数不够确定”，
+  那一组拍手的小图要重测才有。
 - “测于”的时刻取的是做完那一步时电脑的时钟，时钟不对它也不对。
+- 插件测完会告诉宿主工程改了，宿主关工程时才会提示保存。macOS 的 AU 版做不到（插件所用的 JUCE 8.0.8 的 AU 部分不转这个通知）：
+  测完请自己在宿主里存一次工程。
 
 ## Results saved in the project
 
 Test results are saved with the project (format in [contracts/STATE.md](contracts/STATE.md)). Limits:
 
-- Opening a project saved by a newer Miciri in an older one: the older version cannot read the newer format, so the report starts
-  empty; when the project is saved it writes the newer version's data back unchanged, so the results are still there the next
-  time the newer version opens it. The cost is that results measured in the older version meanwhile are not saved.
-- The per-clap verdicts of the room step exist only while it runs and are not saved: after reopening, the room card and its
-  failure explanation are there, but the small clap chart needs a retest.
-- "Measured at" uses the computer's clock when the step finished; if the clock was wrong, so is the time.
+- Opening a project saved by a newer Miciri in an older one: the older version cannot read the newer format (or finds a value it
+  does not know), so the report starts empty; when the project is saved it writes the newer version's data back unchanged, so
+  the results are still there the next time the newer version opens it. The cost is that results measured in the older version
+  meanwhile are not saved.
+- The per-clap verdicts of the room step exist only while it runs and are not saved: after reopening, the room card is there;
+  if the room could not be judged, the explanation becomes a general "this reading is not certain enough" without the clap
+  counts, and the small clap chart needs a retest.
+- "Measured" uses the computer's clock when the step finished; if the clock was wrong, so is the time.
+- After a test the plug-in tells the host that the project changed, so the host asks to save when you close it. The macOS Audio
+  Unit cannot do this (the Audio Unit part of JUCE 8.0.8, which the plug-in uses, does not pass the notice on): after testing,
+  save the project in the host yourself.
