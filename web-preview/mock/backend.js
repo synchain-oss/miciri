@@ -27,7 +27,7 @@ import { LANGS } from "../../web/shared/i18n.js";
 import { synthEvidence } from "./evidence.js";
 import { createFlowSim } from "./flow-sim.js";
 import { buildSnapshot, recommendedDistanceOf } from "./snapshot.js";
-import { STALE_SECTIONS, STEP_SECTIONS } from "./results.js";
+import { STALE_SECTIONS, STEP_SECTIONS, markStale } from "./results.js";
 
 const floorMeters = () => ({
     levelDbfsL: -80,
@@ -142,10 +142,7 @@ export function createMockBackend(o = {}) {
             if (!ENUM_CHANGE_KIND.includes(kind)) return fail("bad-arg");
             // 过期按区段标；一步里有任何一个区段过期，这一步就是 stale（契约）
             for (const name of STALE_SECTIONS[kind]) if (snap.results[name]) snap.results[name].stale = true;
-            for (const [id, names] of Object.entries(STEP_SECTIONS)) {
-                const stale = names.some((n) => snap.results[n] && snap.results[n].stale);
-                if (stale && snap.steps[id].status === "done") snap.steps[id].status = "stale";
-            }
+            for (const id of Object.keys(STEP_SECTIONS)) markStale(snap, id);
             pushState();
             return OK;
         },

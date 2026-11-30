@@ -187,6 +187,16 @@ export const STEP_SECTIONS = {
     direction: ["direction"],
 };
 
+/**
+ * 过期按区段算（桥契约）：做完的一步只要它产出的某一个区段过期，status 就是 stale。原地改 snap.steps[id]。
+ * 进行中的步骤不改；假桥的 reportChange、取消一轮后恢复的状态、报告夹具都用这一条，免得三处各写一份。
+ */
+export function markStale(snap, id) {
+    const st = snap.steps[id];
+    const stale = (STEP_SECTIONS[id] || []).some((n) => snap.results[n] && snap.results[n].stale);
+    if (st && st.status === "done" && stale) st.status = "stale";
+}
+
 /** @returns {object} 一份区段对象，键是区段名 */
 export function resultsFor(stepId) {
     return Object.fromEntries((STEP_SECTIONS[stepId] || []).map((name) => [name, BUILDERS[name]()]));

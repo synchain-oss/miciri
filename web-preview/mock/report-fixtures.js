@@ -3,7 +3,7 @@
 // 报告页用的快照夹具：四步做完的快照，再按场景改 results、fixes、advice、previous。形状经 fields 核对，数值是占位。
 // fixes 与 advice 是原生侧算出来的，这里按 BRIDGE 契约里写的决策表直接给，不在预览里重算。
 
-import { STALE_SECTIONS, resultsFor, withResult } from "./results.js";
+import { STALE_SECTIONS, STEP_SECTIONS, markStale, resultsFor, withResult } from "./results.js";
 import { buildSnapshot, fields } from "./snapshot.js";
 import { SNAPSHOT_ADVICE } from "../../web/shared/bridge-api.js";
 
@@ -37,17 +37,7 @@ export function withSection(snap, name, patch) {
 export function staled(snap, kind) {
     const out = structuredClone(snap);
     for (const name of STALE_SECTIONS[kind]) if (out.results[name]) out.results[name].stale = true;
-    for (const id of ["gain", "quiet", "room", "position", "direction"]) {
-        const secs = {
-            gain: ["gain"],
-            quiet: ["noise", "hum"],
-            room: ["reverb"],
-            position: ["directRatio", "plosive", "sibilance", "click", "distance"],
-            direction: ["direction"],
-        }[id];
-        if (out.steps[id].status === "done" && secs.some((n) => out.results[n] && out.results[n].stale))
-            out.steps[id].status = "stale";
-    }
+    for (const id of Object.keys(STEP_SECTIONS)) markStale(out, id);
     return out;
 }
 

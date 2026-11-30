@@ -1199,6 +1199,16 @@ run.eq(meter.markList(snap()), [], "没有结果时没有标记");
         ["done", before.runs, before.rev, before.result],
         "模拟：做过的步骤重测时取消，仍是 done，runs、证据版本与旧结果不变",
     );
+    // 进行中报了改动：假桥只标区段、不动进行中的这一步；插件取消只恢复步骤状态，过期按区段算，所以是 stale
+    sim.begin("gain");
+    s.results.gain.stale = true;
+    sim.cancel();
+    run.eq(
+        s.steps.gain.status,
+        "stale",
+        "模拟：进行中报了改动再取消，旧结果已过期，这一步是 stale（不是开始前的 done）",
+    );
+    s.results.gain.stale = false;
     s.steps.gain.status = "stale";
     sim.begin("gain");
     sim.cancel();
