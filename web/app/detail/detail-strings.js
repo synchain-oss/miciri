@@ -242,11 +242,11 @@ export default {
         "detail.sib.dist":
             "Après un nouveau test de position, la ligne des sibilantes de la comparaison de distance utilise le niveau au même gain, et non le chiffre «\u202fpar rapport à la voyelle\u202f» d’ici\u202f: plus on est près du micro, plus la voyelle monte par rapport à la sibilante, donc le rapport à la voyelle peut même augmenter quand on recule et ne dit rien de la distance.",
         "detail.mouth.e":
-            "Bruits de bouche par minute\u202f: {n}, comptés sur {s}\u00a0s d’enregistrement (les deux listes de mots et la lecture naturelle, pauses comprises).",
-        "detail.mouth.e0": "Bruits de bouche par minute\u202f: {n}.",
+            "Bruits buccaux par minute\u202f: {n}, comptés sur {s}\u00a0s d’enregistrement (les deux listes de mots et la lecture naturelle, pauses comprises).",
+        "detail.mouth.e0": "Bruits buccaux par minute\u202f: {n}.",
         "detail.mouth.0":
-            "Aucun bruit de bouche trouvé sur {s}\u00a0s d’enregistrement (les deux listes de mots et la lecture naturelle, pauses comprises).",
-        "detail.mouth.none": "Aucun bruit de bouche trouvé dans cette prise.",
+            "Aucun bruit buccal trouvé sur {s}\u00a0s d’enregistrement (les deux listes de mots et la lecture naturelle, pauses comprises).",
+        "detail.mouth.none": "Aucun bruit buccal trouvé dans cette prise.",
         "detail.mouth.loud":
             "Le plus fort ne regarde que le son au-dessus de {f}\u00a0kHz, là où se trouvent surtout ces clics. Le tableau donne son niveau de crête et de combien il dépasse le niveau moyen de votre voix (un nombre négatif veut dire en dessous).",
         "detail.dir.none":
@@ -275,6 +275,6 @@ export default {
         "detail.ev.aria":
             "Enveloppe de la forme d’onde de l’enregistrement, durée {d}\u00a0s. Zoomez pour voir le détail.",
         "detail.ev.aria.ev":
-            "Enveloppe de la forme d’onde de l’enregistrement, durée {d}\u00a0s, avec les plosives, sibilantes et bruits de bouche repérés en haut. Zoomez pour voir le détail.",
+            "Enveloppe de la forme d’onde de l’enregistrement, durée {d}\u00a0s, avec les plosives, sibilantes et bruits buccaux repérés en haut. Zoomez pour voir le détail.",
     },
 };
