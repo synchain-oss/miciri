@@ -93,10 +93,18 @@ export function findFullwidthLiterals(src) {
  * 中文：左右两个声道一律叫“声道”，不用“路”“通道”；界面不预设用户在唱歌；步骤名是“连接”与“底噪”，不再是“接通”与“安静”；
  *   峰值不写“真峰值”（detail.r.tp 与采样峰值同表对照，要区分，是唯一例外）。
  * 英文与法语：不再有步骤名 Quiet 与 Silence，不再让人 sing 与 chanter，法语的左右两个声道写 canal，不写 voie。
- * allow：规则名到允许的键的表；“保持安静”“安静下来”是形容词，“已接通”是动词，都不算步骤名。
+ * 三种语言都管：左栏信号药丸（meter.sig.*）里不写省略号字符 …（U+2026）。药丸用 10 px 的等宽字、字距 1 px，1× 下 … 糊成一条
+ *   6 px 的实线，读成下划线；维护者写的就是三个句点，在 1× 下是清楚的三个点。
+ * allow：规则的 allow 列出允许的键；keys 限定规则只管哪些键。“保持安静”“安静下来”是形容词，“已接通”是动词，都不算步骤名。
  */
+const PILL_ELLIPSIS = {
+    name: "药丸里的省略号写三个句点（… 在 1× 的等宽小字里糊成下划线）",
+    re: /…/,
+    keys: /^meter\.sig\./,
+};
 export const TERM_RULES = {
     zh: [
+        PILL_ELLIPSIS,
         { name: "左路、右路、两路、一路、每路、{ch}路（应写声道）", re: /[左右两一每]路|\}路/ },
         { name: "通道（应写声道）", re: /通道/ },
         { name: "真峰值（应写峰值）", re: /真峰值/, allow: ["detail.r.tp"] },
@@ -105,6 +113,7 @@ export const TERM_RULES = {
         { name: "唱（不预设用户在唱歌，应写发声或录音）", re: /唱/ },
     ],
     en: [
+        PILL_ELLIPSIS,
         {
             name: "步骤名 Quiet（应写 Noise floor）",
             re: /\bQuiet\b|\bquiet (?:re-?)?test\b|(?:[Tt]est|[Gg]ain,?(?: and)?|\band) quiet\b/,
@@ -112,6 +121,7 @@ export const TERM_RULES = {
         { name: "sing（不预设用户在唱歌）", re: /\bsing(?:s|ing)?\b|\bsang\b/i },
     ],
     fr: [
+        PILL_ELLIPSIS,
         { name: "步骤名 silence（应写 bruit de fond）", re: /\bsilence\b/i },
         { name: "voie（应写 canal）", re: /\bvoies?\b/i },
         { name: "chanter（不预设用户在唱歌）", re: /\bchant(?:e|ez|ons|er|ent|ant)?\b/i },
@@ -123,9 +133,37 @@ export function termProblems(dict, rules = TERM_RULES) {
     for (const lang of Object.keys(rules)) {
         for (const [k, v] of Object.entries(dict[lang] || {})) {
             for (const r of rules[lang])
-                if (r.re.test(v) && !(r.allow || []).includes(k)) out.push(`${lang} ${k}：${r.name}`);
+                if (r.re.test(v) && !(r.allow || []).includes(k) && (!r.keys || r.keys.test(k)))
+                    out.push(`${lang} ${k}：${r.name}`);
         }
     }
+    return out;
+}
+
+/**
+ * 中文文档里的用语也跟界面一致：左右两个声道不写“两路”“一路”“每路”“通道”，步骤名是“连接”，不是“接通”（“已接通”是动词）。
+ * 只管面向读者的用语；算法文档里作为技术术语的“真峰值”与标定数据来源“唱歌位置”不在这里。CHANGELOG 记着旧说法的改名，不扫。
+ * @returns {string[]} 命中的行，每条形如 “行号：规则名”
+ */
+export const DOC_TERM_RULES = [
+    { name: "声道写“声道”，不写“两路”“一路”“每路”“通道”", re: /[左右两一每哪]一?路|\}路|通道/ },
+    { name: "步骤名是“连接”，不是“接通”", re: /(?<!已)接通/ },
+];
+export const DOC_TERM_FILES = [
+    "README.zh-CN.md",
+    "docs/USER_GUIDE.zh-CN.md",
+    "docs/KNOWN_ISSUES.md",
+    "docs/DAW_COMPATIBILITY.md",
+    "docs/HOST_PROBE.md",
+    "docs/ARCHITECTURE.md",
+    "docs/ALGORITHMS.md",
+    "tests/host/README.md",
+];
+export function docTermProblems(text, rules = DOC_TERM_RULES) {
+    const out = [];
+    text.split("\n").forEach((line, i) => {
+        for (const r of rules) if (r.re.test(line)) out.push(`${i + 1}：${r.name}`);
+    });
     return out;
 }
 
@@ -145,6 +183,9 @@ for (const f of DICT_FILES) {
     run.eq(checkDict(d.zh, d.en, d.fr), [], `${f}：三种语言的词条应一致，fr 排版正确`);
     run.eq(termProblems(d), [], `${f}：词条里不应再有维护者审阅后淘汰的旧说法`);
 }
+
+for (const f of DOC_TERM_FILES)
+    run.eq(docTermProblems(readText(ROOT, f)), [], `${f}：中文文档里不应再有“两路”“一路”“通道”“接通”这些旧说法`);
 
 // 合并：键重名要抛错
 const { mergeDicts } = await import(pathToFileURL(path.join(ROOT, "web/shared/i18n.js")).href);
@@ -308,6 +349,38 @@ run.check(tp("好", "ok", "Suivant : Silence").length > 0, "反例：fr 步骤�
 run.check(tp("好", "ok", "La voie gauche").length > 0, "反例：fr 的 voie 应当被查出");
 run.check(tp("好", "ok", "Chantez à pleine voix").length > 0, "反例：fr 的 chanter 应当被查出");
 run.check(tp("好", "ok", "Le canal gauche, le bruit de fond, votre voix").length === 0, "正例：fr 的新用语不报");
+
+// 药丸里的省略号：只管 meter.sig.*，别处的省略号不报
+const tpk = (k, zh) => termProblems({ zh: { [k]: zh }, en: { [k]: "ok" }, fr: { [k]: "bon" } });
+run.check(tpk("meter.sig.idle", "等待输入中…").length > 0, "反例：药丸里的 … 应当被查出");
+run.check(tpk("meter.sig.idle", "等待输入中...").length === 0, "正例：药丸里写三个句点");
+run.check(tpk("flow.some.key", "稍等…").length === 0, "正例：药丸以外的 … 不报");
+run.check(
+    termProblems({
+        zh: { "meter.sig.idle": "好" },
+        en: { "meter.sig.idle": "Waiting…" },
+        fr: { "meter.sig.idle": "bon" },
+    }).length > 0,
+    "反例：en 的药丸 … 应当被查出",
+);
+run.check(
+    termProblems({
+        zh: { "meter.sig.idle": "好" },
+        en: { "meter.sig.idle": "ok" },
+        fr: { "meter.sig.idle": "Attente…" },
+    }).length > 0,
+    "反例：fr 的药丸 … 应当被查出",
+);
+
+// 文档里的旧说法：每条规则都要能变红，动词“已接通”不误报
+run.check(docTermProblems("插件收到的主总线仍然是两路").length > 0, "反例：文档里的“两路”应当被查出");
+run.check(docTermProblems("收到的是一路极低的噪声").length > 0, "反例：文档里的“一路”应当被查出");
+run.check(docTermProblems("每路底噪").length > 0, "反例：文档里的“每路”应当被查出");
+run.check(docTermProblems("分析哪一路由界面选").length > 0, "反例：文档里的“哪一路”应当被查出");
+run.check(docTermProblems("两个通道是同一个声音").length > 0, "反例：文档里的“通道”应当被查出");
+run.check(docTermProblems("回到接通页").length > 0, "反例：文档里的步骤名“接通”应当被查出");
+run.check(docTermProblems("已接通，但电平几乎不动").length === 0, "正例：已接通是动词");
+run.check(docTermProblems("两个声道相同，只有一个声道有声音，每个声道的底噪").length === 0, "正例：新用语不报");
 
 // 渲染出来的法语文字：每条规则都要能变红
 const rf = renderedFrenchProblems;
