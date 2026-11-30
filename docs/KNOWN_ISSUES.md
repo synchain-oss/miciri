@@ -96,7 +96,8 @@ so it can only say "possibly". How to set that up in each host is not covered he
 - macOS 上的任何宿主，包括 Audio Unit 格式；
 - 关掉宿主的离线通知后，靠“收到的音频明显快于实时”作废离线渲染的那一支：只有单元测试，没有在宿主里试过；
 - 所有宿主上的手测：走带、arm、监听的各种状态，反复开关编辑器，离线导出；
-- 结果存进工程、重开工程读回来：只有单元测试与插件层的测试（两个处理器之间来回），还没有在宿主里存盘、重开、撤销试过；
+- 结果与停的页面存进工程、重开工程读回来：只有单元测试、插件层的测试（两个处理器之间来回）和真页面的开窗测试，
+  还没有在宿主里存盘、重开、撤销试过；
   测完之后宿主有没有把工程标成已修改（关工程时提示保存），也还没在宿主里看过。
 
 ## Not tested yet
@@ -110,8 +111,8 @@ None of the following has been tested. Please do not read it as "should work":
 - The branch that voids an offline render when the host's offline notice is turned off and the audio arrives clearly faster than
   real time: it has unit tests only and has not been tried in a host.
 - Manual tests in any host: every transport, arm and monitoring state, opening and closing the editor repeatedly, offline export.
-- Saving results in the project and reading them back on reopen: covered by unit tests and plug-in level tests (state passed
-  between two processors) only; saving, reopening and undo have not been tried in a host, and neither has whether the host marks
+- Saving results and the page the window was on in the project, and reading them back on reopen: covered by unit tests,
+  plug-in level tests (state passed between two processors) and a test that opens the real page only; saving, reopening and undo have not been tried in a host, and neither has whether the host marks
   the project as modified after a test (so that it asks to save on close).
 
 ## 没有单声道轨的宿主

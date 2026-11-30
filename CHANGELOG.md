@@ -39,9 +39,11 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   Direction opens its preparation page first and also returns to the report when done. The English name of the
   direct-to-room card is shortened to "Voice/room D/R" so the button fits beside it.
 - Test results are saved with the DAW project (the plug-in state; format in `docs/contracts/STATE.md`): the numbers and verdicts,
-  last time → now, the step states, which cards are stale, the microphone type and the evidence envelopes, but no audio. Reopen the
-  project and the report is still there, with a line at the top saying these are the saved results and when they were measured
-  (the range of dates when the steps were done on different days). After a test the plug-in tells the host that the project
+  last time → now, the step states, which cards are stale, the microphone type, the evidence envelopes and the page the window was
+  on, but no audio. Reopen the project and the report is still there, with a line at the top saying these are the saved results and
+  when they were measured (the range of dates when the steps were done on different days); the window opens on the page you were on
+  when the project was saved (only the page: a retest that was under way is not resumed), or on Connect when none was saved or this
+  version does not know it. After a test the plug-in tells the host that the project
   changed, so the host asks to save on close (not in the macOS Audio Unit). If the project now runs at another sample rate or
   channel count, the affected cards are marked stale. A state saved by a newer version, including one that uses a value this
   version does not know, is not read and is written back unchanged.
@@ -116,9 +118,9 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   or semibold is drawn with real glyphs; before, every weight looked like 400. In the detail view this makes the highlighted
   entry of the evidence legend semibold in English, as it already was in Chinese. The monospaced font stays at 400 only.
 - Opening the plug-in window again puts you back on the page you left (a step or the report), instead of always starting at
-  Connect. The page is reported to the plug-in each time it changes and kept in memory, so closing the window loses nothing; a
-  plug-in that has never been opened, or a project you load again, still starts at Connect (the page is not saved with the
-  project). A retest started from the report (a card's retest button, "Re-test these", or a queued "Re-test gain and quiet")
+  Connect. The page is reported to the plug-in each time it changes and kept with it, so closing the window loses nothing; a
+  plug-in that has never been opened starts at Connect, and a project you load again opens on the page saved with it (see the
+  saved results above). A retest started from the report (a card's retest button, "Re-test these", or a queued "Re-test gain and quiet")
   that is still running when you close the window is still running when you open it, and when it finishes you go back to the
   report as before; if it finished while the window was closed, you land on the next step to re-test, or on the report. If the
   signal is not fine when you open the window, you stay on the page you left; its Start button is locked as before, with the

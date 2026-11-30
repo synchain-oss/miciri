@@ -87,8 +87,9 @@ can read it from your singing position.
 Closing the window does not lose your results, and the window opens again on the page you left. A test started from the report (a
 card's retest button, or "Re-test these") that is still running when you close the window is still running when you open it
 again, and when it finishes you go back to the report. If it finishes while the window is closed, you land on the next step to
-re-test, or on the report when there is none. A plug-in that has never been opened starts on the Connect page, and so does one you
-load again in a project: the page you were on is not saved with the project. If the signal is not fine when you open the window
+re-test, or on the report when there is none. A plug-in that has never been opened starts on the Connect page. The page is saved
+with the project: open a saved project again and the window opens on the page you were on when you saved it (only the page; a test
+that was running then is not resumed). If the signal is not fine when you open the window
 (monitoring not on yet, for example), the page you left is still shown, and its start button stays locked with the reason
 written beside it, with a button back to Connect.
 
@@ -232,7 +233,8 @@ The two readouts above the waveform show the current zoom in time and in height,
   not audio). Reopen it and the report is still there, with a line at the top saying these are the saved results and when they
   were measured. If you changed the gain, moved or changed rooms since then, press the matching button under *Made a change?*
   and retest. If the project now runs at a different sample rate or channel count, the affected cards are marked stale for you.
-  The line goes away once you finish a new test.
+  The line goes away once you finish a new test. The window opens on the page you were on when you saved, so a project saved on
+  the report opens on the report.
 
 ## If no signal arrives
 
