@@ -4,6 +4,8 @@
 //   ① 假后端的档位边界与 thresholds.json 逐项相等（界面的区间、目标区、文案里的数都从快照来，所以占位值不能漂）；
 //   ② 步骤表：耳机麦没有方向步；“轻拍 3 次”是位置步表里独立的一行，源码里只有这一处提到它，删掉这一行就是删掉它；
 //   ③ 接通页诊断、测试中视图（含五种重来、成功屏）、拍手槽位、结果页的数据模型；
+//      一轮停下来算做完、取消还是作废（做过的步骤取消后原生恢复成 done，不能当成做完）；从报告发起的重测做完一步后去哪，
+//      成功屏写的就是那里；预览的模拟取消时和插件一样恢复开始前的状态；
 //   ④ 数字随快照走：改 bands，区间条、目标区和建议里的数跟着变；
 //   ⑤ 左栏：弹道、信号药丸的优先级、结果标记；
 //   ⑥ 反例：每一类检查都有一个会变红的坏样例。
@@ -209,6 +211,75 @@ run.check(
 );
 const success = flow.remoteModel(done(snap(), ["gain"]), { justFinished: "gain" });
 run.check(success.tone === "green" && success.icon === "check", "刚完成：绿色成功屏");
+run.eq(
+    success.sub,
+    { key: "flow.rm.next", vars: { name: { word: "flow.step.quiet" } } },
+    "照常的流程：成功屏写步骤条上的下一步",
+);
+{
+    // 从报告发起的重测：成功屏写界面接下来真的去的地方（队列的下一步，或回到报告），不是步骤条上的邻居
+    const pages = [...flow.visibleSteps(snap()), flow.REPORT];
+    run.eq(
+        [
+            flow.afterRetest(["quiet"], pages),
+            flow.afterRetest([], pages),
+            flow.afterRetest(
+                ["direction"],
+                pages.filter((id) => id !== "direction"),
+            ),
+        ],
+        ["quiet", flow.REPORT, flow.REPORT],
+        "报告发起的重测：队列还有就去下一步，没有了（或那一步不在步骤条上，比如耳机麦的方向）就回报告",
+    );
+    const pos = done(snap(), ["gain", "quiet", "room", "position"]);
+    run.eq(
+        flow.remoteModel(pos, { justFinished: "position" }).sub.vars.name.word,
+        "flow.step.dir",
+        "照常的流程做完位置：下一步写方向",
+    );
+    run.eq(
+        flow.remoteModel(pos, { justFinished: "position", after: flow.REPORT }).sub,
+        { key: "flow.rm.back" },
+        "从报告重测位置：成功屏写“下一步：回到报告”，不写方向",
+    );
+    run.eq(
+        flow.remoteModel(done(snap(), ["gain"]), { justFinished: "gain", after: "quiet" }).sub,
+        { key: "flow.rm.next", vars: { name: { word: "flow.step.quiet" } } },
+        "从报告重测增益加安静：成功屏写队列的下一步（安静）",
+    );
+    const strings = (await at("web/app/flow/flow-strings.js")).default;
+    run.eq(
+        [strings.zh["flow.rm.back"], strings.en["flow.rm.back"]],
+        ["下一步：回到报告", "Next: back to the report"],
+        "“回到报告”的词条",
+    );
+}
+{
+    // 一轮停下来：做完、取消还是作废。runsAtStart 是这一轮开始时的 runs
+    const after = (status, runs) => {
+        const s = snap();
+        s.steps.gain = { ...s.steps.gain, status, runs };
+        return s;
+    };
+    const cases = [
+        ["没做过、做完了", after("done", 1), { runsAtStart: 0 }, "done"],
+        ["重测做完了（runs 加 1）", after("done", 3), { runsAtStart: 2 }, "done"],
+        ["重测时取消：原生恢复成 done、runs 不变", after("done", 2), { runsAtStart: 2 }, "cancelled"],
+        ["界面发过取消、原生那边恰好同时收完", after("done", 3), { runsAtStart: 2, cancelSent: true }, "cancelled"],
+        ["过期的步骤重测时取消：恢复成 stale", after("stale", 2), { runsAtStart: 2 }, "cancelled"],
+        ["没做过的步骤取消：回到 idle", after("idle", 0), { runsAtStart: 0 }, "cancelled"],
+        ["作废：runs 不变、状态 invalid", after("invalid", 2), { runsAtStart: 2 }, "stopped"],
+        ["做完时报过改动：runs 加 1 但仍过期", after("stale", 3), { runsAtStart: 2 }, "stopped"],
+        ["旧的原生端没有 runs：done 算做完", after("done", undefined), { runsAtStart: null }, "done"],
+        [
+            "旧的原生端没有 runs：界面发过取消",
+            after("done", undefined),
+            { runsAtStart: null, cancelSent: true },
+            "cancelled",
+        ],
+    ];
+    for (const [label, s, o, want] of cases) run.eq(flow.runEnd(s, "gain", o), want, `停下来：${label}`);
+}
 run.eq(flow.remoteModel(running("connect", {})), null, "接通观察不进测试中视图");
 run.eq(
     flow.remoteModel(running("connect", {}, {}), { justFinished: "gain" })?.struct,
@@ -1116,8 +1187,26 @@ run.eq(meter.markList(snap()), [], "没有结果时没有标记");
     run.check(s.live.claps.length > 0, "模拟：房间步结束后拍手记录保留");
     sim.begin("position");
     sim.cancel();
-    run.check(s.steps.position.status === "idle" && sim.runningStep() === null, "模拟：取消回到空闲");
+    run.check(s.steps.position.status === "idle" && sim.runningStep() === null, "模拟：没做过的步骤取消，回到空闲");
     run.check(pushes > 0, "模拟：每次变化都推送");
+    // 和插件一样（桥契约 cancelStep）：做过的步骤重测时取消，回到开始前的状态，旧结果不动，runs 与证据版本不加
+    const before = { runs: s.steps.gain.runs, rev: s.steps.gain.evidenceRev, result: JSON.stringify(s.results.gain) };
+    sim.begin("gain");
+    sim.advance(1);
+    sim.cancel();
+    run.eq(
+        [s.steps.gain.status, s.steps.gain.runs, s.steps.gain.evidenceRev, JSON.stringify(s.results.gain)],
+        ["done", before.runs, before.rev, before.result],
+        "模拟：做过的步骤重测时取消，仍是 done，runs、证据版本与旧结果不变",
+    );
+    s.steps.gain.status = "stale";
+    sim.begin("gain");
+    sim.cancel();
+    run.eq(s.steps.gain.status, "stale", "模拟：过期的步骤重测时取消，仍是 stale");
+    const doneOnce = s.steps.gain.runs;
+    sim.begin("gain");
+    sim.advance(PLAN_SEC.gain);
+    run.eq([s.steps.gain.status, s.steps.gain.runs], ["done", doneOnce + 1], "模拟：重测做完，runs 加 1");
 }
 
 // ---- 流程模拟：手动分段（缺省）与自动推进 ----
