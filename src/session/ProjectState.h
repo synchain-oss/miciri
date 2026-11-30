@@ -6,6 +6,7 @@
 // 读的一侧把宿主给的字节当不可信数据：每个长度先和剩下的字节、各自的上限比过再分配；枚举、布尔查范围；
 // 魔数不符、截断、长度越界、数值非有限一律整份不用（从空白开始）。
 // 比自己新的（abi 更大、不认识的标志位、枚举越界）不读，宿主给的字节原样写回。
+// 界面停的那一页是例外：坏了、不认得只让它回接通页，不连累结果。
 // 写的一侧不写出自己读不回的东西：放不下的不认识的块丢掉。
 #pragma once
 
@@ -15,6 +16,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "session/Session.h"
@@ -46,6 +48,9 @@ struct SavedState
     ChangesBetween sincePosition; // 上一次位置步做完以来报过的改动
     ChangesBetween betweenPositions; // previous 与 results 里那两次位置步之间报过的改动
     bool channelPromptDismissed = false;
+    // 界面停在哪一页（桥契约 ENUM_NAV_PAGE 里的名字），空为没存。格式层只管它是 1 到 kMaxPageChars 个可打印的 ASCII
+    // 字符，认不认得这一页由插件层判（不认得、没存的回接通页）；坏了、不认得都不影响其余的读回
+    std::string page;
     std::vector<StateChunk> unknown; // 不认识的块，原样写回
 };
 
@@ -53,6 +58,7 @@ namespace state
 {
 inline constexpr std::uint32_t kAbi = 1;
 inline constexpr std::size_t kMaxBytes = std::size_t{4} << 20; // 块的总长（解压后）上限
+inline constexpr std::size_t kMaxPageChars = 16; // 页面名的长度上限（与桥契约里名字的上限相同）
 
 // 压缩：返回压缩后的字节，失败时返回空（按不压缩存）
 using Deflate = std::vector<std::uint8_t> (*)(const std::uint8_t* data, std::size_t size);
@@ -77,11 +83,19 @@ class StateKeeper
 public:
     explicit StateKeeper(state::Deflate deflate = nullptr, state::Inflate inflate = nullptr);
 
-    // 宿主取状态（可能不在消息线程）。按 Session::version() 与话筒类型缓存，宿主频繁取时不重算
-    std::vector<std::uint8_t> save(const Session& session, core::MicType mic);
+    // 宿主取状态（可能不在消息线程）。page 是界面此刻停的那一页（名字），跟着存。
+    // 按 Session::version()、话筒类型与页面缓存，宿主频繁取时不重算
+    std::vector<std::uint8_t> save(const Session& session, core::MicType mic, const std::string& page = {});
+
+    // 读回来的、不归会话管的两样：话筒类型与界面停的那一页（没存、读不出时为空）
+    struct Loaded
+    {
+        core::MicType mic = core::MicType::Unknown;
+        std::string page;
+    };
     // 宿主给状态（可能在 prepare 之前、一步进行中或连续多次）。读得出就恢复；空与坏数据让会话从空白开始；
-    // 比自己新的也让会话从空白开始，之后取状态时原样写回宿主给的字节，直到下一次给状态。返回恢复出的话筒类型
-    core::MicType load(Session& session, const std::uint8_t* data, std::size_t size);
+    // 比自己新的也让会话从空白开始，之后取状态时原样写回宿主给的字节，直到下一次给状态
+    Loaded load(Session& session, const std::uint8_t* data, std::size_t size);
 
 private:
     state::Deflate deflate_;
@@ -91,6 +105,7 @@ private:
     std::vector<StateChunk> unknown_;
     std::optional<std::uint64_t> cachedVersion_;
     core::MicType cachedMic_ = core::MicType::Unknown;
+    std::string cachedPage_;
     std::vector<std::uint8_t> cached_;
 };
 } // namespace miciri::session

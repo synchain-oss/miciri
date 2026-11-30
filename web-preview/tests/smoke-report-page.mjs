@@ -19,7 +19,8 @@
 //      排队中途、等开始的准备页、成功屏上关窗重开，照样按队列走完回报告；重开后取消回报告；连续重开两次不丢；点重测到第一份“在跑”
 //      快照之间关窗也接得上；页面被强制换页（耳机麦没有方向步）时重测的去处作废；处理器给了坏值回接通页。
 //   ⑮ 工程里存的上次结果：页顶一行写测于何时（中英文、不是今年带年份），只占一行，最挤的场景加上它卡片仍不溢出；
-//      “我动过了”不让它消失，做完新的一步就没了。
+//      “我动过了”不让它消失，做完新的一步就没了。重开工程时“处理器”读回了结果和存的页面：存的是报告，开窗首屏就是报告、
+//      页顶那一行在；存的是别的页（或没存，回接通页）就落在那一页。
 // 没有浏览器时整套跳过（退出码 2），不是通过。
 //
 // 用法：node web-preview/tests/smoke-report-page.mjs [仓库根]
@@ -1558,6 +1559,48 @@ try {
     await wait(1900);
     run.eq([await successes(), await viewNow()], [[], "report"], "重开后在准备页点开始、再取消：没有成功屏，回到报告");
     run.eq(await nav(), { page: "report", retest: false, queue: [], armed: false }, "取消回报告后重测的去处清掉");
+
+    // ---- ⑮b 重开工程：“处理器”读回了结果（restored）和存的页面（工程只存页面，读回来不是重测）----
+    // 窗口关着的时候把“处理器”换成读完工程的样子，再装载页面：首屏由快照的 nav 决定，测试不点任何步骤
+    const reopenProject = async (query, navPage, label) => {
+        await load(query, "ready");
+        await page.eval(`(${FD}.documentElement.dataset.closed = "1", true)`);
+        await page.eval(`${M}.closeEditor()`);
+        const lang = query.includes("lang=en") ? "en" : "zh";
+        await page.eval(
+            `${M}.mutate((s) => Object.assign(s, ${JSON.stringify(SCENES.restored())}, { lang: ${JSON.stringify(lang)} }))`,
+        );
+        await page.eval(`${M}.setNavRaw(${JSON.stringify({ page: navPage, retest: false, queue: [], armed: false })})`);
+        await page.eval(`(document.getElementById("frame").contentWindow.location.reload(), true)`);
+        await page.waitFor(
+            `(() => { const d = ${FD}?.documentElement; return !!d && d.dataset.closed !== "1" && d.dataset.ready === "1"; })()`,
+            { label },
+        );
+    };
+    for (const query of ["", "?lang=en"]) {
+        const lang = query ? "en" : "zh";
+        await reopenProject(query, "report", `${lang}：重开工程，存的是报告`);
+        await settle();
+        run.eq(await viewNow(), "report", `${lang}：重开工程，首屏是存的报告页`);
+        run.eq(await exists('[data-part="restored"]'), true, `${lang}：重开工程落在报告上，页顶那一行在`);
+        run.eq(
+            await page.eval(`${q(".rp")}.firstElementChild.dataset.part`),
+            "restored",
+            `${lang}：那一行在报告的最上面`,
+        );
+        run.eq(
+            await nav(),
+            { page: "report", retest: false, queue: [], armed: false },
+            `${lang}：页面报回去的仍是报告`,
+        );
+    }
+    await reopenProject("", "position", "重开工程，存的是位置页");
+    await page.waitFor(`${q(".stk")}?.dataset.step === "position"`, { label: "重开工程落在位置页" });
+    run.eq(await viewNow(), "position", "存的是位置页：首屏是位置页，不是报告");
+    run.eq(await exists('[data-part="restored"]'), false, "不在报告上：没有那一行");
+    await reopenProject("", "connect", "重开工程，没存页面（回接通页）");
+    await wait(300);
+    run.eq(await viewNow(), "connect", "没存页面：首屏是接通页，结果读回来了也不挑报告");
 } finally {
     await browser.close();
     server.close();

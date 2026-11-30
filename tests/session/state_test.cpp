@@ -606,7 +606,7 @@ TEST_CASE("restoring before prepare, during a step, and twice in a row")
     {
         // prepare 之前：结果在，不能开始测试；同样的采样率不过期，不同的全部过期
         session::Session s;
-        CHECK(keeper.load(s, full.data(), full.size()) == core::MicType::Condenser);
+        CHECK(keeper.load(s, full.data(), full.size()).mic == core::MicType::Condenser);
         CHECK(s.view().results.gain);
         CHECK(s.startStep(StepId::Gain) == session::Session::Start::Disabled);
         const auto before = s.view().stale;
@@ -693,7 +693,7 @@ TEST_CASE("evidence rev never goes back across restores, so an open editor's cac
     CHECK(revOf(s, StepId::Position) == 2);
 }
 
-TEST_CASE("the keeper serialises again only when the session or the mic type changed")
+TEST_CASE("the keeper serialises again only when the session, the mic type or the page changed")
 {
     static int encodes = 0;
     encodes = 0;
@@ -713,6 +713,13 @@ TEST_CASE("the keeper serialises again only when the session or the mic type cha
     s.reportChange(core::ChangeKind::Gain);
     keeper.save(s, core::MicType::Headset);
     CHECK(encodes == 3);
+    // 只换了页面：会话的版本号不变，也要重算，否则存进工程的是换页之前的那一页
+    const Bytes onReport = keeper.save(s, core::MicType::Headset, "report");
+    CHECK(encodes == 4);
+    CHECK(keeper.save(s, core::MicType::Headset, "report") == onReport);
+    CHECK(encodes == 4);
+    keeper.save(s, core::MicType::Headset, "gain");
+    CHECK(encodes == 5);
 }
 
 TEST_CASE("the edit listener hears every change that is saved, and nothing else")
@@ -760,4 +767,108 @@ TEST_CASE("restored means results other than the connect check came back")
     a.restore(s);
     CHECK(a.view().restored);
     CHECK(a.view().steps[quiet].status == core::StepStatus::Invalid);
+}
+
+TEST_CASE("the page the window was on is saved by name, and reads back with the results")
+{
+    session::SavedState base;
+    const Bytes small = smallState();
+    REQUIRE(session::state::decode(small.data(), small.size(), base) == session::state::Read::Loaded);
+    REQUIRE(base.page.empty()); // 没存页面的那一份：没有 PAGE 块
+    for (const char* page : {"connect", "gain", "quiet", "room", "position", "direction", "report"})
+    {
+        INFO(page);
+        base.page = page;
+        const Bytes bytes = session::state::encode(base);
+        CHECK(chunksIn(bytes) == chunksIn(small) + 1);
+        session::SavedState out;
+        REQUIRE(session::state::decode(bytes.data(), bytes.size(), out) == session::state::Read::Loaded);
+        CHECK(out.page == page);
+        CHECK(out.results.gain);
+        CHECK(session::state::encode(out) == bytes); // 再存出来的字节相同
+    }
+
+    // 宿主取、给：页面经 StateKeeper 进出，和会话的结果在同一份里
+    session::Session a;
+    session::StateKeeper keeper;
+    keeper.load(a, small.data(), small.size());
+    const Bytes saved = keeper.save(a, core::MicType::Usb, "report");
+    session::Session b;
+    session::StateKeeper other;
+    const auto loaded = other.load(b, saved.data(), saved.size());
+    CHECK(loaded.page == "report");
+    CHECK(loaded.mic == core::MicType::Usb);
+    CHECK(b.view().results.gain);
+    CHECK(b.view().restored);
+    // 没存页面（PAGE 之前的格式）：页面为空，插件层回接通页；结果照常
+    CHECK(other.load(b, small.data(), small.size()).page.empty());
+    CHECK(b.view().results.gain);
+    // 读不出的：页面也为空
+    CHECK(other.load(b, nullptr, 0).page.empty());
+    Bytes newer = saved;
+    put32(newer, 4, session::state::kAbi + 1);
+    CHECK(other.load(b, newer.data(), newer.size()).page.empty());
+}
+
+TEST_CASE("a bad or unknown page only loses the page, never the results")
+{
+    // 坏的页面块不让整份不用，也不算比自己新：只为一页的位置丢掉结果不值，以后加的页面也不该让旧版本整份不读
+    const Bytes small = smallState();
+    const auto chars = [](std::uint8_t n, const std::string& text) {
+        Bytes b{n};
+        b.insert(b.end(), text.begin(), text.end());
+        return b;
+    };
+    struct Case
+    {
+        const char* what;
+        Bytes data;
+        std::string page;
+    };
+    const Case cases[] = {
+        {"empty chunk", Bytes{}, ""},
+        {"zero length", chars(0, ""), ""},
+        {"length past the chunk", chars(9, "report"), ""},
+        {"too long", chars(17, std::string(17, 'a')), ""},
+        {"a control byte", chars(3, std::string{'g', static_cast<char>(1), 'n'}), ""},
+        {"a space", chars(4, "ga n"), ""},
+        {"not ASCII", Bytes{4, 0xC3, 0xA9, 'x', 'y'}, ""},
+        {"a page this version does not know", chars(7, "mastery"), "mastery"},
+        {"bytes after the name (a later field)",
+         [&] {
+             Bytes b = chars(6, "report");
+             b.push_back(1);
+             b.push_back(2);
+             return b;
+         }(),
+         "report"},
+    };
+    for (const auto& c : cases)
+    {
+        INFO(c.what);
+        const Bytes bytes = withChunk(small, "PAGE", c.data);
+        session::SavedState out;
+        REQUIRE(session::state::decode(bytes.data(), bytes.size(), out) == session::state::Read::Loaded);
+        CHECK(out.page == c.page);
+        CHECK(out.results.gain);
+        CHECK(out.unknown.empty()); // 认识的块：不原样带着，下次存的是那时的页面
+        session::Session s;
+        session::StateKeeper keeper;
+        keeper.load(s, bytes.data(), bytes.size());
+        CHECK(s.view().results.gain);
+        CHECK(s.view().restored);
+    }
+
+    // 写的一侧不写出读了也不用的名字：太长、带空格、空的都不写 PAGE 块
+    session::SavedState base;
+    REQUIRE(session::state::decode(small.data(), small.size(), base) == session::state::Read::Loaded);
+    for (const std::string page : {std::string(17, 'a'), std::string("ga n"), std::string()})
+    {
+        base.page = page;
+        const Bytes bytes = session::state::encode(base);
+        CHECK(chunksIn(bytes) == chunksIn(small));
+        session::SavedState out;
+        REQUIRE(session::state::decode(bytes.data(), bytes.size(), out) == session::state::Read::Loaded);
+        CHECK(out.page.empty());
+    }
 }

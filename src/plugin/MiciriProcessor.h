@@ -56,10 +56,13 @@ public:
     const juce::String getProgramName(int) override { return {}; }
     void changeProgramName(int, const juce::String&) override {}
 
-    // 工程状态：测试结果、证据包络与话筒类型（格式见 docs/contracts/STATE.md，读写在 session::StateKeeper）。
-    // 宿主可能在任何线程、prepare 之前、一步进行中调用。界面的缩放、语言与指南已看存在全局默认值里，不进工程。
+    // 工程状态：测试结果、证据包络、话筒类型与界面停的那一页（格式见 docs/contracts/STATE.md，读写在
+    // session::StateKeeper）。 宿主可能在任何线程、prepare
+    // 之前、一步进行中调用。界面的缩放、语言与指南已看存在全局默认值里，不进工程。
     // 存的内容改了（做完一步、作废、报改动、关声道提示、换话筒类型）就在消息线程上告诉宿主工程改了：插件没有参数，
-    // 这是宿主知道要提示保存的唯一途径（VST3 里是 setDirty）。宿主给状态不算改了工程。
+    // 这是宿主知道要提示保存的唯一途径（VST3 里是
+    // setDirty）。宿主给状态不算改了工程，只换了页也不算（不为翻页提示保存）。
+    // 页面只存页面，读回来不是重测；窗口开着时宿主给状态（撤销、载入预设）不动页面，以窗口里的为准。
     void getStateInformation(juce::MemoryBlock& dest) override;
     void setStateInformation(const void* data, int size) override;
 
@@ -88,8 +91,8 @@ public:
     bool setMicType(int index);
 
     // 界面的导航状态（页面级位置与“做完回报告”的去处，见 NavState.h）：页面经 setNav 上报，关窗后留在这里，
-    // 重开窗口时随快照取回。不进状态存取：以后存进工程时由那一侧读写这一份。
-    // 编辑器与探针的准备线程都会读，加锁。
+    // 重开窗口时随快照取回。其中的页面跟着工程存（getStateInformation），读回时经 nav::fromSavedPage。
+    // 编辑器、探针的准备线程与宿主取存状态的线程都会读写，加锁。
     nav::State navState() const
     {
         const std::lock_guard<std::mutex> lock(navMutex_);
@@ -101,6 +104,10 @@ public:
         const std::lock_guard<std::mutex> lock(navMutex_);
         nav_ = nav::valid(next) ? next : nav::State{};
     }
+
+    // 编辑器开着几个：编辑器构造、析构时调（消息线程）。宿主给状态时据此决定动不动页面
+    void editorOpened() noexcept { editorsOpen_.fetch_add(1, std::memory_order_relaxed); }
+    void editorClosed() noexcept { editorsOpen_.fetch_sub(1, std::memory_order_relaxed); }
 
     // 测试的状态机与结果。验证宿主下不开始测试；宿主报离线渲染时也不开始（见 offlineRendering）。
     session::Session& session() noexcept { return session_; }
@@ -126,8 +133,9 @@ private:
     std::atomic<int> numChannels_{2};
     std::atomic<int> micType_{0};
     std::atomic<bool> nonRealtime_{false};
+    std::atomic<int> editorsOpen_{0};
     mutable std::mutex navMutex_;
-    nav::State nav_; // 只在消息线程与准备线程上读写，不在音频线程上碰
+    nav::State nav_; // 不在音频线程上碰
     session::Session session_;
     session::StateKeeper state_;
 

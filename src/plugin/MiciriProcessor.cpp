@@ -198,15 +198,21 @@ void MiciriProcessor::clearClipLatch()
 
 void MiciriProcessor::getStateInformation(juce::MemoryBlock& dest)
 {
-    const auto bytes = state_.save(session_, static_cast<core::MicType>(micType()));
+    // 只存页面：从报告发起的重测、队列、等开始，读回时都不会有正在跑的那一步，存了也没有去处
+    const auto page = nav::pageName(navState().page);
+    const auto bytes = state_.save(session_, static_cast<core::MicType>(micType()), std::string(page));
     dest.replaceAll(bytes.data(), bytes.size());
 }
 
 void MiciriProcessor::setStateInformation(const void* data, int size)
 {
     const auto n = data != nullptr && size > 0 ? static_cast<std::size_t>(size) : std::size_t{0};
-    const auto mic = state_.load(session_, static_cast<const std::uint8_t*>(data), n);
-    micType_.store(static_cast<int>(mic), std::memory_order_relaxed);
+    const auto loaded = state_.load(session_, static_cast<const std::uint8_t*>(data), n);
+    micType_.store(static_cast<int>(loaded.mic), std::memory_order_relaxed);
+    // 开窗时首屏落在存的那一页；没存、读不出、不认得的回接通页。窗口开着时（撤销、载入预设）页面不跟着跳，
+    // 处理器也就不改记着的页面，免得关窗再开时落在一个用户没停过的页面上
+    if (editorsOpen_.load(std::memory_order_relaxed) == 0)
+        setNavState(nav::fromSavedPage(loaded.page));
 }
 
 bool MiciriProcessor::setMicType(int index)

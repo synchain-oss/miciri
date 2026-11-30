@@ -4,12 +4,14 @@
 // 32 位长度和内容，整数一律小端。块内的字段按固定顺序写，读写共用同一份字段清单；以后只在块的末尾追加字段、或者加新块：
 // 读的一侧读到块尾还缺的字段留默认值，块尾多出来的字节不看，不认识的块原样留着下次写回。
 // 枚举越界、头里有不认识的标志位，是新版本在同一个 abi 里追加的取值或标志：
-// 按比自己新处理（不读、原样写回），不当坏数据。
+// 按比自己新处理（不读、原样写回），不当坏数据。界面停的那一页（PAGE）例外：坏了、不认得只让它为空（回接通页），
+// 不让整份不读，也不当比自己新。
 #include "session/ProjectState.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <string>
 #include <type_traits>
 #include <utility>
 
@@ -30,9 +32,9 @@ constexpr std::uint32_t kMaxEvents = 1u << 12;
 constexpr std::size_t kEventBytes = 25;
 constexpr std::size_t kMaxChunks = 1024;
 constexpr std::uint32_t kMaxChannels = 64;
-// 这一版自己写的块至多这么多（SESS、每步的 STEP 与 EVID、每项结果的两个 RSLT、DIRA 与它的 RSLT），
+// 这一版自己写的块至多这么多（SESS、PAGE、每步的 STEP 与 EVID、每项结果的两个 RSLT、DIRA 与它的 RSLT），
 // 总长也远在上限以内（证据包按上限算，其余的块加起来不到 64 KiB）：读的上限只会被不认识的块撑破
-constexpr std::size_t kOwnChunksMax = 1 + 2 * kStepCount + 2 * kSectionCount + 2;
+constexpr std::size_t kOwnChunksMax = 2 + 2 * kStepCount + 2 * kSectionCount + 2;
 constexpr std::size_t kEvidenceMaxBytes = 8 + 33 + std::size_t{kMaxCells} * 4 + std::size_t{kMaxEvents} * kEventBytes;
 static_assert(kOwnChunksMax < kMaxChunks && kStepCount * kEvidenceMaxBytes + (1 << 16) < state::kMaxBytes);
 
@@ -45,6 +47,7 @@ constexpr auto kStep = fourcc("STEP"); // 每步一块：状态、做完过几�
 constexpr auto kRslt = fourcc("RSLT"); // 每项结果一块，过期标志跟着它（以后加的区段，标志也跟着它自己的块原样带回）
 constexpr auto kDira = fourcc("DIRA"); // 方向分析
 constexpr auto kEvid = fourcc("EVID"); // 每步的证据包
+constexpr auto kPage = fourcc("PAGE"); // 界面停在哪一页：长度加名字（存名字不存下标，见 pageFits）
 
 // RSLT 的第一个字节：这一项在哪
 enum class Slot : std::uint8_t
@@ -121,6 +124,15 @@ public:
     void operator()(T&... v)
     {
         (get(v), ...);
+    }
+    // n 个原样的字节；剩下的不够时什么也不读，返回 false
+    bool text(std::string& out, std::size_t n)
+    {
+        if (left() < n)
+            return false;
+        out.assign(reinterpret_cast<const char*>(p_), n);
+        p_ += n;
+        return true;
     }
 
 private:
@@ -345,6 +357,14 @@ void withSection(core::AllResults& r, Section s, F&& f)
     f(r.distance);
 }
 
+// 页面名：1 到 kMaxPageChars 个可打印的 ASCII 字符。存名字不存下标：页面表是步骤表加报告，以后加一步时报告的
+// 下标会变，按下标存的话新版本会把旧工程的报告读成新加的那一步。写不写、读不读都按这一条
+bool pageFits(const std::string& page)
+{
+    return !page.empty() && page.size() <= state::kMaxPageChars &&
+           std::all_of(page.begin(), page.end(), [](char c) { return c > 0x20 && c < 0x7F; });
+}
+
 // 字段清单读写共用、要非 const，所以按值拿一份（证据包是共享指针，复制不贵）
 Bytes encodeChunks(SavedState s)
 {
@@ -364,6 +384,13 @@ Bytes encodeChunks(SavedState s)
     double speech = s.context.speechLevelDbfsA.value_or(0.0);
     sessFields(sess, s, channels, hasSpeech, speech);
     chunk(kSess, sess.bytes);
+    if (pageFits(s.page)) // 不写出自己读了也不用的名字
+    {
+        Out o;
+        o(static_cast<std::uint8_t>(s.page.size()));
+        o.bytes.insert(o.bytes.end(), s.page.begin(), s.page.end());
+        chunk(kPage, o.bytes);
+    }
     for (std::uint8_t i = 0; i < kStepCount; ++i)
     {
         s.doneAtMs[i] = std::clamp<std::int64_t>(s.doneAtMs[i], 0, kMaxCount); // 时钟再离谱也写成读得回的值
@@ -514,6 +541,19 @@ Use readEvidence(In& in, SavedState& s, std::uint8_t step)
     return done(in);
 }
 
+// 界面停的那一页：长度、名字，块尾多出来的字节不看。缺字节、长度不对、不是可打印的 ASCII
+// 都只让页面为空（插件层回接通页），
+// 其余照常读回：只为一页的位置丢掉结果不值；以后加的页面（这一版不认得的名字）也不该让旧版本整份不读、原样写回
+Use readPage(In& in, SavedState& s)
+{
+    std::uint8_t n = 0;
+    std::string page;
+    if (in.left() >= 1)
+        in(n);
+    s.page = in.text(page, n) && pageFits(page) ? page : std::string{};
+    return Use::Used;
+}
+
 Use readChunk(const std::array<char, 4>& id, In& in, SavedState& s)
 {
     if (id == kSess)
@@ -533,6 +573,8 @@ Use readChunk(const std::array<char, 4>& id, In& in, SavedState& s)
         directionFields(in, *s.direction);
         return done(in);
     }
+    if (id == kPage)
+        return readPage(in, s);
     if (id != kStep && id != kRslt && id != kEvid)
         return Use::Unknown;
     std::uint8_t key = 0; // 这几块的第一个字节说的是哪一步、哪一项：缺了就是坏的
@@ -626,26 +668,28 @@ Read decode(const std::uint8_t* data, std::size_t size, SavedState& out, Inflate
 
 StateKeeper::StateKeeper(state::Deflate deflate, state::Inflate inflate) : deflate_(deflate), inflate_(inflate) {}
 
-std::vector<std::uint8_t> StateKeeper::save(const Session& session, core::MicType mic)
+std::vector<std::uint8_t> StateKeeper::save(const Session& session, core::MicType mic, const std::string& page)
 {
     const std::lock_guard<std::mutex> lock(lock_);
     if (!newer_.empty())
         return newer_; // 绝不用这一版的数据盖掉新版本存的工程
     // 先读版本号再存：存的过程中状态又变了，下次版本号对不上会重算，不会把旧内容当新的
     const std::uint64_t version = session.version();
-    if (cachedVersion_ != version || cachedMic_ != mic)
+    if (cachedVersion_ != version || cachedMic_ != mic || cachedPage_ != page)
     {
         SavedState s = session.save();
         s.mic = mic;
+        s.page = page;
         s.unknown = unknown_;
         cached_ = state::encode(s, deflate_);
         cachedVersion_ = version;
         cachedMic_ = mic;
+        cachedPage_ = page;
     }
     return cached_;
 }
 
-core::MicType StateKeeper::load(Session& session, const std::uint8_t* data, std::size_t size)
+StateKeeper::Loaded StateKeeper::load(Session& session, const std::uint8_t* data, std::size_t size)
 {
     const std::lock_guard<std::mutex> lock(lock_);
     SavedState s;
@@ -658,6 +702,6 @@ core::MicType StateKeeper::load(Session& session, const std::uint8_t* data, std:
     cachedVersion_.reset();
     cached_.clear();
     session.restore(s); // 读不出时 s 是空白的一份
-    return s.mic;
+    return {s.mic, std::move(s.page)};
 }
 } // namespace miciri::session
