@@ -91,10 +91,11 @@ public:
         const std::lock_guard<std::mutex> lock(navMutex_);
         return nav_;
     }
+    // 存之前过一遍同一套校验：不合格的值（页面越界、字段互相矛盾）回到接通页，不会存成之后越界读名表的状态
     void setNavState(const nav::State& next)
     {
         const std::lock_guard<std::mutex> lock(navMutex_);
-        nav_ = next;
+        nav_ = nav::valid(next) ? next : nav::State{};
     }
 
     // 测试的状态机与结果。验证宿主下不开始测试；宿主报离线渲染时也不开始（见 offlineRendering）。

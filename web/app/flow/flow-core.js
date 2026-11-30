@@ -172,7 +172,8 @@ export function afterRetest(queue, pages) {
  * 返回 { view, retest, queue, armed, prep }：prep 为真时这一页要显示准备页（停着等用户点开始的那一页）。
  *
  * - 快照里没有 nav 这个字段（旧的原生端）：照旧按结果挑首屏（initialView），没有重测。
- * - nav 写坏了（不是对象）、nav.page 不认识，或这一页现在没有（耳机麦没有方向）：接通页。坏值不当错误，回到起点。
+ * - nav 写坏了（不是对象）、nav.page 不认识，或这一页现在没有（耳机麦没有方向）：接通页，重测的去处（队列、等开始）
+ *   一并作废。坏值不当错误，回到起点。
  * - 有一步在跑（窗口关着时它在后台继续跑）：首屏是这一步，接通观察不算。这一步就是 nav 记的那一页时，从报告发起的重测
  *   接着算（队列照旧，做完仍回报告）；不是，说明重测的上下文已经过去，不恢复。
  * - 没有步骤在跑、nav 记着从报告发起的重测：
@@ -190,14 +191,16 @@ export function restoreNav(state, nav) {
     const ids = visibleSteps(state);
     const pages = [...ids, REPORT];
     const sound = !!nav && typeof nav === "object" && !Array.isArray(nav);
-    const page = sound && typeof nav.page === "string" && pages.includes(nav.page) ? nav.page : "connect";
+    const pageKnown = sound && typeof nav.page === "string" && pages.includes(nav.page);
+    const page = pageKnown ? nav.page : "connect";
     const running = ids.find((id) => id !== "connect" && statusOf(state, id) === "running") || null;
     // 重测的上下文：只在 nav 自己是一致的时才信（页面是步骤页；队列是数组，里面是互不相同、不含接通和当前页的步骤名）。
     // 写坏了的不修补，整个重测的去处作废，只留页面；队列里的步骤此刻不在步骤条上（比如换成了耳机麦、没有方向）则跳过它
     const queueOk = (q) =>
         Array.isArray(q) &&
         q.every((id, i) => STEP_IDS.includes(id) && id !== "connect" && id !== page && q.indexOf(id) === i);
-    const retest = sound && nav.retest === true && page !== REPORT && queueOk(nav.queue);
+    // 页面回退成接通页时（不认识、此刻没有），重测的去处是按原来那一页算的，整个作废
+    const retest = pageKnown && nav.retest === true && page !== REPORT && queueOk(nav.queue);
     const queue = retest ? nav.queue.filter((id) => pages.includes(id)) : [];
     if (running)
         return retest && page === running

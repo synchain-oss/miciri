@@ -86,10 +86,14 @@ function start(shell) {
     let queue = [];
     let retesting = false;
     let armed = null;
+    // 点了报告里的重测、第一步的开始还在路上（第一份“在跑”快照没到）时页面还在报告上：这段时间里去处按这第一步报，
+    // 这时关窗重开也接得上
+    let head = null;
     const dropRetest = () => {
         queue = [];
         retesting = false;
         armed = null;
+        head = null;
     };
     // 正在跑的这一轮：开始时快照里的 runs、界面有没有为它发过 cancelStep（停下来时用 runEnd 分清做完与取消）；
     // 成功屏写的去处（报告发起的重测才有），成功屏结束时真的去那里
@@ -110,7 +114,12 @@ function start(shell) {
     // 去重后才发；失败（桥调用抛错）不提示、下次渲染再发：记不住页面不影响测试
     function syncNav() {
         if (typeof bridge.setNav !== "function") return;
-        const payload = navPayload({ view, retesting, queue, armed });
+        const payload = navPayload({
+            view: retesting && head && view === REPORT ? head : view,
+            retesting,
+            queue,
+            armed,
+        });
         const sig = JSON.stringify(payload);
         if (sig === navSent) return;
         navSent = sig;
@@ -240,8 +249,13 @@ function start(shell) {
             queue = steps.slice(1);
             retesting = true;
             armed = null;
+            head = steps[0];
+            syncNav();
             const r = await ctx.start(steps[0]);
-            if (!r || r.ok === false) dropRetest();
+            if (!r || r.ok === false) {
+                dropRetest();
+                syncNav();
+            }
         },
         // 报告里的单项重测（report-core 的 cardRetest）：一般直接开始；方向先开准备页（要用户先摆好话筒），
         // 从那一页开始的那一轮也算报告发起的，做完同样回报告
@@ -399,7 +413,11 @@ function start(shell) {
     function renderAll() {
         if (!state) return;
         const ids = pages();
-        if (!view || !ids.includes(view)) view = initialView(state);
+        if (!view || !ids.includes(view)) {
+            // 这一页现在没有了（话筒改成耳机麦，方向步没了）：重测的去处是按那一页记的，一并作废
+            if (view) dropRetest();
+            view = initialView(state);
+        }
         syncNav();
         syncObserver();
         const model = remoteModel(state, { justFinished: finished, after });
@@ -445,6 +463,7 @@ function start(shell) {
                 cancelSent = false;
                 if (armed && armed !== running) dropRetest();
                 armed = null;
+                head = null;
             }
             // 开始测试：翻到那一页，旧的成功屏作废
             clearTimeout(successTimer);

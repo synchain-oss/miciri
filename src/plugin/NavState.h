@@ -66,6 +66,16 @@ struct State
     bool operator!=(const State& o) const noexcept { return !(*this == o); }
 };
 
+namespace detail
+{
+// 队列的长度上限：不会比步骤总数更长。这个上限只为省工作量（长数组在逐项检查之前就拒绝），
+// 单看结果分不出有没有它（更长的队列必然重复），所以单独成函数，测试直接钉住它
+constexpr bool queueSizeOk(std::size_t count) noexcept
+{
+    return count <= kStepCount;
+}
+} // namespace detail
+
 // 各字段互相一致：不是重测时没有 armed 与队列；重测时当前页是一个步骤页（不是报告），队列里是互不相同、
 // 不含接通、不含当前页的步骤
 inline bool valid(const State& s)
@@ -74,7 +84,7 @@ inline bool valid(const State& s)
         return false;
     if (!s.retest)
         return !s.armed && s.queue.empty();
-    if (s.page == Page::Report || s.queue.size() > kStepCount)
+    if (s.page == Page::Report || !detail::queueSizeOk(s.queue.size()))
         return false;
     for (std::size_t i = 0; i < s.queue.size(); ++i)
     {
@@ -135,7 +145,7 @@ inline std::optional<State> parse(const juce::var& v)
     {
         const auto queue = o->getProperty("queue");
         const auto* list = queue.getArray();
-        if (list == nullptr || list->size() > static_cast<int>(kStepCount))
+        if (list == nullptr || !detail::queueSizeOk(static_cast<std::size_t>(list->size())))
             return std::nullopt;
         for (const auto& item : *list)
         {

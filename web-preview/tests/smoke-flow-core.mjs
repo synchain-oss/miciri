@@ -311,6 +311,20 @@ run.eq(
         plainAt("connect"),
         "这一页现在没有（耳机麦没有方向步）：接通页",
     );
+    // 页面回退到接通页时，重测的去处（retest、队列、armed）跟着整个作废：它们是按那一页算的，页面没了就没有意义
+    // 接通的观察每一轮都记 done：回退到接通页后，没有这条就会把“接通做完了”误当成重测的这一步做完了
+    const headset = { ...measuredAll, micType: "headset" };
+    headset.steps = { ...headset.steps, connect: { ...headset.steps.connect, status: "done" } };
+    for (const [label, nav] of [
+        ["等开始", base({ page: "direction", retest: true, armed: true })],
+        ["带队列", base({ page: "direction", retest: true, queue: ["gain"] })],
+        ["带队列又等开始", base({ page: "direction", retest: true, queue: ["gain", "quiet"], armed: true })],
+    ])
+        run.eq(
+            view(headset, nav),
+            plainAt("connect"),
+            `页面没有（耳机麦没有方向步）、nav 记着重测（${label}）：回接通页，整个重测的去处作废`,
+        );
     // 有一步在跑：首屏是这一步，不管 nav 记着哪一页；从报告发起的重测只在那一步就是 nav 记的那一页时接着算
     const gainRunning = running("gain", {}, {});
     run.eq(
