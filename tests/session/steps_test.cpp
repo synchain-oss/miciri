@@ -596,7 +596,7 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
 
     const JsonNode root = JsonReader(session::snapshotJson(v)).parse();
     CHECK(root.keys() == std::vector<std::string>{"steps", "results", "bands", "live", "connect", "offlineRender",
-                                                  "fixes", "advice", "previous", "recommendedDistance"});
+                                                  "fixes", "advice", "previous", "recommendedDistance", "restored"});
     CHECK(root["recommendedDistance"].keys() == names(bridge::kSnapshotRecommendedDistance));
     CHECK(root["advice"].keys() == names(bridge::kSnapshotAdvice));
     CHECK(root["previous"].keys() == std::vector<std::string>{"gain"});

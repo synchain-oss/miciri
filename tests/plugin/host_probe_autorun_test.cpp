@@ -153,7 +153,7 @@ TEST_CASE("without an editor, the script runs the steps by processed time and ea
         // 证据：与 getEvidence 的回执相同
         CHECK(static_cast<bool>(at(connect, {"evidence", "ok"})));
         CHECK(str(connect, {"evidence", "evidence", "stepId"}) == "connect");
-        // 包络的逐格采样是录音的波形，不写盘：只留格宽与格数
+        // 包络的逐格采样是录音派生的波形，不写进探针文件（只跟着结果存进工程）：只留格宽与格数
         const auto envelope = at(connect, {"evidence", "evidence", "envelope"});
         CHECK(static_cast<int>(envelope.getProperty("cells", 0)) > 0);
         CHECK(static_cast<double>(envelope.getProperty("hopSec", 0)) > 0.0);

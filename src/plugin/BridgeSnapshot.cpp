@@ -10,6 +10,7 @@
 
 #include "BridgeApi.h"
 #include "MiciriProcessor.h"
+#include "NavState.h"
 #include "config/Thresholds.h"
 
 namespace miciri
@@ -97,6 +98,8 @@ juce::var buildBridgeSnapshot(MiciriProcessor& processor, const juce::String& ho
     root->setProperty("advice", part("advice"));
     root->setProperty("previous", part("previous"));
     root->setProperty("recommendedDistance", parsed.getProperty("recommendedDistance", {}));
+    root->setProperty("nav", nav::toVar(processor.navState()));
+    root->setProperty("restored", parsed.getProperty("restored", false));
     return juce::var(root);
 }
 } // namespace miciri

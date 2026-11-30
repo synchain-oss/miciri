@@ -52,6 +52,15 @@ export function withEvidence(snap, runs = 1) {
     return out;
 }
 
+/** 重开工程时从工程里读回来的结果（restored）：做完的各步依次隔一分钟，最后一步做完在今年 11 月 30 日 14:05（本地时间）。 */
+export function restoredFrom(snap, at = new Date(new Date().getFullYear(), 10, 30, 14, 5).getTime()) {
+    const out = structuredClone(snap);
+    out.restored = true;
+    const done = Object.values(out.steps).filter((s) => s.status !== "idle");
+    done.forEach((s, i) => (s.doneAtMs = at - (done.length - 1 - i) * 60000));
+    return out;
+}
+
 const green = (s) => {
     let o = withSection(s, "noise", {
         noiseDbfs: -62,
@@ -270,4 +279,8 @@ export const SCENES = {
     stalePosition: () => ({ ...staled(green(measured()), "position"), fixes: [] }),
     /** 换过房间：全部过期。 */
     staleRoom: () => ({ ...staled(green(measured()), "room"), fixes: [] }),
+    /** 重开工程：读回来的结果，各步有证据，页顶写测于何时。 */
+    restored: () => restoredFrom(withEvidence(SCENES.ready())),
+    /** 重开工程后宿主的采样率和测量时不同：读回来的结果全部过期。 */
+    restoredStale: () => restoredFrom(SCENES.staleRoom()),
 };

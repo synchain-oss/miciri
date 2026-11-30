@@ -10,6 +10,7 @@
 #include "config/Thresholds.h"
 #include "decide/Decide.h"
 #include "level/Dsp.h"
+#include "session/ProjectState.h"
 
 namespace miciri::session
 {
@@ -305,6 +306,7 @@ void Session::prepare(double sampleRate, int channels)
     bool layoutChanged = false;
     {
         const std::lock_guard<std::mutex> lock(state_);
+        prepared_ = true;
         rateChanged = sampleRate_ > 0.0 && sampleRate != sampleRate_;
         layoutChanged = channels_ > 0 && channels != channels_;
         if (!rateChanged && !layoutChanged && sampleRate_ > 0.0)
@@ -327,6 +329,12 @@ void Session::prepare(double sampleRate, int channels)
     }
     sampleRate_ = sampleRate;
     channels_ = std::max(1, channels);
+    hostChanged(rateChanged, layoutChanged);
+    bump();
+}
+
+void Session::hostChanged(bool rateChanged, bool layoutChanged)
+{
     SectionSet hit{};
     if (layoutChanged)
         hit = staleOnLayoutChange();
@@ -347,7 +355,6 @@ void Session::prepare(double sampleRate, int channels)
         context_.channel = core::AnalysedChannel::Left;
         channelPromptDismissed_ = false;
     }
-    bump();
 }
 
 Session::Start Session::startStep(StepId id, bool hostOffline)
@@ -362,7 +369,7 @@ Session::Start Session::startStep(StepId id, bool hostOffline)
         const std::lock_guard<std::mutex> lock(state_);
         if (current_)
             return Start::Busy;
-        if (traits_.validationHost || hostOffline || sampleRate_ <= 0.0)
+        if (traits_.validationHost || hostOffline || !prepared_ || sampleRate_ <= 0.0)
             return Start::Disabled;
         StepContext ctx = context_;
         ctx.sampleRate = sampleRate_;
@@ -498,7 +505,7 @@ void Session::cancelLocked()
 
 void Session::reportChange(core::ChangeKind kind)
 {
-    const std::lock_guard<std::mutex> lock(state_);
+    std::unique_lock<std::mutex> lock(state_);
     const SectionSet hit = staleOnChange(kind);
     for (std::size_t i = 0; i < kSectionCount; ++i)
     {
@@ -511,13 +518,21 @@ void Session::reportChange(core::ChangeKind kind)
     forgetStale(context_, hit);
     positionChanges_.report(changesOf(kind), current_ == StepId::Position);
     bump();
+    lock.unlock();
+    // 重复报同一个改动也通知（存的没变）：不逐项比对改前改后，以后多存一项漏比了就会少通知、丢掉没存的改动
+    edited();
 }
 
 void Session::dismissChannelPrompt()
 {
-    const std::lock_guard<std::mutex> lock(state_);
-    channelPromptDismissed_ = true;
-    bump();
+    {
+        const std::lock_guard<std::mutex> lock(state_);
+        if (channelPromptDismissed_) // 已经关了：存的没变，不让宿主把工程标成改过
+            return;
+        channelPromptDismissed_ = true;
+        bump();
+    }
+    edited();
 }
 
 bool Session::running() const
@@ -539,7 +554,10 @@ SessionView Session::view() const
     const std::lock_guard<std::mutex> lock(state_);
     v.steps = steps_;
     v.runs = runs_;
-    v.evidenceRev = evidenceRev_;
+    for (std::size_t i = 0; i < kStepCount; ++i)
+        v.evidenceRev[i] = evidence_[i] ? evidence_[i]->rev : 0;
+    v.doneAtMs = doneAtMs_;
+    v.restored = restored_;
     v.results = results_;
     v.previous = previous_;
     v.direction = direction_;
@@ -558,6 +576,76 @@ std::shared_ptr<const EvidencePack> Session::evidence(StepId id) const
 {
     const std::lock_guard<std::mutex> lock(state_);
     return evidence_[index(id)];
+}
+
+SavedState Session::save() const
+{
+    SavedState s;
+    const std::lock_guard<std::mutex> lock(state_);
+    s.sampleRate = sampleRate_;
+    s.channels = channels_;
+    s.steps = steps_;
+    if (current_) // 进行中的一步按它开始前的状态存，它的采集与 live 不存
+        s.steps[index(*current_)] = before_;
+    s.runs = runs_;
+    s.doneAtMs = doneAtMs_;
+    s.evidence = evidence_;
+    s.results = results_;
+    s.previous = previous_;
+    s.direction = direction_;
+    s.stale = stale_;
+    s.context = context_;
+    s.sincePosition = positionChanges_.sinceLast();
+    s.betweenPositions = betweenPositions_;
+    s.channelPromptDismissed = channelPromptDismissed_;
+    return s;
+}
+
+void Session::restore(const SavedState& saved)
+{
+    const std::lock_guard<std::mutex> control(control_);
+    cancelLocked(); // 一步进行中：先按取消处理，工作线程收到停止后不再改状态
+    const std::lock_guard<std::mutex> lock(state_);
+    bool any = false;
+    for (std::size_t i = 0; i < kStepCount; ++i)
+    {
+        const StepState& st = saved.steps[i];
+        steps_[i] = st.status == StepStatus::Done || st.status == StepStatus::Invalid ? st : StepState{};
+        runs_[i] = saved.runs[i];
+        doneAtMs_[i] = saved.doneAtMs[i];
+        any = any || (saved.runs[i] > 0 && i != index(StepId::Connect));
+        evidence_[i].reset();
+        if (const auto& pack = saved.evidence[i])
+        {
+            auto copy = std::make_shared<EvidencePack>(*pack);
+            copy->step = static_cast<StepId>(i);
+            copy->rev = std::max<std::uint64_t>(pack->rev, evidenceRev_[i] + 1);
+            evidenceRev_[i] = copy->rev;
+            evidence_[i] = std::move(copy);
+        }
+    }
+    results_ = saved.results;
+    previous_ = saved.previous;
+    direction_ = saved.direction;
+    stale_ = saved.stale;
+    context_ = saved.context;
+    positionChanges_.restore(saved.sincePosition);
+    betweenPositions_ = saved.betweenPositions;
+    channelPromptDismissed_ = saved.channelPromptDismissed;
+    changedDuring_ = SectionSet{};
+    live_ = Live{};
+    offlineRender_ = false;
+    restored_ = any; // 只做过接通不算：报告上没有它的卡
+    // prepare 之前：先记下测量时的采样率与声道数，prepare 时照常比较；之后：直接和宿主的比
+    if (!prepared_)
+    {
+        sampleRate_ = saved.sampleRate;
+        channels_ = saved.channels;
+    }
+    else
+        hostChanged(saved.sampleRate > 0.0 && saved.sampleRate != sampleRate_,
+                    saved.channels > 0 && saved.channels != channels_);
+    bump();
 }
 
 // ---- 工作线程 ----
@@ -668,7 +756,7 @@ void Session::publishLive(const StepScript& script)
 
 void Session::invalidate(StepId id, RetestReason why)
 {
-    const std::lock_guard<std::mutex> lock(state_);
+    std::unique_lock<std::mutex> lock(state_);
     if (current_ != id)
         return;
     StepState& s = steps_[index(id)];
@@ -679,15 +767,17 @@ void Session::invalidate(StepId id, RetestReason why)
     if (why == RetestReason::OfflineRender)
         offlineRender_ = true;
     bump();
+    lock.unlock();
+    edited(); // 状态与作废原因跟着工程存
 }
 
 void Session::complete(StepId id, StepOutput&& out)
 {
-    const std::lock_guard<std::mutex> lock(state_);
+    std::unique_lock<std::mutex> lock(state_);
     if (current_ != id)
         return;
     core::AllResults& r = results_;
-    // 换下来的旧结果留作“上次”，只在内存里
+    // 换下来的旧结果留作“上次”，跟着工程状态存
     auto take = [this](auto& to, auto& from, auto& before, Section s) {
         if (from)
         {
@@ -736,8 +826,14 @@ void Session::complete(StepId id, StepOutput&& out)
         context_.channel = trusted(r.channels) ? r.channels->verdict.analysedChannel : core::AnalysedChannel::Left;
     }
 
-    // 证据跟着这一步最新的结果走：只有做完才换
+    // 证据跟着这一步最新的结果走：只有做完才换。做完的时刻给报告写“测于”（工作线程可以读墙钟，音频线程不行）。
+    // 接通观察是界面在没有信号时自己开的，做完它不算重测过：报告上读回来的结果仍是上次的
     ++runs_[index(id)];
+    doneAtMs_[index(id)] =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
+            .count();
+    if (id != StepId::Connect)
+        restored_ = false;
     if (out.evidence)
     {
         out.evidence->rev = ++evidenceRev_[index(id)];
@@ -757,5 +853,10 @@ void Session::complete(StepId id, StepOutput&& out)
     live_ = std::move(kept);
     live_.notice = core::FlowNotice::Success;
     bump();
+    lock.unlock();
+    // 接通观察是界面开窗后自己一轮接一轮开的，不是用户测的：做完不告诉宿主，否则只是打开窗口工程就被标成改过。
+    // 它的结果随下一次真正的改动一起存；没存也无妨，下次开窗会重新观察
+    if (id != StepId::Connect)
+        edited();
 }
 } // namespace miciri::session

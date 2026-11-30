@@ -75,6 +75,7 @@ MiciriEditor::MiciriEditor(MiciriProcessor& processor, Config config)
 {
     // 编辑器关着的时候没人读电平：重新打开时丢掉累计的峰值、均方和已有的削波，液面和灯只反映看得见的这段时间。
     processor.resetMeters();
+    processor.editorOpened(); // 窗口开着时宿主给状态，页面以窗口里的为准
 #ifdef MICIRI_HOST_PROBE
     probe::counters().noteEditorOpened();
 #endif
@@ -85,6 +86,7 @@ MiciriEditor::~MiciriEditor()
     // 接通只是页面停在接通页时的被动观察：窗口关了就停，不在关窗之后再跑完一轮分析。别的步骤关窗照旧继续。
     // 会话不记是谁开的接通：测试构建的探针脚本开的接通，关窗时也一并取消（见 docs/HOST_PROBE.md）
     processor_.session().cancelIfRunning(core::StepId::Connect);
+    processor_.editorClosed();
 #ifdef MICIRI_HOST_PROBE
     probe::counters().noteEditorClosed();
 #endif
@@ -180,6 +182,12 @@ void MiciriEditor::handleBridgeCall(const juce::String& name, const juce::Array<
         uidefaults::setGuideSeenGlobal(seen);
         complete(bridge::okResponse());
         emitState();
+        return;
+    }
+    // 导航状态只是记下页面停在哪：不推快照（页面是写的一方，只在开窗取首份快照时读）
+    if (name == "setNav")
+    {
+        complete(bridge::respondSetNav(args, [this](const nav::State& next) { processor_.setNavState(next); }));
         return;
     }
     if (name == "setMicType")

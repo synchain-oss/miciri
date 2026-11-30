@@ -20,6 +20,11 @@ export default {
         "report.chg.room": "我换了房间",
         "report.prev": "上次 {a} → 现在 {b}",
         "report.first": "首次测量",
+        "report.restored":
+            "这些是工程里存的上次结果，测于 {when}。之后动过增益、位置或房间的话，点下面对应的按钮再重测。",
+        "report.restored.range":
+            "这些是工程里存的上次结果，测于 {from} 至 {to}。之后动过增益、位置或房间的话，点下面对应的按钮再重测。",
+        "report.restored.undated": "这些是工程里存的上次结果。之后动过增益、位置或房间的话，点下面对应的按钮再重测。",
         "report.cd.noise.note": "数值越大，底噪越小",
         "report.cp.head": "Miciri：",
         "report.cp.level": "增益 {v} dBTP",
@@ -123,6 +128,12 @@ export default {
         "report.chg.room": "I changed the room",
         "report.prev": "Before {a} → Now {b}",
         "report.first": "First measurement",
+        "report.restored":
+            "Last results saved in this project, measured {when}. Changed the gain, position or room since? Re-test with the matching button below.",
+        "report.restored.range":
+            "Last results saved in this project, measured {from} – {to}. Changed the gain, position or room since? Re-test with the matching button below.",
+        "report.restored.undated":
+            "Last results saved in this project. Changed the gain, position or room since? Re-test with the matching button below.",
         "report.cd.noise.note": "Higher number, quieter floor",
         "report.cp.head": "Miciri: ",
         "report.cp.level": "gain {v} dBTP",
@@ -229,6 +240,12 @@ export default {
         "report.chg.room": "J’ai changé de pièce",
         "report.prev": "Avant {a} → Maintenant {b}",
         "report.first": "Première mesure",
+        "report.restored":
+            "Derniers résultats du projet, mesurés le {when}. Gain, position ou pièce modifiés\u202f? Cliquez sur le bouton correspondant.",
+        "report.restored.range":
+            "Derniers résultats du projet, mesurés du {from} au {to}. Gain, position ou pièce modifiés\u202f? Cliquez sur le bouton correspondant.",
+        "report.restored.undated":
+            "Derniers résultats du projet. Gain, position ou pièce modifiés\u202f? Cliquez sur le bouton correspondant.",
         "report.cd.noise.note": "Plus le nombre est grand, plus le bruit de fond est faible",
         "report.cp.head": "Miciri\u202f: ",
         "report.cp.level": "gain {v}\u00a0dBTP",

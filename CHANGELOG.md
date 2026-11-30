@@ -44,6 +44,15 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   "Re-test gain and quiet" when the gain step has to run first. When the step is done, the report shows last time → now.
   Direction opens its preparation page first and also returns to the report when done. The English name of the
   direct-to-room card is shortened to "Voice/room D/R" so the button fits beside it.
+- Test results are saved with the DAW project (the plug-in state; format in `docs/contracts/STATE.md`): the numbers and verdicts,
+  last time → now, the step states, which cards are stale, the microphone type, the evidence envelopes and the page the window was
+  on, but no audio. Reopen the project and the report is still there, with a line at the top saying these are the saved results and
+  when they were measured (the range of dates when the steps were done on different days); the window opens on the page you were on
+  when the project was saved (only the page: a retest that was under way is not resumed), or on Connect when none was saved or this
+  version does not know it. After a test the plug-in tells the host that the project
+  changed, so the host asks to save on close (not in the macOS Audio Unit). If the project now runs at another sample rate or
+  channel count, the affected cards are marked stale. A state saved by a newer version, including one that uses a value this
+  version does not know, is not read and is written back unchanged.
 - Opening screen of the plug-in window: until the page draws its first frame, the plug-in paints the page's own purple-to-pink
   gradient with its three soft halos, instead of a pale grey that looked like a white window. A page smoke test checks that its
   colours, angle and halo positions match the page's design tokens.
@@ -106,14 +115,33 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - Small text in the plug-in window is easier to read. On the light glass, text of 11.5 px or less and the steps of the step
   bar that are not the current one are drawn at weight 500 instead of 400. In Chinese that covers all of it: labels, the
   mic-type and zoom pickers, status pills, chips, meter scale and marks, card notes, small secondary buttons and the footer.
-  In English only the proportional text is heavier (card notes and other short notes, small secondary buttons, the footer,
-  the step bar): labels, pickers, pills, chips and the meter scale use the monospaced font, which has only weight 400. In
-  both languages the small labels and the values of the two pickers are one step darker. Dialogs, the detail view, open
+  In English the same holds: the proportional text (card notes and other short notes, small secondary buttons, the footer, the
+  step bar) and the monospaced labels, pickers, pills, chips and meter scale are all drawn at 500. In both languages the small
+  labels and the values of the two pickers are one step darker. Dialogs, the detail view, open
   menus and the meter tooltip are not made heavier; body text, headings, the main buttons and the large readings are
   unchanged.
 - The embedded body font (Miciri Sans) is now a variable font with weights 400 to 600, so English text that asks for medium
   or semibold is drawn with real glyphs; before, every weight looked like 400. In the detail view this makes the highlighted
-  entry of the evidence legend semibold in English, as it already was in Chinese. The monospaced font stays at 400 only.
+  entry of the evidence legend semibold in English, as it already was in Chinese.
+- The embedded monospaced font (Miciri Mono) now comes in two files, Regular (400) and Medium (500), because IBM Plex Mono has no
+  variable version. The small monospaced labels in English (input, mic type, true peak and the other labels, the signal pill, the
+  rate and buffer chips, the meter scale and units) are drawn at weight 500 instead of 400, as the proportional text already
+  was. The two weights have the same character width, so no line wraps or clips differently. The two numbers that ask for
+  weight 600 in the monospaced font (the readings beside the marks on the result bars, and the "Advanced" badge of the current
+  step) are drawn at 500, the nearest weight the font has. In Chinese the same applies to the Latin letters and digits that
+  the interface draws in the monospaced font (the rate chip, the scale numbers, the units and the like): they were Regular and
+  are now Medium, next to Chinese characters that were already at 500. Dialogs and the detail view stay at 400; in the detail
+  table the short notes shown instead of a reading when there is none (such as “not measured”) were drawn at 500 in Chinese
+  and are now at 400 like the readings beside them.
+- Opening the plug-in window again puts you back on the page you left (a step or the report), instead of always starting at
+  Connect. The page is reported to the plug-in each time it changes and kept with it, so closing the window loses nothing; a
+  plug-in that has never been opened starts at Connect, and a project you load again opens on the page saved with it (see the
+  saved results above). A retest started from the report (a card's retest button, "Re-test these", or a queued "Re-test gain and quiet")
+  that is still running when you close the window is still running when you open it, and when it finishes you go back to the
+  report as before; if it finished while the window was closed, you land on the next step to re-test, or on the report. If the
+  signal is not fine when you open the window, you stay on the page you left; its Start button is locked as before, with the
+  reason and a button back to Connect. New bridge function `setNav` and snapshot field `nav`
+  ([contract change](docs/contract-changes/20261130-reopen-page.md)).
 
 ### Fixed
 
@@ -125,9 +153,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   the gain test" stayed grayed out. It now listens as soon as the plug-in window opens, one round after another until the
   signal is fine, on whichever page you are, and stops when you close the plug-in window. If the plug-in cannot start yet (for
   example before the host has started its audio), it tries again a few seconds later. The connect step counts as passed only
-  while the signal is fine (or only very low): with no audio, or with samples that are exactly zero, the window opens on the
-  connect page again, the step bar and the folded summary say what is wrong instead of "Signal OK", and "Start" on the other
-  steps is locked as on the connect page.
+  while the signal is fine (or only very low): with no audio, or with samples that are exactly zero, the step bar and the folded
+  summary say what is wrong instead of "Signal OK", and "Start" on the other steps is locked as on the connect page.
 
 - Level meter: the blue liquid was the average level of only the last audio block while the peak line and the scale were the
   peak, so a voice's liquid sat far below the line (and below what the gain step then judged). The liquid is now a peak meter:

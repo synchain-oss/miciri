@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// 小字可读性判读（不需要浏览器）：smallTextProblems 与 pillProblems 对正例给空表，对坏样例报出那一条；
+// 小字可读性判读（不需要浏览器）：smallTextProblems、pillProblems 与 monoWeightProblems 对正例给空表，对坏样例报出那一条；
 // 再核对 tokens.css 里真有 --fw-ui，并且比 400 重。页面里的实际采集由 smoke-shell-page、smoke-flow-page
 // 与 smoke-report-page 在各个状态下跑。
 //
@@ -8,7 +8,13 @@
 
 import { createRun, repoRoot } from "./lib/harness.mjs";
 import { readText } from "./lib/files.mjs";
-import { SMALL_TEXT_MAX_PX, pillProblems, smallTextProblems } from "./lib/legibility.mjs";
+import {
+    MONO_MEDIUM_MIN_RATIO,
+    SMALL_TEXT_MAX_PX,
+    monoWeightProblems,
+    pillProblems,
+    smallTextProblems,
+} from "./lib/legibility.mjs";
 
 const ROOT = repoRoot();
 const run = createRun("小字可读性判读");
@@ -53,6 +59,42 @@ run.eq(
     pillProblems([pill(), pill({ tone: "amber", color: "rgb(94, 75, 33)", bg: "rgba(212, 176, 118, 0.16)" })]).length,
     2,
     "反例：两样都丢的药丸报两条，好的那个不报",
+);
+
+// ③ 等宽小字真画成 500：画布按字体栈画同一行字，500 的墨量要比 400 多
+const stack = '"Miciri Mono", "Noto Sans SC", ui-monospace, monospace';
+run.eq(
+    monoWeightProblems({ stack, ink400: 99319, ink500: 115611 }),
+    [],
+    "正例：500 的墨量是 400 的 1.16 倍（有 Medium 字面时 10px 的实测值）",
+);
+run.eq(
+    monoWeightProblems({ stack, ink400: 99319, ink500: 99319 }).length,
+    1,
+    "反例：500 与 400 墨量逐像素相同（没有 500 的字面，500 的请求落到了 Regular）要报",
+);
+run.eq(
+    monoWeightProblems({ stack, ink400: 1000, ink500: Math.floor(1000 * MONO_MEDIUM_MIN_RATIO) - 1 }).length,
+    1,
+    "反例：只比 400 深一点点、低于下限的也要报",
+);
+run.eq(
+    monoWeightProblems({ stack, ink400: 1000, ink500: Math.ceil(1000 * MONO_MEDIUM_MIN_RATIO) }),
+    [],
+    "正例：刚过下限不报",
+);
+run.check(
+    monoWeightProblems({ stack: '"Rinne Mono", monospace', ink400: 1, ink500: 2 })[0]?.includes("--ff-mono"),
+    "反例：字体栈不是以 Miciri Mono 打头（token 被改）要报",
+);
+run.check(monoWeightProblems({ stack: "", ink400: 1, ink500: 2 }).length === 1, "反例：读不到字体栈要报");
+run.check(
+    monoWeightProblems({ stack, ink400: 0, ink500: 0 })[0]?.includes("没画出"),
+    "反例：画布什么都没画出来（字体没加载好）要报，而不是当成相同",
+);
+run.check(
+    MONO_MEDIUM_MIN_RATIO > 1.02 && MONO_MEDIUM_MIN_RATIO < 1.15,
+    "下限应在 1 和实测的 1.16 之间，留出渲染差异的余量",
 );
 
 // tokens.css 里要有 --fw-ui，且是 400 以上的数字字重

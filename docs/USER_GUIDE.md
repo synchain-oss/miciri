@@ -88,6 +88,15 @@ The window opens with a large level bar. Speak, and when the bar moves, the sign
 While a test runs, the window shows a single large instruction and a block of color for start, success and "try again", so you
 can read it from your singing position.
 
+Closing the window does not lose your results, and the window opens again on the page you left. A test started from the report (a
+card's retest button, or "Re-test these") that is still running when you close the window is still running when you open it
+again, and when it finishes you go back to the report. If it finishes while the window is closed, you land on the next step to
+re-test, or on the report when there is none. A plug-in that has never been opened starts on the Connect page. The page is saved
+with the project: open a saved project again and the window opens on the page you were on when you saved it (only the page; a test
+that was running then is not resumed). If the signal is not fine when you open the window
+(monitoring not on yet, for example), the page you left is still shown, and its start button stays locked with the reason
+written beside it, with a button back to Connect.
+
 ## The steps
 
 Each step is short, and some have several parts (for example the light claps, the two word lists and the natural reading of
@@ -115,8 +124,7 @@ is not measured or stale, and purple is the current or next step.
 Choose your microphone type if you know it (or skip), and speak. Miciri starts listening as soon as the plug-in window opens;
 you do not need to press anything. Until the signal is fine it keeps listening, one round (about 6 seconds) after another, also
 while you are on another page, and the signal status at the top left follows it. Once you speak, the card changes to "Signal
-received" and "Start the gain test" becomes available. Closing the plug-in window stops the listening. If the signal was not
-fine when you closed the window (monitoring not on yet, for example), the window opens on this page again. This step also
+received" and "Start the gain test" becomes available. Closing the plug-in window stops the listening. This step also
 reports the sample rate and buffer size, and on a stereo track whether both channels carry sound.
 If something looks wrong, the card says what it may be; see [If no signal arrives](#if-no-signal-arrives).
 
@@ -225,6 +233,12 @@ The two readouts above the waveform show the current zoom in time and in height,
   the distance card compares the readings with last time. It never becomes the one thing to change first.
 - **Copy results** puts a one-line summary on the clipboard to paste into a message or a forum post.
 - A stale card means its measurement no longer applies, for example after the sample rate changed or you moved the microphone.
+- **Results are saved with the project.** When you save the project, the results go with it (numbers and the evidence envelope,
+  not audio). Reopen it and the report is still there, with a line at the top saying these are the saved results and when they
+  were measured. If you changed the gain, moved or changed rooms since then, press the matching button under *Made a change?*
+  and retest. If the project now runs at a different sample rate or channel count, the affected cards are marked stale for you.
+  The line goes away once you finish a new test. The window opens on the page you were on when you saved, so a project saved on
+  the report opens on the report.
 
 ## If no signal arrives
 
@@ -278,7 +292,8 @@ with "Back to Connect" next to it.
 No. Audio passes through bit for bit. Miciri only analyzes a copy of what arrives and never mutes, filters or processes the signal.
 
 **Does it record my voice or send it anywhere?**
-No. Audio is analyzed in memory while it arrives and is not kept. The plug-in makes no network requests. See [PRIVACY.md](PRIVACY.md).
+No. Audio is analyzed in memory while it arrives and is not kept. The plug-in makes no network requests. The test results
+(numbers and the evidence envelope, not audio) are saved in your DAW project. See [PRIVACY.md](PRIVACY.md).
 
 **Why does macOS say the plug-in cannot be opened or is damaged?**
 Miciri for macOS is not signed or notarized, so Gatekeeper blocks downloaded files. Follow the steps in [Install](#install) to allow

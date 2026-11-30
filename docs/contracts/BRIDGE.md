@@ -8,7 +8,7 @@ status: frozen
 
 ## 版本与扩展
 
-- `BRIDGE_API_VERSION` 当前是 4，快照的 `apiVersion` 带同一个数。版本 2 删掉了 D/R 的档位、决策表的几种房间建议和
+- `BRIDGE_API_VERSION` 当前是 4，快照的 `apiVersion` 带同一个数（`setNav` 与根上的 `nav` 是追加，不升版本，见 `docs/contract-changes/20261130-reopen-page.md`）。版本 2 删掉了 D/R 的档位、决策表的几种房间建议和
   距离的绝对判断，见 `docs/contract-changes/20261121-calibration-fallbacks.md`；版本 3 让位置步四项分三档，删掉了三项的
   `overReference` 与 `bands` 里的三个参考值，见 `docs/contract-changes/20261128-graded-voice.md`；版本 4 让方向步在手动开始时
   收完四个方向（确认的两遍）先停住，等 `finishPhase` 才分析、往下走，`endPhase` 结束最后一个方向不再直接出结果，
@@ -42,6 +42,7 @@ status: frozen
 | `backPhase` | 无 | 版本 4。回到上一段（`live.canBack`）：正在收的这一段（待开始或收到一半）和上一段收到的都丢掉，回到上一段的待开始；不能回时回 `no-phase`。见下文“回到上一段与收完停住” |
 | `redoPhase` | 无 | 版本 4。收完停住时（`live.held`）丢掉最后一段，回到它的待开始；没有停住回 `no-phase` |
 | `finishPhase` | 无 | 版本 4。收完停住时完成这一阶段：做这一阶段的分析，往下走或收完这一步；没有停住回 `no-phase` |
+| `setNav` | 对象 `{page, retest, queue, armed}`（`SNAPSHOT_NAV`） | 追加。页面每次换了页、或“从报告发起的重测”的去处变了，就把现在的位置报给处理器，窗口关了也留着。只记下，不推快照；不认识的页面、超长的字符串、类型不符、字段互相矛盾回 `bad-arg`，不改已记着的。见下文“重开窗口回到上次的页面” |
 
 失败原因（`BRIDGE_REASONS`）：`bad-lang` 语言不认识；`bad-scale` 缩放档位越界；`bad-step` 步骤名不认识；`bad-arg` 其他参数类型不符；
 `no-pending` 没有待确认的缩放；`scale-locked` 此时不允许改缩放；`not-ready` 宿主在显示兜底面板；`busy` 当前步骤正忙；
@@ -90,6 +91,9 @@ status: frozen
   `room-changed` 时不是测量值（为 0），界面不显示数值；`empiricalLimitM` 是按 T20 估的经验距离上限（米，经验值，没有 T20 时为 0）；
   `kind` 取 `ENUM_DISTANCE_CASE`。规则见 `RESULT.md` 的“距离标尺的前后对比”。
 
+- 根上追加 `nav`（`SNAPSHOT_NAV`，在 `restored` 之前）：页面经 `setNav` 上报、留在处理器里的页面级位置，重开窗口、重开工程时用来决定首屏，
+  见“重开窗口回到上次的页面”。
+
 ## 流程页用的追加字段（`bands`、`live`）
 
 - `bands`（`SNAPSHOT_BANDS`）：档位边界，由 `thresholds.json` 换算（`gain.tp_*_dbfs`、`gain.target_peak_dbfs`、`noise.snr_*_db`、
@@ -123,6 +127,13 @@ status: frozen
     两个布尔为假，`again` 是 `none`。
 - `steps.<id>.durationSec` 在 `idle` 时也给出这一步的计划时长（准备页写“约 N 秒”）。
 - `steps.<id>.evidenceRev`、`steps.<id>.runs`（追加）：见下文“证据波形”。
+- `steps.<id>.doneAtMs`（追加）：这一步最近一次做完的墙钟时刻（Unix 毫秒，工作线程上取），没做完过为 0；作废、取消不动它。
+  跟着结果存进工程，报告页顶那一行写“测于”用它。
+- `restored`（根上追加，布尔）：现在的结果是重开工程时从插件 state 读回来的（读回来的结果里有接通以外的一步做完过），
+  而且之后还没做完接通以外的新的一步。接通观察是界面在没有信号时自己开的，它做完不清掉这个标志。报告页据此在顶上写一行
+  “这些是工程里存的上次结果，测于 …”，时刻取接通以外各步的 `doneAtMs`：都在同一天时写最近的那个（带时分），不在同一天时写
+  最早与最近的日期（“测于 11月1日 至 11月30日”），免得早先测的卡看着像刚测的；为假时不写。格式与恢复规则见 `STATE.md`。
+  重开工程时首屏是存的那一页（`nav`）；存的是报告，开窗就看到这一行。
 
 ## 一段的开始与结束（追加：`startPhase`、`endPhase`、`live` 末尾五个字段）
 
@@ -186,8 +197,8 @@ status: frozen
   还有步骤没测时，灰色那句不说“已测的几项没有要改的”。四项仍不进 `fixes`，“复制结果”里也不把这句写成“最该改”。
 - `recommendedDistance`（`SNAPSHOT_RECOMMENDED_DISTANCE`，根上追加）：`aroundLowCm`、`aroundHighCm` 是“约 …”（两端相等时是一个数，
   不等时是一段），`minCm`、`maxCm` 是范围。按 `micType` 给，耳机麦为 `null`。不是测量值，位置步与距离卡显示它。
-- `previous`：形状与 `results` 相同，每个区段是被最近一次新结果换下来的那一次（“上次→现在”），没有上次的区段不出现。只在内存里，
-  卸载插件就没了，不进插件 state；`stale` 恒为 `false`，`direction` 的 `repeatIndex` 为 -1。
+- `previous`：形状与 `results` 相同，每个区段是被最近一次新结果换下来的那一次（“上次→现在”），没有上次的区段不出现。
+  跟着结果存进插件 state（`STATE.md`），重开工程后还在；`stale` 恒为 `false`，`direction` 的 `repeatIndex` 为 -1。
 - `results.direction` 追加 `repeatIndex`、`confirmedAdvantageDb`：那一对是当前方向与 `repeatIndex`，只在还要重唱这一对、
   或重唱后确认成立（`kind` 为 `maybe-reversed`）时给出，其余为 -1；`confirmedAdvantageDb` 只在确认成立时给出两次里较小的
   优势（dB），其余为 `null`（重唱后没确认也是 `null`）。
@@ -197,8 +208,11 @@ status: frozen
 报告详情里画的波形与事件标记。界面看到 `steps.<id>.evidenceRev` 变了再调 `getEvidence(stepId)` 取一次，不要每帧取。
 
 - `steps.<id>.runs`：这一步做完过几次，0 表示没做过；作废、取消的不算。`steps.<id>.evidenceRev`：这一步的证据更新过几次，没有证据为 0。
-  两者都只在这一步做完时加 1，各步各自单调、不回退。作废（`invalid`）、取消、过期（用户说动过了、换了房间、采样率或声道数变了）都不动证据，
-  它和这一步留着的旧结果是同一次测试；卸载插件就没了，下次从 0 起。每步只留最近一份（包络最多 `evidence_cells_max` 格 × 2 个 16 位整数，约 32 KB，加事件）。
+  两者都在这一步做完时加 1。作废（`invalid`）、取消、过期（用户说动过了、换了房间、采样率或声道数变了）都不动证据，
+  它和这一步留着的旧结果是同一次测试。两者都跟着结果存进插件 state（`STATE.md`）。宿主给状态时 `runs` 换成存的值；
+  每份读回来的证据的 `rev` 取存的值与这一步此前用过的最大值加 1 中较大的，所以一个插件实例里同一步的两份不同证据
+  不会有相同的 `rev`，界面按（步骤，`rev`）缓存不会拿到旧图；读回来的状态里没有某一步的证据时，它的 `evidenceRev` 是 0（没有证据），
+  之后新做完的那份仍接着此前用过的最大值往上数。每步只留最近一份（包络最多 `evidence_cells_max` 格 × 2 个 16 位整数，约 32 KB，加事件）。
 - 回执载荷 `EvidencePack`（`EVIDENCE_PACK`）：`stepId`、`rev`（等于取的那一刻的 `evidenceRev`）、`durationSec`、`envelope`、`events`。
 - 时间轴：相对这一步开始的采样计时，只算分析实际用到的样本：阶段重来时倒数的那段与被丢掉的那次不算，`durationSec` 就是这些样本的时长。
   事件与包络在同一条轴上；位置步的喷麦、齿音、口水音标记由会话换算到这条轴（三项分析各自从自己那段音频的开头计时）。
@@ -212,7 +226,37 @@ status: frozen
   - `plosive`：起音段低频峰值相对同音节元音稳态低频电平，dB（相对值）；
   - `sibilance`：这个擦音 6–12 kHz 减底噪后的均方电平，dBFS；高频项关闭（`highBandDisabled`）时是 3–6 kHz；
   - `mouth`（口水音）：约 `click.highpass_hz` 高通之后的峰值，dBFS，与 `click.loudestDbfs` 同口径。
-- 隐私：包络是由录到的音频派生的数据，只在内存里：不写盘、不进插件 state、不上传、不进“复制结果”、不写日志、不进 issue。
+- 隐私：包络是由录到的音频派生的数据：每格只有最小、最大两个千分之一满刻度的整数，听不出说了什么，但格很细（接通、增益、安静
+  几步约 2 ms 一格），从中能看出响度、节奏，粗略估得出音高的起伏。它跟着结果存进插件 state，
+  也就是宿主的工程文件里（`STATE.md`），这是维护者的决定：重开工程后详情里的证据图还在。除此之外不写盘（宿主测试探针的
+  输出文件也只写格宽与格数，见 `HOST_PROBE.md`）、不上传、不进“复制结果”、不写日志、不进 issue。
+
+## 重开窗口回到上次的页面（追加：`setNav`、根上的 `nav`）
+
+编辑器随窗口销毁重建，结果在处理器的会话里、关窗不丢；页面的位置也一样留在处理器里。页面是写的一方：每次导航变化经 `setNav` 上报；
+开窗时从首份快照（`requestInitialState` 的回执）根上的 `nav` 取回，再决定首屏。一个处理器实例一份；新实例（从没开过窗）是接通页。
+其中的 `page` 跟着工程存（插件 state 的 `PAGE` 块，见 `STATE.md`）：重开工程后 `nav` 是存的那一页、不是重测（`retest`、`armed` 为假，
+`queue` 为空），没存、读不出、不认得的是接通页；窗口开着时宿主给状态，`nav` 不变。
+
+- `nav`（`SNAPSHOT_NAV`）与 `setNav` 的参数同形：
+  - `page`（`ENUM_NAV_PAGE`）：停在哪一页，步骤条上的六页（`connect`、`gain`、`quiet`、`room`、`position`、`direction`）或 `report`。
+  - `retest`：这一轮重测是从报告发起的（顶部卡的“重测这几项”、卡角的重测图标、详情里的重测按钮），做完回报告。
+  - `queue`：这一轮之后还要做的几步（步骤名，按顺序，不含当前页；“重测增益和安静”停在增益时是 `["quiet"]`）。
+  - `armed`：正停在这一页的准备页等用户点开始（队列的下一步，或方向：要先摆好话筒）。
+- 只记页面级位置。详情弹窗、远距离大字模式、成功屏、指南气泡这类瞬时状态不恢复；指南首次启动的自动打开不受影响。
+- 校验（`setNav` 回 `bad-arg`，处理器侧的存取一律经同一套校验）：`page` 必填，必须是 `ENUM_NAV_PAGE` 里的名字，长度不超过 16 个字符；
+  `retest`、`armed` 给了就必须是布尔（缺省为假）；`queue` 给了就必须是步骤名数组（缺省为空，最多 `ENUM_STEP_ID` 的个数项，名字同样不超过 16 个字符）；
+  不是重测时没有 `armed` 与 `queue`；重测时 `page` 不是 `report`，`queue` 里没有重复、没有 `connect`、没有 `page`。多出来的字段忽略。
+  处理器的 `setNavState` 存之前过同一套校验，不合格的（页面下标越界、字段互相矛盾）存成接通页、没有重测，不会存下之后出快照时越界读页面名表的状态。
+  工程里读出来的页面同样不可信：校验不过的一律当作接通页、没有重测（`NavState.h` 的 `fromSavedPage` 经 `sanitised`）。
+- 页面怎么用（界面的约定，不是原生的行为）：
+  - 首屏取 `nav.page`；`page` 不认识、这一页此刻没有（耳机麦没有方向步）或 `nav` 不是对象，回到接通页，`retest`、`queue`、`armed` 一并作废（它们是按原来那一页记的）；快照里没有 `nav` 这个字段（旧的原生端）时照旧按结果挑首屏。
+  - 窗口关着时有一步在跑：首屏是这一步（接通观察不算）。它就是 `nav.page` 时，`retest` 与 `queue` 接着算，做完照样“下一步：回到报告”并回报告。
+  - 窗口关着时这一步在后台做完了：`armed` 的页回到那一页的准备页；否则按“做完”往下走，去 `queue` 的下一步的准备页，没有了回报告；作废了的停在这一页、不再算重测。
+  - 回到报告页时此刻没有信号：仍回报告，左栏的信号状态与各步“开始”的锁照常（接通观察停在哪一页都在听）。
+  - 上报的时机：页面在点了报告里的重测时就把 `{page: 第一步, retest: true, queue}` 报上去，不等第一份“在跑”的快照，这之间关窗也接得上；开始被拒就撤回、报回报告页。
+    页面被强制换页（话筒改成耳机麦、方向步没了）时，重测的去处跟着作废，报的是页面落脚的那一页、没有重测。
+- 隐私：只有页面 id 与步骤名，不含音频、不含路径。存进工程的只有页面 id。
 
 ## 口水音的口径与三档的显示
 

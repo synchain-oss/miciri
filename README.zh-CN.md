@@ -55,7 +55,8 @@
 
 ## 隐私
 
-音频只在内存里分析，不写盘，不上传，不进日志，插件不发任何网络请求。详情见 [docs/PRIVACY.zh-CN.md](docs/PRIVACY.zh-CN.md)。
+音频只在内存里分析，不写盘，不上传，不进日志，插件不发任何网络请求。测试结果跟着你的 DAW 工程存：数值、判定和证据图用的包络，
+不是音频。详情见 [docs/PRIVACY.zh-CN.md](docs/PRIVACY.zh-CN.md)。
 
 ## 从源码构建
 

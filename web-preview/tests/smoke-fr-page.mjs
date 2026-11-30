@@ -79,7 +79,7 @@ try {
 
     // 一个状态：渲染文字与版面都干净。label 写清是哪个状态，红了一眼就能找到。
     let states = 0;
-    const scan = async (label, { legibility = true, popup = false } = {}) => {
+    const scan = async (label, { legibility = true, popup = false, monoText = true } = {}) => {
         states++;
         await page.eval(`${FD}.fonts.ready.then(() => 1)`);
         const text = await page.eval(`${FD}.body.innerText`);
@@ -89,7 +89,7 @@ try {
             [],
             `${label}：版面不裁字、不溢出、不压住别的字`,
         );
-        if (legibility) await checkLegibility(run, page, FD, label);
+        if (legibility) await checkLegibility(run, page, FD, label, { monoText });
     };
 
     // ---- ① 语言 ----
@@ -318,7 +318,8 @@ try {
     }
     await struct("direction:direction:held");
     await sleep(300);
-    await scan("方向测试（四个方向都念完了）");
+    // 收尾屏只有大字和按钮，没有电平刻度那类等宽小字
+    await scan("方向测试（四个方向都念完了）", { monoText: false });
     await click('[data-part="redo"]');
     await struct("direction:direction:redo:wait");
     await sleep(300);
@@ -336,7 +337,7 @@ try {
     await sayOne("direction:confirm");
     await struct("direction:confirm:held");
     await sleep(300);
-    await scan("方向测试（确认两遍念完）");
+    await scan("方向测试（确认两遍念完）", { monoText: false });
     await cancel();
 
     // ---- ②③ 结果页与左栏 ----

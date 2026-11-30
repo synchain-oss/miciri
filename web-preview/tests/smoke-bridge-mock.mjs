@@ -91,6 +91,66 @@ run.check(
     "calls 里只应有名表内的函数",
 );
 
+// ---- 导航状态（重开窗口回到上次的页面）：像处理器一样关窗不丢，校验与 NavState.h 相同 ----
+{
+    const nav = createMockBackend({});
+    const pushedNav = [];
+    nav.addEventListener("miciri.state", (s) => pushedNav.push(s));
+    const first = await nav.requestInitialState();
+    run.eq(
+        first.nav,
+        { page: "connect", retest: false, queue: [], armed: false },
+        "新实例的 nav：接通页，不是从报告发起的重测",
+    );
+    run.eq(Object.keys(first.nav), api.SNAPSHOT_NAV, "nav 的字段与顺序应与 SNAPSHOT_NAV 一致");
+    run.eq(await nav.setNav({ page: "report" }), { ok: true }, "setNav 收下合法的页面");
+    run.eq((await nav.requestInitialState()).nav.page, "report", "下一份快照带着页面上报的位置");
+    run.eq(pushedNav.length, 0, "setNav 不推快照：页面是写的一方");
+    run.eq(
+        await nav.setNav({ page: "gain", retest: true, queue: ["quiet", "room"], armed: false }),
+        { ok: true },
+        "从报告发起的重测：当前页加队列",
+    );
+    nav.closeEditor();
+    run.eq(
+        (await nav.requestInitialState()).nav,
+        { page: "gain", retest: true, queue: ["quiet", "room"], armed: false },
+        "关窗不丢：重开窗口的首份快照带着上次上报的位置",
+    );
+    const keep = nav.currentNav();
+    const longName = "x".repeat(1000);
+    const bad = {
+        不认识的页面: { page: "settings" },
+        页面不是字符串: { page: 3 },
+        没有页面: { retest: false },
+        超长的页面名: { page: longName },
+        页面名多一个字符: { page: "g".repeat(17) },
+        不是对象: "gain",
+        空值: null,
+        "retest 不是布尔": { page: "gain", retest: "true" },
+        "armed 不是布尔": { page: "gain", retest: true, armed: 1 },
+        "queue 不是数组": { page: "gain", retest: true, queue: "quiet" },
+        队列里有不认识的步骤: { page: "gain", retest: true, queue: ["mixing"] },
+        队列里有报告: { page: "gain", retest: true, queue: ["report"] },
+        队列里有超长的名字: { page: "gain", retest: true, queue: [longName] },
+        队列里有重复: { page: "gain", retest: true, queue: ["quiet", "quiet"] },
+        队列里有当前页: { page: "gain", retest: true, queue: ["gain"] },
+        队列里有接通: { page: "gain", retest: true, queue: ["connect"] },
+        队列比步骤还长: {
+            page: "gain",
+            retest: true,
+            queue: ["quiet", "room", "position", "direction", "quiet", "room"],
+        },
+        重测不能停在报告: { page: "report", retest: true },
+        没有重测却有队列: { page: "gain", queue: ["quiet"] },
+        没有重测却是准备页等开始: { page: "gain", armed: true },
+    };
+    for (const [what, value] of Object.entries(bad))
+        run.eq(await nav.setNav(value), { ok: false, reason: "bad-arg" }, `setNav 拒绝：${what}`);
+    run.eq(await nav.setNav(), { ok: false, reason: "bad-arg" }, "setNav 没有参数回 bad-arg");
+    run.eq(nav.currentNav(), keep, "被拒的 setNav 不改记着的位置");
+}
+
 // ---- 证据波形 ----
 {
     const thr = JSON.parse(readText(ROOT, "thresholds.json")).session;
