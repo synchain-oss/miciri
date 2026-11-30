@@ -11,6 +11,8 @@
 // 缺省像插件一样手动开始各段，o.phases = "auto" 时像宿主测试的探针那样自动推进）；reportChange 按过期规则
 // 把对应的步骤和结果标成 stale。测试与预览用 sim.advance(秒) 推进、mutate(fn) 直接改快照、emitMeters(patch) 推电平。
 // getEvidence 给合成的证据波形（evidence.js），只在这一步做完过（evidenceRev > 0）时有。
+// setNav 记下页面停在哪一页、从报告发起的重测去哪（nav.js，规则与插件的 NavState.h 相同）：像处理器一样关窗（closeEditor）不丢，
+// 重开窗口的首份快照（requestInitialState）根上的 nav 带着它；新的假后端就是新实例，从接通页开始。
 // calls 记录全部调用，供冒烟断言；它不属于桥契约。
 
 import {
@@ -26,6 +28,7 @@ import { DESIGN } from "../../web/shared/design-box.js";
 import { LANGS } from "../../web/shared/i18n.js";
 import { synthEvidence } from "./evidence.js";
 import { createFlowSim } from "./flow-sim.js";
+import { defaultNav, parseNav } from "./nav.js";
 import { buildSnapshot, recommendedDistanceOf } from "./snapshot.js";
 import { STALE_SECTIONS, STEP_SECTIONS, markStale } from "./results.js";
 
@@ -62,17 +65,20 @@ export function createMockBackend(o = {}) {
     let startRefused = false;
     let committed = snap.uiScale;
     let pending = false;
+    // 页面经 setNav 上报的页面级位置：归“处理器”，关窗不丢（见 nav.js）；快照里的 nav 出快照时换成它
+    let nav = defaultNav();
+    const withNav = () => ({ ...structuredClone(snap), nav: structuredClone(nav) });
 
     const emit = (name, payload) => {
         if (!BRIDGE_EVENTS.includes(name)) throw new Error(`mock：事件 ${name} 不在 BRIDGE_EVENTS 里`);
         for (const cb of listeners.get(name) || []) cb(payload);
     };
-    const pushState = () => emit("miciri.state", structuredClone(snap));
+    const pushState = () => emit("miciri.state", withNav());
     const sim = createFlowSim(snap, { push: pushState }, { phases: o.phases });
     let meters = floorMeters();
 
     const impl = {
-        requestInitialState: () => structuredClone(snap),
+        requestInitialState: () => withNav(),
         setLang(lang) {
             if (!LANGS.includes(lang)) return fail("bad-lang");
             snap.lang = lang;
@@ -138,6 +144,13 @@ export function createMockBackend(o = {}) {
             const r = sim.finishPhase();
             return r === "ok" ? OK : fail(r);
         },
+        // 只记下页面停在哪，不推快照（页面是写的一方，只在开窗取首份快照时读）
+        setNav(value) {
+            const next = parseNav(value);
+            if (!next) return fail("bad-arg");
+            nav = next;
+            return OK;
+        },
         reportChange(kind) {
             if (!ENUM_CHANGE_KIND.includes(kind)) return fail("bad-arg");
             // 过期按区段标；一步里有任何一个区段过期，这一步就是 stale（契约）
@@ -194,6 +207,12 @@ export function createMockBackend(o = {}) {
         setEvidenceFault(mode) {
             evidenceFault = mode;
         },
+        /** 直接改“处理器”里记着的导航状态，不经校验（只测试用：造处理器给了坏值的情形）。 */
+        setNavRaw(value) {
+            nav = value;
+        },
+        /** 现在“处理器”里记着的导航状态（只测试用）。 */
+        currentNav: () => structuredClone(nav),
         /** 让 startStep 回 disabled（只测试用；像插件还没准备好音频时那样），false 恢复。 */
         setStartRefused(on) {
             startRefused = !!on;

@@ -116,6 +116,51 @@ BootRun runEditor(bool patched, int maxWaitMs)
     return run;
 }
 
+// 处理器的导航状态先放成 seed，再开一个编辑器：页面从首份快照的 nav 决定首屏，并把它此刻的位置经真桥的 setNav
+// 报回处理器。 返回处理器最后记着的那份。expectChange 为真时，等到它和 seed 不同为止（最多 10 秒）；为假时多跑 2
+// 秒，看页面有没有把它改掉。
+miciri::nav::State runEditorWithNav(const miciri::nav::State& seed, bool expectChange)
+{
+    miciri::uidefaults::setStorageDirForTests(
+        juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("miciri-editor-test-absent"));
+
+    miciri::MiciriProcessor processor;
+    processor.prepareToPlay(48000.0, 256);
+    processor.setNavState(seed);
+    juce::AudioBuffer<float> audio(2, 256);
+    audio.clear();
+    juce::MidiBuffer midi;
+
+    miciri::webview::WebViewHost::Config config;
+    config.resourceSource = {MiciriWebData::namedResourceListSize, MiciriWebData::originalFilenames,
+                             MiciriWebData::namedResourceList, &MiciriWebData::getNamedResource};
+    auto editor = std::make_unique<miciri::MiciriEditor>(processor, config);
+    editor->setVisible(true);
+    editor->addToDesktop(0);
+
+    constexpr int kSliceMs = 100;
+    for (int waited = 0; waited < 40000; waited += kSliceMs)
+    {
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(kSliceMs);
+        processor.processBlock(audio, midi);
+        if (editor->uiReady() || editor->showingFallback())
+            break;
+    }
+    REQUIRE(editor->uiReady());
+    const int settleMs = expectChange ? 10000 : 2000;
+    for (int waited = 0; waited < settleMs; waited += kSliceMs)
+    {
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(kSliceMs);
+        processor.processBlock(audio, midi);
+        if (expectChange && processor.navState() != seed)
+            break;
+    }
+    const auto last = processor.navState();
+    editor.reset();
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(kSliceMs);
+    return last;
+}
+
 bool canOpenWebView()
 {
     return !juce::Desktop::getInstance().getDisplays().displays.isEmpty() &&
@@ -139,6 +184,35 @@ TEST_CASE("the real page finishes starting up through the real bridge", "[plugin
     CHECK(run.uiFallbackDelta == 0);
     CHECK(run.roundTripDelta >= 1);
     CHECK(run.readyMs >= run.bridgeMs);
+}
+
+TEST_CASE("the real page restores the page it was left on and reports its position through the real bridge",
+          "[plugin][editor][boot][nav]")
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+    if (!canOpenWebView())
+        SKIP("没有显示器或没有 WebView2 运行时，无法开窗");
+    namespace nav = miciri::nav;
+
+    // 处理器记着“停在增益、从报告发起的重测、队列里还有安静”，但此刻没有步骤在跑，增益也没做完过，也不是等着开始的准备页：
+    // 页面不把它当重测，落在增益页（不是默认的接通页，说明首份快照的 nav 真的取到了），
+    // 并把纠正后的位置经真桥的 setNav（参数是对象）报回处理器（说明桥把对象参数原样送到了原生）
+    nav::State stale;
+    stale.page = nav::Page::Gain;
+    stale.retest = true;
+    stale.queue = {miciri::core::StepId::Quiet};
+    const auto corrected = runEditorWithNav(stale, true);
+    CHECK(corrected.page == nav::Page::Gain);
+    CHECK_FALSE(corrected.retest);
+    CHECK(corrected.queue.empty());
+
+    // 停在队列下一步的准备页等开始：页面照样落在那一页，回报告的去处与队列原样留着
+    nav::State armed;
+    armed.page = nav::Page::Quiet;
+    armed.retest = true;
+    armed.armed = true;
+    armed.queue = {miciri::core::StepId::Room};
+    CHECK(runEditorWithNav(armed, false) == armed);
 }
 
 TEST_CASE("an error while applying the first snapshot switches to the fallback panel", "[plugin][editor][boot]")

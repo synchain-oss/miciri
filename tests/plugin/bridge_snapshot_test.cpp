@@ -19,6 +19,7 @@
 #include "plugin/BridgeApi.h"
 #include "plugin/BridgeSnapshot.h"
 #include "plugin/MiciriProcessor.h"
+#include "plugin/NavState.h"
 
 namespace
 {
@@ -50,6 +51,8 @@ juce::String wireName(std::string_view v)
 juce::var referenceSnapshot(MiciriProcessor& processor_, const juce::String& hostName_, const juce::String& lang,
                             double uiScaleForJson, bool guideSeen_, double ageSec)
 {
+    // 导航状态是处理器一侧的字段，转成快照形状的方式就是 NavState.h 的 toVar；这里单独核对它的形状（见下面的用例）
+    const auto navVar = miciri::nav::toVar(processor_.navState());
     const auto device = processor_.deviceInfo();
     const bool noCallback = ageSec > thr::no_signal::no_callback_s;
 
@@ -100,6 +103,7 @@ juce::var referenceSnapshot(MiciriProcessor& processor_, const juce::String& hos
                        {"advice", part("advice")},
                        {"previous", part("previous")},
                        {"recommendedDistance", parsed.getProperty("recommendedDistance", {})},
+                       {"nav", navVar},
                        {"restored", parsed.getProperty("restored", false)}}); // 追加：结果来自工程状态
 }
 // ---- 参照到此 ----
@@ -200,4 +204,43 @@ TEST_CASE("snapshot keys follow the contract, and without the UI only the three 
     CHECK(probe.getProperty("recommendedDistance", {}).isObject());
     CHECK(probe.getProperty("restored", {}).isBool());
     CHECK(keys(probe.getProperty("steps", {}).getProperty("gain", {})) == names(bridge::kSnapshotStep));
+}
+
+TEST_CASE("the snapshot carries the navigation state the page last reported", "[plugin][bridge]")
+{
+    MiciriProcessor p;
+    configure(p, juce::AudioChannelSet::stereo());
+    const miciri::SnapshotUi ui{"zh", 1.0, true};
+    const auto navOf = [&](const juce::var& snapshot) { return snapshot.getProperty("nav", {}); };
+    const auto queueOf = [](const juce::var& n) {
+        std::vector<std::string> out;
+        if (const auto* list = n.getProperty("queue", {}).getArray())
+            for (const auto& item : *list)
+                out.push_back(item.toString().toStdString());
+        return out;
+    };
+
+    // 新实例：接通页，不是从报告发起的重测
+    const auto fresh = navOf(miciri::buildBridgeSnapshot(p, "Host", &ui, 0.5));
+    CHECK(keys(fresh) == names(bridge::kSnapshotNav));
+    CHECK(fresh.getProperty("page", {}).toString() == "connect");
+    CHECK_FALSE(static_cast<bool>(fresh.getProperty("retest", true)));
+    CHECK_FALSE(static_cast<bool>(fresh.getProperty("armed", true)));
+    CHECK(queueOf(fresh).empty());
+
+    // 页面上报后留在处理器里：窗口关了、编辑器没了，下一份快照（重开窗口的首份）照样带着它；探针那份也带
+    miciri::nav::State s;
+    s.page = miciri::nav::Page::Gain;
+    s.retest = true;
+    s.queue = {core::StepId::Quiet, core::StepId::Room};
+    p.setNavState(s);
+    for (const auto& snapshot : {miciri::buildBridgeSnapshot(p, "Host", &ui, 0.5),
+                                 miciri::buildBridgeSnapshot(p, "Host", nullptr, std::nullopt)})
+    {
+        const auto n = navOf(snapshot);
+        CHECK(n.getProperty("page", {}).toString() == "gain");
+        CHECK(static_cast<bool>(n.getProperty("retest", false)));
+        CHECK_FALSE(static_cast<bool>(n.getProperty("armed", true)));
+        CHECK(queueOf(n) == std::vector<std::string>{"quiet", "room"});
+    }
 }

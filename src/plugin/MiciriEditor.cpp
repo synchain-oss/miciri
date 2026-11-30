@@ -182,6 +182,12 @@ void MiciriEditor::handleBridgeCall(const juce::String& name, const juce::Array<
         emitState();
         return;
     }
+    // 导航状态只是记下页面停在哪：不推快照（页面是写的一方，只在开窗取首份快照时读）
+    if (name == "setNav")
+    {
+        complete(bridge::respondSetNav(args, [this](const nav::State& next) { processor_.setNavState(next); }));
+        return;
+    }
     if (name == "setMicType")
     {
         if (!processor_.setMicType(wireIndex(args, core::kMicTypeNames)))

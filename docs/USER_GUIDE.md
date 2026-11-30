@@ -84,6 +84,14 @@ The window opens with a large level bar. Speak, and when the bar moves, the sign
 While a test runs, the window shows a single large instruction and a block of color for start, success and "try again", so you
 can read it from your singing position.
 
+Closing the window does not lose your results, and the window opens again on the page you left. A test started from the report (a
+card's retest button, or "Re-test these") that is still running when you close the window is still running when you open it
+again, and when it finishes you go back to the report. If it finishes while the window is closed, you land on the next step to
+re-test, or on the report when there is none. A plug-in that has never been opened starts on the Connect page, and so does one you
+load again in a project: the page you were on is not saved with the project. If the signal is not fine when you open the window
+(monitoring not on yet, for example), the page you left is still shown, and its start button stays locked with the reason
+written beside it, with a button back to Connect.
+
 ## The steps
 
 Each step is short, and some have several parts (for example the light claps, the two word lists and the natural reading of
@@ -111,8 +119,7 @@ is not measured or stale, and purple is the current or next step.
 Choose your microphone type if you know it (or skip), and speak. Miciri starts listening as soon as the plug-in window opens;
 you do not need to press anything. Until the signal is fine it keeps listening, one round (about 6 seconds) after another, also
 while you are on another page, and the signal status at the top left follows it. Once you speak, the card changes to "Signal
-received" and "Start the gain test" becomes available. Closing the plug-in window stops the listening. If the signal was not
-fine when you closed the window (monitoring not on yet, for example), the window opens on this page again. This step also
+received" and "Start the gain test" becomes available. Closing the plug-in window stops the listening. This step also
 reports the sample rate and buffer size, and on a stereo track whether both channels carry sound.
 If something looks wrong, the card says what it may be; see [If no signal arrives](#if-no-signal-arrives).
 

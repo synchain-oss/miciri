@@ -29,14 +29,14 @@ constexpr std::array<std::string_view, sizeof...(S)> names(S... s)
 inline constexpr auto kFunctions =
     names("requestInitialState", "setLang", "setUiScale", "commitUiScale", "setGuideSeen", "setMicType", "startStep",
           "cancelStep", "reportChange", "dismissChannelPrompt", "openExternal", "showLicense", "clearClipLatch",
-          "getEvidence", "startPhase", "endPhase", "backPhase", "redoPhase", "finishPhase");
+          "getEvidence", "startPhase", "endPhase", "backPhase", "redoPhase", "finishPhase", "setNav");
 inline constexpr auto kEvents = names("miciri.state", "miciri.meters", "miciri.error");
 inline constexpr auto kReasons = names("bad-lang", "bad-scale", "bad-step", "bad-arg", "no-pending", "scale-locked",
                                        "not-ready", "busy", "disabled", "no-evidence", "no-phase", "not-enough");
 
 inline constexpr auto kSnapshotRoot =
     names("apiVersion", "lang", "uiScale", "guideSeen", "micType", "device", "connect", "steps", "results", "bands",
-          "live", "fixes", "advice", "previous", "recommendedDistance", "restored");
+          "live", "fixes", "advice", "previous", "recommendedDistance", "nav", "restored");
 inline constexpr auto kSnapshotDevice = names("sampleRate", "bufferSize", "layout", "hostName", "offlineRender");
 inline constexpr auto kSnapshotConnect =
     names("signalState", "callbackAgeSec", "allZero", "noiseDbfs", "channelStatusL", "channelStatusR", "channelPrompt",
@@ -95,6 +95,10 @@ inline constexpr auto kSnapshotClapDetail = names("timeSec", "peakDbfs", "clippe
 inline constexpr auto kSnapshotAdvice = names("room", "distance", "directionPrompt", "plosive", "sibilance", "click");
 // 追加（推荐距离）：根上的 recommendedDistance，耳机麦为 null
 inline constexpr auto kSnapshotRecommendedDistance = names("aroundLowCm", "aroundHighCm", "minCm", "maxCm");
+// 追加（重开窗口回到上次的页面）：根上的 nav 是页面经 setNav 上报、留在处理器里的位置。
+// 页面 id 是步骤条上的六页加报告，前六项与步骤同名同序（NavState.h 钉住）。含义见 docs/contracts/BRIDGE.md
+inline constexpr auto kSnapshotNav = names("page", "retest", "queue", "armed");
+inline constexpr auto kNavPageNames = names("connect", "gain", "quiet", "room", "position", "direction", "report");
 // 追加（证据波形）：getEvidence 的回执载荷与事件种类，含义见 docs/contracts/BRIDGE.md
 inline constexpr auto kEvidencePack = names("stepId", "rev", "durationSec", "envelope", "events");
 inline constexpr auto kEvidenceEnvelope = names("hopSec", "min", "max");
@@ -186,6 +190,8 @@ inline std::vector<Table> contractTables()
         table("ENUM_PHASE_NEED", c::kPhaseNeedNames),
         table("ENUM_TAP_STATE", c::kTapStateNames),
         table("ENUM_TAKE_AGAIN", c::kTakeAgainNames),
+        table("SNAPSHOT_NAV", kSnapshotNav),
+        table("ENUM_NAV_PAGE", kNavPageNames),
     };
 }
 } // namespace miciri::bridge
