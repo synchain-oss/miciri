@@ -60,7 +60,11 @@ const pushed = [];
 mock.addEventListener("miciri.state", (s) => pushed.push(s));
 for (const name of api.BRIDGE_FUNCTIONS) run.check(typeof mock[name] === "function", `mock 应实现桥函数 ${name}`);
 
-run.eq(await mock.setLang("fr"), { ok: false, reason: "bad-lang" }, "不认识的语言回 bad-lang");
+run.eq(await mock.setLang("de"), { ok: false, reason: "bad-lang" }, "不认识的语言回 bad-lang");
+run.eq(await mock.setLang("fr-FR"), { ok: false, reason: "bad-lang" }, "带地区后缀的 fr-FR 不归一，回 bad-lang");
+run.eq(await mock.setLang("FR"), { ok: false, reason: "bad-lang" }, "大写的 FR 不归一，回 bad-lang");
+run.eq(await mock.setLang("fr"), { ok: true }, "setLang fr 应成功");
+run.eq(pushed.at(-1).lang, "fr", "setLang fr 之后应推送带 fr 的快照");
 run.eq(await mock.setLang("en"), { ok: true }, "setLang en 应成功");
 run.eq(pushed.at(-1).lang, "en", "setLang 之后应推送新快照");
 run.eq(await mock.setUiScale(0.7), { ok: false, reason: "bad-scale" }, "不在档位表的缩放回 bad-scale");

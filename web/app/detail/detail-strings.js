@@ -179,4 +179,102 @@ export default {
         "detail.ev.aria.ev":
             "Waveform envelope of the recording, {d} seconds long, with plosives, sibilance and mouth clicks marked along the top. Zoom in for detail.",
     },
+    fr: {
+        "detail.open": "Ouvrir les détails\u202f: {name}",
+        "detail.stale": "Voici la mesure d’avant votre changement. Elle sera mise à jour après un nouveau test.",
+        "detail.none": "Pas encore testé. Une fois le test fait, les mesures exactes s’affichent ici.",
+        "detail.go": "Tester maintenant",
+        "detail.dir.go": "Tester l’orientation",
+        "detail.u.times": "fois",
+        "detail.col.item": "Élément",
+        "detail.col.abs": "Mesuré",
+        "detail.col.val": "Valeur",
+        "detail.col.target": "Écart au centre de la cible",
+        "detail.col.speech": "Sous le niveau de la voix",
+        "detail.col.floor": "Au-dessus du bruit de fond",
+        "detail.col.mean": "Écart à la moyenne",
+        "detail.col.peak": "Écart au niveau de la voix",
+        "detail.col.loud": "Niveau",
+        "detail.col.bright": "Brillance (aigus par rapport aux médiums)",
+        "detail.r.tp": "True peak, point le plus fort",
+        "detail.r.sp": "Crête d’échantillon",
+        "detail.r.clip": "Écrêtages numériques",
+        "detail.r.flat": "Crêtes aplaties",
+        "detail.r.nA": "Bruit de fond, pondération A",
+        "detail.r.nU": "Bruit de fond, non pondéré",
+        "detail.r.f1": "Fréquence principale",
+        "detail.r.fh": "Harmonique la plus haute",
+        "detail.r.share": "Part de l’énergie du bruit (indicatif)",
+        "detail.r.avg": "T20 moyen",
+        "detail.r.band": "Bande {hz}",
+        "detail.r.dr": "D/R",
+        "detail.r.pmax": "Pop le plus fort, au-dessus de la voyelle du même mot",
+        "detail.r.count": "Détectés",
+        "detail.r.vowel": "{b} par rapport à la voyelle",
+        "detail.r.lv": "Niveau {b} (bruit de fond retiré)",
+        "detail.r.secs": "Enregistrement analysé",
+        "detail.r.bw": "Bande passante utile",
+        "detail.r.rate": "Par minute",
+        "detail.r.loud": "Le plus fort (au-dessus de {f}\u00a0kHz seulement)",
+        "detail.level.e":
+            "Le passage le plus fort est à {v}\u00a0dBTP. La zone cible va de {lo}..{hi}\u00a0dBTP, centrée sur {c}\u00a0dBTP.",
+        "detail.level.e0": "Le passage le plus fort est à {v}\u00a0dBTP.",
+        "detail.noise.e": "Le niveau de votre voix se situe {v}\u00a0dB(A) au-dessus du bruit de fond.",
+        "detail.hum.e":
+            "Le pic à {f}\u00a0Hz est {v}\u00a0dB au-dessus du bruit de fond. Il contient environ {p}\u00a0% de l’énergie du bruit, ce qui n’est qu’une indication. Cela ressemble à une interférence du secteur, mais ce n’est qu’une hypothèse\u202f: cherchez vous-même la source.",
+        "detail.hum.none": "Aucun ronflement net n’a été trouvé.",
+        "detail.room.e": "Le son met {v}\u00a0s à s’éteindre. C’est la moyenne des T20 des bandes médiums.",
+        "detail.room.none": "Cette prise n’a donné aucun T20 exploitable. La raison est indiquée ci-dessous.",
+        "detail.dr.e":
+            "Le son direct est {v}\u00a0dB au-dessus du son de la pièce. Un nombre plus grand veut dire que vous êtes plus près, ou que la pièce est plus sèche.",
+        "detail.plosive.e":
+            "Le pop le plus fort\u202f: sur les mots à plosives, le choc grave le plus fort est {v}\u00a0dB au-dessus de la voyelle du même mot.",
+        "detail.plosive.over": "Mots au-dessus de {v}\u00a0dB\u202f: {k} sur {n}",
+        "detail.plosive.over0": "Aucun des {n} mots ne dépasse {v}\u00a0dB",
+        "detail.sib.e":
+            "Sur les mots à sibilantes, le sifflement des s et des ch dans la bande {b} est à {v}\u00a0dB par rapport à la voyelle qui suit (médiane de {n} sibilantes). Plus le nombre est grand, plus la sibilante ressort par rapport à la voyelle\u202f; 0\u00a0dB veut dire aussi fort.",
+        "detail.sib.n":
+            "La bande passante utile de cette chaîne d’enregistrement n’est que de {bw}\u00a0kHz\u202f: {b} ne peut pas être mesuré et il n’y a pas de comparaison avec la voyelle. Seul le niveau {a} est donné.",
+        "detail.sib.v0":
+            "Aucune sibilante de cette prise n’était suivie d’une voyelle\u202f: pas de comparaison avec la voyelle. Seuls les niveaux des deux bandes sont donnés.",
+        "detail.sib.lv":
+            "Les niveaux de bande varient avec le gain et la distance\u202f: pris seuls, ils ne sont ni bons ni mauvais. Ils servent seulement à comparer avec la fois précédente, au même gain.",
+        "detail.sib.dist":
+            "Après un nouveau test de position, la ligne des sibilantes de la comparaison de distance utilise le niveau au même gain, et non le chiffre «\u202fpar rapport à la voyelle\u202f» d’ici\u202f: plus on est près du micro, plus la voyelle monte par rapport à la sibilante, donc le rapport à la voyelle peut même augmenter quand on recule et ne dit rien de la distance.",
+        "detail.mouth.e":
+            "Bruits de bouche par minute\u202f: {n}, comptés sur {s}\u00a0s d’enregistrement (les deux listes de mots et la lecture naturelle, pauses comprises).",
+        "detail.mouth.e0": "Bruits de bouche par minute\u202f: {n}.",
+        "detail.mouth.0":
+            "Aucun bruit de bouche trouvé sur {s}\u00a0s d’enregistrement (les deux listes de mots et la lecture naturelle, pauses comprises).",
+        "detail.mouth.none": "Aucun bruit de bouche trouvé dans cette prise.",
+        "detail.mouth.loud":
+            "Le plus fort ne regarde que le son au-dessus de {f}\u00a0kHz, là où se trouvent surtout ces clics. Le tableau donne son niveau de crête et de combien il dépasse le niveau moyen de votre voix (un nombre négatif veut dire en dessous).",
+        "detail.dir.none":
+            "La vérification d’orientation n’a pas été lancée. C’est une étape avancée qui répond à une seule question\u202f: l’orientation actuelle est-elle la plus forte et la plus brillante\u202f?",
+        "detail.n.dbfs":
+            "Ici, les dBFS sont relatifs à la pleine échelle numérique. Ce n’est pas un niveau de pression acoustique en dBA\u202f: on ne peut pas le comparer à un sonomètre.",
+        "detail.n.noise":
+            "Un rapport signal/bruit supérieur à {hi}\u00a0dB(A) est considéré comme bon, inférieur à {lo}\u00a0dB(A) comme mauvais.",
+        "detail.n.hum":
+            "50\u00a0Hz ou 60\u00a0Hz (et leurs multiples) sont courants dans les interférences du secteur\u202f; une musique stable ou un bruit de machine dans la pièce peuvent aussi y ressembler.",
+        "detail.n.t20":
+            "Le T20 est ajusté sur le début de la courbe de décroissance, puis extrapolé jusqu’à 60\u00a0dB.",
+        "detail.n.sens": "La sensibilité baisse pour les voix graves\u202f: la mesure peut être trop basse.",
+        "detail.n.graded":
+            "Les seuils sont des repères empiriques, pas une norme, et n’ont pas été validés comme limites de qualité. Le nombre sert aussi à comparer une prise à la suivante.",
+        "detail.n.nograde":
+            "Cette prise ne peut pas être comparée aux seuils\u202f: elle n’est donc pas classée. Le nombre peut toujours servir à la comparer à la prise suivante.",
+        "detail.n.dr.lower":
+            "Seule une borne basse est connue, et elle est sous le seuil «\u202fbien\u202f»\u202f: la vraie valeur pourrait être dans n’importe quel niveau, donc rien n’est classé. Le nombre peut toujours servir à la comparer à la prise suivante.",
+        "detail.ev.title": "Forme d’onde de preuve",
+        "detail.ev.zoom": "Zoom {z}×",
+        "detail.ev.vzoom": "Hauteur {z}×",
+        "detail.ev.reset": "Réinitialiser",
+        "detail.ev.hint":
+            "Ctrl + molette zoome dans le temps, Alt (Option sur Mac) + molette zoome en hauteur, la molette fait défiler. Clavier\u202f: + zoome, - dézoome, ↑ augmente le zoom en hauteur, ↓ le diminue, ← → font défiler, 0 réinitialise les deux. Là où le zoom en hauteur coupe la forme d’onde au bord, une ligne rouge l’indique.",
+        "detail.ev.aria":
+            "Enveloppe de la forme d’onde de l’enregistrement, durée {d}\u00a0s. Zoomez pour voir le détail.",
+        "detail.ev.aria.ev":
+            "Enveloppe de la forme d’onde de l’enregistrement, durée {d}\u00a0s, avec les plosives, sibilantes et bruits de bouche repérés en haut. Zoomez pour voir le détail.",
+    },
 };

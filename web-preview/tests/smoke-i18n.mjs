@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// 词条检查：zh 与 en 的键完全一致、占位符一致、en 里没有汉字、没有 emoji 或字符图标；
+// 词条检查：zh、en、fr 三种语言的键完全一致、占位符一致、en 与 fr 里没有汉字、没有 emoji 或字符图标；
+// fr 的排版（冒号等标点前与书名号内侧是窄不换行空格，数字与单位之间是不换行空格，撇号是弯的）；
 // 合并时键不重名；源码里用到的词条键都存在。再用坏样例证明这些检查会变红。
 //
 // 用法：node web-preview/tests/smoke-i18n.mjs [仓库根]
@@ -9,9 +10,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createRun, repoRoot } from "./lib/harness.mjs";
 import { listFiles, readText } from "./lib/files.mjs";
+import { NBSP, NNBSP, frenchTypographyProblems, renderedFrenchProblems } from "./lib/french.mjs";
 
 const ROOT = repoRoot();
-const run = createRun("词条（zh 与 en）");
+const run = createRun("词条（zh、en 与 fr）");
 const load = async (rel) => (await import(pathToFileURL(path.join(ROOT, rel)).href)).default;
 
 // 汉字之外还要拦全角标点（：，（ 等）：en 词条里混进一个全角冒号，肉眼在等宽字体里很难发现
@@ -20,19 +22,34 @@ const HAN = /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u;
 const PICTO = /[\p{Extended_Pictographic}✓✔⚠]/u;
 const placeholders = (s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
-/** 返回错误列表；空表表示通过。 */
-export function checkDict(zh, en) {
+/** 返回错误列表；空表表示通过。fr 缺省（旧调用方式）时只比 zh 与 en。 */
+export function checkDict(zh, en, fr = null) {
     const errors = [];
     const zk = Object.keys(zh);
     const ek = Object.keys(en);
     for (const k of zk) if (!(k in en)) errors.push(`en 缺键 ${k}`);
     for (const k of ek) if (!(k in zh)) errors.push(`zh 缺键 ${k}`);
+    if (fr) {
+        const fk = Object.keys(fr);
+        for (const k of zk) if (!(k in fr)) errors.push(`fr 缺键 ${k}`);
+        for (const k of fk) if (!(k in zh)) errors.push(`zh 缺键 ${k}（fr 里有）`);
+    }
     for (const k of zk.filter((x) => x in en)) {
         if (typeof zh[k] !== "string" || typeof en[k] !== "string" || !zh[k] || !en[k])
             errors.push(`${k} 必须是非空字符串`);
         if (placeholders(zh[k]).join() !== placeholders(en[k]).join()) errors.push(`${k} 两种语言的占位符不一致`);
         if (HAN.test(en[k])) errors.push(`${k} 的 en 里有汉字`);
         if (PICTO.test(zh[k]) || PICTO.test(en[k])) errors.push(`${k} 里有 emoji 或字符图标，图标一律用描边 SVG`);
+        if (fr && k in fr) {
+            if (typeof fr[k] !== "string" || !fr[k]) {
+                errors.push(`${k} 的 fr 必须是非空字符串`);
+                continue;
+            }
+            if (placeholders(zh[k]).join() !== placeholders(fr[k]).join()) errors.push(`${k} 的 fr 占位符与 zh 不一致`);
+            if (HAN.test(fr[k])) errors.push(`${k} 的 fr 里有汉字`);
+            if (PICTO.test(fr[k])) errors.push(`${k} 的 fr 里有 emoji 或字符图标`);
+            for (const p of frenchTypographyProblems(fr[k])) errors.push(`${k} 的 fr 排版：${p}`);
+        }
     }
     return errors;
 }
@@ -84,7 +101,7 @@ const parts = [];
 for (const f of DICT_FILES) {
     const d = await load(f);
     parts.push(d);
-    run.eq(checkDict(d.zh, d.en), [], `${f}：两种语言的词条应一致`);
+    run.eq(checkDict(d.zh, d.en, d.fr), [], `${f}：三种语言的词条应一致，fr 排版正确`);
 }
 
 // 合并：键重名要抛错
@@ -103,6 +120,13 @@ try {
     threw = true;
 }
 run.check(threw, "同一个键出现在两份里，mergeDicts 应当抛错");
+let missingFr = false;
+try {
+    mergeDicts({ zh: { a: "好" }, en: { a: "ok" } });
+} catch {
+    missingFr = true;
+}
+run.check(missingFr, "某一份缺 fr，mergeDicts 应当抛错");
 
 // 源码里的词条键必须存在：外壳与共享件用 common.、shell.、about.，流程页用 flow.，左栏输入卡用 meter.
 if (merged) {
@@ -116,6 +140,8 @@ if (merged) {
     }
     run.check(used.size > 0, "应当能在源码里找到词条键");
     for (const k of used) run.check(k in merged.zh, `源码用到的词条键 ${k} 不在词条表里`);
+    run.eq(Object.keys(merged.fr).sort(), Object.keys(merged.zh).sort(), "合并后 fr 与 zh 的键集合相同");
+    run.eq(Object.keys(merged.en).sort(), Object.keys(merged.zh).sort(), "合并后 en 与 zh 的键集合相同");
 }
 
 // 页面层源码里不夹全角标点（联系行的全角冒号就是这样漏进去的）
@@ -154,5 +180,48 @@ run.check(
 );
 run.check(checkDict({ a: "好 ✓" }, { a: "ok" }).length > 0, "反例：字符图标应当被查出");
 run.check(checkDict({ a: "好" }, { a: "ok" }).length === 0, "正例：干净的词条不应报错");
+
+// fr 的反例：每条规则都要能变红
+const OK = { zh: { a: "共 {n} 项", b: "好" }, en: { a: "{n} items", b: "ok" } };
+const fr = (a, b = "bon") => checkDict(OK.zh, OK.en, { a, b });
+run.check(fr("{n} éléments").length === 0, "正例：干净的 fr 词条不应报错");
+run.check(checkDict(OK.zh, OK.en, { a: "{n} éléments" }).length > 0, "反例：fr 缺键应当被查出");
+run.check(fr("éléments").length > 0, "反例：fr 占位符缺失应当被查出");
+run.check(fr("{x} éléments").length > 0, "反例：fr 占位符写错应当被查出");
+run.check(fr("{n} 个").length > 0, "反例：fr 里有汉字应当被查出");
+run.check(fr(`Attention : {n}`).length > 0, "反例：冒号前是普通空格应当被查出");
+run.check(fr(`Attention: {n}`).length > 0, "反例：冒号前没有空格应当被查出");
+run.check(fr(`Vraiment{n}?`).length > 0, "反例：问号前没有空格应当被查出");
+run.check(fr(`Attention${NNBSP}: {n}`).length === 0, "正例：冒号前是窄不换行空格");
+run.check(fr(`« bon${NNBSP}» {n}`).length > 0, "反例：书名号内侧是普通空格应当被查出");
+run.check(fr(`«${NNBSP}bon${NNBSP}» {n}`).length === 0, "正例：书名号内侧是窄不换行空格");
+run.check(fr("{n} dB").length > 0, "反例：占位符与单位之间是普通空格应当被查出");
+run.check(fr("{n} s").length > 0, "反例：数字与秒之间是普通空格应当被查出");
+run.check(fr(`{n}${NBSP}dB`).length === 0, "正例：占位符与单位之间是不换行空格");
+run.check(fr("{n} secondes").length === 0, "正例：secondes 不是单位缩写，不要求不换行空格");
+run.check(fr("l'écho {n}").length > 0, "反例：直撇号应当被查出");
+run.check(fr("l’écho {n}").length === 0, "正例：弯撇号");
+run.check(fr("deux  espaces {n}").length > 0, "反例：连续空格应当被查出");
+
+// 渲染出来的法语文字：每条规则都要能变红
+const rf = renderedFrenchProblems;
+run.eq(
+    rf(`Version 0.1.0 · Signal correct${NNBSP}: -8,4${NBSP}dBTP
+中文  见切`),
+    [],
+    "正例：干净的渲染文字（版本号、语言按钮、字标不算）",
+);
+run.check(rf("面板").length > 0, "反例：渲染文字里有汉字应当被查出");
+run.check(rf("flow.card.mouth").length > 0, "反例：词条键名残留应当被查出");
+run.check(rf("Seuil {n}").length > 0, "反例：占位符残留应当被查出");
+run.check(rf("valeur undefined").length > 0, "反例：undefined 残留应当被查出");
+run.check(rf(`Cible : -9.0${NBSP}dBTP`).length > 0, "反例：小数点是点应当被查出");
+run.check(rf(`Cible${NNBSP}: -9,0${NBSP}dBTP`).length === 0, "正例：逗号小数与窄不换行空格");
+run.check(rf("Cible : -9,0").length > 0, "反例：冒号前是普通空格应当被查出");
+run.check(rf("Cible: -9,0").length > 0, "反例：冒号前没有空格应当被查出");
+run.check(rf(`Cible${NNBSP}: https://exemple.fr`).length === 0, "正例：网址里的冒号不算");
+run.check(rf("Zoom 1,00 s").length > 0, "反例：数字与单位之间是普通空格应当被查出");
+run.check(rf(`Zoom 1,00${NBSP}s`).length === 0, "正例：数字与单位之间是不换行空格");
+run.check(rf("Étape 6 sur 7").length === 0, "正例：数字后面跟的不是单位（sur）不算");
 
 run.finish();

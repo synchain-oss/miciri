@@ -6,14 +6,15 @@
 // web/ 是页面代码的唯一真源，这里不复制任何界面代码。必须经 http 打开（node web-preview/serve.mjs）：
 // file:// 下 iframe 变成跨源，读不到父窗口。
 //
-// 查询参数：lang=zh|en 开窗语言；scale=档位（须在档位表里）；locked=1 模拟缩放被锁（setUiScale 回 scale-locked）；guide=fresh 演首次启动（指南未看，开窗后自动打开一次）；
+// 查询参数：lang=zh|en|fr 开窗语言；scale=档位（须在档位表里）；locked=1 模拟缩放被锁（setUiScale 回 scale-locked）；guide=fresh 演首次启动（指南未看，开窗后自动打开一次）；
 // autorun=1 让模拟的测试自己走（每秒一步）；phases=auto 让各段自动推进（宿主测试的探针那样），缺省像插件一样手动开始各段。
 
 import { DESIGN } from "../web/shared/design-box.js";
+import { LANGS } from "../web/shared/i18n.js";
 import { createMockBackend } from "./mock/backend.js";
 
 const query = new URLSearchParams(location.search);
-const lang = query.get("lang") === "en" ? "en" : "zh";
+const lang = LANGS.includes(query.get("lang")) ? query.get("lang") : "zh";
 const asked = Number(query.get("scale"));
 const uiScale = DESIGN.shell.presets.includes(asked) ? asked : 1;
 const frame = document.getElementById("frame");

@@ -23,4 +23,14 @@ export default {
         "common.scale.keep": "Keep",
         "common.scale.lockedLegacy": "This system version only supports 100% scale",
     },
+    fr: {
+        "common.cancel": "Annuler",
+        "common.close": "Fermer",
+        "common.scale.title": "Échelle de la fenêtre",
+        "common.scale.overflow": "Plus grande que cet écran",
+        "common.scale.confirmBody":
+            "La fenêtre utilise la nouvelle échelle. Si vous ne la conservez pas dans les {s}\u00a0s, elle revient à la précédente.",
+        "common.scale.keep": "Conserver",
+        "common.scale.lockedLegacy": "Cette version du système ne prend en charge que l’échelle 100\u00a0%",
+    },
 };

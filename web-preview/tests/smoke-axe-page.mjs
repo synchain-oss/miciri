@@ -8,6 +8,7 @@
 // 找不到任何一个包时整套跳过（退出码 2）并写明缺什么，绝不记成通过；CI 设了 MICIRI_REQUIRE_AXE=1，
 // 此时缺包不再是跳过而是失败，免得有人删掉安装步骤后 axe 悄悄变成空转。
 //
+// 中文与法语各审一遍（法语的 lang 属性、对话框名字与按钮名字都要过）。
 // 审八个状态：默认页；远距离模式里还不能结束、可以结束、待开始；默认页上打开着的应用内指南、报告页、
 // 报告页上打开着的详情窗（过期的卡）、打开着带证据画布的详情窗。
 //
@@ -49,101 +50,111 @@ const axeSource = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8"
 const server = await startStaticServer(ROOT);
 const browser = await chromium.launch();
 try {
-    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
-    await page.goto(`${server.url}/web-preview/index.html`);
-    const frame = page.frames().find((f) => f.url().endsWith("/web/app/shell/index.html"));
-    run.check(!!frame, "应能找到外壳 iframe");
-    await frame.waitForFunction(() => document.documentElement.dataset.ready === "1");
-    await frame.evaluate(axeSource);
-    // 同一套规则审几个状态：默认页、报告页、报告页上打开着的详情窗（背景 inert、对话框名字、焦点）
-    const audit = async (label) => {
-        const result = await frame.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa"] }));
-        const bad = result.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-        for (const v of bad) {
-            run.check(false, `axe（${label}）${v.impact} ${v.id}：${v.help}（${v.nodes.length} 处）`);
-            // 把命中的节点打出来，免得只看到“1 处”却不知道是哪个元素
-            for (const n of v.nodes) run.log(`    ${n.target.join(" ")}  ${n.html.replace(/\s+/g, " ").slice(0, 240)}`);
-        }
-        run.check(bad.length === 0, `${label}：不应有 serious 或 critical 的 axe 违规`);
-        run.log(
-            `  axe（${label}）规则 ${result.passes.length} 条通过，${result.violations.length} 条违规（其中 serious 以上 ${bad.length}），${result.incomplete.length} 条需人工复核`,
+    for (const lang of ["zh", "fr"]) {
+        const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+        await page.goto(`${server.url}/web-preview/index.html?lang=${lang}`);
+        const frame = page.frames().find((f) => f.url().endsWith("/web/app/shell/index.html"));
+        run.check(!!frame, "应能找到外壳 iframe");
+        await frame.waitForFunction(() => document.documentElement.dataset.ready === "1");
+        run.eq(
+            await frame.evaluate(() => document.documentElement.lang),
+            lang,
+            `${lang}：html 的 lang 属性跟着界面语言`,
         );
-    };
-    await audit("默认页");
-    // 远距离模式的手动分段：进行中还不能结束（“结束”是 aria-disabled）、可以结束、待开始（大的“开始”）；审完取消
-    // 接通页上界面自己开着接通观察：让这一轮听到声音、结束，再开位置步
-    await page.evaluate(() => {
-        const m = window.__MICIRI_MOCK__;
-        m.sim.setInput("ok");
-        m.sim.advance(6);
-        return m.startStep("position");
-    });
-    await frame.waitForSelector('[data-part="end"][aria-disabled="true"]', { state: "visible" });
-    await audit("远距离模式（还不能结束）");
-    // 模拟的轻拍每 2 秒一下：第 8 秒有两下有效，“结束”可以按，槽位里也有削波与没量出的判定
-    await page.evaluate(() => window.__MICIRI_MOCK__.sim.advance(8));
-    await frame.waitForSelector('[data-part="end"][aria-disabled="false"]', { state: "visible" });
-    await audit("远距离模式（可以结束）");
-    await page.evaluate(() => window.__MICIRI_MOCK__.endPhase());
-    await frame.waitForSelector('[data-part="start"]', { state: "visible" });
-    await audit("远距离模式（待开始）");
-    await page.evaluate(() => window.__MICIRI_MOCK__.cancelStep());
-    await frame.waitForSelector('[data-part="start"]', { state: "detached" });
-    // 方向步：第 2 个方向待开始（“开始”旁边有“回到上一个”，有距离与音量的提醒），四个方向念完停住（“完成”与“重测最后一个”）
-    const sayDirection = () =>
-        page.evaluate(() => {
+        await frame.evaluate(axeSource);
+        // 同一套规则审几个状态：默认页、报告页、报告页上打开着的详情窗（背景 inert、对话框名字、焦点）
+        const audit = async (name) => {
+            const label = `${name}，${lang}`;
+            const result = await frame.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa"] }));
+            const bad = result.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+            for (const v of bad) {
+                run.check(false, `axe（${label}）${v.impact} ${v.id}：${v.help}（${v.nodes.length} 处）`);
+                // 把命中的节点打出来，免得只看到“1 处”却不知道是哪个元素
+                for (const n of v.nodes)
+                    run.log(`    ${n.target.join(" ")}  ${n.html.replace(/\s+/g, " ").slice(0, 240)}`);
+            }
+            run.check(bad.length === 0, `${label}：不应有 serious 或 critical 的 axe 违规`);
+            run.log(
+                `  axe（${label}）规则 ${result.passes.length} 条通过，${result.violations.length} 条违规（其中 serious 以上 ${bad.length}），${result.incomplete.length} 条需人工复核`,
+            );
+        };
+        await audit("默认页");
+        // 远距离模式的手动分段：进行中还不能结束（“结束”是 aria-disabled）、可以结束、待开始（大的“开始”）；审完取消
+        // 接通页上界面自己开着接通观察：让这一轮听到声音、结束，再开位置步
+        await page.evaluate(() => {
             const m = window.__MICIRI_MOCK__;
-            m.startPhase();
-            m.sim.advance(2.5);
-            return m.endPhase();
+            m.sim.setInput("ok");
+            m.sim.advance(6);
+            return m.startStep("position");
         });
-    await page.evaluate(() => window.__MICIRI_MOCK__.startStep("direction"));
-    await sayDirection();
-    await frame.waitForSelector('[data-part="back"]', { state: "visible" });
-    await audit("方向步（回到上一个）");
-    for (let d = 2; d <= 4; d++) await sayDirection();
-    await frame.waitForSelector('[data-part="finish"]', { state: "visible" });
-    await audit("方向步（四个方向都念完了）");
-    await page.evaluate(() => window.__MICIRI_MOCK__.cancelStep());
-    await frame.waitForSelector('[data-part="finish"]', { state: "detached" });
-    // 指南：对话框，背景 inert，说明框里的按钮要有名字；审完用 Esc 关掉，再接着审报告页
-    await frame.evaluate(() => document.querySelector('[data-part="help"]').click());
-    await frame.waitForSelector('[data-part="guide-callout"]', { state: "visible" });
-    await audit("应用内指南");
-    await frame.evaluate(() =>
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
-    );
-    await frame.waitForSelector('[data-part="guide"]', { state: "detached" });
-    const snap = await page.evaluate(
-        async (u) => (await import(u)).SCENES.staleGain(),
-        `${server.url}/web-preview/mock/report-fixtures.js`,
-    );
-    await page.evaluate((x) => window.__MICIRI_MOCK__.mutate((st) => Object.assign(st, x)), snap);
-    await frame.evaluate(() => document.querySelector('.step[data-step="report"]').click());
-    await frame.waitForSelector('[data-part="report-page"]');
-    await audit("报告页");
-    await frame.evaluate(() => {
-        const b = document.querySelector('[data-part="card-open"][data-card="sib"]');
-        b.focus();
-        b.click();
-    });
-    await frame.waitForSelector('[data-part="detail"]', { state: "visible" });
-    await audit("详情窗（过期的卡）");
-    // 带证据画布的详情窗：先关掉上一个，换成各步有证据的场景，打开喷麦卡，等画布画出来
-    await page.keyboard.press("Escape");
-    await frame.waitForSelector('[data-part="detail"]', { state: "hidden" });
-    const withEvidence = await page.evaluate(
-        async (u) => (await import(u)).SCENES.evidence(),
-        `${server.url}/web-preview/mock/report-fixtures.js`,
-    );
-    await page.evaluate((x) => window.__MICIRI_MOCK__.mutate((st) => Object.assign(st, x)), withEvidence);
-    await frame.evaluate(() => {
-        const b = document.querySelector('[data-part="card-open"][data-card="plosive"]');
-        b.focus();
-        b.click();
-    });
-    await frame.waitForSelector('[data-part="evidence-canvas"]', { state: "visible" });
-    await audit("详情窗（带证据画布）");
+        await frame.waitForSelector('[data-part="end"][aria-disabled="true"]', { state: "visible" });
+        await audit("远距离模式（还不能结束）");
+        // 模拟的轻拍每 2 秒一下：第 8 秒有两下有效，“结束”可以按，槽位里也有削波与没量出的判定
+        await page.evaluate(() => window.__MICIRI_MOCK__.sim.advance(8));
+        await frame.waitForSelector('[data-part="end"][aria-disabled="false"]', { state: "visible" });
+        await audit("远距离模式（可以结束）");
+        await page.evaluate(() => window.__MICIRI_MOCK__.endPhase());
+        await frame.waitForSelector('[data-part="start"]', { state: "visible" });
+        await audit("远距离模式（待开始）");
+        await page.evaluate(() => window.__MICIRI_MOCK__.cancelStep());
+        await frame.waitForSelector('[data-part="start"]', { state: "detached" });
+        // 方向步：第 2 个方向待开始（“开始”旁边有“回到上一个”，有距离与音量的提醒），四个方向念完停住（“完成”与“重测最后一个”）
+        const sayDirection = () =>
+            page.evaluate(() => {
+                const m = window.__MICIRI_MOCK__;
+                m.startPhase();
+                m.sim.advance(2.5);
+                return m.endPhase();
+            });
+        await page.evaluate(() => window.__MICIRI_MOCK__.startStep("direction"));
+        await sayDirection();
+        await frame.waitForSelector('[data-part="back"]', { state: "visible" });
+        await audit("方向步（回到上一个）");
+        for (let d = 2; d <= 4; d++) await sayDirection();
+        await frame.waitForSelector('[data-part="finish"]', { state: "visible" });
+        await audit("方向步（四个方向都念完了）");
+        await page.evaluate(() => window.__MICIRI_MOCK__.cancelStep());
+        await frame.waitForSelector('[data-part="finish"]', { state: "detached" });
+        // 指南：对话框，背景 inert，说明框里的按钮要有名字；审完用 Esc 关掉，再接着审报告页
+        await frame.evaluate(() => document.querySelector('[data-part="help"]').click());
+        await frame.waitForSelector('[data-part="guide-callout"]', { state: "visible" });
+        await audit("应用内指南");
+        await frame.evaluate(() =>
+            document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
+        );
+        await frame.waitForSelector('[data-part="guide"]', { state: "detached" });
+        const snap = await page.evaluate(
+            async (u) => (await import(u)).SCENES.staleGain(),
+            `${server.url}/web-preview/mock/report-fixtures.js`,
+        );
+        await page.evaluate((x) => window.__MICIRI_MOCK__.mutate((st) => Object.assign(st, x)), snap);
+        await frame.evaluate(() => document.querySelector('.step[data-step="report"]').click());
+        await frame.waitForSelector('[data-part="report-page"]');
+        await audit("报告页");
+        await frame.evaluate(() => {
+            const b = document.querySelector('[data-part="card-open"][data-card="sib"]');
+            b.focus();
+            b.click();
+        });
+        await frame.waitForSelector('[data-part="detail"]', { state: "visible" });
+        await audit("详情窗（过期的卡）");
+        // 带证据画布的详情窗：先关掉上一个，换成各步有证据的场景，打开喷麦卡，等画布画出来
+        await page.keyboard.press("Escape");
+        await frame.waitForSelector('[data-part="detail"]', { state: "hidden" });
+        const withEvidence = await page.evaluate(
+            async (u) => (await import(u)).SCENES.evidence(),
+            `${server.url}/web-preview/mock/report-fixtures.js`,
+        );
+        await page.evaluate((x) => window.__MICIRI_MOCK__.mutate((st) => Object.assign(st, x)), withEvidence);
+        await frame.evaluate(() => {
+            const b = document.querySelector('[data-part="card-open"][data-card="plosive"]');
+            b.focus();
+            b.click();
+        });
+        await frame.waitForSelector('[data-part="evidence-canvas"]', { state: "visible" });
+        await audit("详情窗（带证据画布）");
+        await page.close();
+    }
 } finally {
     await browser.close();
     await server.close();

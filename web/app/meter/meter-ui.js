@@ -10,6 +10,7 @@
 // 全程只用 DOM API，文字走词条。
 
 import { el } from "../../shared/dom.js";
+import { withUnit } from "../../shared/numfmt.js";
 import { installMenu } from "../../shared/menu.js";
 import {
     advance,
@@ -19,6 +20,7 @@ import {
     layoutLabels,
     markList,
     ratio,
+    rateText,
     rest,
     signalPill,
     targetZone,
@@ -249,19 +251,19 @@ export function createMeterCard(o) {
         if (id === "zone" ? !zone : !mk) return;
         const key = (k) => el("div", {}, el("i", { text: t(k) }));
         const val = (k, v) => el("div", {}, el("i", { text: t(k) }), el("b", { text: v }));
-        const db = (k, v) => val(k, `${fmtDb(v)} dBFS`);
+        const db = (k, v) => val(k, withUnit(fmtDb(v), "dBFS"));
         let rows;
         if (id === "zone") {
             rows = [
                 key("meter.in.target"),
-                el("div", {}, el("b", { text: `${fmtDb(zone.lo, 0)}..${fmtDb(zone.hi, 0)} dBTP` })),
+                el("div", {}, el("b", { text: withUnit(`${fmtDb(zone.lo, 0)}..${fmtDb(zone.hi, 0)}`, "dBTP") })),
                 key("meter.mk.tip.zone"),
             ];
         } else if (id === "mouth") {
             rows = [key("meter.mk.mouth"), db("meter.mk.tip.loudest", mk.mean)];
         } else {
             rows = [
-                mk.f ? val(`meter.mk.${id}`, `${Math.round(mk.f)} Hz`) : key(`meter.mk.${id}`),
+                mk.f ? val(`meter.mk.${id}`, withUnit(Math.round(mk.f), "Hz")) : key(`meter.mk.${id}`),
                 db("meter.mk.tip.mean", mk.mean),
                 db("meter.mk.tip.peak", mk.peak),
             ];
@@ -375,7 +377,7 @@ export function createMeterCard(o) {
         pillAct.setAttribute("aria-label", ariaKey ? t(ariaKey, { ch: chName }) : pillText.textContent);
         // 小标签
         const dev = next.device || {};
-        chipRate.textContent = dev.sampleRate ? `${+(dev.sampleRate / 1000).toFixed(1)} kHz` : "";
+        chipRate.textContent = dev.sampleRate ? rateText(dev.sampleRate) : "";
         chipBuf.textContent = dev.bufferSize ? t("meter.in.buf", { n: dev.bufferSize }) : "";
         chipCh.textContent = t(stereo ? "meter.in.ch.st" : "meter.in.ch.mono");
         // 话筒类型

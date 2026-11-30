@@ -7,7 +7,8 @@
 // ctx：{ t, go(view), start(step), retest(step), recheck(), dismiss(), animate }
 
 import { el, svg } from "../../shared/dom.js";
-import { fmtDb } from "../meter/meter-core.js";
+import { withUnit } from "../../shared/numfmt.js";
+import { fmtDb, rateText } from "../meter/meter-core.js";
 import {
     bannersFor,
     cardMode,
@@ -362,7 +363,7 @@ function connectPage(state, ctx) {
                     "div",
                     { class: "pn__row" },
                     el("span", { class: "k", text: t("flow.cn.rate") }),
-                    el("span", { class: "v sc-num", text: `${+((dev.sampleRate || 0) / 1000).toFixed(1)} kHz` }),
+                    el("span", { class: "v sc-num", text: rateText(dev.sampleRate || 0) }),
                 ),
                 el(
                     "div",
@@ -598,7 +599,7 @@ export function radar(v, ctx) {
             "div",
             { class: "radar__lb", data: { [POS[i]]: "1" } },
             el("span", { text: t((v.names || DIR_NAMES)[i]) }),
-            el("b", { class: "sc-num", text: `${fmtDb(v.rel[i])} dB` }),
+            el("b", { class: "sc-num", text: withUnit(fmtDb(v.rel[i]), "dB") }),
         );
     return [
         el("span", { class: "sc-eyebrow", text: t("flow.ms.dir") }),

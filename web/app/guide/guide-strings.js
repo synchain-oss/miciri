@@ -56,4 +56,32 @@ export default {
         "guide.help.t": "See it again",
         "guide.help.b": "Press this round “?” to replay the guide.",
     },
+    fr: {
+        "guide.hint": "Cliquez n’importe où pour continuer · Échap pour passer · ← → pour changer de page",
+        "guide.step": "{n} / {total}",
+        "guide.prev": "Précédent",
+        "guide.next": "Suivant",
+        "guide.skip": "Passer",
+        "guide.done": "Terminé",
+        "guide.input.t": "Carte d’entrée\u202f: toujours visible",
+        "guide.input.b":
+            "Quelle que soit l’étape, cette carte reste à gauche. Elle montre le son que reçoit le plugin et ne le modifie jamais.",
+        "guide.meter.t": "Indicateur de niveau",
+        "guide.meter.b":
+            "Le tube montre le niveau d’entrée, un par voie sur une piste stéréo. La bande vert clair est la zone cible, la ligne blanche la crête récente, et le voyant rond s’allume en cas d’écrêtage\u202f; cliquez dessus pour l’effacer.",
+        "guide.mic.t": "Type de micro",
+        "guide.mic.b":
+            "Choisissez le type le plus proche de votre micro, ou «\u202fJe ne sais pas\u202f». Cela ne change que les conseils, pas la mesure.",
+        "guide.main.t": "Les résultats s’affichent ici",
+        "guide.main.b":
+            "Chaque étape affiche son résultat dans cette zone\u202f: un mot, un nombre et une plage. Les cartes au-dessus et en dessous sont les étapes voisines\u202f; faites défiler ou cliquez sur l’une d’elles pour changer de page.",
+        "guide.cta.t": "Lancer un test",
+        "guide.cta.b":
+            "Toute la fenêtre se transforme en un grand bloc de couleur, lisible de loin. Vous pouvez annuler à tout moment.",
+        "guide.scale.t": "Taille de la fenêtre",
+        "guide.scale.b":
+            "Changez ici la taille de la fenêtre. Après votre choix, on vous demande si vous la gardez\u202f; sans réponse, elle revient toute seule à l’ancienne taille.",
+        "guide.help.t": "Revoir le guide",
+        "guide.help.b": "Appuyez sur ce «\u202f?\u202f» rond pour relancer le guide.",
+    },
 };

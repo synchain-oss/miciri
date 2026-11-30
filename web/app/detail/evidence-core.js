@@ -9,6 +9,7 @@
 // 所以事件标记的位置不受影响；放大后超出画框的部分在边缘截断，由 amplify 标出哪些列超出。
 
 import { EVIDENCE_EVENT_KINDS } from "../../shared/bridge-api.js";
+import { fixed } from "../../shared/numfmt.js";
 
 export const ZOOM_MAX = 16;
 /** 纵向放大的各档倍率；Alt+滚轮与键盘 ↑ ↓ 每走一档换下一个。 */
@@ -105,7 +106,7 @@ export function zoomAt(v, n, p = 0.5) {
 export const panBy = (v, f) => clampView({ z: v.z, c: v.c + f / v.z });
 
 /** 缩放读数：两位小数，跟随浮点误差不抖（1.00、1.25、1.56……16.00）。 */
-export const zoomText = (v) => v.z.toFixed(2);
+export const zoomText = (v) => fixed(v.z, 2);
 
 /** 纵向档位加 n 档（正为放大），夹在 0..VZOOM_MAX；非有限的档位按 0。 */
 export const vzoomBy = (i, n) => clamp(Math.round((fin(i) ? i : 0) + (fin(n) ? n : 0)), 0, VZOOM_MAX);
@@ -183,7 +184,7 @@ export function timeTicks(durationSec, [a, b]) {
         values.some((v) => Math.abs(Number(v.toFixed(decimals)) - v) > step * TICK_TOLERANCE)
     )
         decimals++;
-    return { values, decimals, labels: values.map((v) => v.toFixed(decimals)) };
+    return { values, decimals, labels: values.map((v) => fixed(v, decimals)) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

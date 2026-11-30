@@ -599,7 +599,7 @@ run.eq(
             [key, meter.fmtDb(9.4), 18],
             `${key}：带上高出本底的 dB 与占比`,
         );
-        for (const lang of ["zh", "en"]) {
+        for (const lang of ["zh", "en", "fr"]) {
             const text = strings[lang][key];
             run.check(
                 text.includes("{v}") && text.includes("{p}") && text.indexOf("{v}") < text.indexOf("{p}"),

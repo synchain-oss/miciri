@@ -35,4 +35,22 @@ export default {
         "about.contact": "Contact: {mail}",
         "about.license": "View license",
     },
+    fr: {
+        "shell.hint": "Simple transmission\u202f: votre son n’est pas modifié",
+        "shell.version": "Synchain {v}",
+        "shell.lang.aria": "Langue",
+        "shell.scale.aria": "Échelle de la fenêtre",
+        "shell.help.aria": "Guide",
+        "shell.about.aria": "Synchain {v}, à propos de Miciri",
+        "shell.err.scaleLocked":
+            "L’échelle de la fenêtre ne peut pas être modifiée pour le moment. Réessayez plus tard.",
+        "shell.err.generic": "Cela n’a pas fonctionné. Réessayez.",
+        "about.title": "À propos de Miciri",
+        "about.body":
+            "Miciri vous aide à vérifier un enregistrement\u202f: gain, distance, orientation, pièce et bruit. Il ne fait que mesurer\u202f; il ne modifie jamais votre son et n’émet aucun son.",
+        "about.gpl":
+            "Miciri est un logiciel libre publié sous la licence publique générale GNU (GPL), sans aucune garantie.",
+        "about.contact": "Contact\u202f: {mail}",
+        "about.license": "Voir la licence",
+    },
 };

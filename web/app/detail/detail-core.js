@@ -14,6 +14,7 @@
 //   cta     底部的按钮 {key, step, steps, prep, first}：有结果的卡是重测（见 report-core 的 cardRetest），
 //           没测过的卡是“去测”（first 为真，开准备页，走照常的流程）
 
+import { fixed, integer, withUnit } from "../../shared/numfmt.js";
 import { fmtDb } from "../meter/meter-core.js";
 import {
     CLICK_HIGHPASS_HZ,
@@ -42,8 +43,9 @@ const level = (x, unit = "dBFS") => cell(fmtDb(x), unit);
 const times = (n) => cell(String(Math.round(n)), null, "detail.u.times");
 const row = (key, abs, rel = null, hl = false, vars) => ({ label: A(key, vars), abs, rel, hl });
 const fin = Number.isFinite;
-const hzText = (f) => (f >= 1000 ? `${+(f / 1000).toFixed(1)} kHz` : `${Math.round(f)} Hz`);
-const SIB_LABELS = SIB_BANDS_HZ.map(hzRange);
+const hzText = (f) => (f >= 1000 ? withUnit(kHz(f), "kHz") : withUnit(Math.round(f), "Hz"));
+// 频段名带数字与单位，格式随语言走：不能在模块装载时算好（那时语言还没定）
+const sibLabels = () => SIB_BANDS_HZ.map(hzRange);
 
 const ABS = "detail.col.abs";
 
@@ -129,8 +131,8 @@ const BODY = {
             }),
             cols: [ABS, "detail.col.floor"],
             rows: [
-                row("detail.r.f1", cell(String(Math.round(h.fundamentalHz)), "Hz"), dB(h.overFloorDb), true),
-                row("detail.r.fh", cell(String(Math.round(h.highestHarmonicHz)), "Hz")),
+                row("detail.r.f1", cell(integer(h.fundamentalHz), "Hz"), dB(h.overFloorDb), true),
+                row("detail.r.fh", cell(integer(h.highestHarmonicHz), "Hz")),
                 row("detail.r.share", cell(String(Math.round(h.energySharePct)), "%")),
             ],
             notes: [A("detail.n.hum")],
@@ -143,16 +145,16 @@ const BODY = {
         const per = (v.t20Sec || []).flatMap((t, i) =>
             t > 0 && fin(hzs[i])
                 ? [
-                      row("detail.r.band", cell(t.toFixed(2), "s"), cell(signed(t - v.tMidSec, 2), "s"), false, {
+                      row("detail.r.band", cell(fixed(t, 2), "s"), cell(signed(t - v.tMidSec, 2), "s"), false, {
                           hz: hzText(hzs[i]),
                       }),
                   ]
                 : [],
         );
         return {
-            expl: A("detail.room.e", { v: v.tMidSec.toFixed(2) }),
+            expl: A("detail.room.e", { v: fixed(v.tMidSec, 2) }),
             cols: [ABS, "detail.col.mean"],
-            rows: [row("detail.r.avg", cell(v.tMidSec.toFixed(2), "s"), null, true), ...per],
+            rows: [row("detail.r.avg", cell(fixed(v.tMidSec, 2), "s"), null, true), ...per],
             notes: [A("detail.n.t20")],
         };
     },
@@ -186,7 +188,7 @@ const BODY = {
     /** 比元音在前、高亮，和卡上的主数字一致；两个频段的电平随后，说明它们只用来和同一增益下的上次比。 */
     sib(state, r, card) {
         const s = r.sibilance;
-        const [a, z] = SIB_LABELS;
+        const [a, z] = sibLabels();
         const vowel = sibVowel(s);
         const hi = !s.highBandDisabled;
         return {
@@ -200,7 +202,7 @@ const BODY = {
                 ...(vowel ? [row("detail.r.vowel", dB(s.highOverVowelDb), null, true, { b: z })] : []),
                 row("detail.r.lv", level(s.midHighDb), null, !vowel && !hi, { b: a }),
                 row("detail.r.lv", hi ? level(s.highDb) : cell("—"), null, !vowel && hi, { b: z }),
-                row("detail.r.bw", cell(String(Math.round(s.effectiveBandwidthHz)), "Hz")),
+                row("detail.r.bw", cell(integer(s.effectiveBandwidthHz), "Hz")),
                 ...(fin(s.events) ? [row("detail.r.count", times(s.events))] : []),
             ],
             notes: [...voiceNotes(state, card), A("detail.sib.lv"), A("detail.sib.dist")],
