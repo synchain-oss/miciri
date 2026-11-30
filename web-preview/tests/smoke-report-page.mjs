@@ -1302,7 +1302,11 @@ try {
                 `${M}.mutate((s) => { s.restored = true; for (const k of Object.keys(s.steps)) s.steps[k].doneAtMs = ${restAt}; s.steps.gain.doneAtMs = ${gainAt}; })`,
             );
             await page.waitFor(`!!${q('[data-part="restored"]')}`, { label: `${lang} ${scene} 加上那一行` });
-            run.eq(await fitReport(lang === "fr" ? ["top", "icon"] : []), [], `${lang} 场景 ${scene} 加上那一行：报告不溢出`);
+            run.eq(
+                await fitReport(lang === "fr" ? ["top", "icon"] : []),
+                [],
+                `${lang} 场景 ${scene} 加上那一行：报告不溢出`,
+            );
         }
     }
     // “我动过了”只标过期，那一行还在；做完新的一步，那一行就没了

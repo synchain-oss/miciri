@@ -987,7 +987,11 @@ run.eq(flow.CLICK_HIGHPASS_HZ, thresholds.click.highpass_hz.value, "口水音高
         "1er\u00a0décembre à 09:07",
         "法语：每月一日写 1er，一位的时和分补零",
     );
-    run.eq(core.restoredModel(frAt(2025, 0, 3, 9, 7), now).when, "3\u00a0janvier\u00a02025 à 09:07", "法语：不是今年，带年份");
+    run.eq(
+        core.restoredModel(frAt(2025, 0, 3, 9, 7), now).when,
+        "3\u00a0janvier\u00a02025 à 09:07",
+        "法语：不是今年，带年份",
+    );
     run.eq(
         core.restoredModel(frAt(2025, 11, 31, 23, 59), now).when,
         "31\u00a0décembre\u00a02025 à 23:59",

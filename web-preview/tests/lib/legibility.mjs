@@ -184,8 +184,7 @@ export async function checkLegibility(run, page, docExpr, label, { monoText = tr
     if (monoText)
         run.check(
             small.items.some(
-                (it) =>
-                    it.family === "Miciri Mono" && it.size <= SMALL_TEXT_MAX_PX && it.weight >= Number(small.token),
+                (it) => it.family === "Miciri Mono" && it.size <= SMALL_TEXT_MAX_PX && it.weight >= Number(small.token),
             ),
             `${label}：应采集到至少一处 ${SMALL_TEXT_MAX_PX}px 及以下、字重不低于 --fw-ui 的等宽小字（判据③有东西可管）`,
         );
