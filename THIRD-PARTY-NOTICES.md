@@ -67,8 +67,8 @@ OFL: they are bundled with the GPL-licensed program, not relicensed by it.
   "Source"，子集名没有用它；Space Grotesk 没有保留字体名。
 - **署名原样保留。** 每个字体的版权、商标与许可证记录（nameID 0、7、13、14）与上游逐字相同；每个家族上游的 `OFL.txt`
   （含版权行与保留字体名声明）在 `third_party/fonts/NOTICE.*.txt`，满足 OFL-1.1 第 2 条。
-- **来源与改动。** `scripts/fetch_fonts.py` 从 google/fonts 的提交 `bd8f81ddb5c74d5c8897b36ad88b440266245103` 取上游字体生成这四个文件，
-  并校验每个源文件的 SHA-256（生成五个文件）。改动：子集化为界面用到的字符加常用汉字（GB 2312 一级）、Latin-1 与拉丁扩展 A；
+- **来源与改动。** `scripts/fetch_fonts.py` 从 google/fonts 的提交 `bd8f81ddb5c74d5c8897b36ad88b440266245103` 取上游字体生成这五个文件，
+  并校验每个源文件的 SHA-256。改动：子集化为界面用到的字符加常用汉字（GB 2312 一级）、Latin-1 与拉丁扩展 A；
   Space Grotesk 固定到字重 600，IBM Plex Sans 的字重轴收窄到 400 至 600、字宽固定到 100；Noto Sans SC 的字重轴收窄到 300 至 700；
   字体里没有 U+202F（窄不换行空格）时把它指向细空格或不换行空格的字形；IBM Plex 的子集（Sans、Mono Regular、Mono Medium）改名，
   因为上游的实例 PostScript 名带着保留字体名，Miciri Sans 的命名实例不再有 PostScript 名。

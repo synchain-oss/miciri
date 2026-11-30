@@ -551,7 +551,7 @@ export function selfTest(ctx) {
                 : ["解析结果不对"],
         ],
         ["字符：全部有字形", false, coverageProblems(new Set(["中", "A"]), new Set([0x4e2d, 0x41]))],
-        ["字符：一个字四个字体都没有", true, coverageProblems(new Set(["中", "ꙮ"]), new Set([0x4e2d]))],
+        ["字符：一个字五个字体都没有", true, coverageProblems(new Set(["中", "ꙮ"]), new Set([0x4e2d]))],
         ["扫描：JS 行注释与块注释里的字不算", false, scan("a.js", "// 注释☃\n/* 块☃ */ const a = 1;")],
         ["扫描：字符串里的字要算", true, scan("a.js", 'const a = "☃";').split("")],
         ["扫描：字符串里的 // 不当注释", true, scan("a.js", 'const u = "http://☃";').split("")],
