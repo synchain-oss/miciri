@@ -2,7 +2,8 @@
 //
 // 详情面板的纯逻辑冒烟（不要浏览器）：
 //   ① 每张卡点开后的解释、表格、高亮行、说明；数字都来自快照，不写出 NaN 或 undefined；
-//   ② 过期、要再测、没测过时的按钮；方向的表格与雷达；
+//   ② 底部的按钮：有结果的卡（有效、过期、要再测）都能重测它所属的整步，和卡角的图标同一个动作，按钮写那一步；
+//      底噪与电流声在增益过期时先带上增益；没测过的卡是“去测”（方向写“去测方向”）；方向的表格与雷达；
 //   ③ 缺 bands、口水音 0 次、齿音高频段不可测、T20 作废这几种缺口的写法；
 //   ④ “首次测量”：这一步做完不止一次、而本区段没有上次的读数才标；方向数组异常时不画表；
 //   ⑤ 证据画布的配置：哪几张卡画、取哪一步、哪一类是当前类；
@@ -18,7 +19,7 @@ const ROOT = repoRoot();
 const run = createRun("详情面板逻辑");
 const at = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 const { detailOf } = await at("web/app/detail/detail-core.js");
-const { cardsOf, CARD_ORDER } = await at("web/app/report/report-core.js");
+const { cardsOf, cardRetest, CARD_ORDER, STEP_OF } = await at("web/app/report/report-core.js");
 const { EVIDENCE_OF } = await at("web/app/detail/evidence-core.js");
 const { SCENES, measured, staled, withSection } = await at("web-preview/mock/report-fixtures.js");
 // 口水音的线为 null 的分支（旧的原生端、数据不全）：假数据里已有线，这里显式去掉
@@ -72,40 +73,74 @@ for (const id of CARD_ORDER) {
 {
     const st = detailOf("sib", staled(SCENES.ready(), "gain"));
     run.eq(
-        [st.cta && st.cta.key, st.cta && st.cta.step, st.cta && st.cta.prep],
-        ["detail.retest", "position", false],
-        "过期的齿音卡：按钮重测它所属的位置步，不需要先去准备页",
+        [st.cta && st.cta.key, st.cta && st.cta.steps, st.cta && st.cta.prep, st.cta && !!st.cta.first],
+        ["flow.btn.retest.pos", ["position"], false, false],
+        "过期的齿音卡：按钮写“重测位置”，重测它所属的整个位置步，不需要先去准备页",
     );
-    run.eq(dict.zh["detail.retest"], "重测这一步", "过期卡的按钮写“重测这一步”（中文）");
-    run.eq(dict.en["detail.retest"], "Re-test this step", "过期卡的按钮写 Re-test this step（英文）");
     const dirStale = detailOf("dir", staled(base, "position"));
     run.eq(
         [
             dirStale.card.stale,
             dirStale.cta && dirStale.cta.key,
-            dirStale.cta && dirStale.cta.step,
+            dirStale.cta && dirStale.cta.steps,
             dirStale.cta && dirStale.cta.prep,
         ],
-        [true, "detail.dir.go", "direction", true],
-        "方向过期卡：按钮是“去测方向”，只开准备页（要用户先转话筒），不写“重测”",
+        [true, "flow.btn.retest.dir", ["direction"], true],
+        "方向过期卡：按钮是“重测方向”，先开准备页（要用户先转话筒）",
     );
     run.eq([dict.zh["detail.dir.go"], dict.en["detail.dir.go"]], ["去测方向", "Test the direction"], "“去测方向”词条");
+    // 有结果的卡都有重测按钮（有效的也有），和卡角的图标是同一个动作
+    const ready = withDir(SCENES.ready());
+    run.eq(
+        CARD_ORDER.map((id) => {
+            const c = detailOf(id, ready).cta;
+            return [id, c && c.step, c && c.key];
+        }),
+        CARD_ORDER.map((id) => [id, STEP_OF[id], cardRetest(id, ready).key]),
+        "每张有结果的卡（都有效）：详情里都有重测按钮，重测它所属的那一步",
+    );
+    for (const id of CARD_ORDER)
+        run.eq(detailOf(id, ready).cta, cardRetest(id, ready), `${id}：详情的按钮和卡角的图标是同一个动作`);
     const fresh = detailOf("level", measured());
-    run.eq(fresh.cta, null, "有效的卡没有按钮");
+    run.eq(
+        [fresh.cta && fresh.cta.key, fresh.cta && fresh.cta.steps],
+        ["flow.btn.retest.gain", ["gain"]],
+        "有效的卡也有重测按钮",
+    );
     const lowc = detailOf("noise", SCENES.lowConfidence());
-    run.eq(lowc.cta && lowc.cta.key, "detail.retest", "要再测的卡也给重测按钮");
+    run.eq(lowc.cta && lowc.cta.key, "flow.btn.retest.quiet", "要再测的卡也给重测按钮，写“重测安静”");
+    // 底噪要用增益步留下的说话电平：增益过期时只重测安静必然是“再测”，详情的按钮先带上增益
+    const gainStale = staled(SCENES.ready(), "gain");
+    run.eq(
+        [detailOf("noise", gainStale).cta.steps, detailOf("hum", gainStale).cta.steps],
+        [
+            ["gain", "quiet"],
+            ["gain", "quiet"],
+        ],
+        "增益过期：底噪与电流声详情的按钮先重测增益再重测安静",
+    );
     run.check(
         lowc.notes.some((n) => n.key.startsWith("flow.cf.why.")),
         "要再测的卡把原因写在说明里",
     );
     const none = detailOf("dir", measured());
     run.eq(
-        [none.expl.key, none.cta && none.cta.key, none.cta && none.cta.prep, none.rows.length],
-        ["detail.dir.none", "detail.go", true, 0],
-        "方向没测：一句说明加“去测”，去的是准备页，不直接开始",
+        [
+            none.expl.key,
+            none.cta && none.cta.key,
+            none.cta && none.cta.prep,
+            none.cta && none.cta.first,
+            none.rows.length,
+        ],
+        ["detail.dir.none", "detail.dir.go", true, true, 0],
+        "方向没测：一句说明加“去测方向”，去的是准备页，不直接开始",
     );
     const miss = detailOf("room", buildMissingRoom());
-    run.eq([miss.expl.key, miss.cta.key], ["detail.none", "detail.go"], "没测过的卡：写“还没测”并给“去测”");
+    run.eq(
+        [miss.expl.key, miss.cta.key, miss.cta.prep, miss.cta.first],
+        ["detail.none", "detail.go", true, true],
+        "没测过的卡：写“还没测”并给“去测”，走准备页（照常的流程）",
+    );
     const dir = detailOf("dir", base);
     run.eq(dir.rows.length, 4, "方向：四行");
     run.eq(dir.rows.filter((r) => r.hl).length, 1, "方向：最响的一行高亮");
@@ -470,7 +505,7 @@ function buildMissingRoom() {
     const broke = { ...d, rows: d.rows.map((r) => ({ ...r, abs: { text: "NaN" } })) };
     run.check(/NaN/.test(allText(broke)), "反例：表格里写出 NaN 会被查出");
     run.check(!/NaN/.test(allText(d)), "正例：正常读数没有 NaN");
-    run.eq(detailOf("level", measured()).cta, null, "正例：有效的卡不给重测按钮");
+    run.check(detailOf("level", measured()).cta !== null, "正例：有效的卡也给重测按钮");
 }
 
 run.finish();

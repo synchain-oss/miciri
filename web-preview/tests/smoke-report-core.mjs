@@ -4,6 +4,7 @@
 //   ① 顶部“最该改”：fixes 与 advice 到标题、动作、主按钮的映射；过期、要再测、没测、可以录各走各的分支；
 //      房间只有很混、偏混两种建议，距离与喷麦不在 fixes 里，旧的原生端留下的项与建议值不照它写；
 //   ② 方向提示的四种放法（主按钮、动作加次要按钮、方向卡上的小按钮、不放），耳机麦没有方向卡；
+//      单项重测：每张有结果的卡重测哪几步（底噪、电流声在增益缺失或过期时先带上增益）、按钮写哪一步，没测过的卡没有；
 //   ③ 九张结果卡：顺序固定，未测是灰卡，D/R、喷麦、齿音与口水音不分档所以卡片无色、词是“未分档”，口水音 0 次不写
 //      “最响一次”，“上次 → 现在”只给有上次的、有结论的卡；喷麦、齿音、口水音的参考值取自 bands，超过时只在自己的卡上
 //      给提示，不进“最该改”，耳机麦的提示不涉及距离；
@@ -30,6 +31,7 @@ const { SCENES, measured, staled, withSection } = await at("web-preview/mock/rep
 const { buildSnapshot } = await at("web-preview/mock/snapshot.js");
 const { withResult } = await at("web-preview/mock/results.js");
 const flowStrings = (await at("web/app/flow/flow-strings.js")).default;
+const reportStrings = (await at("web/app/report/report-strings.js")).default;
 const flowMeter = (await at("web/app/meter/meter-strings.js")).default;
 const thresholds = JSON.parse(readText(ROOT, "thresholds.json"));
 
@@ -181,13 +183,118 @@ const stepsOf = (m) => m.cta.steps;
 
 // ---- ② 方向卡上的小按钮 ----
 run.eq(core.directionSlot(SCENES.veryBoomy()), "go", "card-button：方向卡上有“测一下方向”");
-run.eq(
-    core.directionSlot({ ...SCENES.ready(), advice: { ...SCENES.ready().advice, directionPrompt: "stale" } }),
-    "again",
-    "stale：方向卡上写“重测”",
-);
+{
+    // 方向有结果（过期也算）时，重测由卡角的图标负责：卡上不再放文字的“重测”，免得一张卡上有两个重测
+    const dirDone = measured();
+    dirDone.results.direction = withResult("direction", {});
+    dirDone.steps.direction.status = "done";
+    const staleDir = staled(dirDone, "position");
+    run.eq(
+        [
+            core.directionSlot({ ...staleDir, advice: { ...SCENES.ready().advice, directionPrompt: "stale" } }),
+            core.directionSlot({ ...dirDone, advice: { ...SCENES.ready().advice, directionPrompt: "card-button" } }),
+        ],
+        [null, null],
+        "方向有结果（过期或有效）：方向卡上没有文字按钮，由卡角的重测图标负责",
+    );
+}
 run.eq(core.directionSlot(SCENES.maybeTooFar()), null, "主按钮放法：方向卡上不放小按钮");
 run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, "耳机麦：没有方向卡，也就没有小按钮");
+
+// ---- ② 单项重测：卡角的图标与详情里的按钮重测哪几步 ----
+{
+    const withDir = (snap) => {
+        const o = structuredClone(snap);
+        o.results.direction = withResult("direction", {});
+        o.steps.direction.status = "done";
+        return o;
+    };
+    const plan = (s) => Object.fromEntries(core.CARD_ORDER.map((id) => [id, core.cardRetest(id, s)]));
+    const all = plan(withDir(SCENES.ready()));
+    run.eq(
+        core.CARD_ORDER.map((id) => [id, all[id].steps, all[id].key, all[id].prep]),
+        [
+            ["level", ["gain"], "flow.btn.retest.gain", false],
+            ["noise", ["quiet"], "flow.btn.retest.quiet", false],
+            ["hum", ["quiet"], "flow.btn.retest.quiet", false],
+            ["room", ["room"], "flow.btn.retest.room", false],
+            ["dr", ["position"], "flow.btn.retest.pos", false],
+            ["plosive", ["position"], "flow.btn.retest.pos", false],
+            ["sib", ["position"], "flow.btn.retest.pos", false],
+            ["mouth", ["position"], "flow.btn.retest.pos", false],
+            ["dir", ["direction"], "flow.btn.retest.dir", true],
+        ],
+        "每张卡重测产出它的整步：位置四张卡都是重测位置，底噪与电流声是重测安静，方向先开准备页",
+    );
+    run.eq(
+        core.CARD_ORDER.map((id) => all[id].step),
+        core.CARD_ORDER.map((id) => core.STEP_OF[id]),
+        "重测的步骤就是产出这张卡的步骤",
+    );
+    // 底噪的信噪比要用增益步留下的说话电平：增益过期（原生已清掉旧的）或没有时，先带上增益
+    const staleGain = plan(SCENES.staleGain());
+    run.eq(
+        [staleGain.noise.steps, staleGain.hum.steps, staleGain.level.steps, staleGain.sib.steps],
+        [["gain", "quiet"], ["gain", "quiet"], ["gain"], ["position"]],
+        "增益过期：底噪与电流声先重测增益再重测安静，别的卡不受影响",
+    );
+    const noGain = measured();
+    delete noGain.results.gain;
+    run.eq(
+        [
+            core.cardRetest("noise", noGain).steps,
+            core.cardRetest("hum", noGain).steps,
+            core.cardRetest("level", noGain),
+        ],
+        [["gain", "quiet"], ["gain", "quiet"], null],
+        "增益没有结果：底噪与电流声先测增益；增益卡没测过，没有重测",
+    );
+    const lowGain = withSection(SCENES.ready(), "gain", { reliability: "retest", retestReason: "too-short" });
+    run.eq(core.cardRetest("noise", lowGain).steps, ["quiet"], "增益只是要再测（没过期）：说话电平还在，只重测安静");
+    // 没测过的卡没有重测（详情里是“去测”）
+    const noRoom = measured();
+    delete noRoom.results.reverb;
+    run.eq(
+        [core.cardRetest("room", noRoom), core.cardRetest("dir", SCENES.ready())],
+        [null, null],
+        "没测过的卡（房间没测、方向没测）没有重测",
+    );
+    const staleDir = staled(withDir(SCENES.ready()), "position");
+    run.eq(
+        [core.cardRetest("dir", staleDir).key, core.cardRetest("dir", staleDir).prep],
+        ["flow.btn.retest.dir", true],
+        "方向过期：仍是“重测方向”，先开准备页",
+    );
+    // 按钮名：词条里如实写重测的是哪一步
+    const zh = flowStrings.zh;
+    const en = flowStrings.en;
+    run.eq(
+        ["gain", "quiet", "room", "pos", "dir"].map((k) => [zh[`flow.btn.retest.${k}`], en[`flow.btn.retest.${k}`]]),
+        [
+            ["重测增益", "Re-test gain"],
+            ["重测安静", "Re-test quiet"],
+            ["重测房间", "Re-test room"],
+            ["重测位置", "Re-test position"],
+            ["重测方向", "Re-test direction"],
+        ],
+        "重测按钮的名字写的是步骤",
+    );
+    const fill = (tpl, v) => tpl.replace(/\{(\w+)\}/g, (_, k) => v[k]);
+    run.eq(
+        [
+            fill(reportStrings.zh["report.retest.card"], {
+                action: zh["flow.btn.retest.pos"],
+                name: zh["flow.card.plosive"],
+            }),
+            fill(reportStrings.en["report.retest.card"], {
+                action: en["flow.btn.retest.pos"],
+                name: en["flow.card.plosive"],
+            }),
+        ],
+        ["重测位置（喷麦）", "Re-test position (Plosives)"],
+        "卡角图标的名字：重测哪一步，为的是哪张卡",
+    );
+}
 
 // ---- ③ 九张结果卡 ----
 {

@@ -75,13 +75,17 @@ function start(shell) {
     let focusCur = false;
     let lastSig = "";
     let pagePending = true;
-    // “重测这几项”：第一步直接开始，其余的在前一步做完后落在它们的准备页，由用户自己点开始；全部做完回报告看“上次 → 现在”。
-    // retesting：这一轮是报告发起的；queue：之后还要做的几步
+    // 从报告发起的重测（顶部卡的“重测这几项”、卡角的重测图标、详情里的重测按钮）：第一步直接开始（方向先开准备页，
+    // 要用户先摆好话筒），其余的在前一步做完后落在它们的准备页，由用户自己点开始；全部做完回报告看“上次 → 现在”。
+    // retesting：正在跑的这一轮（或停着等用户点开始的那一页）是报告发起的；queue：之后还要做的几步；
+    // armed：停着等用户点开始的那一页（队列的下一步，或方向）。用户从那一页翻走就不算重测了，队列清空
     let queue = [];
     let retesting = false;
+    let armed = null;
     const dropRetest = () => {
         queue = [];
         retesting = false;
+        armed = null;
     };
     // 正在跑的这一轮：开始时快照里的 runs、界面有没有为它发过 cancelStep（停下来时用 runEnd 分清做完与取消）；
     // 成功屏写的去处（报告发起的重测才有），成功屏结束时真的去那里
@@ -148,6 +152,8 @@ function start(shell) {
     const pages = () => [...visibleSteps(state), REPORT];
     function go(id, animate = true) {
         if (!state || id === view || !pages().includes(id)) return;
+        // 从报告重测时停着等开始的那一页：翻到别处就不重测了
+        if (retesting && id !== armed) dropRetest();
         const from = pages().indexOf(view);
         const to = pages().indexOf(id);
         forcePrep.delete(view);
@@ -201,8 +207,19 @@ function start(shell) {
             }
             queue = steps.slice(1);
             retesting = true;
+            armed = null;
             const r = await ctx.start(steps[0]);
             if (!r || r.ok === false) dropRetest();
+        },
+        // 报告里的单项重测（report-core 的 cardRetest）：一般直接开始；方向先开准备页（要用户先摆好话筒），
+        // 从那一页开始的那一轮也算报告发起的，做完同样回报告
+        retestItem(r) {
+            if (!r.prep) return ctx.retestSteps(r.steps);
+            if (!state || !pages().includes(r.step)) return;
+            queue = r.steps.slice(1);
+            retesting = true;
+            armed = r.step;
+            ctx.openPrep(r.step);
         },
         reportChange(kind) {
             return Promise.resolve()
@@ -386,9 +403,11 @@ function start(shell) {
             ids.find((id) => id !== "connect" && s.steps && s.steps[id] && s.steps[id].status === "running") || null;
         if (running) {
             if (running !== prevRunning) {
-                // 新的一轮：记下开始时的 runs
+                // 新的一轮：记下开始时的 runs。报告发起的重测停在准备页等开始的，开始的应当就是那一步，别的步骤开始了就不算
                 runsAtStart = runsOf(s, running);
                 cancelSent = false;
+                if (armed && armed !== running) dropRetest();
+                armed = null;
             }
             // 开始测试：翻到那一页，旧的成功屏作废
             clearTimeout(successTimer);
@@ -418,6 +437,7 @@ function start(shell) {
                         queue = queue.slice(queue.indexOf(after) + 1);
                         forcePrep.add(after);
                         view = after;
+                        armed = after;
                     }
                     if (after) focusCur = true;
                     after = null;

@@ -615,7 +615,7 @@ export default {
         "flow.card.noise": "Noise floor",
         "flow.card.hum": "Hum",
         "flow.card.room": "Room T20",
-        "flow.card.dr": "Voice to room D/R",
+        "flow.card.dr": "Voice/room D/R",
         "flow.card.plosive": "Plosives",
         "flow.card.sib": "Sibilance",
         "flow.card.mouth": "Mouth clicks",

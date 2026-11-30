@@ -175,6 +175,30 @@
     bottom: calc(var(--sp-10) + var(--sp-18) + var(--sp-8));
     z-index: 2;
 }
+/* 卡右上角的重测：只有图标，叠在“查看详情”按钮之上（同 .rc-slot__go），不占卡里的行，卡的排版不变。
+   24 px 见方：命中半径 12 设计 px，和一般控件同一个口径；不再往外扩透明命中区，免得点卡时误点到它直接开始重测 */
+.rc-slot__retest {
+    position: absolute;
+    top: var(--sp-4);
+    right: var(--sp-4);
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: var(--r-pill);
+    border: 1px solid rgba(var(--wh), 0.5);
+    background: rgba(var(--wh), 0.3);
+    cursor: pointer;
+    transition: scale var(--dur-1) var(--ease);
+}
+.rc-slot__retest:hover {
+    scale: 1.06;
+}
+.rc-slot__retest svg {
+    stroke: var(--txt-ui);
+}
 
 /* ---- 结果卡里的“上次 → 现在”和过期标记 ---- */
 .rc__prev {
