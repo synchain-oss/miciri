@@ -19,6 +19,7 @@ import { createRun, repoRoot } from "./lib/harness.mjs";
 import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
 import { checkFontsLoaded } from "./lib/fonts.mjs";
+import { checkLegibility } from "./lib/legibility.mjs";
 
 const ROOT = repoRoot();
 const run = createRun("外壳（页面）");
@@ -70,6 +71,7 @@ try {
     run.eq(await page.eval(`${FD}.documentElement.dataset.bootError ?? null`), null, "不应有启动错误");
     run.eq(await page.eval(`${FD}.documentElement.dataset.firstFrame`), "1", "应有首帧信号");
     await checkFontsLoaded(run, page, FD, "外壳");
+    await checkLegibility(run, page, FD, "外壳");
     const rect = (sel) =>
         page.eval(
             `(() => { const r = ${q(sel)}.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); })()`,

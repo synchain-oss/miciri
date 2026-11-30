@@ -21,6 +21,7 @@ import { createRun, repoRoot } from "./lib/harness.mjs";
 import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
 import { checkFontsLoaded } from "./lib/fonts.mjs";
+import { checkLegibility } from "./lib/legibility.mjs";
 
 const ROOT = repoRoot();
 const run = createRun("流程页（页面）");
@@ -94,6 +95,7 @@ try {
     await checkFontsLoaded(run, page, FD, "流程页");
     run.eq(await stackStep(), "connect", "没有结果时落在接通页");
     run.eq(await page.eval(`${q('[data-part="connect"]')}.dataset.mode`), "first", "首次接通页");
+    await checkLegibility(run, page, FD, "接通页（首次）");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没有声音时开始按钮不可用");
     // 接通观察：接通页一出现界面就自己开一轮，不用点；没到“信号正常”就一轮接一轮，开始、结束都不挪焦点
     const connectStarts = () =>
@@ -120,10 +122,12 @@ try {
     await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
     await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "ok"`, { label: "信号正常后接通页应换成 ok" });
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号正常后开始按钮可用");
+    await checkLegibility(run, page, FD, "接通页（信号正常）");
     await call(`mutate((s) => { s.connect.signalState = "no-callback"; s.connect.callbackAgeSec = 3; })`);
     await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "nocb"`, { label: "没收到音频的诊断" });
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没收到音频：开始按钮不可用");
     run.eq(await page.eval(`${q(".dg__ic")}.dataset.tone`), "red", "没收到音频：红色图标");
+    await checkLegibility(run, page, FD, "接通页（没收到音频）");
     run.check((await text(".pn__lead")).includes("3"), "没收到音频：说明里带秒数（来自快照）");
     run.eq(
         await page.eval(`!!${q("#dg-why")} && ${q('[data-part="cta"]')}.getAttribute("aria-describedby") === "dg-why"`),
@@ -134,6 +138,7 @@ try {
         `mutate((s) => { s.connect.signalState = "ok"; s.device.layout = "stereo"; s.connect.channelStatusL = "signal"; s.connect.channelStatusR = "silent"; s.connect.channelPrompt = "one-silent"; })`,
     );
     await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "st1"`, { label: "一路无声的诊断" });
+    await checkLegibility(run, page, FD, "接通页（一路无声）");
     run.eq(await page.eval(`${q('[data-part="pill-action"]')}.hidden`), false, "左栏药丸出现可点的声道提示");
     await click('[data-part="pill-action"]');
     run.eq(await exists('[data-part="channel-prompt"]'), true, "点药丸打开声道提示窗");
@@ -258,6 +263,7 @@ try {
     );
     run.eq(await page.eval(`getComputedStyle(${q("#hdr")}).visibility`), "hidden", "远距离模式下外壳本体不可见");
     run.eq(await page.eval(`${q(".rm")}.dataset.rtone`), "violet", "进行中是紫色");
+    await checkLegibility(run, page, FD, "远距离模式（增益）");
     // 均方根很低（−45）、真峰值很高（−9）：全宽条的液面按峰值画（刻度 −60..0 上约 85%），不跟均方根（约 25%）
     await call(`emitMeters({ levelDbfsL: -45, peakDbfsL: -9 })`);
     await page.waitFor(`parseFloat(${q(".rm__liq")}.style.getPropertyValue("--lv")) > 80`, {
@@ -518,6 +524,7 @@ try {
     run.eq(await text(".rc__word"), "合适", "档位词来自快照里的档位（good → 合适）");
     run.check((await text(".rc__num b")).includes("8.4"), "读数来自快照");
     run.eq(await page.eval(`${FD}.querySelectorAll(".bands__seg").length`), 6, "增益区间条：6 段");
+    await checkLegibility(run, page, FD, "增益结果页");
     run.check(
         (await text(".pn__lead")).includes("−12") || (await text(".pn__lead")).includes("-12"),
         "说明里的目标区数字来自 bands",
@@ -537,12 +544,15 @@ try {
     await call(`sim.complete(["gain", "quiet", "room", "position", "direction"])`);
     await goStep("quiet");
     run.eq(await page.eval(`${FD}.querySelectorAll(".rc").length`), 2, "安静：两张结果卡");
+    await checkLegibility(run, page, FD, "安静结果页");
     await goStep("position");
     run.eq(await page.eval(`${FD}.querySelectorAll(".rc").length`), 4, "位置：四张结果卡");
+    await checkLegibility(run, page, FD, "位置结果页");
     await goStep("direction");
     run.eq(await page.eval(`${FD}.querySelectorAll(".radar__lb").length`), 4, "方向：雷达四个标签");
     run.eq(await page.eval(`${FD}.querySelectorAll(".rd__pt").length`), 4, "方向：雷达四个点");
     run.eq(await page.eval(`${q(".rd__pt[data-max='1']")} !== null`), true, "方向：最响的点高亮");
+    await checkLegibility(run, page, FD, "方向结果页");
     // 重测：显示准备页，开始才走桥
     await click(".pn__cta .sc-btn:not(.sc-btn--cta)");
     await page.waitFor(`!!${q('[data-part="prep"]')}`, { label: "点重测显示准备页" });
@@ -558,6 +568,7 @@ try {
     );
     await page.waitFor(`!${q(".lt-tip")}.hidden`, { label: "悬停标记出现提示" });
     run.check((await text(".lt-tip")).length > 0, "提示里有读数");
+    await checkLegibility(run, page, FD, "左栏结果标记");
 
     // ---- ⑤b 自动推进：各段首尾相接，没有“开始”“结束”（宿主测试的探针就是这样） ----
     await loadPage("?phases=auto");
@@ -678,6 +689,7 @@ try {
         const body = await page.eval(`${q(".stk__cur")}.textContent + ${q(".stk__track")}.textContent`);
         run.check(!/[{}]|null|undefined|\bflow\.|\bmeter\./.test(body), `英文 ${id}：没有占位符或键名残留`);
         run.check(!/[一-鿿]/.test(body), `英文 ${id}：没有汉字`);
+        await checkLegibility(run, page, FD, `英文 ${id}`);
     }
     run.eq(page.errors, [], "不应有页面异常或 console.error");
 } finally {
