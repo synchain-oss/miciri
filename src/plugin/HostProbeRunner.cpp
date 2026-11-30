@@ -326,8 +326,8 @@ juce::var ProbeRunner::snapshot() const
     return buildBridgeSnapshot(processor_, hostName_, nullptr, std::nullopt);
 }
 
-// 与桥的 getEvidence 回执相同，只是去掉包络的逐格采样（min、max）：那是录音的波形，只留在内存里，不写盘。
-// 包络只留格宽与格数；事件（时刻、时长、电平）是分析给出的数值，照写
+// 与桥的 getEvidence 回执相同，只是去掉包络的逐格采样（min、max）：它由录音派生，除了跟着结果存进工程（STATE.md）
+// 不写盘，探针的文件里也不写。包络只留格宽与格数；事件（时刻、时长、电平）是分析给出的数值，照写
 juce::var ProbeRunner::evidenceReply(core::StepId id) const
 {
     const auto pack = processor_.session().evidence(id);

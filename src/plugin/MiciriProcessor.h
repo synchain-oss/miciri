@@ -21,7 +21,7 @@ namespace miciri
 class ProbeRunner; // 测试构建专用：计数 JSON 与自动操作（见 HostProbeRunner.h）
 #endif
 
-class MiciriProcessor final : public juce::AudioProcessor
+class MiciriProcessor final : public juce::AudioProcessor, private juce::AsyncUpdater
 {
 public:
     MiciriProcessor();
@@ -56,6 +56,8 @@ public:
 
     // 工程状态：测试结果、证据包络与话筒类型（格式见 docs/contracts/STATE.md，读写在 session::StateKeeper）。
     // 宿主可能在任何线程、prepare 之前、一步进行中调用。界面的缩放、语言与指南已看存在全局默认值里，不进工程。
+    // 存的内容改了（做完一步、作废、报改动、关声道提示、换话筒类型）就在消息线程上告诉宿主工程改了：插件没有参数，
+    // 这是宿主知道要提示保存的唯一途径（VST3 里是 setDirty）。宿主给状态不算改了工程。
     void getStateInformation(juce::MemoryBlock& dest) override;
     void setStateInformation(const void* data, int size) override;
 
@@ -95,6 +97,7 @@ private:
 
     template<class Sample>
     void observe(juce::AudioBuffer<Sample>& buffer) noexcept;
+    void handleAsyncUpdate() override; // 消息线程：告诉宿主工程改了
 
     static constexpr int kMeterChannels = 2;
 

@@ -50,6 +50,16 @@ struct SessionTestAccess
         }
         s.complete(id, std::move(out));
     }
+    // 一步进行中被工作线程作废
+    static void invalidate(Session& s, StepId id, core::RetestReason why)
+    {
+        {
+            const std::lock_guard<std::mutex> lock(s.state_);
+            s.before_ = s.steps_[static_cast<std::size_t>(id)];
+            s.current_ = id;
+        }
+        s.invalidate(id, why);
+    }
 };
 } // namespace miciri::session
 
@@ -231,6 +241,23 @@ void put32(Bytes& b, std::size_t at, std::uint32_t v)
         b[at + static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(v >> (8 * i));
 }
 
+std::uint32_t get32(const Bytes& b, std::size_t at)
+{
+    std::uint32_t v = 0;
+    for (int i = 0; i < 4; ++i)
+        v |= static_cast<std::uint32_t>(b[at + static_cast<std::size_t>(i)]) << (8 * i);
+    return v;
+}
+
+// 不压缩的一份里有几块
+std::size_t chunksIn(const Bytes& b)
+{
+    std::size_t n = 0;
+    for (std::size_t at = 16; at + 8 <= b.size(); ++n)
+        at += 8 + get32(b, at + 4);
+    return n;
+}
+
 Bytes withChunk(Bytes state, const char (&id)[5], const Bytes& data)
 {
     state.insert(state.end(), id, id + 4);
@@ -315,6 +342,29 @@ TEST_CASE("a state with every step done reads back into a new session with the s
     CHECK(after.betweenPositions.gain);
     CHECK_FALSE(after.sincePosition.gain);
     CHECK_FALSE(b.view().restored);
+}
+
+TEST_CASE("a restored session still knows the room changed between its last two position steps")
+{
+    // 两次位置步之间换过房间：距离不拿两次比。读回来之后做完别的一步、距离重算时，用的仍是存下的那份改动记录
+    session::Session a;
+    a.prepare(kFs, 2);
+    SessionTestAccess::complete(a, StepId::Position, run(StepId::Position, positionSignal(), a.context()));
+    a.reportChange(core::ChangeKind::Room);
+    SessionTestAccess::complete(a, StepId::Position, run(StepId::Position, positionSignal(), a.context()));
+    REQUIRE(a.save().betweenPositions.room);
+    session::Session b;
+    b.restore(a.save());
+    b.prepare(kFs, 2);
+    const auto gain = [] { return run(StepId::Gain, voice(kFs, thr::session::gain_s, 0.1, 6)); };
+    SessionTestAccess::complete(a, StepId::Gain, gain());
+    SessionTestAccess::complete(b, StepId::Gain, gain());
+    const auto da = a.view().results.distance;
+    const auto db = b.view().results.distance;
+    REQUIRE((da && db));
+    CHECK(db->verdict.kind == da->verdict.kind);
+    CHECK(db->confidence.level == da->confidence.level);
+    CHECK(db->confidence.reason == da->confidence.reason);
 }
 
 TEST_CASE("empty, foreign, random, flipped and truncated bytes start blank without crashing")
@@ -429,15 +479,15 @@ TEST_CASE("lengths beyond their limits are refused before anything is allocated"
     CHECK(refused(evid(2, 0xFFFFFFFFu)));
     CHECK(refused(evid(2, 3))); // 说有 3 个事件，块里一个也没有
     CHECK_FALSE(refused(evid(2, 0)));
-    // 枚举越界、布尔不是 0 与 1、非有限数
-    CHECK(refused(withChunk(small, "STEP", Bytes{1, 9})));
-    CHECK(refused(withChunk(small, "STAL", Bytes{1, 2})));
+    // 状态是进行中、布尔（过期标志）不是 0 与 1、置信度自相矛盾（要再测却没有原因）、非有限数
+    CHECK(refused(withChunk(small, "STEP", Bytes{1, static_cast<std::uint8_t>(StepStatus::Running)})));
+    const auto gain = static_cast<std::uint8_t>(session::Section::Gain);
+    CHECK(refused(withChunk(small, "RSLT", Bytes{0, gain, 2})));
+    CHECK(
+        refused(withChunk(small, "RSLT", Bytes{0, gain, 0, static_cast<std::uint8_t>(core::Reliability::Retest), 0})));
     Bytes nan{0, 0, 0, 0, 0, 0, 0, 0xF8, 0x7F};
     CHECK(refused(withChunk(small, "SESS", Bytes(nan.begin() + 1, nan.end()))));
-    // 未来的标志位、abi 为 0
-    b = small;
-    put32(b, 8, 2);
-    CHECK(refused(b));
+    // abi 为 0
     b = small;
     put32(b, 4, 0);
     CHECK(refused(b));
@@ -475,6 +525,78 @@ TEST_CASE("unknown chunks are kept and written back; a newer abi is not read and
     CHECK(keeper.save(s, core::MicType::Dynamic) == newer); // 在这一版里新做的也不覆盖它
     keeper.load(s, state.data(), state.size());
     CHECK(keeper.save(s, core::MicType::Dynamic) != newer);
+}
+
+TEST_CASE("an enum value or a header flag this version does not know means a newer version wrote it: kept as it is")
+{
+    // 新版本可以在同一个 abi 里给枚举追加取值、在头里加标志位。这一版读到不认识的，不能当坏数据从空白开始、
+    // 存盘时把新版本存的结果冲掉：按比自己新处理，原样写回
+    const Bytes small = smallState();
+    const Bytes step{static_cast<std::uint8_t>(StepId::Quiet), static_cast<std::uint8_t>(StepStatus::Invalid),
+                     static_cast<std::uint8_t>(core::enumCount(core::RetestReason{}))};
+    Bytes sess(8 + 4, 0); // 采样率 0、声道数 0，再是话筒类型
+    sess.push_back(static_cast<std::uint8_t>(core::enumCount(core::MicType{})));
+    Bytes evid{static_cast<std::uint8_t>(StepId::Room), 1, 0, 0, 0, 0, 0, 0, 0}; // 步骤、rev 1
+    evid.resize(evid.size() + 16 + 4, 0); // 时长、格宽、0 格
+    evid.insert(evid.end(), {1, 0, 0, 0, static_cast<std::uint8_t>(session::EvidenceEventKind::Count)});
+    evid.resize(evid.size() + 24, 0);
+    // 再测原因是新的：这一版读成没有原因，置信度看着自相矛盾，也仍按新版本算
+    const Bytes rslt{0, static_cast<std::uint8_t>(session::Section::Gain), 0,
+                     static_cast<std::uint8_t>(core::Reliability::Retest),
+                     static_cast<std::uint8_t>(core::enumCount(core::RetestReason{}))};
+    Bytes flagged = small;
+    put32(flagged, 8, 2);
+    for (const Bytes& newer : {withChunk(small, "STEP", step), withChunk(small, "SESS", sess),
+                               withChunk(small, "EVID", evid), withChunk(small, "RSLT", rslt), flagged})
+    {
+        session::SavedState out;
+        CHECK(session::state::decode(newer.data(), newer.size(), out) == session::state::Read::Newer);
+        session::Session s;
+        session::StateKeeper keeper;
+        keeper.load(s, newer.data(), newer.size());
+        CHECK(blank(s));
+        s.reportChange(core::ChangeKind::Gain);
+        s.dismissChannelPrompt();
+        CHECK(keeper.save(s, core::MicType::Dynamic) == newer);
+    }
+    // 新版本也写不出来的毛病（过期标志是 2）先于越界的枚举：是坏数据，从空白开始
+    Bytes both = rslt;
+    both[2] = 2;
+    session::SavedState out;
+    const Bytes bad = withChunk(small, "RSLT", both);
+    CHECK(session::state::decode(bad.data(), bad.size(), out) == session::state::Read::Blank);
+}
+
+TEST_CASE("what this version writes it can read back, even with unknown chunks up to the read limits")
+{
+    // 读进来时没超上限的不认识的块，加上这一版新做的结果就可能超：写的一侧丢掉放不下的不认识的块，不写出自己读不回的
+    const Bytes small = smallState();
+    Bytes many = small; // 块数正好到上限
+    while (chunksIn(many) < 1024)
+        many = withChunk(many, "ZZZZ", Bytes{});
+    const Bytes big =
+        withChunk(small, "ZZZZ", Bytes(session::state::kMaxBytes - (small.size() - 16) - 8)); // 总长正好到上限
+    for (const Bytes* b : {static_cast<const Bytes*>(&many), &big})
+    {
+        session::SavedState out;
+        REQUIRE(session::state::decode(b->data(), b->size(), out) == session::state::Read::Loaded);
+        session::Session s;
+        session::StateKeeper keeper;
+        keeper.load(s, b->data(), b->size());
+        s.prepare(kFs, 1);
+        SessionTestAccess::complete(s, StepId::Quiet,
+                                    run(StepId::Quiet,
+                                        whiteNoise(static_cast<std::size_t>(thr::session::quiet_s * kFs), 1e-4, 7),
+                                        s.context()));
+        const Bytes saved = keeper.save(s, core::MicType::Usb);
+        REQUIRE(session::state::decode(saved.data(), saved.size(), out) == session::state::Read::Loaded);
+        CHECK(out.results.gain);
+        CHECK(out.results.noise);
+        if (b == &many)
+            CHECK(chunksIn(saved) == 1024); // 放得下的照样留着
+        else
+            CHECK(out.unknown.empty());
+    }
 }
 
 TEST_CASE("restoring before prepare, during a step, and twice in a row")
@@ -591,6 +713,33 @@ TEST_CASE("the keeper serialises again only when the session or the mic type cha
     s.reportChange(core::ChangeKind::Gain);
     keeper.save(s, core::MicType::Headset);
     CHECK(encodes == 3);
+}
+
+TEST_CASE("the edit listener hears every change that is saved, and nothing else")
+{
+    // 插件层靠它告诉宿主工程改了：漏了，宿主关工程时不提示保存，新测的结果没存进去；多了（读工程、宿主 prepare、
+    // live 的更新），没动过的工程也被标成改过
+    int edits = 0;
+    session::Session s;
+    s.setEditListener([&edits] { ++edits; });
+    const Bytes small = smallState();
+    session::StateKeeper keeper;
+    keeper.load(s, small.data(), small.size());
+    s.prepare(kFs, 1);
+    s.prepare(44100.0, 2); // 采样率、声道数变了：结果过期，但这是宿主的事
+    CHECK(edits == 0);
+    SessionTestAccess::complete(s, StepId::Gain, run(StepId::Gain, voice(kFs, thr::session::gain_s, 0.1, 6)));
+    CHECK(edits == 1);
+    SessionTestAccess::invalidate(s, StepId::Quiet, core::RetestReason::Overflow);
+    CHECK(edits == 2);
+    s.reportChange(core::ChangeKind::Room);
+    CHECK(edits == 3);
+    s.dismissChannelPrompt();
+    CHECK(edits == 4);
+    s.cancelStep(); // 没有进行中的一步
+    keeper.load(s, small.data(), small.size());
+    CHECK(edits == 4);
+    CHECK(s.view().restored);
 }
 
 TEST_CASE("restored means results other than the connect check came back")

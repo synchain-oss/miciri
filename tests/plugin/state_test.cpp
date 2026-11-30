@@ -35,14 +35,14 @@ void configure(MiciriProcessor& p, int channels, double sampleRate)
     p.prepareToPlay(sampleRate, 512);
 }
 
-// 按实时把立体声送进 processBlock（右路是左路的一半），直到这一步收完；本线程扮演宿主的音频线程
-void pumpUntilDone(MiciriProcessor& p, const std::vector<double>& x)
+// 按实时把立体声送进 processBlock（右路是左路的一半），直到这一步收完或送够 maxSec 秒；本线程扮演宿主的音频线程
+void pumpUntilDone(MiciriProcessor& p, const std::vector<double>& x, double maxSec = 60.0)
 {
     constexpr int kBlock = 512;
     juce::AudioBuffer<float> buf(2, kBlock);
     juce::MidiBuffer midi;
     const auto start = Clock::now();
-    const auto until = start + std::chrono::seconds(60);
+    const auto until = start + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(maxSec));
     for (std::size_t at = 0; p.session().running() && Clock::now() < until; at += kBlock)
     {
         for (int i = 0; i < kBlock; ++i)
@@ -75,6 +75,24 @@ void setWord(juce::MemoryBlock& b, std::size_t at, std::uint32_t v)
     auto* p = static_cast<std::uint8_t*>(b.getData());
     for (std::size_t i = 0; i < 4; ++i)
         p[at + i] = static_cast<std::uint8_t>(v >> (8 * i));
+}
+
+// 宿主靠这个通知知道工程改了（VST3 里是 setDirty）：插件没有参数，结果变了只能这样告诉宿主，关工程时才会提示保存
+struct DirtyCounter final : juce::AudioProcessorListener
+{
+    int dirty = 0;
+    void audioProcessorParameterChanged(juce::AudioProcessor*, int, float) override {}
+    void audioProcessorChanged(juce::AudioProcessor*, const ChangeDetails& details) override
+    {
+        if (details.nonParameterStateChanged)
+            ++dirty;
+    }
+};
+
+// 在测试线程（消息线程）上跑一会儿消息循环，让排着的通知送到
+void dispatch()
+{
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
 }
 
 std::uint64_t runsOf(MiciriProcessor& p, StepId id)
@@ -117,9 +135,17 @@ juce::MemoryBlock injectedState()
 
 TEST_CASE("a step done in processor A comes back in processor B, before B is prepared", "[plugin]")
 {
+    const juce::ScopedJuceInitialiser_GUI gui;
     MiciriProcessor a;
+    DirtyCounter dirtyA;
+    a.addListener(&dirtyA);
     configure(a, 2, kFs);
     REQUIRE(a.setMicType(2)); // 电容
+    dispatch();
+    CHECK(dirtyA.dirty == 1); // 话筒类型跟着工程存：换了就是工程改了
+    REQUIRE(a.setMicType(2));
+    dispatch();
+    CHECK(dirtyA.dirty == 1); // 没变不算
     REQUIRE(a.session().startStep(StepId::Connect) == session::Session::Start::Ok);
     // 宿主可能在别的线程上取状态：一步进行中反复取，存的是这一步开始前的状态
     juce::MemoryBlock during;
@@ -134,10 +160,25 @@ TEST_CASE("a step done in processor A comes back in processor B, before B is pre
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
     });
-    pumpUntilDone(a, miciri::testing::voice(kFs, miciri::thr::no_signal::low_flat_window_s + 3.0, 0.1, 5));
+    const auto voice = miciri::testing::voice(kFs, miciri::thr::no_signal::low_flat_window_s + 3.0, 0.1, 5);
+    // 进行中的 live 每帧都在变，但存进工程的没变（进行中的一步按开始前的状态存）：不通知
+    const auto before = a.session().version();
+    pumpUntilDone(a, voice, 1.0);
+    dispatch();
+    REQUIRE(a.session().running());
+    CHECK(a.session().version() > before + 2);
+    CHECK(dirtyA.dirty == 1);
+    pumpUntilDone(a, voice);
     stop = true;
     saver.join();
     REQUIRE(runsOf(a, StepId::Connect) == 1);
+    dispatch();
+    CHECK(dirtyA.dirty == 2); // 工作线程上做完，消息线程上通知
+    a.session().reportChange(miciri::core::ChangeKind::Gain);
+    a.session().dismissChannelPrompt();
+    dispatch();
+    CHECK(dirtyA.dirty == 3); // 消息线程处理之前的几次改动并成一次通知
+    a.removeListener(&dirtyA);
     juce::MemoryBlock state;
     a.getStateInformation(state);
 
@@ -149,7 +190,12 @@ TEST_CASE("a step done in processor A comes back in processor B, before B is pre
     CHECK(word(state, 12) > state.getSize());
 
     MiciriProcessor b;
+    DirtyCounter dirtyB;
+    b.addListener(&dirtyB);
     b.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    dispatch();
+    CHECK(dirtyB.dirty == 0); // 读工程不算改了工程
+    b.removeListener(&dirtyB);
     CHECK(b.micType() == 2);
     CHECK(comparable(b) == comparable(a));
     const auto ea = a.session().evidence(StepId::Connect);
@@ -182,6 +228,7 @@ TEST_CASE("a step done in processor A comes back in processor B, before B is pre
 
 TEST_CASE("corrupt compressed data, a newer abi and empty data are handled without loading", "[plugin]")
 {
+    const juce::ScopedJuceInitialiser_GUI gui; // 换话筒类型会排一条“工程改了”的通知
     const juce::MemoryBlock state = injectedState();
     REQUIRE(word(state, 8) == 1); // 压缩了
     auto blankAfter = [](const juce::MemoryBlock& bytes) {

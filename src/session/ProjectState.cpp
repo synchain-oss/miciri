@@ -3,6 +3,8 @@
 // 插件状态的格式（docs/contracts/STATE.md）：16 字节的头（魔数、abi、标志、块的总长）加一串块，每块是四个字节的名字、
 // 32 位长度和内容，整数一律小端。块内的字段按固定顺序写，读写共用同一份字段清单；以后只在块的末尾追加字段、或者加新块：
 // 读的一侧读到块尾还缺的字段留默认值，块尾多出来的字节不看，不认识的块原样留着下次写回。
+// 枚举越界、头里有不认识的标志位，是新版本在同一个 abi 里追加的取值或标志：
+// 按比自己新处理（不读、原样写回），不当坏数据。
 #include "session/ProjectState.h"
 
 #include <algorithm>
@@ -28,6 +30,11 @@ constexpr std::uint32_t kMaxEvents = 1u << 12;
 constexpr std::size_t kEventBytes = 25;
 constexpr std::size_t kMaxChunks = 1024;
 constexpr std::uint32_t kMaxChannels = 64;
+// 这一版自己写的块至多这么多（SESS、每步的 STEP 与 EVID、每项结果的两个 RSLT、DIRA 与它的 RSLT），
+// 总长也远在上限以内（证据包按上限算，其余的块加起来不到 64 KiB）：读的上限只会被不认识的块撑破
+constexpr std::size_t kOwnChunksMax = 1 + 2 * kStepCount + 2 * kSectionCount + 2;
+constexpr std::size_t kEvidenceMaxBytes = 8 + 33 + std::size_t{kMaxCells} * 4 + std::size_t{kMaxEvents} * kEventBytes;
+static_assert(kOwnChunksMax < kMaxChunks && kStepCount * kEvidenceMaxBytes + (1 << 16) < state::kMaxBytes);
 
 constexpr std::array<char, 4> fourcc(const char (&s)[5])
 {
@@ -35,8 +42,7 @@ constexpr std::array<char, 4> fourcc(const char (&s)[5])
 }
 constexpr auto kSess = fourcc("SESS"); // 采样率、声道数、话筒类型、后面几步要用的量、位置步之间的改动
 constexpr auto kStep = fourcc("STEP"); // 每步一块：状态、做完过几次、做完的时刻
-constexpr auto kStal = fourcc("STAL"); // 过期集合
-constexpr auto kRslt = fourcc("RSLT"); // 每项结果一块
+constexpr auto kRslt = fourcc("RSLT"); // 每项结果一块，过期标志跟着它（以后加的区段，标志也跟着它自己的块原样带回）
 constexpr auto kDira = fourcc("DIRA"); // 方向分析
 constexpr auto kEvid = fourcc("EVID"); // 每步的证据包
 
@@ -79,7 +85,7 @@ private:
     void put(std::int16_t v) { raw(static_cast<std::uint16_t>(v), 2); }
     void put(std::uint32_t v) { raw(v, 4); }
     void put(int v) { raw(static_cast<std::uint32_t>(v), 4); }
-    void put(std::uint64_t v) { raw(v, 8); }
+    void put(std::uint64_t v) { raw(std::min(v, kMaxCount), 8); } // 计数：不写出读的一侧不收的值
     void put(std::int64_t v) { raw(static_cast<std::uint64_t>(v), 8); }
     // 核心不产出非有限数（dB 下限是 -300）；万一有，写成 0，免得整份读不回来
     void put(double v)
@@ -102,13 +108,14 @@ private:
     }
 };
 
-// 读一块。块尾还缺的字段留默认值（旧版本写得少）；值不合法（枚举越界、布尔不是 0 与 1、非有限数、计数超过上限）
-// 时 bad 置位，整份不用
+// 读一块。块尾还缺的字段留默认值（旧版本写得少）；值不合法（布尔不是 0 与 1、非有限数、计数超过上限）时 bad 置位，
+// 整份不用。枚举越界时 newer 置位：那是新版本追加的取值，整份按比自己新处理
 class In
 {
 public:
     In(const std::uint8_t* p, std::size_t n) : p_(p), end_(p + n) {}
     bool bad = false;
+    bool newer = false;
     std::size_t left() const { return static_cast<std::size_t>(end_ - p_); }
     template<class... T>
     void operator()(T&... v)
@@ -165,7 +172,12 @@ private:
     void get(E& v)
     {
         if (std::uint64_t x = 0; raw(x, 1))
-            set(v, x < enumCount(E{}), static_cast<E>(x));
+        {
+            if (x < enumCount(E{}))
+                v = static_cast<E>(x);
+            else
+                newer = true;
+        }
     }
     template<std::size_t N>
     void get(std::array<double, N>& v)
@@ -337,7 +349,9 @@ void withSection(core::AllResults& r, Section s, F&& f)
 Bytes encodeChunks(SavedState s)
 {
     Bytes body;
-    auto chunk = [&body](const std::array<char, 4>& id, const Bytes& data) {
+    std::size_t count = 0;
+    auto chunk = [&body, &count](const std::array<char, 4>& id, const Bytes& data) {
+        ++count;
         Out len;
         len(static_cast<std::uint32_t>(data.size()));
         body.insert(body.end(), id.begin(), id.end());
@@ -345,26 +359,23 @@ Bytes encodeChunks(SavedState s)
         body.insert(body.end(), data.begin(), data.end());
     };
     Out sess;
-    auto channels = static_cast<std::uint32_t>(std::max(0, s.channels));
+    auto channels = static_cast<std::uint32_t>(std::clamp<int>(s.channels, 0, kMaxChannels));
     bool hasSpeech = s.context.speechLevelDbfsA.has_value();
     double speech = s.context.speechLevelDbfsA.value_or(0.0);
     sessFields(sess, s, channels, hasSpeech, speech);
     chunk(kSess, sess.bytes);
     for (std::uint8_t i = 0; i < kStepCount; ++i)
     {
+        s.doneAtMs[i] = std::clamp<std::int64_t>(s.doneAtMs[i], 0, kMaxCount); // 时钟再离谱也写成读得回的值
         Out o;
         o(i);
         stepFields(o, s, i);
         chunk(kStep, o.bytes);
     }
-    Out stale;
-    stale(static_cast<std::uint8_t>(kSectionCount));
-    for (const bool x : s.stale)
-        stale(x);
-    chunk(kStal, stale.bytes);
-    auto result = [&chunk](Slot slot, Section section, auto& r) {
+    // 过期标志只对现在的结果有意义，其余位置写 0
+    auto result = [&chunk](Slot slot, Section section, bool stale, auto& r) {
         Out o;
-        o(slot, section);
+        o(slot, section, stale);
         record(o, r);
         chunk(kRslt, o.bytes);
     };
@@ -372,14 +383,14 @@ Bytes encodeChunks(SavedState s)
         for (std::size_t i = 0; i < kSectionCount; ++i)
             withSection(slot == Slot::Results ? s.results : s.previous, static_cast<Section>(i), [&](auto& r) {
                 if (r)
-                    result(slot, static_cast<Section>(i), *r);
+                    result(slot, static_cast<Section>(i), slot == Slot::Results && s.stale[i], *r);
             });
     if (s.direction)
     {
         Out o;
         directionFields(o, *s.direction);
         chunk(kDira, o.bytes);
-        result(Slot::Direction, Section::Direction, s.direction->result);
+        result(Slot::Direction, Section::Direction, false, s.direction->result);
     }
     for (std::uint8_t i = 0; i < kStepCount; ++i)
     {
@@ -400,8 +411,13 @@ Bytes encodeChunks(SavedState s)
             eventFields(o, p.events[k]);
         chunk(kEvid, o.bytes);
     }
+    // 不认识的块接在后面，但不写出自己读不回的：块数、总长到读的上限为止，后面放不下的丢掉（保留前面的，次序不变）
     for (const auto& c : s.unknown)
+    {
+        if (count + 1 > kMaxChunks || body.size() + 8 + c.data.size() > state::kMaxBytes)
+            break;
         chunk(c.id, c.data);
+    }
     return body;
 }
 
@@ -411,12 +427,14 @@ enum class Use : std::uint8_t
 {
     Used,
     Unknown, // 原样保留
+    Newer, // 有新版本追加的枚举取值：整份不读，原样写回
     Bad,
 };
 
+// 布尔、非有限数、计数这类毛病新版本也写不出来，是坏数据，先于越界的枚举
 Use done(const In& in)
 {
-    return in.bad ? Use::Bad : Use::Used;
+    return in.bad ? Use::Bad : in.newer ? Use::Newer : Use::Used;
 }
 
 Use readStep(In& in, SavedState& s, std::uint8_t i)
@@ -439,10 +457,15 @@ Use readResult(In& in, SavedState& s, std::uint8_t slot)
     in(section);
     if (slot >= enumCount(Slot{}) || section >= kSectionCount)
         return Use::Unknown; // 以后加的位置或区段
+    bool stale = false;
+    in(stale);
+    if (static_cast<Slot>(slot) == Slot::Results)
+        s.stale[section] = stale;
     auto read = [&in](auto& opt) {
         typename std::decay_t<decltype(opt)>::value_type r{};
         record(in, r);
-        in.bad = in.bad || !core::isConsistent(r.confidence);
+        // 越界的取值读成了默认值，置信度看着就可能自相矛盾：有越界的不查
+        in.bad = in.bad || (!in.newer && !core::isConsistent(r.confidence));
         opt = std::move(r);
     };
     if (static_cast<Slot>(slot) != Slot::Direction)
@@ -504,14 +527,6 @@ Use readChunk(const std::array<char, 4>& id, In& in, SavedState& s)
         s.channels = static_cast<int>(std::min(channels, kMaxChannels));
         return s.sampleRate < 0.0 || channels > kMaxChannels ? Use::Bad : done(in);
     }
-    if (id == kStal)
-    {
-        std::uint8_t n = 0;
-        in(n);
-        for (std::size_t i = 0; i < n && i < kSectionCount; ++i) // 以后加的区段不看
-            in(s.stale[i]);
-        return done(in);
-    }
     if (id == kDira)
     {
         s.direction.emplace();
@@ -527,12 +542,14 @@ Use readChunk(const std::array<char, 4>& id, In& in, SavedState& s)
     return id == kStep ? readStep(in, s, key) : id == kRslt ? readResult(in, s, key) : readEvidence(in, s, key);
 }
 
-bool decodeChunks(const std::uint8_t* p, std::size_t n, SavedState& s)
+// 块的边界坏了、有一块是坏的：Blank；都好但有新版本追加的取值：Newer
+state::Read decodeChunks(const std::uint8_t* p, std::size_t n, SavedState& s)
 {
+    bool newer = false;
     for (std::size_t at = 0, count = 0; at < n;)
     {
         if (n - at < 8 || ++count > kMaxChunks)
-            return false;
+            return state::Read::Blank;
         StateChunk c;
         std::memcpy(c.id.data(), p + at, 4);
         std::uint32_t size = 0;
@@ -540,11 +557,12 @@ bool decodeChunks(const std::uint8_t* p, std::size_t n, SavedState& s)
         head(size);
         at += 8;
         if (size > n - at)
-            return false;
+            return state::Read::Blank;
         In in(p + at, size);
         const Use use = readChunk(c.id, in, s);
         if (use == Use::Bad)
-            return false;
+            return state::Read::Blank;
+        newer = newer || use == Use::Newer;
         if (use == Use::Unknown)
         {
             c.data.assign(p + at, p + at + size);
@@ -552,7 +570,7 @@ bool decodeChunks(const std::uint8_t* p, std::size_t n, SavedState& s)
         }
         at += size;
     }
-    return true;
+    return newer ? state::Read::Newer : state::Read::Loaded;
 }
 } // namespace
 
@@ -581,9 +599,11 @@ Read decode(const std::uint8_t* data, std::size_t size, SavedState& out, Inflate
     In head(data + 4, kHeaderBytes - 4);
     std::uint32_t abi = 0, flags = 0, rawSize = 0;
     head(abi, flags, rawSize);
-    if (abi > kAbi)
+    if (abi == 0)
+        return Read::Blank;
+    if (abi > kAbi || (flags & ~kFlagDeflated) != 0) // 不认识的标志位（比如别的压缩法）也只有新版本写得出来
         return Read::Newer;
-    if (abi == 0 || (flags & ~kFlagDeflated) != 0 || rawSize > kMaxBytes)
+    if (rawSize > kMaxBytes)
         return Read::Blank;
     const std::uint8_t* payload = data + kHeaderBytes;
     const std::size_t payloadSize = size - kHeaderBytes;
@@ -597,10 +617,10 @@ Read decode(const std::uint8_t* data, std::size_t size, SavedState& out, Inflate
     else if (payloadSize != rawSize)
         return Read::Blank;
     SavedState s;
-    if (!decodeChunks(payload, rawSize, s))
-        return Read::Blank;
-    out = std::move(s);
-    return Read::Loaded;
+    const Read r = decodeChunks(payload, rawSize, s);
+    if (r == Read::Loaded)
+        out = std::move(s);
+    return r;
 }
 } // namespace state
 

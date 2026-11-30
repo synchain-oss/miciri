@@ -61,6 +61,8 @@ MiciriProcessor::MiciriProcessor()
     session_.setHostTraits({host.isPluginval(), host.isFruityLoops() || host.isReaper()});
     // 界面驱动时各段由用户开始、收够后可以提前结束；宿主测试的探针有脚本时按脚本另设（缺省自动推进）
     session_.setPhaseControl(session::PhaseControl::Manual);
+    // 存的内容改了：可能在工作线程上，排一条消息，到消息线程再告诉宿主（几次改动并成一次）
+    session_.setEditListener([this] { triggerAsyncUpdate(); });
 #ifdef MICIRI_HOST_PROBE
     (void)probe::counters(); // 先把计数器建好，音频线程不会是第一个碰它的
     probe_ = ProbeRunner::create(*this, probeSamples_);
@@ -211,7 +213,13 @@ bool MiciriProcessor::setMicType(int index)
 {
     if (index < 0 || index >= static_cast<int>(miciri::core::kMicTypeNames.size()))
         return false;
-    micType_.store(index, std::memory_order_relaxed);
+    if (micType_.exchange(index, std::memory_order_relaxed) != index)
+        triggerAsyncUpdate(); // 话筒类型跟着工程存
     return true;
+}
+
+void MiciriProcessor::handleAsyncUpdate()
+{
+    updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
 }
 } // namespace miciri

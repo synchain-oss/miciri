@@ -23,6 +23,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -205,6 +206,10 @@ public:
     // 换成存的那一份（控制函数，可以在 prepare 之前、一步进行中或连续多次调用）。进行中的一步先按取消处理；
     // 证据 rev 取 max(存的 rev, 这一步此前的 rev + 1)，打开着的界面按 (步, rev) 缓存的证据不会和恢复的撞上
     void restore(const SavedState& saved);
+    // 存进工程的内容改了：做完一步、一步作废、用户报改动、关声道提示。插件层据此告诉宿主工程改了（宿主关工程时才会
+    // 提示保存）。恢复工程状态、宿主 prepare、取消、live 的更新都不算。可能在工作线程上调，调时不拿着会话的锁；
+    // 要很快返回，不许回调会话。在开始任何一步之前设一次
+    void setEditListener(std::function<void()> listener) { onEdit_ = std::move(listener); }
 
 private:
     friend struct SessionTestAccess; // 测试不起线程、把一步的产出直接交给 complete()；只在 tests/ 里定义
@@ -219,8 +224,14 @@ private:
     void invalidate(core::StepId id, core::RetestReason why);
     void complete(core::StepId id, StepOutput&& out);
     void bump() noexcept { version_.fetch_add(1, std::memory_order_acq_rel); }
+    void edited() const
+    {
+        if (onEdit_)
+            onEdit_();
+    }
 
     AnalysisHook hook_;
+    std::function<void()> onEdit_;
     std::array<double, kStepCount> planned_{}; // 各步的计划时长，构造时算好
     AudioTap tap_;
     std::mutex control_; // 串行化控制函数；持有它时可以 join 工作线程

@@ -4,7 +4,9 @@
 // JUCE：压缩与解压的函数由插件层传入， 这里只认标志位，所以 ctest 可以直接测格式本身。
 //
 // 读的一侧把宿主给的字节当不可信数据：每个长度先和剩下的字节、各自的上限比过再分配；枚举、布尔查范围；
-// 魔数不符、截断、长度越界、数值非有限一律整份不用（从空白开始）。比自己新的 abi 不读，宿主给的字节原样写回。
+// 魔数不符、截断、长度越界、数值非有限一律整份不用（从空白开始）。
+// 比自己新的（abi 更大、不认识的标志位、枚举越界）不读，宿主给的字节原样写回。
+// 写的一侧不写出自己读不回的东西：放不下的不认识的块丢掉。
 #pragma once
 
 #include <array>
@@ -62,7 +64,7 @@ enum class Read : std::uint8_t
 {
     Loaded,
     Blank, // 空、不是本插件的、坏数据：从空白开始
-    Newer, // 比自己新的 abi：不读
+    Newer, // 比自己新（abi 更大、不认识的标志位、新版本追加的枚举取值）：不读，原样写回
 };
 
 std::vector<std::uint8_t> encode(const SavedState& s, Deflate deflate = nullptr);
@@ -78,7 +80,7 @@ public:
     // 宿主取状态（可能不在消息线程）。按 Session::version() 与话筒类型缓存，宿主频繁取时不重算
     std::vector<std::uint8_t> save(const Session& session, core::MicType mic);
     // 宿主给状态（可能在 prepare 之前、一步进行中或连续多次）。读得出就恢复；空与坏数据让会话从空白开始；
-    // 比自己新的 abi 也让会话从空白开始，之后取状态时原样写回宿主给的字节，直到下一次给状态。返回恢复出的话筒类型
+    // 比自己新的也让会话从空白开始，之后取状态时原样写回宿主给的字节，直到下一次给状态。返回恢复出的话筒类型
     core::MicType load(Session& session, const std::uint8_t* data, std::size_t size);
 
 private:

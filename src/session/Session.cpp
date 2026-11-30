@@ -505,7 +505,7 @@ void Session::cancelLocked()
 
 void Session::reportChange(core::ChangeKind kind)
 {
-    const std::lock_guard<std::mutex> lock(state_);
+    std::unique_lock<std::mutex> lock(state_);
     const SectionSet hit = staleOnChange(kind);
     for (std::size_t i = 0; i < kSectionCount; ++i)
     {
@@ -518,13 +518,18 @@ void Session::reportChange(core::ChangeKind kind)
     forgetStale(context_, hit);
     positionChanges_.report(changesOf(kind), current_ == StepId::Position);
     bump();
+    lock.unlock();
+    edited();
 }
 
 void Session::dismissChannelPrompt()
 {
-    const std::lock_guard<std::mutex> lock(state_);
-    channelPromptDismissed_ = true;
-    bump();
+    {
+        const std::lock_guard<std::mutex> lock(state_);
+        channelPromptDismissed_ = true;
+        bump();
+    }
+    edited();
 }
 
 bool Session::running() const
@@ -748,7 +753,7 @@ void Session::publishLive(const StepScript& script)
 
 void Session::invalidate(StepId id, RetestReason why)
 {
-    const std::lock_guard<std::mutex> lock(state_);
+    std::unique_lock<std::mutex> lock(state_);
     if (current_ != id)
         return;
     StepState& s = steps_[index(id)];
@@ -759,11 +764,13 @@ void Session::invalidate(StepId id, RetestReason why)
     if (why == RetestReason::OfflineRender)
         offlineRender_ = true;
     bump();
+    lock.unlock();
+    edited(); // 状态与作废原因跟着工程存
 }
 
 void Session::complete(StepId id, StepOutput&& out)
 {
-    const std::lock_guard<std::mutex> lock(state_);
+    std::unique_lock<std::mutex> lock(state_);
     if (current_ != id)
         return;
     core::AllResults& r = results_;
@@ -843,5 +850,7 @@ void Session::complete(StepId id, StepOutput&& out)
     live_ = std::move(kept);
     live_.notice = core::FlowNotice::Success;
     bump();
+    lock.unlock();
+    edited();
 }
 } // namespace miciri::session
