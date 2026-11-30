@@ -64,6 +64,7 @@ body {
 
 .ftr__hint {
     font-size: var(--fs-110);
+    font-weight: var(--fw-ui);
     color: var(--txt-ui);
     white-space: nowrap;
     overflow: hidden;
@@ -72,6 +73,7 @@ body {
 
 .ftr__lock {
     font-size: var(--fs-110);
+    font-weight: var(--fw-ui);
     color: var(--txt-ui);
     white-space: nowrap;
 }
@@ -212,6 +214,7 @@ body {
     border: 0;
     font-family: var(--ff-mono);
     font-size: var(--fs-100);
+    font-weight: var(--fw-ui);
     letter-spacing: var(--mono-ls-ui);
     color: var(--txt-ui);
 }

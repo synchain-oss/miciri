@@ -55,6 +55,7 @@
     transform: translateY(50%);
     font-family: var(--ff-mono);
     font-size: var(--fs-95);
+    font-weight: var(--fw-ui);
     color: var(--txt-ui);
     font-variant-numeric: tabular-nums;
     line-height: 1;
@@ -152,6 +153,7 @@
 .lt__lbl {
     font-family: var(--ff-mono);
     font-size: var(--fs-105);
+    font-weight: var(--fw-ui);
     letter-spacing: var(--mono-ls);
     color: var(--txt-1);
 }
@@ -286,6 +288,7 @@
     gap: var(--sp-4);
     font-family: var(--ff-mono);
     font-size: var(--fs-95);
+    font-weight: var(--fw-ui);
     line-height: 14px;
     letter-spacing: var(--mono-ls-ui);
     color: var(--tn-ink);
@@ -295,7 +298,7 @@
     font-style: normal;
 }
 .lt-mk__lb b {
-    font-weight: 400;
+    font-weight: var(--fw-ui);
     color: var(--txt-1);
     font-variant-numeric: tabular-nums;
 }
@@ -313,6 +316,7 @@
     transform: translateY(50%);
     font-family: var(--ff-mono);
     font-size: var(--fs-95);
+    font-weight: var(--fw-ui);
     line-height: 1.25;
     color: var(--ink-green);
     white-space: nowrap;
@@ -345,6 +349,7 @@
 .readout__unit {
     font-family: var(--ff-mono);
     font-size: var(--fs-100);
+    font-weight: var(--fw-ui);
     color: var(--txt-ui);
     letter-spacing: var(--mono-ls-ui);
     margin-left: var(--sp-4);
