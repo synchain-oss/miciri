@@ -8,9 +8,13 @@
 //   ⑤ 复制结果：剪贴板可用时给提示条，不可用时弹出手动复制窗；
 //   ⑥ 滚轮不会从报告翻回前一步；英文下没有占位符残留与汉字；
 //   ⑦ 详情面板：点卡打开、Esc 与遮罩关闭、焦点还回去；过期卡写明已过期并能重测它所属的步骤；方向有雷达与四行表。
-//   ⑧ 按钮措辞（重测这一步、去测方向）、首次测量、电流声写“高出本底”；
+//   ⑧ 按钮措辞（写重测哪一步：重测位置、重测方向）、首次测量、电流声写“高出本底”；
 //   ⑨ 证据画布：按 evidenceRev 取数、图例、Ctrl+滚轮横向缩放、Alt+滚轮与 ↑ ↓ 纵向放大（读数、截断红线、复位）、键盘、快照更新后缩放与焦点不丢、没有证据时整块不渲染；
-//   ⑩ getEvidence 回 no-evidence、回 null、抛错：详情窗照常，没有画布与空框，页面不报错，恢复后能画出来。
+//   ⑩ getEvidence 回 no-evidence、回 null、抛错：详情窗照常，没有画布与空框，页面不报错，恢复后能画出来；
+//   ⑬ 单项重测：有结果的卡右上角有重测图标（名字写重测哪一步、为哪张卡，在卡内、不压住卡名，各场景 zh 与 en 都量），
+//      点了开始产出它的整步、做完回报告，成功屏写“下一步：回到报告”；底噪在增益过期时先测增益（名字写“重测增益和安静”）；方向先开准备页，做完也回报告；
+//      详情里有结果的卡都有重测按钮；取消（报告发起的、队列里的、准备页开始的）不显示成功屏，报告发起的回报告；
+//      取消的桥调用抛错时这一步还在跑，之后正常做完仍算完成；不能测时去接通页。
 // 没有浏览器时整套跳过（退出码 2），不是通过。
 //
 // 用法：node web-preview/tests/smoke-report-page.mjs [仓库根]
@@ -100,6 +104,18 @@ try {
             const r = n.getBoundingClientRect();
             if (r.left < main.left - 1 || r.right > main.right + 1 || r.top < main.top - 1 || r.bottom > main.bottom + 1) bad.push(n.className + " 超出主区");
             if (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1) bad.push(n.className + " 内容溢出");
+        }
+        // 卡角的重测图标叠在卡上：整个在卡内，不压住卡名、词和数字
+        for (const b of ${qa(".rp .rc-slot__retest")}) {
+            const card = b.parentElement.querySelector(".rc");
+            const c = card.getBoundingClientRect();
+            const r = b.getBoundingClientRect();
+            const id = card.dataset.card;
+            if (r.left < c.left - 0.5 || r.right > c.right + 0.5 || r.top < c.top - 0.5 || r.bottom > c.bottom + 0.5) bad.push("重测图标超出卡 " + id);
+            for (const t of card.querySelectorAll(".rc__eb .sc-eyebrow, .rc__word span, .rc__num b")) {
+                const x = t.getBoundingClientRect();
+                if (x.right > r.left && x.left < r.right && x.bottom > r.top && x.top < r.bottom) bad.push("重测图标压住了 " + id + " 的 " + t.className);
+            }
         }
         return bad;
     })()`);
@@ -293,7 +309,7 @@ try {
     // ---- ⑧ 按钮措辞、首次测量、电流声主数值 ----
     await load("", "staleGain");
     await open("sib");
-    run.eq(await text(".dt__cta .sc-btn"), "重测这一步", "过期卡的按钮写“重测这一步”");
+    run.eq(await text(".dt__cta .sc-btn"), "重测位置", "过期的齿音卡：按钮写重测的是哪一步（位置）");
     const staleDir = SCENES.ready();
     Object.assign(staleDir.results, resultsFor("direction"));
     staleDir.results.direction.stale = true;
@@ -301,10 +317,10 @@ try {
     await load("", "ready");
     await page.eval(`${M}.mutate((s) => Object.assign(s, ${JSON.stringify(staleDir)}))`);
     await open("dir");
-    run.eq(await text(".dt__cta .sc-btn"), "去测方向", "方向过期卡的按钮写“去测方向”");
+    run.eq(await text(".dt__cta .sc-btn"), "重测方向", "方向过期卡的按钮写“重测方向”");
     await click(".dt__cta .sc-btn");
-    run.eq(await page.eval(`${q(".stk")}.dataset.step`), "direction", "“去测方向”去的是方向准备页");
-    run.eq((await measured()).length, 0, "“去测方向”不直接开始测量");
+    run.eq(await page.eval(`${q(".stk")}.dataset.step`), "direction", "“重测方向”去的是方向准备页");
+    run.eq((await measured()).length, 0, "“重测方向”不直接开始测量（要先摆好话筒）");
 
     await load("", "retestedQuiet");
     const firstOf = () => page.eval(`[...${qa('[data-part="first"]')}].map((e) => e.closest(".rc").dataset.card)`);
@@ -880,6 +896,301 @@ try {
         await load(qs, "voiceMixedHeadset");
         run.eq(await exists('.dist [data-part="rec-dist"]'), false, `${lang}：耳机麦：距离卡不写推荐距离`);
     }
+
+    // ---- ⑬ 单项重测：卡角的重测图标与详情里的重测按钮 ----
+    const icons = () =>
+        page.eval(
+            `[...${qa('[data-part="card-retest"]')}].map((b) => [b.dataset.card, b.getAttribute("aria-label"), b.title])`,
+        );
+    // 成功屏出现过几次、各写了什么（远距离面板每次出现都是新节点）
+    const watchSuccess = () =>
+        page.eval(`(() => {
+            const d = ${FD}; const w = d.defaultView;
+            w.__succ = []; w.__last = null;
+            const look = () => {
+                const r = d.querySelector('.rm[data-struct="success"]');
+                if (r && r !== w.__last) w.__succ.push(r.querySelector('[data-part="sub"]')?.textContent ?? "");
+                w.__last = r;
+            };
+            new w.MutationObserver(look).observe(d.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+            return true;
+        })()`);
+    const successes = () => page.eval(`${FD}.defaultView.__succ`);
+    // 把正在跑的这一步走完：停住的点完成、待开始的点开始，其余按时长推到底
+    const finishRun = () =>
+        page.eval(`(() => {
+            const m = ${M};
+            for (let i = 0; i < 80 && m.sim.runningStep(); i++) {
+                if (m.sim.finishPhase() === "ok") continue;
+                m.sim.startPhase();
+                m.sim.advance(100);
+            }
+            return m.sim.runningStep();
+        })()`);
+    const testing = (step) => page.waitFor(`${q(".rm")}?.dataset.step === "${step}"`, { label: `${step} 进入测试中` });
+    const settled = () =>
+        page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { timeout: 8000, label: "离开测试中" });
+    const viewNow = () => page.eval(`${q(".stk")}.dataset.step`);
+    const backOnReport = (label) =>
+        page.waitFor(
+            `${FD}.getElementById("shell").dataset.remote === "0" && ${q(".stk")}?.dataset.step === "report"`,
+            { timeout: 8000, label },
+        );
+    const wait = (ms) => page.eval(`new Promise((r) => setTimeout(r, ${ms}))`);
+    // 方向也做过（九张卡都有结果）；开窗的语言不变
+    const withDirMutate = `${M}.mutate((s) => Object.assign(s, ${JSON.stringify(withDirection)}, { lang: s.lang }))`;
+    const ICON_ZH = [
+        ["level", "重测增益（增益）"],
+        ["noise", "重测安静（底噪）"],
+        ["hum", "重测安静（电流声）"],
+        ["room", "重测房间（房间 T20）"],
+        ["dr", "重测位置（人声比房间声 D/R）"],
+        ["plosive", "重测位置（喷麦）"],
+        ["sib", "重测位置（齿音）"],
+        ["mouth", "重测位置（口水音）"],
+        ["dir", "重测方向（方向）"],
+    ];
+    await load("", "ready");
+    await page.eval(withDirMutate);
+    await page.waitFor(`${qa('[data-part="card-retest"]')}.length === 9`, { label: "方向有结果：九张卡都有重测图标" });
+    run.eq(
+        await icons(),
+        ICON_ZH.map(([id, l]) => [id, l, l]),
+        "卡角重测图标的名字（aria-label 与 title）：重测哪一步，为哪张卡；位置四张卡都是“重测位置”",
+    );
+    run.eq(await exists('[data-part="dir-go"]'), false, "方向有结果：方向卡上不再有文字的“重测”按钮，只有卡角的图标");
+    run.eq(
+        await page.eval(`[...${qa('[data-part="card-retest"]')}].every((b) => {
+            const r = b.getBoundingClientRect();
+            const hit = ${FD}.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return hit === b || b.contains(hit);
+        })`),
+        true,
+        "重测图标叠在“查看详情”按钮之上，真的点得到",
+    );
+    run.eq(await fitReport(), [], "九个重测图标都在卡内，不压住卡名和词");
+    await load("", "ready");
+    run.eq(
+        [(await icons()).length, (await icons()).some(([id]) => id === "dir"), await exists('[data-part="dir-go"]')],
+        [8, false, true],
+        "方向没测：方向卡没有重测图标，仍是“测一下方向”",
+    );
+    await page.eval(`${M}.mutate((s) => { delete s.results.reverb; s.steps.room.status = "idle"; })`);
+    await page.waitFor(`!${q('[data-part="card-retest"][data-card="room"]')}`, { label: "房间没测：没有重测图标" });
+    run.eq((await icons()).length, 7, "没测过的卡没有重测图标");
+
+    // 点图标：开始产出这一项的整步，做完回报告，成功屏写“下一步：回到报告”
+    await load("", "ready");
+    await page.eval(withDirMutate);
+    await watchSuccess();
+    await click('[data-part="card-retest"][data-card="level"]');
+    await testing("gain");
+    run.eq(await measured(), ["gain"], "点增益卡的重测图标：直接开始增益步");
+    run.eq(await finishRun(), null, "增益步走完");
+    await backOnReport("做完回到报告");
+    run.eq(await successes(), ["下一步：回到报告"], "成功屏写“下一步：回到报告”（不是步骤条上的下一步“安静”）");
+    run.eq(await exists('[data-part="report-page"]'), true, "回到的是报告页");
+    await click('[data-part="card-retest"][data-card="plosive"]');
+    await testing("position");
+    run.eq(await measured(), ["gain", "position"], "点喷麦卡的重测图标：开始的是整个位置步");
+
+    // 底噪：增益过期时先测增益，做完落在安静的准备页（成功屏写“下一步：安静”），安静做完回报告
+    await load("", "staleGain");
+    run.eq(
+        (await icons()).filter(([id]) => ["level", "noise", "hum"].includes(id)),
+        [
+            ["level", "重测增益（增益）", "重测增益（增益）"],
+            ["noise", "重测增益和安静（底噪）", "重测增益和安静（底噪）"],
+            ["hum", "重测增益和安静（电流声）", "重测增益和安静（电流声）"],
+        ],
+        "增益过期：底噪与电流声的重测图标写“重测增益和安静”（先开始的是要出声的增益步）",
+    );
+    await watchSuccess();
+    await click('[data-part="card-retest"][data-card="noise"]');
+    await testing("gain");
+    run.eq(await measured(), ["gain"], "增益过期：底噪的重测先开始增益步");
+    await finishRun();
+    await page.waitFor(
+        `${q('[data-part="prep"]')}?.dataset.step === "quiet" && ${FD}.getElementById("shell").dataset.remote === "0"`,
+        { timeout: 8000, label: "增益做完落在安静的准备页" },
+    );
+    run.eq(await successes(), ["下一步：安静"], "增益做完：成功屏写队列的下一步（安静）");
+    run.eq(await measured(), ["gain"], "安静由用户自己点开始");
+    await click('[data-part="prep"] [data-part="cta"]');
+    await testing("quiet");
+    await finishRun();
+    await backOnReport("安静做完回到报告");
+    run.eq(
+        [await successes(), await measured()],
+        [
+            ["下一步：安静", "下一步：回到报告"],
+            ["gain", "quiet"],
+        ],
+        "安静做完：成功屏写“下一步：回到报告”，回到报告",
+    );
+
+    // 取消：报告发起的重测取消后不显示成功屏，队列到此为止，回报告
+    await load("", "staleGain");
+    await watchSuccess();
+    await click('[data-part="card-retest"][data-card="hum"]');
+    await testing("gain");
+    await page.eval(`${M}.sim.advance(1)`);
+    await click('[data-part="cancel"]');
+    await settled();
+    await wait(1900);
+    run.eq(
+        [await successes(), await viewNow(), await exists('[data-part="prep"]'), await measured()],
+        [[], "report", false, ["gain"]],
+        "队列 [增益, 安静] 里取消增益：没有成功屏，不进安静的准备页，回到报告",
+    );
+    run.eq(
+        await page.eval(`${q('.rp .rc[data-card="level"]')}.dataset.st`),
+        "stale",
+        "预览的模拟和插件一样：取消后这一步回到开始前的状态（增益卡仍是过期）",
+    );
+    await load("", "ready");
+    await watchSuccess();
+    await click('[data-part="card-retest"][data-card="plosive"]');
+    await testing("position");
+    await click('[data-part="cancel"]');
+    await settled();
+    await wait(1900);
+    run.eq(
+        [await successes(), await viewNow(), await page.eval(`${q('.step[data-step="position"]')}.dataset.st`)],
+        [[], "report", "done"],
+        "重测一个做过的步骤时取消：原生恢复成 done，界面不显示假的成功屏，回到报告",
+    );
+    // 取消的桥调用抛错：这一步其实还在跑，之后正常做完仍要算完成（成功屏、回报告），不能被当成取消
+    await load("", "ready");
+    await watchSuccess();
+    await click('[data-part="card-retest"][data-card="level"]');
+    await testing("gain");
+    await page.eval(`(() => {
+        const m = ${M};
+        m.__cancelStep = m.cancelStep;
+        m.cancelStep = () => { m.cancelStep = m.__cancelStep; throw new Error("bridge down"); };
+    })()`);
+    await click('[data-part="cancel"]');
+    await wait(300);
+    run.eq(await page.eval(`${M}.sim.runningStep()`), "gain", "取消的桥调用抛错：增益步仍在跑");
+    run.eq(await finishRun(), null, "增益步走完");
+    await backOnReport("取消抛错之后正常做完：回到报告");
+    run.eq(await successes(), ["下一步：回到报告"], "取消的桥调用抛错之后正常做完：仍显示成功屏（不被当成取消）");
+
+    // 从步骤页的准备页重测、再取消：同样没有成功屏，落在这一步的页面
+    await load("", "ready");
+    await watchSuccess();
+    await page.eval(`${q('.step[data-step="quiet"]')}.click()`);
+    await page.waitFor(`${q('[data-part="result"]')}?.dataset.step === "quiet"`, { label: "安静结果页" });
+    await page.eval(
+        `[...${qa('[data-part="result"] .pn__cta .sc-btn')}].find((b) => b.textContent.includes("重测安静")).click()`,
+    );
+    await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "quiet"`, { label: "安静准备页" });
+    await click('[data-part="prep"] [data-part="cta"]');
+    await testing("quiet");
+    await click('[data-part="cancel"]');
+    await settled();
+    await wait(1900);
+    run.eq(
+        [await successes(), await viewNow(), await exists('[data-part="result"]')],
+        [[], "quiet", true],
+        "从准备页重测做过的步骤再取消：没有成功屏，落在这一步的结果页",
+    );
+
+    // 详情：有结果的卡都有重测按钮（有效的也有），写重测哪一步；底噪在增益过期时同样先测增益
+    await load("", "ready");
+    await open("level");
+    run.eq(await text(".dt__cta .sc-btn"), "重测增益", "有效的增益卡：详情里有“重测增益”");
+    await esc();
+    await open("mouth");
+    run.eq(await text(".dt__cta .sc-btn"), "重测位置", "有效的口水音卡：详情里有“重测位置”");
+    await click(".dt__cta .sc-btn");
+    await testing("position");
+    run.eq(await measured(), ["position"], "详情的“重测位置”开始整个位置步");
+    await load("", "staleGain");
+    await open("noise");
+    run.eq(await text(".dt__cta .sc-btn"), "重测增益和安静", "增益过期时的底噪详情：按钮写“重测增益和安静”");
+    await click(".dt__cta .sc-btn");
+    await testing("gain");
+    run.eq(await measured(), ["gain"], "增益过期：底噪详情的重测先开始增益步（不然信噪比必然是“再测”）");
+
+    // 方向：卡角图标与详情按钮都先开准备页，从那里开始的一轮做完也回报告
+    for (const via of ["icon", "detail"]) {
+        await load("", "ready");
+        await page.eval(withDirMutate);
+        await page.waitFor(`!!${q('[data-part="card-retest"][data-card="dir"]')}`, { label: "方向卡有重测图标" });
+        await watchSuccess();
+        if (via === "icon") await click('[data-part="card-retest"][data-card="dir"]');
+        else {
+            await open("dir");
+            run.eq(await text(".dt__cta .sc-btn"), "重测方向", "方向详情：按钮写“重测方向”");
+            await click(".dt__cta .sc-btn");
+        }
+        await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "direction"`, { label: `${via}：方向准备页` });
+        run.eq(await measured(), [], `${via}：方向先开准备页，不直接开始（要先摆好话筒）`);
+        await click('[data-part="prep"] [data-part="cta"]');
+        await testing("direction");
+        run.eq(await finishRun(), null, `${via}：方向步走完`);
+        await backOnReport(`${via}：方向做完回到报告`);
+        run.eq(await successes(), ["下一步：回到报告"], `${via}：从报告重测方向，成功屏写“下一步：回到报告”`);
+    }
+    // 从方向的准备页翻走：不算重测了，之后从步骤页开始的方向做完留在方向页
+    await load("", "ready");
+    await page.eval(withDirMutate);
+    await page.waitFor(`!!${q('[data-part="card-retest"][data-card="dir"]')}`, { label: "方向卡有重测图标" });
+    await click('[data-part="card-retest"][data-card="dir"]');
+    await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "direction"`, { label: "方向准备页" });
+    await page.eval(`${q('.step[data-step="gain"]')}.click()`);
+    await page.waitFor(`${q(".stk")}?.dataset.step === "gain"`, { label: "翻到增益" });
+    await page.eval(`${q('.step[data-step="direction"]')}.click()`);
+    await page.waitFor(`${q('[data-part="result"]')}?.dataset.step === "direction"`, { label: "再翻回方向（结果页）" });
+    await page.eval(
+        `[...${qa('[data-part="result"] .pn__cta .sc-btn')}].find((b) => b.textContent.includes("重测方向")).click()`,
+    );
+    await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "direction"`, {
+        label: "方向准备页（步骤页的重测）",
+    });
+    await click('[data-part="prep"] [data-part="cta"]');
+    await testing("direction");
+    await finishRun();
+    await settled();
+    await wait(1900);
+    run.eq(await viewNow(), "direction", "从准备页翻走过：之后在步骤页开始的方向做完留在方向页，不回报告");
+
+    // 不能测（没收到音频）：和“重测这几项”一样去接通页，不开始
+    await load("", "ready");
+    await page.eval(`${M}.mutate((s) => { s.connect.signalState = "no-callback"; s.connect.callbackAgeSec = 3; })`);
+    await page.waitFor(`!!${q('[data-part="card-retest"][data-card="level"]')}`, { label: "报告页" });
+    await click('[data-part="card-retest"][data-card="level"]');
+    await page.waitFor(`${q(".stk")}?.dataset.step === "connect"`, { label: "不能测：去接通页" });
+    run.eq(await measured(), [], "不能测：不开始测量");
+
+    // 英文：名字、成功屏
+    await load("?lang=en", "ready");
+    await page.eval(withDirMutate);
+    await page.waitFor(`${qa('[data-part="card-retest"]')}.length === 9`, { label: "英文：九个重测图标" });
+    const enIcons = await icons();
+    run.eq(
+        enIcons.filter(([id]) => ["plosive", "dr", "noise", "dir"].includes(id)).map(([id, l]) => [id, l]),
+        [
+            ["noise", "Re-test quiet (Noise floor)"],
+            ["dr", "Re-test position (Voice/room D/R)"],
+            ["plosive", "Re-test position (Plosives)"],
+            ["dir", "Re-test direction (Direction)"],
+        ],
+        "英文的重测图标名字",
+    );
+    run.check(
+        enIcons.every(([, l, ti]) => l === ti && !/[一-鿿\u3000-\u303f\uff00-\uffef]|[{}]|undefined/.test(l)),
+        "英文的重测图标名字没有汉字、全角标点与占位符残留",
+    );
+    run.eq(await fitReport(), [], "英文：重测图标不压住卡名（D/R 卡名最长）");
+    await watchSuccess();
+    await click('[data-part="card-retest"][data-card="room"]');
+    await testing("room");
+    await finishRun();
+    await backOnReport("英文：做完回到报告");
+    run.eq(await successes(), ["Next: back to the report"], "英文成功屏写 Next: back to the report");
     void settle;
 } finally {
     await browser.close();

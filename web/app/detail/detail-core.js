@@ -11,7 +11,8 @@
 //   notes   说明句 [{key, vars}]
 //   radar   方向详情的四点雷达 {rel}
 //   evidence 要画证据画布时 {step, kinds, focus, rev}，不画（这张卡不画，或这一步没有证据）是 null
-//   cta     过期、要再测或没测过时的按钮 {key, step, prep}
+//   cta     底部的按钮 {key, step, steps, prep, first}：有结果的卡是重测（见 report-core 的 cardRetest），
+//           没测过的卡是“去测”（first 为真，开准备页，走照常的流程）
 
 import { fmtDb } from "../meter/meter-core.js";
 import {
@@ -31,7 +32,7 @@ import {
     speechSeconds,
     truePeak,
 } from "../flow/flow-core.js";
-import { STEP_OF, cardOf } from "../report/report-core.js";
+import { STEP_OF, cardOf, cardRetest } from "../report/report-core.js";
 import { evidenceSpec } from "./evidence-core.js";
 
 const A = (key, vars) => ({ key, vars });
@@ -251,14 +252,17 @@ const BODY = {
     },
 };
 
-/** 这张卡点开后的内容。没有结果区段的卡（没测过）只给一句话和“去测”。 */
+/**
+ * 这张卡点开后的内容。没有结果区段的卡（没测过）只给一句话和“去测”。
+ * 有结果的卡（不论有效、过期还是要再测）都有重测按钮，和卡角的重测图标同一个动作（cardRetest）：
+ * 按钮写重测的是哪一步。没测过的卡走准备页（方向写“去测方向”），和照常的流程一样。
+ */
 export function detailOf(id, state) {
     const card = cardOf(id, state);
     const step = STEP_OF[id];
-    const need = card.stale || card.retest || card.missing;
-    // 方向只开准备页（要用户先转话筒），按钮写“去测方向”，不写“重测”
-    const key = card.missing ? "detail.go" : step === "direction" ? "detail.dir.go" : "detail.retest";
-    const cta = need ? { key, step, prep: card.missing || step === "direction" } : null;
+    const cta = card.missing
+        ? { key: step === "direction" ? "detail.dir.go" : "detail.go", step, steps: [step], prep: true, first: true }
+        : cardRetest(id, state);
     if (card.missing)
         return {
             id,

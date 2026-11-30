@@ -16,10 +16,14 @@
 //
 // 接通是一轮观察窗（CONNECT_SEC，和插件一样长），只按时长推进；一轮结束时把 setInput 给的信号状态写进快照，
 // 没给就不动（冒烟多半直接改快照里的 signalState）。
+//
+// 取消和插件一样（桥契约 cancelStep）：这一步回到开始前的状态，做过的步骤取消后仍是做过的（done 或 stale），
+// 旧结果不动，runs 与 evidenceRev 不加。这样冒烟能测出“把取消当成完成”这一类错。插件取消只恢复步骤状态，过期是出快照时
+// 按区段算的：进行中报了改动（假桥那时只标区段，不动进行中的这一步），取消后恢复出来的 done 要再按区段算一次，是 stale。
 
 import { ENUM_STEP_ID } from "../../web/shared/bridge-api.js";
 import { idleLive } from "./snapshot.js";
-import { resultsFor } from "./results.js";
+import { markStale, resultsFor } from "./results.js";
 
 /**
  * 位置步的阶段：[阶段名, 遍数, 每遍秒数, 手动开始时的最低量（见 NEED）, 手动开始时的另一种分段]。
@@ -92,6 +96,7 @@ function segmentsOf(id, duration) {
 export function createFlowSim(snap, io, o = {}) {
     const manual = o.phases !== "auto";
     let running = null;
+    let before = null; // 开始前这一步的状态，取消时恢复
     let elapsed = 0;
     // 手动开始
     let segments = [];
@@ -270,6 +275,8 @@ export function createFlowSim(snap, io, o = {}) {
             if (running) return false;
             running = id;
             elapsed = 0;
+            const st = snap.steps[id];
+            before = { status: st.status, progressSec: st.progressSec, invalidReason: st.invalidReason };
             snap.steps[id].status = "running";
             snap.steps[id].progressSec = 0;
             snap.steps[id].invalidReason = "none";
@@ -290,8 +297,8 @@ export function createFlowSim(snap, io, o = {}) {
         },
         cancel() {
             if (!running) return;
-            snap.steps[running].status = "idle";
-            snap.steps[running].progressSec = 0;
+            Object.assign(snap.steps[running], before || { status: "idle", progressSec: 0 });
+            markStale(snap, running);
             snap.live = idleLive();
             running = null;
             io.push();
