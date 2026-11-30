@@ -14,6 +14,7 @@
 // 四项分三档、档界是经验值，所以不占“最该改”。但结论不能和它们矛盾：第 5 条里四项有较差（原生给红）的卡时，
 // 顶部卡不写“可以开始录音了”，也不写“已测的几项没有要改的”，改成琥珀的“现在的结论”：增益、安静和房间合格，
 // 位置有几项较差，动作是那几张卡的提示，主按钮重测位置。
+// 结果是工程里存的上次结果时（快照的 restored），页顶多一行说明测于何时（restoredModel）。
 
 import {
     cardExtras,
@@ -510,6 +511,28 @@ export function copyParts(state, cards = cardsOf(state), fix = fixModel(state)) 
         .map(([key, id]) => ({ key, v: num(id) }))
         .filter((p) => p.v !== null);
     return { parts, fix: fix.tone === "gray" ? null : fix.head, ok: fix.eyebrow === "report.fix.ok" };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 工程里存的上次结果
+
+/**
+ * 页顶那一行：结果是重开工程时从工程里读回来的、之后还没做完接通以外的新的一步（快照 restored 为真）才有，否则返回 null。
+ * when 是接通以外最近一步做完的时刻（接通观察是界面在没有信号时自己开的，它做完不说明结果是新的），按界面语言写
+ * （中文“11月30日 14:05”，英文“Nov 30, 14:05”），不是今年的带上年份；时刻不知道（没有记录或超出日期范围）时为 null，
+ * 那一行就不写时刻。
+ */
+export function restoredModel(state, now = Date.now()) {
+    if (!state || state.restored !== true) return null;
+    const times = Object.entries(state.steps || {})
+        .filter(([id]) => id !== "connect")
+        .map(([, s]) => (s && Number.isFinite(s.doneAtMs) ? s.doneAtMs : 0));
+    const d = new Date(Math.max(0, ...times));
+    if (!(d.getTime() > 0)) return { when: null };
+    const en = state.lang === "en";
+    const opts = { month: en ? "short" : "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+    if (d.getFullYear() !== new Date(now).getFullYear()) opts.year = "numeric";
+    return { when: new Intl.DateTimeFormat(en ? "en-US" : "zh-CN", opts).format(d) };
 }
 
 export { STEP_IDS };

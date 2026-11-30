@@ -15,6 +15,8 @@
 //      点了开始产出它的整步、做完回报告，成功屏写“下一步：回到报告”；底噪在增益过期时先测增益（名字写“重测增益和安静”）；方向先开准备页，做完也回报告；
 //      详情里有结果的卡都有重测按钮；取消（报告发起的、队列里的、准备页开始的）不显示成功屏，报告发起的回报告；
 //      取消的桥调用抛错时这一步还在跑，之后正常做完仍算完成；不能测时去接通页。
+//   ⑭ 工程里存的上次结果：页顶一行写测于何时（中英文、不是今年带年份），只占一行，最挤的场景加上它卡片仍不溢出；
+//      “我动过了”不让它消失，做完新的一步就没了。
 // 没有浏览器时整套跳过（退出码 2），不是通过。
 //
 // 用法：node web-preview/tests/smoke-report-page.mjs [仓库根]
@@ -29,7 +31,9 @@ import { checkLegibility } from "./lib/legibility.mjs";
 const ROOT = repoRoot();
 const run = createRun("报告页（页面）");
 if (!findBrowser()) run.skip(NO_BROWSER_HINT);
-const { SCENES } = await import(pathToFileURL(path.join(ROOT, "web-preview/mock/report-fixtures.js")).href);
+const { SCENES, restoredFrom } = await import(
+    pathToFileURL(path.join(ROOT, "web-preview/mock/report-fixtures.js")).href
+);
 const { resultsFor } = await import(pathToFileURL(path.join(ROOT, "web-preview/mock/results.js")).href);
 
 const FD = "document.getElementById('frame').contentDocument";
@@ -100,7 +104,7 @@ try {
         for (const n of ${qa(".rp .fix, .rp .dist")}) {
             if (n.getBoundingClientRect().bottom > top.bottom + 1) bad.push(n.className + " 超出顶部一行");
         }
-        for (const n of ${qa(".rp .rc, .rp .fix, .rp .dist, .rp .chg")}) {
+        for (const n of ${qa(".rp .rc, .rp .fix, .rp .dist, .rp .chg, .rp__restored")}) {
             const r = n.getBoundingClientRect();
             if (r.left < main.left - 1 || r.right > main.right + 1 || r.top < main.top - 1 || r.bottom > main.bottom + 1) bad.push(n.className + " 超出主区");
             if (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1) bad.push(n.className + " 内容溢出");
@@ -776,6 +780,8 @@ try {
             "noChange",
             "retestedQuiet",
             "evidence",
+            "restored",
+            "restoredStale",
             "voiceMixed",
             "voicePoor",
             "voiceFair",
@@ -1191,6 +1197,63 @@ try {
     await finishRun();
     await backOnReport("英文：做完回到报告");
     run.eq(await successes(), ["Next: back to the report"], "英文成功屏写 Next: back to the report");
+
+    // ---- ⑭ 工程里存的上次结果 ----
+    const line = () => text('[data-part="restored"]');
+    const lineHeight = () => page.eval(`Math.round(${q('[data-part="restored"]')}.getBoundingClientRect().height)`);
+    await load("", "ready");
+    run.eq(await exists('[data-part="restored"]'), false, "不是读回来的结果：没有那一行");
+    await load("", "restored");
+    run.eq(
+        await line(),
+        "这些是工程里存的上次结果，测于 11月30日 14:05。之后动过增益、位置或房间的话，点下面对应的按钮再重测。",
+        "读回来的结果：页顶一行写测于何时，之后动过什么点下面的按钮",
+    );
+    run.eq(
+        await page.eval(`${q(".rp")}.firstElementChild.dataset.part`),
+        "restored",
+        "那一行在报告的最上面，在“最该改”之前",
+    );
+    run.check((await lineHeight()) <= 17, "中文只占一行");
+    await load("?lang=en", "restored");
+    run.eq(
+        await line(),
+        "Last results saved in this project, measured Nov 30, 14:05. Changed the gain, position or room since? Press the matching button below and re-test.",
+        "英文的那一行",
+    );
+    run.check((await lineHeight()) <= 17, "英文只占一行");
+    // 不是今年的：带年份，英文仍只占一行
+    const lastYear = restoredFrom(SCENES.ready(), new Date(new Date().getFullYear() - 1, 11, 31, 23, 59).getTime());
+    await page.eval(`${M}.mutate((s) => Object.assign(s, ${JSON.stringify(lastYear)}, { lang: "en" }))`);
+    await page.waitFor(
+        `${q('[data-part="restored"]')}?.textContent.includes("Dec 31, ${new Date().getFullYear() - 1}, 23:59")`,
+        {
+            label: "去年的结果带年份",
+        },
+    );
+    run.check((await lineHeight()) <= 17, "英文带年份也只占一行");
+    run.eq(await fitReport(), [], "英文带年份：报告不溢出");
+    // 页顶多了一行：最挤的几个场景加上它，卡片仍不溢出
+    for (const lang of ["zh", "en"]) {
+        for (const scene of ["veryBoomy", "room1Dir", "lowConfidence", "voicePoor", "closer", "sibNarrow"]) {
+            await load(lang === "en" ? "?lang=en" : "", scene);
+            const at = new Date(new Date().getFullYear(), 10, 30, 14, 5).getTime();
+            await page.eval(`${M}.mutate((s) => { s.restored = true; s.steps.gain.doneAtMs = ${at}; })`);
+            await page.waitFor(`!!${q('[data-part="restored"]')}`, { label: `${lang} ${scene} 加上那一行` });
+            run.eq(await fitReport(), [], `${lang} 场景 ${scene} 加上那一行：报告不溢出`);
+        }
+    }
+    // “我动过了”只标过期，那一行还在；做完新的一步，那一行就没了
+    await load("", "restored");
+    await click(".chg .sc-btn:nth-of-type(1)");
+    await page.waitFor(`${q(".fix")}?.dataset.tone === "gray"`, { label: "调了增益后顶部变成灰色" });
+    run.eq(await exists('[data-part="restored"]'), true, "“我调了增益”之后那一行还在");
+    await click('[data-part="card-retest"][data-card="room"]');
+    await testing("room");
+    run.eq(await exists('[data-part="restored"]'), true, "这一步还在测：报告里那一行还在");
+    await finishRun();
+    await backOnReport("房间做完回到报告");
+    run.eq(await exists('[data-part="restored"]'), false, "做完新的一步：那一行没了");
     void settle;
 } finally {
     await browser.close();

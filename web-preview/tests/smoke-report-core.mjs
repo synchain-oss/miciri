@@ -13,7 +13,8 @@
 //      房间读数要再测时不写档位；
 //   ⑤ 复制结果、方向确认文案（点出两个方向、不写角度）、频率常量与 thresholds.json 同值；
 //   ⑥ 缺 bands 时结果页不退回准备页，设备降噪作废时写设备原因；快照缺字段不写 NaN；方向动作最多占第 3 条；
-//   ⑦ 反例：检查要能变红。
+//   ⑦ 反例：检查要能变红；
+//   ⑧ 工程里存的上次结果：只有 restored 为真才有那一行，时刻取最近做完的一步，按界面语言写，不是今年带年份，没有时刻或超出日期范围不写。
 //
 // 用法：node web-preview/tests/smoke-report-core.mjs [仓库根]
 
@@ -27,7 +28,7 @@ const run = createRun("报告页逻辑");
 const at = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 const core = await at("web/app/report/report-core.js");
 const flow = await at("web/app/flow/flow-core.js");
-const { SCENES, measured, staled, withSection } = await at("web-preview/mock/report-fixtures.js");
+const { SCENES, measured, restoredFrom, staled, withSection } = await at("web-preview/mock/report-fixtures.js");
 const { buildSnapshot } = await at("web-preview/mock/snapshot.js");
 const { withResult } = await at("web-preview/mock/results.js");
 const flowStrings = (await at("web/app/flow/flow-strings.js")).default;
@@ -932,6 +933,47 @@ run.eq(flow.CLICK_HIGHPASS_HZ, thresholds.click.highpass_hz.value, "口水音高
     run.check(
         core.fixModel({ ...SCENES.ready(), fixes: ["gain"] }).tone !== "green",
         "反例：fixes 非空就不会是“可以录”",
+    );
+}
+
+// ---- ⑧ 工程里存的上次结果 ----
+{
+    const now = new Date(2026, 11, 2, 9, 0).getTime();
+    const at = new Date(2026, 10, 30, 14, 5).getTime();
+    const zh = restoredFrom(SCENES.ready(), at);
+    const en = { ...zh, lang: "en" };
+    run.eq(core.restoredModel(SCENES.ready(), now), null, "不是读回来的结果：没有那一行");
+    run.eq(core.restoredModel({ ...zh, restored: 1 }, now), null, "restored 不是 true 就不算");
+    run.eq(core.restoredModel(zh, now), { when: "11月30日 14:05" }, "中文：月日加时刻，取最近做完的一步");
+    run.eq(core.restoredModel(en, now), { when: "Nov 30, 14:05" }, "英文：Nov 30, 14:05");
+    run.eq(
+        core.restoredModel({ ...en, steps: { ...en.steps, gain: { ...en.steps.gain, doneAtMs: at + 3600000 } } }, now)
+            .when,
+        "Nov 30, 15:05",
+        "时刻取各步里最近的那个，不是固定哪一步",
+    );
+    const lastYear = new Date(2025, 0, 3, 9, 7).getTime();
+    run.eq(
+        core.restoredModel(restoredFrom(SCENES.ready(), lastYear), now).when,
+        "2025年1月3日 09:07",
+        "不是今年：带年份",
+    );
+    const connectLater = restoredFrom(SCENES.ready(), at);
+    connectLater.steps.connect.doneAtMs = at + 86400000;
+    run.eq(core.restoredModel(connectLater, now).when, "11月30日 14:05", "接通观察后来又做完一轮：时刻不跟着它变");
+    const blank = restoredFrom(SCENES.ready(), at);
+    for (const s of Object.values(blank.steps)) s.doneAtMs = 0;
+    run.eq(core.restoredModel(blank, now), { when: null }, "没有做完的时刻：不写时刻");
+    blank.steps.gain.doneAtMs = 2 ** 53 - 1;
+    run.eq(core.restoredModel(blank, now), { when: null }, "超出日期范围：不写时刻，也不抛错");
+    blank.steps.gain.doneAtMs = Number.NaN;
+    run.eq(core.restoredModel(blank, now), { when: null }, "非数：不写时刻");
+    const keys = (lang) => Object.keys(reportStrings[lang]).filter((k) => k.startsWith("report.restored"));
+    run.eq(keys("zh"), keys("en"), "两种语言都有那一行的词条");
+    run.check(
+        reportStrings.zh["report.restored"].includes("{when}") &&
+            reportStrings.en["report.restored"].includes("{when}"),
+        "词条里有时刻的占位符",
     );
 }
 

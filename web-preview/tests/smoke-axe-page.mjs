@@ -8,8 +8,8 @@
 // 找不到任何一个包时整套跳过（退出码 2）并写明缺什么，绝不记成通过；CI 设了 MICIRI_REQUIRE_AXE=1，
 // 此时缺包不再是跳过而是失败，免得有人删掉安装步骤后 axe 悄悄变成空转。
 //
-// 审八个状态：默认页；远距离模式里还不能结束、可以结束、待开始；默认页上打开着的应用内指南、报告页、
-// 报告页上打开着的详情窗（过期的卡）、打开着带证据画布的详情窗。
+// 审九个状态：默认页；远距离模式里还不能结束、可以结束、待开始；默认页上打开着的应用内指南、报告页、
+// 报告页上打开着的详情窗（过期的卡）、打开着带证据画布的详情窗、页顶有“工程里存的上次结果”那一行的报告页。
 //
 // 用法：node web-preview/tests/smoke-axe-page.mjs [仓库根]
 
@@ -144,6 +144,16 @@ try {
     });
     await frame.waitForSelector('[data-part="evidence-canvas"]', { state: "visible" });
     await audit("详情窗（带证据画布）");
+    // 重开工程读回来的结果：报告页顶多一行
+    await page.keyboard.press("Escape");
+    await frame.waitForSelector('[data-part="detail"]', { state: "hidden" });
+    const restored = await page.evaluate(
+        async (u) => (await import(u)).SCENES.restored(),
+        `${server.url}/web-preview/mock/report-fixtures.js`,
+    );
+    await page.evaluate((x) => window.__MICIRI_MOCK__.mutate((st) => Object.assign(st, x)), restored);
+    await frame.waitForSelector('[data-part="restored"]', { state: "visible" });
+    await audit("报告页（工程里存的上次结果）");
 } finally {
     await browser.close();
     await server.close();

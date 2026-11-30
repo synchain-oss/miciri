@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* 报告页：最该改的一件事、距离标尺、九张结果卡加“做了改动？”格。
+/* 报告页：工程里存的上次结果那一行、最该改的一件事、距离标尺、九张结果卡加“做了改动？”格。
    不用 3D 变换；backdrop-filter 同时写 -webkit- 前缀，父级不对它叠 opacity。 */
 
 .stk--report {
@@ -23,6 +23,23 @@
     box-shadow: 0 0 0 2px var(--focus-on-glass);
     border-radius: var(--r-lg);
 }
+/* 工程里存的上次结果：页顶一行，只在重开工程、还没做完新的一步时有。和顶部一行只隔 4px；
+   让出来的高度从结果卡里出，第二行的卡余量多，按比例多让一些（两行最紧的英文场景各余约 7px） */
+.rp__restored {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-6);
+    flex: none;
+    margin: 0 0 calc(var(--sp-4) - var(--sp-10));
+    font-size: var(--fs-110);
+    font-weight: var(--fw-ui);
+    line-height: 16px;
+    color: var(--txt-ui);
+}
+.rp__restored svg {
+    flex: none;
+    stroke: var(--txt-3);
+}
 .rp__top {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 332px;
@@ -38,6 +55,9 @@
     gap: var(--sp-10);
     flex: 1;
     min-height: 0;
+}
+.rp[data-restored="1"] .rp__grid {
+    grid-template-rows: minmax(0, 0.93fr) minmax(0, 1.07fr);
 }
 /* 耳机麦没有方向卡：8 张卡，“做了改动？”格补满第二行 */
 .rp__grid[data-n="8"] .chg {

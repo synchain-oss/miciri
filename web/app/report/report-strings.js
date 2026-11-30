@@ -20,6 +20,9 @@ export default {
         "report.chg.room": "我换了房间",
         "report.prev": "上次 {a} → 现在 {b}",
         "report.first": "首次测量",
+        "report.restored":
+            "这些是工程里存的上次结果，测于 {when}。之后动过增益、位置或房间的话，点下面对应的按钮再重测。",
+        "report.restored.undated": "这些是工程里存的上次结果。之后动过增益、位置或房间的话，点下面对应的按钮再重测。",
         "report.cd.noise.note": "数值越大，底噪越小",
         "report.cp.head": "Miciri：",
         "report.cp.level": "增益 {v} dBTP",
@@ -117,6 +120,10 @@ export default {
         "report.chg.room": "I changed the room",
         "report.prev": "Before {a} → Now {b}",
         "report.first": "First measurement",
+        "report.restored":
+            "Last results saved in this project, measured {when}. Changed the gain, position or room since? Press the matching button below and re-test.",
+        "report.restored.undated":
+            "Last results saved in this project. Changed the gain, position or room since? Press the matching button below and re-test.",
         "report.cd.noise.note": "Higher number, quieter floor",
         "report.cp.head": "Miciri: ",
         "report.cp.level": "gain {v} dBTP",
