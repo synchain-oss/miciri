@@ -112,17 +112,17 @@ juce::String messageFr(FallbackKind kind, WebEngine engine)
     case FallbackKind::pageMissing:
         return utf8("La page de l’interface est absente de cette version du plugin.\n"
                     "Réinstallez le plugin" MICIRI_NNBSP
-                    "; si le problème persiste, signalez les diagnostics ci-dessous.");
+                    "; si le problème persiste, envoyez-nous les informations de diagnostic ci-dessous.");
     case FallbackKind::bootError:
         return utf8("L’interface du plugin n’a pas pu démarrer (erreur de script).\n"
                     "Cliquez sur Réessayer" MICIRI_NNBSP
-                    "; si le problème persiste, signalez les diagnostics ci-dessous.");
+                    "; si le problème persiste, envoyez-nous les informations de diagnostic ci-dessous.");
     case FallbackKind::envNotStarted:
         return wv2 ? utf8("L’environnement WebView2 n’a pas démarré (aucune navigation n’a commencé).\n"
-                          "C’est souvent un dossier de données utilisateur inaccessible en écriture, ou utilisé par un "
-                          "autre\n"
-                          "programme avec d’autres réglages de vue web" MICIRI_NNBSP
-                          "; ou l’hôte qui bloque le processus enfant msedgewebview2.exe.")
+                          "Causes fréquentes" MICIRI_NNBSP
+                          ": dossier de données utilisateur non accessible en écriture ou déjà ouvert par un autre\n"
+                          "programme avec d’autres réglages de vue web, ou hôte qui bloque le processus enfant "
+                          "msedgewebview2.exe.")
                    : utf8("La vue web du système (WebKit) n’a pas démarré (aucune navigation n’a commencé).\n"
                           "C’est souvent l’hôte qui bloque le processus de contenu web de WebKit, ou un manque de "
                           "mémoire.\n"
@@ -134,7 +134,7 @@ juce::String messageFr(FallbackKind kind, WebEngine engine)
     default:
         return utf8("La page est chargée, mais l’interface du plugin n’a jamais fini de démarrer.\n"
                     "Cliquez sur Réessayer" MICIRI_NNBSP
-                    "; si le problème persiste, signalez les diagnostics ci-dessous.");
+                    "; si le problème persiste, envoyez-nous les informations de diagnostic ci-dessous.");
     }
 }
 

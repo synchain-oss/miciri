@@ -52,7 +52,7 @@ function icon(paths, size) {
 }
 
 /** 开窗前（还没有快照）的语言：跟浏览器语言，中文与法语各认一种，其余英文。 */
-function defaultLang(win) {
+export function defaultLang(win) {
     const nav = ((win && win.navigator && win.navigator.language) || "").toLowerCase();
     if (nav.startsWith("zh")) return "zh";
     return nav.startsWith("fr") ? "fr" : "en";

@@ -74,6 +74,7 @@ export function createMeterCard(o) {
         );
         lanes[id] = {
             node,
+            lbl,
             lamp,
             liquid,
             rms,
@@ -348,6 +349,8 @@ export function createMeterCard(o) {
         const baseAria = t(stereo ? "meter.in.meter.aria.st" : "meter.in.meter.aria");
         lanes.L.lamp.setAttribute("aria-label", t(stereo ? "meter.in.clip.aria.L" : "meter.in.clip.aria"));
         lanes.R.lamp.setAttribute("aria-label", t("meter.in.clip.aria.R"));
+        // 管下的声道标签：法语是 G 与 D，和诊断表一致
+        for (const id of LANES) lanes[id].lbl.textContent = t(`meter.lane.${id}`);
         // 目标区
         for (const id of LANES) {
             if (zone) {

@@ -167,7 +167,35 @@ for (const f of [
     run.eq(findFullwidthLiterals(readText(ROOT, f)), [], `${f}：字符串字面量里不应有全角标点，标点放进词条`);
 }
 
+// 源码里不放字面的不可见空格（不换行空格、窄不换行空格、数字空格、细空格、零宽空格）：肉眼看和普通空格一样，
+// 编辑器一旦把它们规整成普通空格，法语排版的断言会悄悄变味。一律写转义（U+00A0、U+202F）或用常量。
+const INVISIBLE = new RegExp(
+    `[${NBSP}${NNBSP}${String.fromCodePoint(0x2007)}${String.fromCodePoint(0x2009)}${String.fromCodePoint(0x200b)}]`,
+);
+/** @returns {number[]} 含字面不可见空格的行号（从 1 起） */
+export function findInvisibleSpaces(src) {
+    return src.split("\n").flatMap((line, i) => (INVISIBLE.test(line) ? [i + 1] : []));
+}
+for (const f of listFiles(ROOT, ["web", "web-preview"], [".js", ".mjs", ".css", ".html"])) {
+    run.eq(findInvisibleSpaces(readText(ROOT, f)), [], `${f}：源码里不应有字面的不可见空格，写转义`);
+}
+
+// 开窗前（还没有快照）按浏览器语言选界面语言：zh 开头中文，fr 开头法语（含地区后缀与大小写），其余英文
+const { defaultLang } = await import(pathToFileURL(path.join(ROOT, "web/app/shell/shell-app.js")).href);
+const langOf = (language) => defaultLang({ navigator: { language } });
+run.eq(langOf("fr-FR"), "fr", "浏览器语言 fr-FR 选法语");
+run.eq(langOf("fr-CA"), "fr", "浏览器语言 fr-CA 选法语");
+run.eq(langOf("FR"), "fr", "浏览器语言 FR（大写）选法语");
+run.eq(langOf("zh-CN"), "zh", "浏览器语言 zh-CN 选中文");
+run.eq(langOf("en-US"), "en", "浏览器语言 en-US 选英文");
+run.eq(langOf("de-DE"), "en", "浏览器语言 de-DE 不是支持的语言，选英文");
+run.eq(langOf(""), "en", "没有语言时选英文");
+run.eq(defaultLang(undefined), "en", "没有 window 时选英文");
+
 // 反例：检查要能变红
+run.check(findInvisibleSpaces(`const a = "x${NBSP}y";`).length > 0, "反例：源码里字面的不换行空格应当被查出");
+run.check(findInvisibleSpaces(`const a = "x${NNBSP}y";`).length > 0, "反例：源码里字面的窄不换行空格应当被查出");
+run.check(findInvisibleSpaces('const a = "x y";\nconst b = "\\u202f";').length === 0, "正例：普通空格与转义不算");
 run.check(checkDict({ a: "你好" }, {}).length > 0, "反例：en 缺键应当被查出");
 run.check(checkDict({ a: "共 {n} 项" }, { a: "items" }).length > 0, "反例：占位符不一致应当被查出");
 run.check(checkDict({ a: "好" }, { a: "好 ok" }).length > 0, "反例：en 里有汉字应当被查出");

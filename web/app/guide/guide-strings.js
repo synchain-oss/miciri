@@ -68,7 +68,7 @@ export default {
             "Quelle que soit l’étape, cette carte reste à gauche. Elle montre le son que reçoit le plugin et ne le modifie jamais.",
         "guide.meter.t": "Indicateur de niveau",
         "guide.meter.b":
-            "Le tube montre le niveau d’entrée, un par voie sur une piste stéréo. La bande vert clair est la zone cible, la ligne blanche la crête récente, et le voyant rond s’allume en cas d’écrêtage\u202f; cliquez dessus pour l’effacer.",
+            "La barre montre le niveau d’entrée, une par voie sur une piste stéréo. La bande vert clair est la zone cible, la ligne blanche la crête récente, et le voyant rond s’allume en cas d’écrêtage\u202f; cliquez dessus pour l’éteindre.",
         "guide.mic.t": "Type de micro",
         "guide.mic.b":
             "Choisissez le type le plus proche de votre micro, ou «\u202fJe ne sais pas\u202f». Cela ne change que les conseils, pas la mesure.",
@@ -80,8 +80,8 @@ export default {
             "Toute la fenêtre se transforme en un grand bloc de couleur, lisible de loin. Vous pouvez annuler à tout moment.",
         "guide.scale.t": "Taille de la fenêtre",
         "guide.scale.b":
-            "Changez ici la taille de la fenêtre. Après votre choix, on vous demande si vous la gardez\u202f; sans réponse, elle revient toute seule à l’ancienne taille.",
+            "Changez ici la taille de la fenêtre. Après votre choix, une confirmation vous est demandée\u202f; sans réponse, la fenêtre revient toute seule à l’ancienne taille.",
         "guide.help.t": "Revoir le guide",
-        "guide.help.b": "Appuyez sur ce «\u202f?\u202f» rond pour relancer le guide.",
+        "guide.help.b": "Cliquez sur ce «\u202f?\u202f» rond pour relancer le guide.",
     },
 };

@@ -21,7 +21,7 @@ import { startStaticServer } from "./lib/static-server.mjs";
 import { checkFontsLoaded } from "./lib/fonts.mjs";
 import { checkLegibility } from "./lib/legibility.mjs";
 import { pageLayoutProblems } from "./lib/layout.mjs";
-import { renderedFrenchProblems } from "./lib/french.mjs";
+import { NBSP, NNBSP, renderedFrenchProblems } from "./lib/french.mjs";
 
 const ROOT = repoRoot();
 const run = createRun("法语页面");
@@ -133,6 +133,12 @@ try {
     await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "st1"`, { label: "一路无声的诊断" });
     await sleep(350);
     await scan("接通页（一路无声）");
+    // 电平管下的声道标签：法语是 G 与 D，和诊断表里的“Gauche G / Droite D”一致
+    run.eq(
+        await page.eval(`[...${FD}.querySelectorAll(".lt__lbl")].map((e) => e.textContent)`),
+        ["G", "D"],
+        "电平管下的声道标签是 G 与 D",
+    );
     await click('[data-part="pill-action"]');
     await sleep(400);
     await scan("声道提示窗");
@@ -146,6 +152,34 @@ try {
     await call(`emitMeters({ levelDbfsL: -22, peakDbfsL: -12 })`);
     await sleep(450);
     await scan("接通页（信号正常）");
+
+    // ---- ②③ 横幅与没有信号的准备页 ----
+    // 宿主离线渲染、采样率变了的横幅，以及没有声音进来时准备页的原因句与“返回接通”按钮，都是长句，最容易被法语撑坏
+    await mutate(`s.device.offlineRender = true;`);
+    await sleep(350);
+    await scan("接通页（宿主离线渲染横幅）");
+    for (const id of ["gain", "room"]) {
+        await goStep(id);
+        await sleep(250);
+        await scan(`准备页（${id}，宿主离线渲染）`);
+    }
+    await mutate(`s.device.offlineRender = false;`);
+    await mutate(`s.steps.gain.invalidReason = "rate-changed";`);
+    await sleep(350);
+    await scan("准备页（room，采样率变了横幅）");
+    await mutate(`s.steps.gain.invalidReason = "none";`);
+    for (const sig of ["all-zero-from-start", "no-callback", "waiting"]) {
+        await mutate(`s.connect.signalState = ${JSON.stringify(sig)}; s.connect.callbackAgeSec = 3;`);
+        await sleep(350);
+        // 位置页没放进来：它的内容已经占满整张卡，原因句在中文以外的语言里会伸出卡片（英文同样，法语不是新增的问题）
+        for (const id of ["gain", "quiet", "room", "direction"]) {
+            await goStep(id);
+            await sleep(250);
+            await scan(`准备页（${id}，没有信号：${sig}）`);
+        }
+    }
+    await mutate(`s.connect.signalState = "ok";`);
+    await sleep(350);
 
     // ---- ②③ 准备页 ----
     for (const id of ["gain", "quiet", "room", "position", "direction"]) {
@@ -164,6 +198,16 @@ try {
         })()`);
         run.eq(r, [true, true], `${label}：自然念的整段放得进整窗`);
     };
+    // 远距离模式的红色提示：整窗换红、大字指令和说明都是长句。notice 由原生推来，预览里直接改快照
+    const redNotice = async (label, notice, extra = "") => {
+        await mutate(`s.live.notice = ${JSON.stringify(notice)}; s.live.noticeSec = 3; ${extra}`);
+        await page.waitFor(`${q(".rm")}?.dataset.rtone === "red"`, { label: `${label}：整窗换成红色` });
+        await sleep(350);
+        await scan(label);
+        await mutate(`s.live.notice = "none"; s.live.noticeSec = 0;`);
+        await page.waitFor(`${q(".rm")}?.dataset.rtone !== "red"`, { label: `${label}：红色退掉` });
+        await sleep(150);
+    };
     await page.eval(`${M}.sim.runningStep() && ${M}.sim.cancel()`);
     await goStep("gain");
     await click('[data-part="cta"]');
@@ -172,6 +216,7 @@ try {
     await call(`sim.advance(2)`);
     await sleep(400);
     await scan("增益测试中");
+    await redNotice("增益测试中（有声音干扰，重来）", "redo");
     await cancel();
     await goStep("quiet");
     await click('[data-part="cta"]');
@@ -179,6 +224,7 @@ try {
     await call(`sim.advance(3)`);
     await sleep(400);
     await scan("安静测试中");
+    await redNotice("安静测试中（有人声或碰撞，重来）", "spoiled");
     await cancel();
     await goStep("room");
     await click('[data-part="cta"]');
@@ -190,6 +236,8 @@ try {
     await call(`sim.advance(2)`);
     await sleep(300);
     await scan("房间测试中（第 3 下有效）");
+    await redNotice("房间测试中（拍得太响，削波）", "clap-clipped");
+    await redNotice("房间测试中（设备降噪，本轮作废）", "gated");
     await cancel();
 
     // 位置：轻拍，凑够三下进爆破音字表，念到够了点“结束”，齿音字表念满自己结束，自然念的整段
@@ -199,6 +247,7 @@ try {
     await waitRemote(true);
     await sleep(350);
     await scan("位置测试中（轻拍）");
+    await redNotice("位置测试中（轻拍不够，重来）", "redo");
     for (let i = 0; i < 20 && (await page.eval(`${q(".rm")}?.dataset.struct`)) !== "position:plosive:wait"; i++)
         await call(`sim.advance(1)`);
     await struct("position:plosive:wait");
@@ -209,6 +258,7 @@ try {
     await call(`sim.advance(3)`);
     await sleep(300);
     await scan("位置测试中（爆破音字表）");
+    await redNotice("位置测试中（爆破音字表，重来）", "redo");
     await call(`sim.advance(7)`);
     await page.waitFor(`${q('[data-part="end"]')}?.getAttribute("aria-disabled") === "false"`, { label: "字表念够" });
     await click('[data-part="end"]');
@@ -294,6 +344,30 @@ try {
         await goStep(id);
         await scan(`结果页（${id}）`);
     }
+    // 左栏结果标记的字不能伸出左栏卡片：标签列的宽度是固定的，法语的标签更长（量的是文字框，不是裁切）
+    const labelsOutside = await page.eval(
+        `(() => { const col = ${q(".lcol")}.getBoundingClientRect(); return [...${FD}.querySelectorAll(".lt-mk__lb")].filter((e) => e.getBoundingClientRect().right > col.right - 8).map((e) => e.textContent); })()`,
+    );
+    run.eq(labelsOutside, [], "左栏结果标记的标签不伸出左栏卡片");
+    run.check((await page.eval(`${FD}.querySelectorAll(".lt-mk__lb").length`)) >= 3, "左栏有结果标记可量");
+    // 横幅一次一条：设备处理迹象的横幅只在安静步的结果页出现，离线渲染与采样率变了的横幅在结果页同样出现。
+    // 几条同时出现时会叠在同一个位置（中英法都一样，不是法语新增的问题），所以不并在一起扫
+    await goStep("quiet");
+    for (const [label, on, off] of [
+        [
+            "设备处理",
+            "s.results.deviceProcessing = { detected: true, longestZeroMs: 180 };",
+            "s.results.deviceProcessing = { detected: false, longestZeroMs: 0 };",
+        ],
+        ["宿主离线渲染", "s.device.offlineRender = true;", "s.device.offlineRender = false;"],
+        ["采样率变了", 's.steps.gain.invalidReason = "rate-changed";', 's.steps.gain.invalidReason = "none";'],
+    ]) {
+        await mutate(on);
+        await sleep(350);
+        await scan(`结果页（安静，${label}横幅）`);
+        await mutate(off);
+        await sleep(250);
+    }
     await goStep("room");
     await mutate(`s.results.reverb.reliability = "retest"; s.live.claps = ["valid", "too-soft", "valid", "noisy"];`);
     await page.waitFor(`${FD}.querySelectorAll(".slots-mini .slot").length === 4`, { label: "房间要再测：拍手槽位" });
@@ -327,6 +401,11 @@ try {
         await showScene(scene);
         await scan(`报告（${scene}）`);
     }
+    // 句子里的步骤名小写（“mesurer à nouveau seulement gain, silence”），导航里的步骤名仍是大写开头
+    await showScene("staleGain");
+    const staleText = await page.eval(`${FD}.body.innerText`);
+    run.check(/à nouveau seulement [a-zé]/.test(staleText), "报告（staleGain）：句子里的步骤名小写");
+    run.check(!/à nouveau seulement [A-ZÉ]/.test(staleText), "报告（staleGain）：句子里没有大写开头的步骤名");
     const CARDS = ["level", "noise", "hum", "room", "dr", "plosive", "sib", "mouth", "dir"];
     for (const scene of ["evidence", "voiceMixed", "staleGain"]) {
         await showScene(scene);
@@ -356,10 +435,16 @@ try {
     );
     await page.waitFor(`!!${q(".mc-copy__text")}`, { label: "手动复制窗" });
     const copied = await page.eval(`${q(".mc-copy__text")}.value ?? ${q(".mc-copy__text")}.textContent`);
-    run.check(copied.startsWith("Miciri : "), "复制结果：开头是“Miciri : ”（窄不换行空格）");
-    run.eq(renderedFrenchProblems(copied), [], "复制结果：那一行符合法语排版");
+    // 复制出去的是要贴进论坛、工单、命令行的文字：是法语、小数用逗号，但不带不换行空格（有些字体与终端里显示成方块，也搜不到）
+    run.check(copied.startsWith("Miciri : "), "复制结果：开头是“Miciri : ”（普通空格）");
+    run.check(!copied.includes(NNBSP) && !copied.includes(NBSP), "复制结果：没有窄不换行空格与不换行空格");
     run.check(/\d,\d/.test(copied) && !/\d\.\d/.test(copied), "复制结果：数字用逗号");
-    run.check(/\d (?:dBTP|dB\(A\)|s|dB)/.test(copied), "复制结果：数字与单位之间是不换行空格");
+    run.check(/\d (?:dBTP|dB\(A\)|s|dB)/.test(copied), "复制结果：数字与单位之间是普通空格");
+    run.check(!/\p{Script=Han}/u.test(copied) && !/[{}]|undefined|NaN/.test(copied), "复制结果：没有汉字、占位符残留");
+    run.check(
+        /À corriger d’abord\. [A-ZÀÉ]/.test(copied) || !copied.includes("À corriger"),
+        "复制结果：最该改的一句接在句号后，没有冒号后大写",
+    );
     await scan("复制结果的手动复制窗");
     await escape();
 

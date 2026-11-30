@@ -10,7 +10,7 @@
 // 默认（没调用过）是点号和普通空格，Node 里的核心函数测试因此不受影响。
 // 模块顶层没有副作用，也不触碰 window 或 document。
 
-const NBSP = " ";
+const NBSP = "\u00a0";
 
 let french = false;
 

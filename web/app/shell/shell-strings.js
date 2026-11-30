@@ -36,7 +36,7 @@ export default {
         "about.license": "View license",
     },
     fr: {
-        "shell.hint": "Simple transmission\u202f: votre son n’est pas modifié",
+        "shell.hint": "Signal transmis tel quel\u202f: votre son n’est pas modifié",
         "shell.version": "Synchain {v}",
         "shell.lang.aria": "Langue",
         "shell.scale.aria": "Échelle de la fenêtre",

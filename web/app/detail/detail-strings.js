@@ -203,21 +203,21 @@ export default {
         "detail.r.nA": "Bruit de fond, pondération A",
         "detail.r.nU": "Bruit de fond, non pondéré",
         "detail.r.f1": "Fréquence principale",
-        "detail.r.fh": "Harmonique la plus haute",
+        "detail.r.fh": "Harmonique le plus élevé",
         "detail.r.share": "Part de l’énergie du bruit (indicatif)",
         "detail.r.avg": "T20 moyen",
         "detail.r.band": "Bande {hz}",
         "detail.r.dr": "D/R",
         "detail.r.pmax": "Pop le plus fort, au-dessus de la voyelle du même mot",
-        "detail.r.count": "Détectés",
+        "detail.r.count": "Détecté",
         "detail.r.vowel": "{b} par rapport à la voyelle",
         "detail.r.lv": "Niveau {b} (bruit de fond retiré)",
-        "detail.r.secs": "Enregistrement analysé",
+        "detail.r.secs": "Durée analysée",
         "detail.r.bw": "Bande passante utile",
         "detail.r.rate": "Par minute",
-        "detail.r.loud": "Le plus fort (au-dessus de {f}\u00a0kHz seulement)",
+        "detail.r.loud": "Bruit le plus fort (au-dessus de {f}\u00a0kHz seulement)",
         "detail.level.e":
-            "Le passage le plus fort est à {v}\u00a0dBTP. La zone cible va de {lo}..{hi}\u00a0dBTP, centrée sur {c}\u00a0dBTP.",
+            "Le passage le plus fort est à {v}\u00a0dBTP. La zone cible va de {lo} à {hi}\u00a0dBTP, centrée sur {c}\u00a0dBTP.",
         "detail.level.e0": "Le passage le plus fort est à {v}\u00a0dBTP.",
         "detail.noise.e": "Le niveau de votre voix se situe {v}\u00a0dB(A) au-dessus du bruit de fond.",
         "detail.hum.e":
@@ -226,7 +226,7 @@ export default {
         "detail.room.e": "Le son met {v}\u00a0s à s’éteindre. C’est la moyenne des T20 des bandes médiums.",
         "detail.room.none": "Cette prise n’a donné aucun T20 exploitable. La raison est indiquée ci-dessous.",
         "detail.dr.e":
-            "Le son direct est {v}\u00a0dB au-dessus du son de la pièce. Un nombre plus grand veut dire que vous êtes plus près, ou que la pièce est plus sèche.",
+            "Le son direct est {v}\u00a0dB au-dessus du son réverbéré. Un nombre plus grand veut dire que vous êtes plus près, ou que la pièce est plus sèche.",
         "detail.plosive.e":
             "Le pop le plus fort\u202f: sur les mots à plosives, le choc grave le plus fort est {v}\u00a0dB au-dessus de la voyelle du même mot.",
         "detail.plosive.over": "Mots au-dessus de {v}\u00a0dB\u202f: {k} sur {n}",
@@ -240,7 +240,7 @@ export default {
         "detail.sib.lv":
             "Les niveaux de bande varient avec le gain et la distance\u202f: pris seuls, ils ne sont ni bons ni mauvais. Ils servent seulement à comparer avec la fois précédente, au même gain.",
         "detail.sib.dist":
-            "Après un nouveau test de position, la ligne des sibilantes de la comparaison de distance utilise le niveau au même gain, et non le chiffre «\u202fpar rapport à la voyelle\u202f» d’ici\u202f: plus on est près du micro, plus la voyelle monte par rapport à la sibilante, donc le rapport à la voyelle peut même augmenter quand on recule et ne dit rien de la distance.",
+            "Après un nouveau test de position, la ligne des sibilantes de la comparaison de distance utilise le niveau au même gain, et non le chiffre «\u202fpar rapport à la voyelle\u202f» d’ici\u202f: plus vous êtes près du micro, plus la voyelle monte par rapport à la sibilante, donc le rapport à la voyelle peut même augmenter quand vous reculez et ne dit rien de la distance.",
         "detail.mouth.e":
             "Bruits buccaux par minute\u202f: {n}, comptés sur {s}\u00a0s d’enregistrement (les deux listes de mots et la lecture naturelle, pauses comprises).",
         "detail.mouth.e0": "Bruits buccaux par minute\u202f: {n}.",
@@ -248,13 +248,13 @@ export default {
             "Aucun bruit buccal trouvé sur {s}\u00a0s d’enregistrement (les deux listes de mots et la lecture naturelle, pauses comprises).",
         "detail.mouth.none": "Aucun bruit buccal trouvé dans cette prise.",
         "detail.mouth.loud":
-            "Le plus fort ne regarde que le son au-dessus de {f}\u00a0kHz, là où se trouvent surtout ces clics. Le tableau donne son niveau de crête et de combien il dépasse le niveau moyen de votre voix (un nombre négatif veut dire en dessous).",
+            "Pour le bruit buccal le plus fort, seul le son au-dessus de {f}\u00a0kHz compte\u202f: c’est là que se trouvent surtout les bruits buccaux. Le tableau donne son niveau de crête et de combien il dépasse le niveau moyen de votre voix (un nombre négatif veut dire en dessous).",
         "detail.dir.none":
-            "La vérification d’orientation n’a pas été lancée. C’est une étape avancée qui répond à une seule question\u202f: l’orientation actuelle est-elle la plus forte et la plus brillante\u202f?",
+            "La vérification d’orientation n’a pas été lancée. C’est une étape avancée qui répond à une seule question\u202f: l’orientation actuelle donne-t-elle le son le plus fort et le plus brillant\u202f?",
         "detail.n.dbfs":
-            "Ici, les dBFS sont relatifs à la pleine échelle numérique. Ce n’est pas un niveau de pression acoustique en dBA\u202f: on ne peut pas le comparer à un sonomètre.",
+            "Ici, la valeur en dBFS est relative à la pleine échelle numérique. Ce n’est pas un niveau de pression acoustique en dBA\u202f: on ne peut pas la comparer à la mesure d’un sonomètre.",
         "detail.n.noise":
-            "Un rapport signal/bruit supérieur à {hi}\u00a0dB(A) est considéré comme bon, inférieur à {lo}\u00a0dB(A) comme mauvais.",
+            "Un rapport signal/bruit supérieur à {hi}\u00a0dB(A) est classé «\u202fbien\u202f», inférieur à {lo}\u00a0dB(A) «\u202fmédiocre\u202f».",
         "detail.n.hum":
             "50\u00a0Hz ou 60\u00a0Hz (et leurs multiples) sont courants dans les interférences du secteur\u202f; une musique stable ou un bruit de machine dans la pièce peuvent aussi y ressembler.",
         "detail.n.t20":
@@ -265,8 +265,8 @@ export default {
         "detail.n.nograde":
             "Cette prise ne peut pas être comparée aux seuils\u202f: elle n’est donc pas classée. Le nombre peut toujours servir à la comparer à la prise suivante.",
         "detail.n.dr.lower":
-            "Seule une borne basse est connue, et elle est sous le seuil «\u202fbien\u202f»\u202f: la vraie valeur pourrait être dans n’importe quel niveau, donc rien n’est classé. Le nombre peut toujours servir à la comparer à la prise suivante.",
-        "detail.ev.title": "Forme d’onde de preuve",
+            "Seule une borne inférieure est connue, et elle est sous le seuil «\u202fbien\u202f»\u202f: la vraie valeur pourrait être dans n’importe quel niveau, donc rien n’est classé. Le nombre peut toujours servir à la comparer à la prise suivante.",
+        "detail.ev.title": "Forme d’onde annotée",
         "detail.ev.zoom": "Zoom {z}×",
         "detail.ev.vzoom": "Hauteur {z}×",
         "detail.ev.reset": "Réinitialiser",

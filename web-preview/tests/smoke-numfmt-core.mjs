@@ -23,7 +23,7 @@ const ev = await at("web/app/detail/evidence-core.js");
 const { detailOf } = await at("web/app/detail/detail-core.js");
 const { measured, withSection } = await at("web-preview/mock/report-fixtures.js");
 
-const NBSP = " ";
+const NBSP = "\u00a0";
 
 // ---- ① 默认与中英 ----
 run.eq(num.decimal("−9.0"), "−9.0", "默认：点号不变");
@@ -79,7 +79,7 @@ const frSib = sibIn("fr", 16000);
 run.eq(frSib.expl.vars.a, `3–6${NBSP}kHz`, "fr：详情里的频段名，数字与单位之间是不换行空格");
 run.eq(
     frSib.rows.find((r) => r.label.key === "detail.r.bw").abs.text,
-    "16 000",
+    "16\u202f000",
     "fr：详情的带宽是 16 000 Hz，窄不换行空格分组",
 );
 run.eq(sibIn("zh", 16000).expl.vars.a, "3–6 kHz", "中文：详情里的频段名是普通空格");

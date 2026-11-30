@@ -20,7 +20,7 @@ function say(t, a) {
     const vars = Object.fromEntries(
         Object.entries(a.vars).map(([k, v]) =>
             k === "steps" && Array.isArray(v)
-                ? [k, v.map((id) => t(`flow.step.${STEP_KEY[id]}`)).join(t("flow.list.sep"))]
+                ? [k, v.map((id) => t(`report.sn.${STEP_KEY[id]}`)).join(t("flow.list.sep"))]
                 : [k, v && typeof v === "object" && "word" in v ? t(v.word) : v],
         ),
     );
@@ -31,7 +31,11 @@ function say(t, a) {
 export function copyText(state, t) {
     const c = copyParts(state);
     const body = c.parts.map((p) => t(p.key, { v: p.v })).join(t("report.cp.sep"));
-    return t("report.cp.head") + body + (c.fix ? t(c.ok ? "report.cp.ok" : "report.cp.fix", { t: say(t, c.fix) }) : "");
+    const text =
+        t("report.cp.head") + body + (c.fix ? t(c.ok ? "report.cp.ok" : "report.cp.fix", { t: say(t, c.fix) }) : "");
+    // 这一行是要贴进论坛、工单、聊天和命令行的：窄不换行空格在一些字体和终端里显示成方块，也搜不到带它的串，
+    // 所以复制出去的文字里的不换行空格一律换成普通空格（界面里照常显示）
+    return text.replace(/[\u00a0\u202f]/g, " ");
 }
 
 function runCta(c, state, ctx) {
