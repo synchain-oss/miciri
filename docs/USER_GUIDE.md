@@ -71,11 +71,11 @@ To remove it, delete the installed items. A macOS package has no uninstaller.
   it hears, so it cannot tell what you meant to set.
 - Leave the DAW playing or monitoring in real time while you test. Miciri does not run tests during an offline render.
 
-The window opens with a large level bar. Speak, and when the bar moves, the signal is arriving.
+The window opens with a large level meter. Speak, and when the meter moves, the signal is arriving.
 
 ## The window
 
-- **Left: the input panel.** The level meter (the liquid and the thin line above it are the true peak, with the target zone; a paler core inside
+- **Left: the input panel.** The level meter (the liquid and the thin line above it are the true peak, with the target range; a paler core inside
   the liquid is the average level), the buffer size, a clip lamp that goes out by itself 5 seconds after the last clip (or when you
   click it), and the microphone type (dynamic, condenser, USB, headset or not sure; you can skip it). After tests, the meter also
   shows marks for the noise floor, hum and the loudest mouth click; hover over a mark to see what it is.
@@ -123,9 +123,9 @@ If something looks wrong, the card says what it may be; see [If no signal arrive
 ### 2. Gain (about 8 seconds)
 
 Use your voice as loudly as you will when recording. After a few seconds Finish becomes available; if you do not press it, the step ends at its
-time limit. Miciri reads the peak level (true peak) and whether the signal clipped. The target zone is shown on the meter, and
-the top of the blue liquid is the same true peak that the step judges, so your loudest should reach the zone. If you clipped, lower the input volume by a good margin and test
-again; if you are far below the zone, raise it. Miciri does not tell you which knob to turn, because it cannot read your
+time limit. Miciri reads the peak level (true peak) and whether the signal clipped. The target range is shown on the meter, and
+the top of the blue liquid is the same true peak that the step judges, so your loudest should reach the range. If you clipped, lower the input volume by a good margin and test
+again; if you are far below the range, raise it. Miciri does not tell you which knob to turn, because it cannot read your
 hardware: for a USB microphone it is the system input volume.
 
 ### 3. Noise floor (about 8 seconds)
@@ -284,7 +284,7 @@ No. Audio is analyzed in memory while it arrives and is not kept. The plug-in ma
 Miciri for macOS is not signed or notarized, so Gatekeeper blocks downloaded files. Follow the steps in [Install](#install) to allow
 the package and to clear the quarantine flag on the plug-ins.
 
-**The level bar does not move. What now?**
+**The level meter does not move. What now?**
 Check that you are wearing headphones, that the track's input is selected and monitoring is on if your DAW needs it, and that the plug-in is not bypassed.
 Then read [If no signal arrives](#if-no-signal-arrives). Miciri can only say "possibly", because it cannot see those DAW settings.
 

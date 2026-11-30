@@ -19,7 +19,8 @@ const load = async (rel) => (await import(pathToFileURL(path.join(ROOT, rel)).hr
 // 汉字之外还要拦全角标点（：，（ 等）：en 词条里混进一个全角冒号，肉眼在等宽字体里很难发现
 const FULLWIDTH_PUNCT = /[\u3000-\u303f\uff00-\uffef]/;
 const HAN = /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u;
-const PICTO = /[\p{Extended_Pictographic}✓✔⚠]/u;
+// © 与 ® 在 Unicode 里也算 Extended_Pictographic，但它们是文字符号（关于框的版权行要用 ©），不是图标
+const PICTO = /(?![©®])[\p{Extended_Pictographic}✓✔⚠]/u;
 const placeholders = (s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 /** 返回错误列表；空表表示通过。fr 缺省（旧调用方式）时只比 zh 与 en。 */
@@ -93,6 +94,9 @@ export function findFullwidthLiterals(src) {
  * 中文：左右两个声道一律叫“声道”，不用“路”“通道”；界面不预设用户在唱歌；步骤名是“连接”与“底噪”，不再是“接通”与“安静”；
  *   峰值不写“真峰值”（detail.r.tp 与采样峰值同表对照，要区分，是唯一例外）。
  * 英文与法语：不再有步骤名 Quiet 与 Silence，不再让人 sing 与 chanter，法语的左右两个声道写 canal，不写 voie。
+ * 目标范围写“目标区间”（zh）、target range（en）、plage cible（fr），不写 目标区、目标区域、target zone、zone cible；
+ *   话筒写“话筒”（zh）、mic（en）、micro（fr），不写 麦克风、microphone；电平表写“电平表”（zh）、level meter（en）、
+ *   indicateur de niveau（fr，整个控件），不写 电平条、level bar、barre de niveau。
  * 三种语言都管：左栏信号药丸（meter.sig.*）里不写省略号字符 …（U+2026）。药丸用 10 px 的等宽字、字距 1 px，1× 下 … 糊成一条
  *   6 px 的实线，读成下划线；维护者写的就是三个句点，在 1× 下是清楚的三个点。
  * allow：规则的 allow 列出允许的键；keys 限定规则只管哪些键。“保持安静”“安静下来”是形容词，“已接通”是动词，都不算步骤名。
@@ -111,6 +115,9 @@ export const TERM_RULES = {
         { name: "步骤名接通（应写连接）", re: /(?<!已)接通/ },
         { name: "步骤名安静（应写底噪）", re: /(?<!保持)安静(?!下来)/ },
         { name: "唱（不预设用户在唱歌，应写发声或录音）", re: /唱/ },
+        { name: "目标区、目标区域（应写目标区间）", re: /目标区(?!间)/ },
+        { name: "麦克风（应写话筒）", re: /麦克风/ },
+        { name: "电平条（应写电平表）", re: /电平条/ },
     ],
     en: [
         PILL_ELLIPSIS,
@@ -119,12 +126,18 @@ export const TERM_RULES = {
             re: /\bQuiet\b|\bquiet (?:re-?)?test\b|(?:[Tt]est|[Gg]ain,?(?: and)?|\band) quiet\b/,
         },
         { name: "sing（不预设用户在唱歌）", re: /\bsing(?:s|ing)?\b|\bsang\b/i },
+        { name: "target zone（应写 target range）", re: /\btarget zone\b/i },
+        { name: "microphone（应写 mic）", re: /\bmicrophone\b/i },
+        { name: "level bar（应写 level meter）", re: /\blevel bar\b/i },
     ],
     fr: [
         PILL_ELLIPSIS,
         { name: "步骤名 silence（应写 bruit de fond）", re: /\bsilence\b/i },
         { name: "voie（应写 canal）", re: /\bvoies?\b/i },
         { name: "chanter（不预设用户在唱歌）", re: /\bchant(?:e|ez|ons|er|ent|ant)?\b/i },
+        { name: "zone cible（应写 plage cible）", re: /\bzone cible\b/i },
+        { name: "microphone（应写 micro）", re: /\bmicrophone\b/i },
+        { name: "barre de niveau（整个控件叫 indicateur de niveau）", re: /\bbarre de niveau\b/i },
     ],
 };
 /** @returns {string[]} 违反的规则，每条形如 “键：规则名” */
@@ -148,6 +161,20 @@ export function termProblems(dict, rules = TERM_RULES) {
 export const DOC_TERM_RULES = [
     { name: "声道写“声道”，不写“两路”“一路”“每路”“通道”", re: /[左右两一每哪]一?路|\}路|通道/ },
     { name: "步骤名是“连接”，不是“接通”", re: /(?<!已)接通/ },
+    { name: "电平读数的目标范围写“目标区间”，不写“目标区”“目标区域”", re: /目标区(?!间)/ },
+    { name: "话筒写“话筒”，不写“麦克风”", re: /麦克风/ },
+    { name: "电平表写“电平表”，不写“电平条”", re: /电平条/ },
+];
+/** 英文文档（含中英同页的 KNOWN_ISSUES 与 DAW_COMPATIBILITY）里的同一组用语：目标范围写 target range，电平表写 level meter。 */
+export const DOC_TERM_RULES_EN = [
+    { name: "目标范围写 target range，不写 target zone", re: /\btarget zone\b/i },
+    { name: "电平表写 level meter，不写 level bar", re: /\blevel bar\b/i },
+];
+export const DOC_TERM_FILES_EN = [
+    "README.md",
+    "docs/USER_GUIDE.md",
+    "docs/KNOWN_ISSUES.md",
+    "docs/DAW_COMPATIBILITY.md",
 ];
 export const DOC_TERM_FILES = [
     "README.zh-CN.md",
@@ -167,6 +194,63 @@ export function docTermProblems(text, rules = DOC_TERM_RULES) {
     return out;
 }
 
+/**
+ * 句号：完整的句子句末有句号（中文“。”，英文与法语“.”）；按钮、标题、药丸、标签、步骤名、短语式的提示不加。
+ * 只靠键名分不出“整句”和“短语”，所以分四层：
+ *   1. SENTENCE_KEYS：已定为整句的词条，三种语言句末都要有句末标点（句号、问号或感叹号，后面可跟收尾的引号或括号）；
+ *   2. PHRASE_KEYS：按键名认出的按钮、步骤名、标题、药丸、指令行，句末不得写句号（药丸的三个句点“...”不算句号）；
+ *   3. 中文一条词条里已经有两句（句号后面还有字），末尾就必须也有句末标点，不能只给前一句收尾；读屏名（.aria）是拼接出来的，不管；
+ *   4. 英文与法语照中文的意思写：同一个键，中文收句号、英法也收，中文不收、英法也不收。
+ * 清单外的短语式提示（准备页的清单项、大字页的状态行、报告的动作条）按短语处理，不要求也不禁止。
+ */
+export const SENTENCE_KEYS = [
+    "common.scale.lockedLegacy",
+    "flow.cn.lead.first",
+    "flow.cn.phones",
+    "flow.cn.mic.hint",
+    "flow.cn.blocked",
+    "flow.cn.lead.ok",
+    "flow.cn.lead.ok.st",
+    "flow.pp.gain.l",
+    "flow.pp.dir.1",
+    "flow.pp.dir.2",
+    "flow.pp.dir.3",
+    "flow.rm.need.ready",
+];
+export const PHRASE_KEYS =
+    /^flow\.step\.|^flow\.btn\.|\.t0?$|\.cmd$|\.h$|^meter\.sig\.(?!.*aria)|^common\.(cancel|close|scale\.(title|overflow|keep))$|^flow\.rm\.(start|end|cancel)$|^flow\.rs\.nobands$/;
+// 药丸的三个句点“...”不是句号：句点前面还是句点就不算
+const SENT_END = {
+    zh: /[。！？][”」）)]*$/,
+    en: /(?<!\.)[.!?]["”’)]*$/,
+    fr: new RegExp(`(?<!\\.)[.!?](?:[${NNBSP}${NBSP}]?[»”)])*$`),
+};
+const PLAIN_PERIOD = {
+    zh: /。$/,
+    en: /(?<!\.)\.$/,
+    fr: /(?<!\.)\.$/,
+};
+/** @returns {string[]} 违反的规则，每条形如 “语言 键：规则名” */
+export function periodProblems(dict, sentenceKeys = SENTENCE_KEYS, phraseKeys = PHRASE_KEYS) {
+    const out = [];
+    const LANGS = ["zh", "en", "fr"];
+    for (const lang of LANGS) {
+        for (const [k, v] of Object.entries(dict[lang] || {})) {
+            if (sentenceKeys.includes(k) && !SENT_END[lang].test(v)) out.push(`${lang} ${k}：整句，句末要有句号`);
+            if (phraseKeys.test(k) && PLAIN_PERIOD[lang].test(v))
+                out.push(`${lang} ${k}：按钮、标题、药丸、指令不写句号`);
+        }
+    }
+    for (const [k, v] of Object.entries(dict.zh || {})) {
+        if (!/\.aria/.test(k) && /[。！？]./.test(v) && !SENT_END.zh.test(v))
+            out.push(`zh ${k}：已经有两句，末尾也要有句号`);
+        // 英文与法语照中文的意思写：中文收句号，英法也收；中文不收，英法也不收
+        const ends = LANGS.map((l) => SENT_END[l].test((dict[l] || {})[k] ?? ""));
+        if (new Set(ends).size > 1) out.push(`${k}：三种语言的句末句号不一致（zh、en、fr 依次是 ${ends.join("、")}）`);
+    }
+    return out;
+}
+
 const DICT_FILES = [
     "web/shared/strings-common.js",
     "web/app/shell/shell-strings.js",
@@ -182,10 +266,21 @@ for (const f of DICT_FILES) {
     parts.push(d);
     run.eq(checkDict(d.zh, d.en, d.fr), [], `${f}：三种语言的词条应一致，fr 排版正确`);
     run.eq(termProblems(d), [], `${f}：词条里不应再有维护者审阅后淘汰的旧说法`);
+    run.eq(periodProblems(d), [], `${f}：整句要有句号，按钮、标题、药丸、指令不写句号`);
 }
 
 for (const f of DOC_TERM_FILES)
-    run.eq(docTermProblems(readText(ROOT, f)), [], `${f}：中文文档里不应再有“两路”“一路”“通道”“接通”这些旧说法`);
+    run.eq(
+        docTermProblems(readText(ROOT, f)),
+        [],
+        `${f}：中文文档里不应再有“两路”“一路”“通道”“接通”“目标区”“麦克风”“电平条”这些旧说法`,
+    );
+for (const f of DOC_TERM_FILES_EN)
+    run.eq(
+        docTermProblems(readText(ROOT, f), DOC_TERM_RULES_EN),
+        [],
+        `${f}：英文文档里不应再有 target zone、level bar`,
+    );
 
 // 合并：键重名要抛错
 const { mergeDicts } = await import(pathToFileURL(path.join(ROOT, "web/shared/i18n.js")).href);
@@ -225,6 +320,23 @@ if (merged) {
     for (const k of used) run.check(k in merged.zh, `源码用到的词条键 ${k} 不在词条表里`);
     run.eq(Object.keys(merged.fr).sort(), Object.keys(merged.zh).sort(), "合并后 fr 与 zh 的键集合相同");
     run.eq(Object.keys(merged.en).sort(), Object.keys(merged.zh).sort(), "合并后 en 与 zh 的键集合相同");
+
+    // 关于框的版权行：三种语言同文，年份与持有人跟插件元数据（COMPANY_COPYRIGHT）和 REUSE 兜底登记一致
+    const metaCopyright = /COMPANY_COPYRIGHT\s+"Copyright ([^"]+)"/.exec(
+        readText(ROOT, "src/plugin/CMakeLists.txt"),
+    )?.[1];
+    const reuseCopyright = /path = "\*\*"\s*SPDX-FileCopyrightText = "([^"]+)"/.exec(readText(ROOT, "REUSE.toml"))?.[1];
+    run.check(
+        !!metaCopyright && metaCopyright === reuseCopyright,
+        `插件元数据与 REUSE 登记的版权应一致：${metaCopyright} / ${reuseCopyright}`,
+    );
+    for (const lang of ["zh", "en", "fr"])
+        run.eq(
+            merged[lang]["about.copyright"],
+            `© ${metaCopyright}`,
+            `${lang}：关于框的版权行应是“© 年份 持有人”，三种语言同文`,
+        );
+    for (const k of SENTENCE_KEYS) run.check(k in merged.zh, `整句清单里的键 ${k} 应当存在`);
 }
 
 // 页面层源码里不夹全角标点（联系行的全角冒号就是这样漏进去的）
@@ -290,6 +402,8 @@ run.check(
     "正例：注释里的全角标点不算",
 );
 run.check(checkDict({ a: "好 ✓" }, { a: "ok" }).length > 0, "反例：字符图标应当被查出");
+run.check(checkDict({ a: "好 😀" }, { a: "ok" }).length > 0, "反例：emoji 应当被查出");
+run.check(checkDict({ a: "© 2026 Synchain" }, { a: "© 2026 Synchain" }).length === 0, "正例：版权符号 © 不算图标");
 run.check(checkDict({ a: "好" }, { a: "ok" }).length === 0, "正例：干净的词条不应报错");
 
 // fr 的反例：每条规则都要能变红
@@ -349,6 +463,25 @@ run.check(tp("好", "ok", "Suivant : Silence").length > 0, "反例：fr 步骤�
 run.check(tp("好", "ok", "La voie gauche").length > 0, "反例：fr 的 voie 应当被查出");
 run.check(tp("好", "ok", "Chantez à pleine voix").length > 0, "反例：fr 的 chanter 应当被查出");
 run.check(tp("好", "ok", "Le canal gauche, le bruit de fond, votre voix").length === 0, "正例：fr 的新用语不报");
+run.check(tp("目标区").length > 0, "反例：目标区应当被查出");
+run.check(tp("已偏离目标区域").length > 0, "反例：目标区域应当被查出");
+run.check(tp("峰值目标区间，目标区间 {lo}..{hi}").length === 0, "正例：目标区间不报");
+run.check(tp("请出声测试麦克风").length > 0, "反例：麦克风应当被查出");
+run.check(tp("喷麦较差，耳机麦，话筒类型").length === 0, "正例：话筒、喷麦、耳机麦不报");
+run.check(tp("电平条动了").length > 0, "反例：电平条应当被查出");
+run.check(tp("电平表，输入电平，目标电平").length === 0, "正例：电平表不报");
+run.check(tp("好", "Inside the target zone").length > 0, "反例：en 的 target zone 应当被查出");
+run.check(tp("好", "Peak target range, Target range").length === 0, "正例：en 的 target range 不报");
+run.check(tp("好", "Check the microphone").length > 0, "反例：en 的 microphone 应当被查出");
+run.check(tp("好", "Check the mic").length === 0, "正例：en 的 mic 不报");
+run.check(tp("好", "Watch the level bar").length > 0, "反例：en 的 level bar 应当被查出");
+run.check(tp("好", "Watch the level meter").length === 0, "正例：en 的 level meter 不报");
+run.check(tp("好", "ok", "Dans la zone cible").length > 0, "反例：fr 的 zone cible 应当被查出");
+run.check(tp("好", "ok", "Dans la plage cible").length === 0, "正例：fr 的 plage cible 不报");
+run.check(tp("好", "ok", "Vérifiez le microphone").length > 0, "反例：fr 的 microphone 应当被查出");
+run.check(tp("好", "ok", "Vérifiez le micro").length === 0, "正例：fr 的 micro 不报");
+run.check(tp("好", "ok", "Regardez la barre de niveau").length > 0, "反例：fr 的 barre de niveau 应当被查出");
+run.check(tp("好", "ok", "Regardez l’indicateur de niveau").length === 0, "正例：fr 的 indicateur de niveau 不报");
 
 // 药丸里的省略号：只管 meter.sig.*，别处的省略号不报
 const tpk = (k, zh) => termProblems({ zh: { [k]: zh }, en: { [k]: "ok" }, fr: { [k]: "bon" } });
@@ -381,6 +514,74 @@ run.check(docTermProblems("两个通道是同一个声音").length > 0, "反例�
 run.check(docTermProblems("回到接通页").length > 0, "反例：文档里的步骤名“接通”应当被查出");
 run.check(docTermProblems("已接通，但电平几乎不动").length === 0, "正例：已接通是动词");
 run.check(docTermProblems("两个声道相同，只有一个声道有声音，每个声道的底噪").length === 0, "正例：新用语不报");
+run.check(docTermProblems("左边的电平条动了").length > 0, "反例：文档里的“电平条”应当被查出");
+run.check(docTermProblems("带目标区").length > 0, "反例：文档里的“目标区”应当被查出");
+run.check(docTermProblems("目标区域").length > 0, "反例：文档里的“目标区域”应当被查出");
+run.check(docTermProblems("对着麦克风说话").length > 0, "反例：文档里的“麦克风”应当被查出");
+run.check(docTermProblems("目标区间画在电平表上，对着话筒说话").length === 0, "正例：目标区间、电平表、话筒不报");
+run.check(
+    docTermProblems("When the level bar moves", DOC_TERM_RULES_EN).length > 0,
+    "反例：英文文档里的 level bar 应当被查出",
+);
+run.check(
+    docTermProblems("Inside the Target Zone", DOC_TERM_RULES_EN).length > 0,
+    "反例：英文文档里的 target zone 应当被查出",
+);
+run.check(
+    docTermProblems("The level meter shows the target range", DOC_TERM_RULES_EN).length === 0,
+    "正例：level meter 与 target range 不报",
+);
+
+// 句号：整句没有句号、按钮写了句号、中文收了而英法没收，每种都要能变红
+const pp = (zh, en = "Ok.", fr = "Bon.", key = "x.sent", sk = ["x.sent"]) =>
+    periodProblems({ zh: { [key]: zh }, en: { [key]: en }, fr: { [key]: fr } }, sk);
+run.check(pp("请开始").length > 0, "反例：清单里的整句中文没有句号应当被查出");
+run.check(pp("请开始。", "Start", "Lancez.").length > 0, "反例：清单里的整句英文没有句号应当被查出");
+run.check(pp("请开始。", "Start.", "Lancez").length > 0, "反例：清单里的整句法语没有句号应当被查出");
+run.check(pp("请开始。", "Start.", "Lancez.").length === 0, "正例：三种语言都有句号");
+run.check(pp("真的吗？", "Really?", `Vraiment${NNBSP}?`).length === 0, "正例：问号也算句末标点");
+run.check(pp("说“好。”", "Say “ok.”", `Dites «${NNBSP}bon.${NNBSP}»`).length === 0, "正例：句号后面跟收尾的引号也算");
+run.check(pp("开始。", "Start.", "Lancez.", "flow.btn.go", []).length > 0, "反例：按钮写了句号应当被查出");
+run.check(pp("开始", "Start", "Lancez", "flow.btn.go", []).length === 0, "正例：按钮不写句号");
+run.check(
+    pp("下一步：底噪。", "Next.", "Suivant.", "flow.step.quiet", []).length > 0,
+    "反例：步骤名写了句号应当被查出",
+);
+run.check(pp("好", "ok", "bon", "flow.pp.gain.t", []).length === 0, "正例：标题不写句号");
+run.check(pp("增益。", "Gain", "Gain", "flow.pp.gain.t", []).length > 0, "反例：标题写了句号应当被查出");
+run.check(
+    pp("等待输入中...", "Waiting...", "Attente...", "meter.sig.idle", []).length === 0,
+    "正例：药丸的三个句点不算句号",
+);
+run.check(pp("等待。", "Waiting.", "Attente.", "meter.sig.idle", []).length > 0, "反例：药丸写了句号应当被查出");
+run.check(
+    pp("无法分类", "Cannot be classified", "Classement impossible", "flow.rs.nobands", []).length === 0,
+    "正例：短语“无法分类”不写句号",
+);
+run.check(
+    pp("先做这个。再做那个", "Do this. Then that", "Faites ceci. Puis cela", "x.two", []).length > 0,
+    "反例：中文已有两句、末尾却没有句号应当被查出",
+);
+run.check(
+    pp("先做这个，再做那个", "Do this. Then that", "Faites ceci. Puis cela", "x.two", []).length === 0,
+    "正例：中文只有一句且不收句号，英法不收也不报",
+);
+run.check(
+    pp("先做这个，再做那个。", "Do this, then that", "Faites ceci puis cela", "x.two", []).length > 0,
+    "反例：中文收句号、英法没收应当被查出",
+);
+run.check(pp("说明", "Note.", "Note", "x.note", []).length > 0, "反例：中文不收句号、英文收了应当被查出");
+run.check(
+    periodProblems(
+        {
+            zh: { "x.aria": "{base}。结果标记：{marks}" },
+            en: { "x.aria": "{base}. Marks: {marks}" },
+            fr: { "x.aria": "{base}. Marques : {marks}" },
+        },
+        [],
+    ).length === 0,
+    "正例：读屏名是拼接出来的，不查句末",
+);
 
 // 渲染出来的法语文字：每条规则都要能变红
 const rf = renderedFrenchProblems;

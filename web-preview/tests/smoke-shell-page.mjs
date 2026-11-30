@@ -336,6 +336,14 @@ try {
         "关于窗的联系行应整句来自词条（中文全角冒号）",
     );
     run.check((await text('[data-part="about"]')).includes("contact@synchain.ca"), "关于窗应写对外邮箱");
+    run.eq(await text('[data-part="about-copyright"]'), "© 2026 Synchain", "关于窗应有版权行“© 2026 Synchain”");
+    run.eq(
+        await page.eval(
+            `(() => { const p = ${q('[data-part="about"]')}; const c = p.querySelector('[data-part="about-copyright"]'); const g = p.querySelector('[data-t="about.gpl"]'); return !!c && !!g && (c.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0; })()`,
+        ),
+        true,
+        "版权行应写在 GPL 那一行的上面",
+    );
     run.check(
         await page.eval(
             `(() => { const p = ${q('[data-part="about"]')}; const t = ${FD}.getElementById(p.getAttribute("aria-labelledby")); return !!t && t.textContent.length > 0 && p.getAttribute("aria-modal") === "true"; })()`,

@@ -465,6 +465,11 @@ try {
     await page.waitFor(`!!${q('[data-part="about"]')} && !${q('[data-part="about"]')}.closest("[hidden]")`, {
         label: "关于窗",
     });
+    run.eq(
+        await page.eval(`${q('[data-part="about-copyright"]')}?.textContent ?? null`),
+        "© 2026 Synchain",
+        "法语的关于窗版权行与中文同文",
+    );
     await sleep(350);
     await scan("关于窗");
     await escape();

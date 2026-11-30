@@ -55,7 +55,7 @@ step-by-step instructions, including how to clear the macOS quarantine flag.
 ## Quick start
 
 1. Put Miciri on the track you record into, and turn on monitoring so audio reaches the plug-in. Wear headphones.
-2. Open the plug-in window and speak. When the level bar on the left moves, the signal is arriving.
+2. Open the plug-in window and speak. When the level meter on the left moves, the signal is arriving.
 3. Follow the steps from Gain to Position. Direction is optional.
 4. Read the report, change the one thing it names, and retest that part.
 

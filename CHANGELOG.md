@@ -68,8 +68,12 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   "峰值" instead of "真峰值" (English and French keep "True peak"; the detail view, which also shows the sample peak, keeps the
   distinction). On a step's own result page the retest button and the "after adjusting" line say "Re-test" without the step name;
   the report, the detail view and the report's advice still name the step ("Re-test gain", "Re-test noise floor"), as before.
-  Other wording follows the review: status words (未开始, 进行中), the about box (a free plugin under the GPL, with no warranty),
-  the footer, the connect page and its diagnoses, the gain page and the input panel.
+  Other wording follows the review: status words (未开始, 进行中), the about box (a free plugin under the GPL, with no warranty,
+  and a new line "© 2026 Synchain" above it, the same in all three languages), the footer, the connect page and its diagnoses,
+  the gain page and the input panel. Four terms are now one word each: the level range is the "target range" (目标区间; French
+  "plage cible"; it was 目标区 and 目标区域, "target zone" and "zone cible"), the microphone is 话筒 and never 麦克风, the meter is
+  the "level meter" (电平表; it was also called 电平条 and "level bar" in the guide), and a complete sentence ends with a full
+  stop while buttons, titles, pills, labels and short hints do not.
 - You start and finish each part of a test step. The Start button on the preparation page starts the first part; every later
   part waits for Start, with no countdown and no time limit on the wait. Finish becomes available once the part has the minimum
   it needs (for example a few seconds of voice, a few good claps, or six syllables of a word list), so a word list can end as soon

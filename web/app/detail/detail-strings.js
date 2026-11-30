@@ -41,7 +41,7 @@ export default {
         "detail.r.bw": "有效带宽",
         "detail.r.rate": "折算每分钟",
         "detail.r.loud": "最响的一次（只看 {f} kHz 以上）",
-        "detail.level.e": "最响的一段是 {v} dBTP。目标区是 {lo}..{hi} dBTP，中心是 {c} dBTP。",
+        "detail.level.e": "最响的一段是 {v} dBTP。目标区间是 {lo}..{hi} dBTP，中心是 {c} dBTP。",
         "detail.level.e0": "最响的一段是 {v} dBTP。",
         "detail.noise.e": "说话电平比底噪高 {v} dB(A)。",
         "detail.hum.e":
@@ -122,7 +122,7 @@ export default {
         "detail.r.bw": "Usable bandwidth",
         "detail.r.rate": "Per minute",
         "detail.r.loud": "Loudest one (above {f} kHz only)",
-        "detail.level.e": "The loudest part is {v} dBTP. The target zone is {lo}..{hi} dBTP, centered on {c} dBTP.",
+        "detail.level.e": "The loudest part is {v} dBTP. The target range is {lo}..{hi} dBTP, centered on {c} dBTP.",
         "detail.level.e0": "The loudest part is {v} dBTP.",
         "detail.noise.e": "Your speech level sits {v} dB(A) above the noise floor.",
         "detail.hum.e":
@@ -217,7 +217,7 @@ export default {
         "detail.r.rate": "Par minute",
         "detail.r.loud": "Bruit le plus fort (au-dessus de {f}\u00a0kHz seulement)",
         "detail.level.e":
-            "Le passage le plus fort est à {v}\u00a0dBTP. La zone cible va de {lo} à {hi}\u00a0dBTP, centrée sur {c}\u00a0dBTP.",
+            "Le passage le plus fort est à {v}\u00a0dBTP. La plage cible va de {lo} à {hi}\u00a0dBTP, centrée sur {c}\u00a0dBTP.",
         "detail.level.e0": "Le passage le plus fort est à {v}\u00a0dBTP.",
         "detail.noise.e": "Le niveau de votre voix se situe {v}\u00a0dB(A) au-dessus du bruit de fond.",
         "detail.hum.e":

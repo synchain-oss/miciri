@@ -15,7 +15,7 @@ export default {
         "guide.input.b": "不管做到哪一步，左边这张卡都在。它显示插件收到的声音，不会改变它。",
         "guide.meter.t": "电平表",
         "guide.meter.b":
-            "管子显示输入电平，立体声轨时每个声道一根。浅绿色是目标区，白线是最近的峰值，圆灯亮了说明削波过，点一下清除。",
+            "管子显示输入电平，立体声轨时每个声道一根。浅绿色是目标区间，白线是最近的峰值，圆灯亮了说明削波过，点一下清除。",
         "guide.mic.t": "话筒类型",
         "guide.mic.b": "选一个最像你的话筒；拿不准就选“不确定”。它只影响给你的建议，不影响测量。",
         "guide.main.t": "这里看结果",
@@ -40,7 +40,7 @@ export default {
             "Whatever step you are on, this card stays on the left. It shows the sound the plugin receives and never changes it.",
         "guide.meter.t": "Level meter",
         "guide.meter.b":
-            "The tube shows the input level, one per channel on a stereo track. The light-green band is the target zone, the white line is the recent peak, and the round lamp lights if the signal clipped; click it to clear.",
+            "The tube shows the input level, one per channel on a stereo track. The light-green band is the target range, the white line is the recent peak, and the round lamp lights if the signal clipped; click it to clear.",
         "guide.mic.t": "Mic type",
         "guide.mic.b":
             "Pick the type closest to your mic, or “Not sure”. It only changes the advice, not the measurement.",
@@ -68,7 +68,7 @@ export default {
             "Quelle que soit l’étape, cette carte reste à gauche. Elle montre le son que reçoit le plugin et ne le modifie jamais.",
         "guide.meter.t": "Indicateur de niveau",
         "guide.meter.b":
-            "La barre montre le niveau d’entrée, une par canal sur une piste stéréo. La bande vert clair est la zone cible, la ligne blanche la crête récente, et le voyant rond s’allume en cas d’écrêtage\u202f; cliquez dessus pour l’éteindre.",
+            "La barre montre le niveau d’entrée, une par canal sur une piste stéréo. La bande vert clair est la plage cible, la ligne blanche la crête récente, et le voyant rond s’allume en cas d’écrêtage\u202f; cliquez dessus pour l’éteindre.",
         "guide.mic.t": "Type de micro",
         "guide.mic.b":
             "Choisissez le type le plus proche de votre micro, ou «\u202fJe ne sais pas\u202f». Cela ne change que les conseils, pas la mesure.",
