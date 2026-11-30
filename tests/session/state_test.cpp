@@ -668,6 +668,48 @@ TEST_CASE("direction indices and counts out of their range are bad data, not a n
     CHECK(out.results.distance->measures.farEvidence == 0);
 }
 
+TEST_CASE("a step's done time below 0 or beyond 2^53 is bad data, and the writer keeps it inside")
+{
+    // 做完的时刻是 Unix 毫秒的 i64：负的、超过 2^53 的（界面按 JS 的安全整数读）哪一版都写不出来，整份不用
+    using session::state::Read;
+    const Bytes small = smallState();
+    session::SavedState out;
+    auto read = [&out](const Bytes& b) { return session::state::decode(b.data(), b.size(), out); };
+    const auto quiet = static_cast<std::size_t>(StepId::Quiet);
+    const auto gain = static_cast<std::size_t>(StepId::Gain);
+    // 安静步做完一次：步骤、状态、作废原因、进度秒、做完过几次（n），再是做完的时刻（i64）
+    auto step = [&](std::int64_t doneAtMs) {
+        Bytes d{static_cast<std::uint8_t>(StepId::Quiet), static_cast<std::uint8_t>(StepStatus::Done),
+                static_cast<std::uint8_t>(core::RetestReason::None)};
+        appendF64(d, 0.0);
+        appendLe(d, 1, 8);
+        appendLe(d, static_cast<std::uint64_t>(doneAtMs), 8);
+        return withChunk(small, "STEP", d);
+    };
+    constexpr std::int64_t kSafe = std::int64_t{1} << 53;
+    for (const std::int64_t at : {std::int64_t{0}, std::int64_t{1764460800000}, kSafe})
+    {
+        INFO("doneAtMs " << at);
+        REQUIRE(read(step(at)) == Read::Loaded);
+        CHECK(out.doneAtMs[quiet] == at);
+    }
+    for (const std::int64_t at : {std::int64_t{-1}, kSafe + 1, std::numeric_limits<std::int64_t>::min(),
+                                  std::numeric_limits<std::int64_t>::max()})
+    {
+        INFO("doneAtMs " << at);
+        CHECK(read(step(at)) == Read::Blank);
+    }
+
+    // 写的一侧夹进 0 到 2^53（电脑时钟再离谱也一样），写出来的读得回
+    session::SavedState w;
+    w.doneAtMs[quiet] = -5;
+    w.doneAtMs[gain] = std::numeric_limits<std::int64_t>::max();
+    const Bytes bytes = session::state::encode(w);
+    REQUIRE(read(bytes) == Read::Loaded);
+    CHECK(out.doneAtMs[quiet] == 0);
+    CHECK(out.doneAtMs[gain] == kSafe);
+}
+
 TEST_CASE("unknown chunks are kept and written back; a newer abi is not read and its bytes go back unchanged")
 {
     const Bytes data{1, 2, 3, 4, 5};
