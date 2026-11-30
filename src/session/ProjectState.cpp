@@ -37,8 +37,8 @@ constexpr std::uint32_t kMaxChannels = 64;
 constexpr double kMinRate = 1000.0;
 constexpr double kMaxRate = 1.0e6;
 // 方向的个数：方向下标指 levelDb、brightnessDb 里的一格。加一个方向要改这两个数组的宽度（升 abi），下标的范围跟着它
-constexpr int kDirections = static_cast<int>(std::tuple_size_v<decltype(core::DirectionMeasures::levelDb)>);
-static_assert(std::tuple_size_v<decltype(core::DirectionMeasures::brightnessDb)> ==
+constexpr int kDirections = static_cast<int>(std::tuple_size<decltype(core::DirectionMeasures::levelDb)>::value);
+static_assert(std::tuple_size<decltype(core::DirectionMeasures::brightnessDb)>::value ==
               static_cast<std::size_t>(kDirections));
 // 这一版自己写的块至多这么多（SESS、PAGE、每步的 STEP 与 EVID、每项结果的两个 RSLT、DIRA 与它的 RSLT），
 // 总长也远在上限以内（证据包按上限算，其余的块加起来不到 64 KiB）：读的上限只会被不认识的块撑破
