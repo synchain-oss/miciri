@@ -5,6 +5,7 @@
 // 这里不跟着改就会在预览和冒烟里立刻红，而不是悄悄漏字段。
 // 数值只是占位的合理值，不代表任何算法结果；没做过的步骤没有 results 的键，与契约一致。
 
+import { defaultNav } from "./nav.js";
 import {
     BRIDGE_API_VERSION,
     ENUM_STEP_ID,
@@ -174,6 +175,8 @@ export function buildSnapshot(o = {}) {
             ),
             previous: {},
             recommendedDistance: recommendedDistanceOf("unknown"),
+            // 导航状态归“处理器”（假后端的闭包），出快照时由 backend.js 换成它记着的那一份；这里只是新实例的样子
+            nav: defaultNav(),
         },
         "snapshot",
     );
