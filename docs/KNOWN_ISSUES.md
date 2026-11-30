@@ -308,6 +308,8 @@ measurements. Wear headphones, or turn the speakers down. This is not a plug-in 
 - 房间步拍手的逐下判定只在测的时候有，不存：重开工程后房间卡还在，房间没测成时说明换成一句不带次数的“读数不够确定”，
   那一组拍手的小图要重测才有。
 - “测于”的时刻取的是做完那一步时电脑的时钟，时钟不对它也不对。
+- 一步进行中宿主给插件状态（比如撤销、载入预设）时，这一步按取消处理，要重新开始：宿主给的状态会换掉结果，测到一半的数据
+  不能接到换过的结果上。界面上不另行说明为什么停了。
 - 插件测完会告诉宿主工程改了，宿主关工程时才会提示保存。macOS 的 AU 版做不到（插件所用的 JUCE 8.0.8 的 AU 部分不转这个通知）：
   测完请自己在宿主里存一次工程。
 
@@ -323,6 +325,9 @@ Test results are saved with the project (format in [contracts/STATE.md](contract
   if the room could not be judged, the explanation becomes a general "this reading is not certain enough" without the clap
   counts, and the small clap chart needs a retest.
 - "Measured" uses the computer's clock when the step finished; if the clock was wrong, so is the time.
+- If the host hands the plug-in its state while a step is running (for example on undo or when loading a preset), that step is
+  cancelled and has to be started again: the host's state replaces the results, and half-measured data cannot be joined to
+  them. The window does not say why the step stopped.
 - After a test the plug-in tells the host that the project changed, so the host asks to save when you close it. The macOS Audio
   Unit cannot do this (the Audio Unit part of JUCE 8.0.8, which the plug-in uses, does not pass the notice on): after testing,
   save the project in the host yourself.

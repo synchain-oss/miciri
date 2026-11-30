@@ -35,9 +35,9 @@ constexpr std::size_t kMaxChunks = 1024;
 constexpr std::uint32_t kMaxChannels = 64;
 // 测量时的采样率：宿主实际用的 8 kHz 到 768 kHz 都在里面，留了余量。旧版本把范围外的当坏数据，所以放宽要升 abi
 constexpr double kMinRate = 1000.0;
+constexpr double kMaxRate = 1.0e6;
 // 包络每格的取值范围（千分之一满刻度），读写两侧共用
 constexpr std::int16_t kEnvelopeLimit = 1000;
-constexpr double kMaxRate = 1.0e6;
 // 方向的个数：方向下标指 levelDb、brightnessDb 里的一格。加一个方向要改这两个数组的宽度（升 abi），下标的范围跟着它
 constexpr int kDirections = static_cast<int>(std::tuple_size<decltype(core::DirectionMeasures::levelDb)>::value);
 static_assert(std::tuple_size<decltype(core::DirectionMeasures::brightnessDb)>::value ==
