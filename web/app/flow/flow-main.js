@@ -108,6 +108,9 @@ function start(shell) {
                 .catch(bridgeFailed),
         onStart: () => phase(() => bridge.startPhase()),
         onEnd: () => phase(() => bridge.endPhase()),
+        onBack: () => phase(() => bridge.backPhase()),
+        onRedo: () => phase(() => bridge.redoPhase()),
+        onFinish: () => phase(() => bridge.finishPhase()),
     });
     bridge.on("miciri.meters", (m) => remote.setMeter(m));
 

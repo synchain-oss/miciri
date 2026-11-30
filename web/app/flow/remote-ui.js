@@ -8,6 +8,7 @@
 // 电平条的数据来自 miciri.meters；只有在显示时才跑 rAF，隐藏后零开销。
 // 手动分段：待开始时底栏是大的“开始”，进行中是“结束”和“还差什么”。“结束”收够之前是 aria-disabled（仍可聚焦，
 // 键盘用户停在上面，够了直接按），点了不发桥。结构一变就把焦点放到这个按钮上，键盘按 Enter 或空格就能开始、结束。
+// 方向步还有“回到上一个”（待开始与进行中都有，紧挨着主按钮）；收完停住时底栏是大的“完成”和“重测最后一个”。
 
 import { el } from "../../shared/dom.js";
 import { advance, BAR_FLOOR, fmtDb, rest, ratio } from "../meter/meter-core.js";
@@ -25,14 +26,19 @@ const setAttr = (node, name, value) => {
 };
 
 /**
- * @param {{host: HTMLElement, t: Function, getLang: Function, onCancel: Function, onStart?: Function, onEnd?: Function}} o
+ * @param {{host: HTMLElement, t: Function, getLang: Function, onCancel: Function, onStart?: Function, onEnd?: Function,
+ *   onBack?: Function, onRedo?: Function, onFinish?: Function}} o
  *   t 是外壳的取词函数（切语言后自动取新语言）；onCancel 只在用户点“取消”时调用；
- *   onStart、onEnd 是手动分段的“开始”“结束”（“结束”只在收够最低量时调用）
+ *   onStart、onEnd 是手动分段的“开始”“结束”（“结束”只在收够最低量时调用）；
+ *   onBack、onRedo、onFinish 是方向步的“回到上一个”“重测最后一个”“完成”
  */
 export function createRemote(o) {
     const { host, t, getLang, onCancel } = o;
     const onStart = o.onStart || (() => {});
     const onEnd = o.onEnd || (() => {});
+    const onBack = o.onBack || (() => {});
+    const onRedo = o.onRedo || (() => {});
+    const onFinish = o.onFinish || (() => {});
     let canEnd = false;
     const tr = (m) => (m ? t(m.key, tv(t, m.vars)) : "");
     let shape = "";
@@ -79,6 +85,7 @@ export function createRemote(o) {
                   data: { part: "words" },
               })
             : null;
+        r.keep = m.keep ? el("p", { class: "rm__sub rm__keep", data: { part: "keep" } }) : null;
         r.dots = m.dots
             ? el(
                   "div",
@@ -150,6 +157,27 @@ export function createRemote(o) {
                   },
               })
             : null;
+        const second = (show, key, part, click) =>
+            show
+                ? el("button", {
+                      type: "button",
+                      class: "sc-btn rm__cancel rm__second",
+                      text: t(key),
+                      data: { glow: "1", part },
+                      on: { click },
+                  })
+                : null;
+        r.finish = m.finish
+            ? el("button", {
+                  type: "button",
+                  class: "sc-btn rm__go",
+                  text: t("flow.rm.btn.finish"),
+                  data: { glow: "1", part: "finish" },
+                  on: { click: () => onFinish() },
+              })
+            : null;
+        r.back = second(m.back, "flow.rm.btn.back", "back", () => onBack());
+        r.redo = second(m.redo, "flow.rm.btn.redo", "redo", () => onRedo());
         const foot =
             m.struct === "success"
                 ? null
@@ -159,6 +187,9 @@ export function createRemote(o) {
                       r.need,
                       r.go,
                       r.end,
+                      r.finish,
+                      r.back,
+                      r.redo,
                       el("button", {
                           type: "button",
                           class: "sc-btn rm__cancel",
@@ -176,7 +207,7 @@ export function createRemote(o) {
                 el("div", { class: "brand" }, ic("mark", 18), el("span", { class: "brand__name", text: "Miciri" })),
                 (r.eb = m.stepNo ? el("span", { class: "rm__eb" }) : null),
             ),
-            el("div", { class: "rm__mid" }, r.icon, r.cmd, r.words, r.dots, r.slots, r.sub, r.sub2),
+            el("div", { class: "rm__mid" }, r.icon, r.cmd, r.words, r.keep, r.dots, r.slots, r.sub, r.sub2),
             cnt,
             bar,
             labels,
@@ -192,6 +223,7 @@ export function createRemote(o) {
         if (refs.words) setText(refs.words, t(m.words, tv(t, m.wordsVars)));
         if (refs.sub) setText(refs.sub, tr(m.sub));
         if (refs.sub2) setText(refs.sub2, tr(m.sub2));
+        if (refs.keep) setText(refs.keep, tr(m.keep));
         if (refs.num) setText(refs.num, String(m.count));
         if (refs.aux) setText(refs.aux, tr(m.aux));
         if (refs.need) setText(refs.need, tr(m.need));
@@ -270,6 +302,10 @@ export function createRemote(o) {
                 !!m.bar,
                 !!m.go,
                 !!m.end,
+                !!m.keep,
+                !!m.back,
+                !!m.finish,
+                !!m.redo,
                 !!m.need,
                 !!zone,
                 zone && zone.lo,
@@ -283,7 +319,7 @@ export function createRemote(o) {
             patch(m);
             host.hidden = false;
             // 换了结构（待开始 ↔ 进行中、换了一段）：焦点放到这一段的主按钮上
-            const main = refs.go || refs.end;
+            const main = refs.go || refs.end || refs.finish;
             if (rebuilt && main) main.focus({ preventScroll: true });
             if (!shown) {
                 shown = true;

@@ -80,6 +80,9 @@ export function idleLive() {
             heard: 0,
             taps: [],
             tapsNeeded: 3,
+            held: false,
+            canBack: false,
+            again: "none",
         },
         "live",
     );

@@ -248,7 +248,7 @@ TEST_CASE("actions wait for processed samples, not for the wall clock", "[plugin
     CHECK(p.micType() == 1); // dynamic
 }
 
-TEST_CASE("with automatic phases, startPhase and endPhase are answered no-phase at once and hold nothing up",
+TEST_CASE("with automatic phases, the phase actions are answered no-phase at once and hold nothing up",
           "[plugin][probe][autorun]")
 {
     EnvCleanup cleanup;
@@ -260,6 +260,9 @@ TEST_CASE("with automatic phases, startPhase and endPhase are answered no-phase 
         {"at":0,"do":"startStep","arg":"gain"},
         {"at":0.3,"do":"startPhase"},
         {"at":0.4,"do":"endPhase"},
+        {"at":0.45,"do":"backPhase"},
+        {"at":0.5,"do":"redoPhase"},
+        {"at":0.55,"do":"finishPhase"},
         {"at":0.6,"do":"cancelStep"}]})");
     setEnvVar(kScriptEnv, script);
     setEnvVar(kOutEnv, out.path());
@@ -279,14 +282,14 @@ TEST_CASE("with automatic phases, startPhase and endPhase are answered no-phase 
     REQUIRE(fin.isObject());
     const auto* actions = at(fin, {"actions"}).getArray();
     REQUIRE(actions != nullptr);
-    REQUIRE(actions->size() == 4);
-    for (int i = 1; i <= 2; ++i)
+    REQUIRE(actions->size() == 7);
+    for (int i = 1; i <= 5; ++i)
     {
         CHECK(str((*actions)[i], {"reply", "reason"}) == "no-phase");
         CHECK(static_cast<int>(at((*actions)[i], {"busyReplies"})) == 0);
     }
-    CHECK(static_cast<double>(at((*actions)[1], {"doneSec"})) < 0.6);
-    CHECK(static_cast<bool>(at((*actions)[3], {"reply", "ok"})));
+    CHECK(static_cast<double>(at((*actions)[5], {"doneSec"})) < 0.6);
+    CHECK(static_cast<bool>(at((*actions)[6], {"reply", "ok"})));
     CHECK(str(fin, {"snapshot", "steps", "gain", "status"}) == "idle"); // 是取消的，不是跑完的
 }
 
@@ -297,11 +300,14 @@ TEST_CASE("a script with manual phases hands the session manual phases, and the 
     TempDir scriptDir;
     TempDir out;
     const auto script = scriptDir.path() / "script.json";
-    // 增益步的第一段随 startStep 开始：0.5 秒时还没收够有声秒数，也没有在等开始的一段
+    // 增益步的第一段随 startStep 开始：0.5 秒时还没收够有声秒数，也没有在等开始的一段。
+    // finishPhase 写在增益步里：只有方向步会停住，当场回 no-phase，不等这一步跑完
     writeText(script, R"({"schema":1,"phases":"manual","actions":[
         {"at":0,"do":"startStep","arg":"gain"},
         {"at":0.5,"do":"endPhase"},
+        {"at":0.55,"do":"finishPhase"},
         {"at":0.6,"do":"startPhase"},
+        {"at":0.65,"do":"backPhase"},
         {"at":0.7,"do":"cancelStep"}]})");
     setEnvVar(kScriptEnv, script);
     setEnvVar(kOutEnv, out.path());
@@ -322,9 +328,12 @@ TEST_CASE("a script with manual phases hands the session manual phases, and the 
     CHECK(str(fin, {"script", "state"}) == "ok");
     const auto* actions = at(fin, {"actions"}).getArray();
     REQUIRE(actions != nullptr);
-    REQUIRE(actions->size() == 4);
+    REQUIRE(actions->size() == 6);
     CHECK(static_cast<bool>(at((*actions)[0], {"reply", "ok"})));
     CHECK(str((*actions)[1], {"reply", "reason"}) == "not-enough"); // 自动推进时这里是 no-phase
     CHECK(str((*actions)[2], {"reply", "reason"}) == "no-phase");
-    CHECK(static_cast<bool>(at((*actions)[3], {"reply", "ok"})));
+    CHECK(static_cast<int>(at((*actions)[2], {"busyReplies"})) == 0);
+    CHECK(str((*actions)[3], {"reply", "reason"}) == "no-phase");
+    CHECK(str((*actions)[4], {"reply", "reason"}) == "no-phase"); // 增益步没有上一段，不等
+    CHECK(static_cast<bool>(at((*actions)[5], {"reply", "ok"})));
 }

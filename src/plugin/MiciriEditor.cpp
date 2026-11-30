@@ -212,11 +212,17 @@ void MiciriEditor::handleBridgeCall(const juce::String& name, const juce::Array<
         emitState();
         return;
     }
-    // 一段的开始与结束只置一个标志，工作线程在下一块之前执行；快照随后由会话的版本号推出去
-    if (name == "startPhase" || name == "endPhase")
+    // 一段的开始与结束、回到上一段、重测与完成都只置一个标志，工作线程在下一块之前执行；快照随后由会话的版本号推出去
+    if (name == "startPhase" || name == "endPhase" || name == "backPhase" || name == "redoPhase" ||
+        name == "finishPhase")
     {
         auto& s = processor_.session();
-        complete(phaseResponse(name == "startPhase" ? s.startPhase() : s.endPhase()));
+        const auto r = name == "startPhase"  ? s.startPhase()
+                       : name == "endPhase"  ? s.endPhase()
+                       : name == "backPhase" ? s.backPhase()
+                       : name == "redoPhase" ? s.redoPhase()
+                                             : s.finishPhase();
+        complete(phaseResponse(r));
         emitState();
         return;
     }

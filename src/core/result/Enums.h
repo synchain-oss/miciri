@@ -244,5 +244,9 @@ MICIRI_DEFINE_ENUM(PhaseNeed, MICIRI_ENUM_PhaseNeed)
 // unmeasured 没削波但量不出（拍手前的噪声窗不够长，或直达能量不为正），也不算
 #define MICIRI_ENUM_TapState(X) X(Valid, "valid") X(Clipped, "clipped") X(Unmeasured, "unmeasured")
 MICIRI_DEFINE_ENUM(TapState, MICIRI_ENUM_TapState)
+// 版本 4（回到上一个、重测最后一个）：手动开始时这一段是怎么来的。back 是用户从下一段回到它，redo 是收完这一阶段后
+// 用户要重测最后一段；none 是照计划来的。换到下一段时回到 none
+#define MICIRI_ENUM_TakeAgain(X) X(None, "none") X(Back, "back") X(Redo, "redo")
+MICIRI_DEFINE_ENUM(TakeAgain, MICIRI_ENUM_TakeAgain)
 // clang-format on
 } // namespace miciri::core

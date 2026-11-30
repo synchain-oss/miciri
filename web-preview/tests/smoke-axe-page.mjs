@@ -89,6 +89,23 @@ try {
     await audit("远距离模式（待开始）");
     await page.evaluate(() => window.__MICIRI_MOCK__.cancelStep());
     await frame.waitForSelector('[data-part="start"]', { state: "detached" });
+    // 方向步：第 2 个方向待开始（“开始”旁边有“回到上一个”，有距离与音量的提醒），四个方向念完停住（“完成”与“重测最后一个”）
+    const sayDirection = () =>
+        page.evaluate(() => {
+            const m = window.__MICIRI_MOCK__;
+            m.startPhase();
+            m.sim.advance(2.5);
+            return m.endPhase();
+        });
+    await page.evaluate(() => window.__MICIRI_MOCK__.startStep("direction"));
+    await sayDirection();
+    await frame.waitForSelector('[data-part="back"]', { state: "visible" });
+    await audit("方向步（回到上一个）");
+    for (let d = 2; d <= 4; d++) await sayDirection();
+    await frame.waitForSelector('[data-part="finish"]', { state: "visible" });
+    await audit("方向步（四个方向都念完了）");
+    await page.evaluate(() => window.__MICIRI_MOCK__.cancelStep());
+    await frame.waitForSelector('[data-part="finish"]', { state: "detached" });
     // 指南：对话框，背景 inert，说明框里的按钮要有名字；审完用 Esc 关掉，再接着审报告页
     await frame.evaluate(() => document.querySelector('[data-part="help"]').click());
     await frame.waitForSelector('[data-part="guide-callout"]', { state: "visible" });

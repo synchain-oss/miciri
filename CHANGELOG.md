@@ -69,6 +69,11 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - Natural reading in the position step, when you start and finish parts yourself, lasts 30 seconds (`session.natural_read_s`,
   new) and ends by itself. The passage is longer, and you read it again from the top until time is up. Finish becomes available
   after 20 seconds of voice (`session.natural_min_voice_s`, was 8). The host-test probe keeps 15 seconds.
+- Direction step: from the second direction on, Back one goes back to the previous direction, before or during a take, and
+  throws away both takes; the prompt says which side should face you, not how to turn. After the fourth direction the step stops
+  on "All four directions are done": Done analyses, Redo the last one says it again in place. The confirming pair works the
+  same way, and each of its takes says which take it is and which side should face you. Every direction page, and the preparation page, reminds you to keep the distance from your mouth and the voice level
+  of the first direction. Bridge version 4.
 - Direction step: the first direction also waits for Start, so you can sit back and set the microphone after the preparation page.
   Directions are named by which side of the microphone faces you (front, side, back, other side), each a further quarter turn the
   same way, instead of by angles. The number on the direction card is always positive: when the direction is right, it is how much

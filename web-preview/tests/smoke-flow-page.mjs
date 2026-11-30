@@ -408,25 +408,98 @@ try {
     await goStep("direction");
     await click('[data-part="cta"]');
     await page.waitFor(`${q(".rm")}?.dataset.step === "direction"`, { label: "方向步进入远距离模式" });
-    for (let d = 1; d <= 4; d++) {
-        await page.waitFor(`${q(".rm")}?.dataset.struct === "direction:direction:wait"`, {
-            label: `方向 ${d} 等用户开始`,
+    const struct = (v, label) => page.waitFor(`${q(".rm")}?.dataset.struct === "${v}"`, { label });
+    const fits = () =>
+        page.eval(
+            `(() => { const rm = ${q(".rm")}; return [rm.scrollWidth <= rm.clientWidth + 1, rm.scrollHeight <= rm.clientHeight + 1]; })()`,
+        );
+    // 点开始、念够、点结束
+    const sayOne = async (running, label) => {
+        await click('[data-part="start"]');
+        await struct(running, `${label} 开始`);
+        await call(`sim.advance(2.5)`);
+        await page.waitFor(`${q('[data-part="end"]')}?.getAttribute("aria-disabled") === "false"`, {
+            label: `${label} 收够`,
         });
+        await click('[data-part="end"]');
+    };
+    for (let d = 1; d <= 4; d++) {
+        await struct("direction:direction:wait", `方向 ${d} 等用户开始`);
         run.check((await text(".rm__aux")).includes(String(d)), `方向 ${d}：待开始时就写明是第几个方向`);
         const cmd = await text('[data-part="cmd"]');
         run.check(
             !/°/.test(cmd) && cmd.includes(d === 1 ? "正面" : "四分之一圈"),
             `方向 ${d}：按哪一面朝你说、每次再转四分之一圈，不写累计角度`,
         );
-        await click('[data-part="start"]');
-        await page.waitFor(`${q(".rm")}?.dataset.struct === "direction:direction"`, { label: `方向 ${d} 开始` });
-        await call(`sim.advance(2.5)`);
-        await page.waitFor(`${q('[data-part="end"]')}?.getAttribute("aria-disabled") === "false"`, {
-            label: `方向 ${d} 收够`,
-        });
-        await click('[data-part="end"]');
+        const keep = await text('[data-part="keep"]');
+        run.check(
+            keep.includes("音量") && keep.includes(d === 1 ? "记住" : "第一个方向"),
+            `方向 ${d}：提醒离嘴的距离和说话的音量保持一样`,
+        );
+        run.eq(await exists('[data-part="back"]'), d > 1, `方向 ${d}：${d > 1 ? "有" : "没有"}“回到上一个”`);
+        if (d === 2) {
+            run.eq(await fits(), [true, true], "方向 2 待开始（提醒与回到上一个都在）：整窗不溢出");
+            // 录到一半回到上一个：正在录的和上一个方向都丢掉，回到第一个方向等“开始”
+            await click('[data-part="start"]');
+            await struct("direction:direction", "方向 2 开始");
+            run.eq(await exists('[data-part="back"]'), true, "录音中也有“回到上一个”");
+            await call(`sim.advance(1)`);
+            await click('[data-part="back"]');
+            await struct("direction:direction:back:wait", "回到第一个方向等开始");
+            const back = await text('[data-part="cmd"]');
+            run.check(
+                back.includes("回到上一个") && back.includes("正面朝你") && !back.includes("转"),
+                "回到上一个：只说哪一面朝你，不说怎么转",
+            );
+            run.check((await text(".rm__aux")).includes("1"), "回到第 1 个方向");
+            await sayOne("direction:direction:back", "重念方向 1");
+            await struct("direction:direction:wait", "重念之后回到方向 2");
+        }
+        await sayOne("direction:direction", `方向 ${d}`);
     }
-    await page.waitFor(`${q(".rm")}?.dataset.struct === "direction:confirm:wait"`, { label: "四个方向之后是确认" });
+    // 第 4 个方向念完先停住：主按钮“完成”，旁边“重测最后一个”
+    await struct("direction:direction:held", "四个方向之后先停住");
+    run.check((await text('[data-part="cmd"]')).includes("四个方向都念完了"), "停住页：四个方向都念完了");
+    run.eq(
+        [
+            await exists('[data-part="finish"]'),
+            await exists('[data-part="redo"]'),
+            await exists('[data-part="back"]'),
+            await exists('[data-part="start"]'),
+        ],
+        [true, true, false, false],
+        "停住页：只有完成与重测最后一个",
+    );
+    run.eq(await fits(), [true, true], "停住页：整窗不溢出");
+    await click('[data-part="redo"]');
+    await struct("direction:direction:redo:wait", "重测最后一个：回到第 4 个方向等开始");
+    const redo = await text('[data-part="cmd"]');
+    run.check(redo.includes("不用转") && redo.includes("另一侧朝你"), "重测最后一个：原地再念，不用转");
+    await sayOne("direction:direction:redo", "重测方向 4");
+    await struct("direction:direction:held", "重测之后再停住");
+    await click('[data-part="finish"]');
+    await struct("direction:confirm:wait", "完成之后是确认");
+    run.check((await text('[data-part="keep"]')).includes("第一个方向"), "确认的那一对也提醒距离和音量");
+    const cf1 = await text('[data-part="cmd"]');
+    run.check(
+        cf1.includes("第 1 遍") && cf1.includes("正面朝你") && cf1.includes("念\u00a03\u00a0秒"),
+        "确认第 1 遍：写明第几遍、哪一面朝你，数和单位不拆开",
+    );
+    run.eq(await exists('[data-part="back"]'), false, "确认的第 1 遍不回到四个方向");
+    await sayOne("direction:confirm", "确认第 1 遍");
+    await struct("direction:confirm:wait", "确认第 2 遍等开始");
+    const cf2 = await text('[data-part="cmd"]');
+    run.check(cf2.includes("第 2 遍") && cf2.includes("转到"), "确认第 2 遍：写明第几遍，要转过去");
+    run.eq(await exists('[data-part="back"]'), true, "确认第 2 遍可以回到第 1 遍");
+    run.eq(await fits(), [true, true], "确认第 2 遍待开始：整窗不溢出");
+    await click('[data-part="back"]');
+    await struct("direction:confirm:back:wait", "回到确认的第 1 遍");
+    run.check((await text('[data-part="cmd"]')).includes("正面朝你"), "回到确认的第 1 遍：让正面朝你");
+    await sayOne("direction:confirm:back", "重念确认第 1 遍");
+    await struct("direction:confirm:wait", "又到确认第 2 遍");
+    await sayOne("direction:confirm", "确认第 2 遍");
+    await struct("direction:confirm:held", "确认两遍念完先停住");
+    run.check((await text('[data-part="cmd"]')).includes("两遍都念完了"), "确认停住：两遍都念完了");
     await click('[data-part="cancel"]');
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消方向步" });
 

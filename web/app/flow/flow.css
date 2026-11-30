@@ -396,6 +396,13 @@
     text-wrap: balance;
     max-width: 900px;
 }
+/* 方向步的提醒：距离和音量与第一个方向一样。比说明重一点，远处也看得见 */
+.rm__keep {
+    font-family: var(--ff-grotesk);
+    font-weight: 600;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
 .rm__icon {
     width: 96px;
     height: 96px;
@@ -606,6 +613,13 @@
     color: var(--txt-1);
     background: rgba(var(--wh), 0.6);
     border: 2px solid rgba(var(--ink), 0.55);
+}
+/* 方向步的次要按钮（回到上一个、重测最后一个）：挨着主按钮，空心，比“取消”大一号 */
+.rm__second {
+    min-height: 60px;
+    font-family: var(--ff-grotesk);
+    font-weight: 600;
+    font-size: var(--fs-remote-sub);
 }
 .rc {
     position: relative;

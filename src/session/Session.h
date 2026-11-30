@@ -140,7 +140,8 @@ public:
     enum class Phase : std::uint8_t
     {
         Ok,
-        NoPhase, // 没有一步在跑，或这一段不在等开始（startPhase）、不在进行（endPhase），或是 Auto
+        NoPhase, // 没有一步在跑，或这一段不在等开始（startPhase）、不在进行（endPhase）、不能回到上一段（backPhase）、
+                 // 没有收完停住（redoPhase、finishPhase），或是 Auto
         NotEnough, // 这一段还没收够最低量
     };
 
@@ -160,6 +161,11 @@ public:
     void setPhaseControl(PhaseControl control);
     Phase startPhase();
     Phase endPhase();
+    // 方向步（Manual）：回到上一段；收完停住时重测最后一段、完成这一阶段（见 Steps.h）。和 startPhase
+    // 一样只按最近发布的 live 判断，在喂下一块之前执行
+    Phase backPhase();
+    Phase redoPhase();
+    Phase finishPhase();
     void cancelStep();
     // 正在跑的是 id 这一步才取消，判断与取消在同一把控制锁里；编辑器关窗时用它停掉接通观察
     void cancelIfRunning(core::StepId id);

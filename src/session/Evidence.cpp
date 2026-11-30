@@ -90,6 +90,16 @@ void EnvelopeRecorder::rewind()
     hi_.resize(now_.cells);
 }
 
+bool EnvelopeRecorder::rewindTo(const Mark& m)
+{
+    if (m.frames > now_.frames)
+        return false;
+    now_ = m;
+    lo_.resize(now_.cells);
+    hi_.resize(now_.cells);
+    return true;
+}
+
 void EnvelopeRecorder::finish(EvidencePack& pack) const
 {
     pack.durationSec = static_cast<double>(now_.frames) / sampleRate_;

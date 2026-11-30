@@ -578,29 +578,64 @@ export function remoteModel(state, o = {}) {
         // 手动分段的轻拍：每一下都有反馈（有效、拍轻一点、没量出），待开始时先画出要凑的几下
         if (taps) Object.assign(m, { slots: tapSlots(live), slotsKind: "taps" });
     } else if (running === "direction") {
-        if (live.phase === "confirm") {
-            // 两个方向按叫法写（正面朝你、背面朝你……），不写编号
-            const pair = confirmPair(state);
-            const names = {
-                a: { word: dirNameOf(pair.a - 1) },
-                b: pair.b ? { word: dirNameOf(pair.b - 1) } : null,
-            };
+        // 收完停住（手动分段）：四个方向或确认的两遍都念完了，等用户“完成”或“重测最后一个”，不倒数、不画电平条
+        if (live.held === true) {
             Object.assign(m, {
-                cmd: {
-                    key: pair.b ? "flow.rm.dir.confirm" : "flow.rm.dir.confirm.gen",
-                    vars: { sec: Math.round(live.phaseDurationSec), ...names },
-                },
-                words: pair.b ? "flow.rm.dir.pair" : "flow.rm.dir.pair.gen",
-                wordsVars: names,
+                struct: `direction:${live.phase}:held`,
+                cmd: { key: live.phase === "confirm" ? "flow.rm.dir.held.confirm" : "flow.rm.dir.held" },
+                sub: { key: "flow.rm.dir.held.sub" },
+                count: null,
+                bar: false,
+                finish: true,
+                redo: true,
+            });
+            m.dots = { total: live.rounds, on: live.rounds, cur: 0 };
+            return m;
+        }
+        // 回到上一个、重测最后一个：只说要哪一面朝你，不说怎么转（按下时可能已经转过了）。开始以后也只说哪一面朝你、
+        // 念几秒：已经转好了，转动的说法只留在待开始（念的时候还写“再转四分之一圈”，会被读成要再转）。
+        // 自动推进（宿主测试的探针）没有待开始，各段首尾相接，转动的说法只能写在念的这一页，照旧用
+        const again = live.again === "back" || live.again === "redo" ? live.again : null;
+        const here = { word: dirNameOf(Math.max(0, live.directionIndex)) };
+        const sec = Math.round(live.phaseDurationSec);
+        const againCmd =
+            live.directionIndex < 0
+                ? null
+                : !live.waiting
+                  ? manual
+                      ? { key: "flow.rm.dir.at", vars: { d: here, sec } }
+                      : null
+                  : again
+                    ? { key: `flow.rm.dir.${again}`, vars: { d: here } }
+                    : null;
+        if (again) m.struct += `:${again}`;
+        // 每个方向都提醒距离和音量与第一个方向一样；第一个方向说“记住现在的”
+        const first = live.phase === "direction" && live.directionIndex <= 0;
+        m.keep = { key: first ? "flow.rm.dir.keep.first" : "flow.rm.dir.keep" };
+        if (live.canBack === true) m.back = true;
+        if (live.phase === "confirm") {
+            // 确认的那一对：标题写现在是第几遍、要哪一面朝你（按叫法，不写编号；第 2 遍要转过去），两个点是第几遍。
+            // 念的字和四个方向一样，比的才是同样的话
+            const pair = confirmPair(state);
+            const n = live.round >= 2 ? 2 : 1;
+            const total = live.rounds || 2;
+            const planned =
+                n === 1
+                    ? { key: "flow.rm.dir.cf.1", vars: { d: { word: dirNameOf(pair.a - 1) }, sec } }
+                    : pair.b
+                      ? { key: "flow.rm.dir.cf.2", vars: { d: { word: dirNameOf(pair.b - 1) }, sec } }
+                      : { key: "flow.rm.dir.cf.2.gen", vars: { sec } };
+            Object.assign(m, {
+                cmd: againCmd || planned,
+                words: "flow.rm.dir.words",
+                dots: { total, on: n - 1, cur: n },
+                aux: { key: "flow.rm.dir.cf.n", vars: { n, total } },
                 sub: { key: "flow.rm.dir.sub" },
             });
         } else {
             const i = Math.min(DIRECTION_HINT.length - 1, Math.max(0, live.directionIndex));
             Object.assign(m, {
-                cmd: {
-                    key: "flow.rm.dir.cmd",
-                    vars: { d: { word: DIRECTION_HINT[i] }, sec: Math.round(live.phaseDurationSec) },
-                },
+                cmd: againCmd || { key: "flow.rm.dir.cmd", vars: { d: { word: DIRECTION_HINT[i] }, sec } },
                 words: "flow.rm.dir.words",
                 dots: { total: live.rounds, on: i, cur: i + 1 },
                 aux: { key: "flow.rm.dir.n", vars: { n: i + 1, total: live.rounds } },

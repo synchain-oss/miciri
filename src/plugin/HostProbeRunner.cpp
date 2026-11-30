@@ -256,6 +256,23 @@ probe::Reply ProbeRunner::execute(const probe::Action& a)
             break;
         }
         return {false, kNoPhase};
+    case probe::Op::BackPhase:
+        // 回到上一段只在此刻能回时有效，不等：回 no-phase 记下，接着往下走
+        return s.backPhase() == session::Session::Phase::Ok ? probe::Reply{} : probe::Reply{false, kNoPhase};
+    case probe::Op::RedoPhase:
+    case probe::Op::FinishPhase: {
+        // 重测与完成只在方向步收完停住时有效。方向步正在收一段时回 busy、每一拍重试，脚本可以写在最后一段收完之前；
+        // 别的步骤在跑、方向步在等开始时停不住（要的 startPhase 又排在它后面），
+        // 当场回 no-phase，不拖住后面的动作
+        const auto r = a.op == probe::Op::RedoPhase ? s.redoPhase() : s.finishPhase();
+        if (r == session::Session::Phase::Ok)
+            return {};
+        const auto view = s.view();
+        const bool collecting =
+            view.steps[static_cast<std::size_t>(core::StepId::Direction)].status == core::StepStatus::Running &&
+            !view.live.waiting;
+        return {false, manualPhases_ && collecting ? kBusy : kNoPhase};
+    }
     }
     return {false, kBadArg};
 }

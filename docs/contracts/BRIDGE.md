@@ -8,9 +8,11 @@ status: frozen
 
 ## 版本与扩展
 
-- `BRIDGE_API_VERSION` 当前是 3，快照的 `apiVersion` 带同一个数。版本 2 删掉了 D/R 的档位、决策表的几种房间建议和
+- `BRIDGE_API_VERSION` 当前是 4，快照的 `apiVersion` 带同一个数。版本 2 删掉了 D/R 的档位、决策表的几种房间建议和
   距离的绝对判断，见 `docs/contract-changes/20261121-calibration-fallbacks.md`；版本 3 让位置步四项分三档，删掉了三项的
-  `overReference` 与 `bands` 里的三个参考值，见 `docs/contract-changes/20261128-graded-voice.md`。
+  `overReference` 与 `bands` 里的三个参考值，见 `docs/contract-changes/20261128-graded-voice.md`；版本 4 让方向步在手动开始时
+  收完四个方向（确认的两遍）先停住，等 `finishPhase` 才分析、往下走，`endPhase` 结束最后一个方向不再直接出结果，
+  见 `docs/contract-changes/20261129-direction-redo.md`。
 - 同一版本内**只追加**：新函数、新事件、新字段、枚举新值只能加在表末尾，已有项不改名、不删除、不调换顺序。
   界面必须忽略不认识的字段与枚举值（当作 `unknown` 或不显示）。
 - 改名、删除、调换顺序、改字段含义：升版本号，并按 `CLAUDE.md` 的契约变更规则新增 `docs/contract-changes/<日期>-<名字>.md`。
@@ -37,13 +39,17 @@ status: frozen
 | `getEvidence` | `ENUM_STEP_ID` 之一 | 追加。回 `{ok: true, evidence}`，`evidence` 是这一步最近一次做完时的证据波形（见下文“证据波形”）；不认识回 `bad-step`，这一步没做完过回 `no-evidence`。只读，不改状态、不推快照 |
 | `startPhase` | 无 | 追加。开始正在等开始（`live.waiting`）的那一段；没有这样的一段回 `no-phase`。见下文“一段的开始与结束” |
 | `endPhase` | 无 | 追加。结束正在进行、已收够最低量（`live.canEnd`）的那一段；还没收够回 `not-enough`，没有正在进行、可以手动结束的一段回 `no-phase` |
+| `backPhase` | 无 | 版本 4。回到上一段（`live.canBack`）：正在收的这一段（待开始或收到一半）和上一段收到的都丢掉，回到上一段的待开始；不能回时回 `no-phase`。见下文“回到上一段与收完停住” |
+| `redoPhase` | 无 | 版本 4。收完停住时（`live.held`）丢掉最后一段，回到它的待开始；没有停住回 `no-phase` |
+| `finishPhase` | 无 | 版本 4。收完停住时完成这一阶段：做这一阶段的分析，往下走或收完这一步；没有停住回 `no-phase` |
 
 失败原因（`BRIDGE_REASONS`）：`bad-lang` 语言不认识；`bad-scale` 缩放档位越界；`bad-step` 步骤名不认识；`bad-arg` 其他参数类型不符；
 `no-pending` 没有待确认的缩放；`scale-locked` 此时不允许改缩放；`not-ready` 宿主在显示兜底面板；`busy` 当前步骤正忙；
 `disabled` 此刻不能测试：宿主在离线渲染、宿主是插件验证工具、音频还没准备好，或分配采集缓冲、起分析线程失败（追加）。
 `busy` 也包括刚取消或作废的那一步还在做收尾分析的片刻（取消不等分析做完），稍后重试即可。
 `no-evidence` 这一步还没有证据波形：没做完过（作废、取消的不算）（追加）。
-`no-phase` 没有在等开始（`startPhase`）或正在进行、可以手动结束（`endPhase`）的一段，包括没有步骤在跑和自动推进的时候；`not-enough` 这一段还没收够最低量（追加）。
+`no-phase` 没有在等开始（`startPhase`）或正在进行、可以手动结束（`endPhase`）的一段，不能回到上一段（`backPhase`），
+或没有收完停住（`redoPhase`、`finishPhase`），包括没有步骤在跑和自动推进的时候；`not-enough` 这一段还没收够最低量（追加）。
 越界或类型不符一律由 C++ 侧夹取或拒绝，界面不校验。
 
 ## 事件（原生推给界面，`BRIDGE_EVENTS`）
@@ -113,6 +119,8 @@ status: frozen
     与没有步骤在跑时 `taps` 是空数组；`tapsNeeded` 一直有值，是凑够几下有效就自己结束（`session.soft_claps`）。
   - `waiting`、`canEnd`、`need`、`needLeft`、`heard`（追加）：一段的开始与结束，见下一节。自动推进或没有步骤在跑时
     `waiting`、`canEnd` 为假，`need` 是 `none`，两个数是 0。
+  - `held`、`canBack`、`again`（版本 4）：回到上一段与收完停住，见“回到上一段与收完停住”。自动推进或没有步骤在跑时
+    两个布尔为假，`again` 是 `none`。
 - `steps.<id>.durationSec` 在 `idle` 时也给出这一步的计划时长（准备页写“约 N 秒”）。
 - `steps.<id>.evidenceRev`、`steps.<id>.runs`（追加）：见下文“证据波形”。
 
@@ -139,6 +147,21 @@ status: frozen
 不说“够了”，差一下时说“再拍一下就自动结束（继续）”。这一段的进度看 `phaseElapsedSec`。各段的最低量见 `thresholds.json` 的 `session` 组。
 - 意图在原生的工作线程上、喂下一块音频之前执行，计时仍按采样计数；回执 `ok` 只表示已收下，状态随后面的快照变化。
   收下时那一段已经到了上限、换成了下一段，这个意图就不起作用。
+
+## 回到上一段与收完停住（版本 4：`backPhase`、`redoPhase`、`finishPhase`、`live` 末尾三个字段）
+
+只在手动开始时、只在方向步里有。其余步骤与自动推进时三个函数都回 `no-phase`，宿主测试的时间轴不变。
+
+- `canBack`：可以回到上一段。方向步从第 2 个方向起、确认的第 2 遍为真，待开始与收到一半时都可以按。`backPhase` 丢掉
+  正在收的这一段和上一段收到的音频，回到上一段的待开始（`waiting` 为真）；进度与证据波形一起退回上一段的起点。
+  不会退到上一个阶段：确认的第 1 遍不能回到四个方向。
+- `held`：这一阶段的最后一段收完了（到上限或 `endPhase`），先停住，不做分析。方向步收完第 4 个方向、确认收完第 2 遍时为真。
+  停住时 `waiting`、`canEnd`、`canBack` 为假，收到的音频丢掉，可以一直等。`finishPhase` 做这一阶段的分析：方向需要确认时
+  进确认的第 1 遍（待开始），否则这一步收完、出结果；`redoPhase` 丢掉最后一段，回到它的待开始，原地再收一次。
+- `again`（`ENUM_TAKE_AGAIN`）：这一段是怎么来的。`back` 是从下一段回来的，`redo` 是收完停住后重测的，`none` 是照计划来的；
+  一直保留到换下一段，开始、收到一半时也不变。界面据此写“回到上一个：让某一面朝你”“原地再念，不用转”，不写怎么转：
+  用户按下时可能已经转过了，也可能没转。`directionIndex` 照常指向这一段的方向。
+- 意图和 `startPhase` 一样在原生的工作线程上、喂下一块音频之前执行；快照还没跟上时按的，按收下时的状态判断，做不到就不起作用。
 - `cancelStep`、过期规则，以及离线渲染与验证宿主下不开始测试的保护，都不因分段方式而变。
 
 ## 建议与“最该改”（追加：`fixes`、`advice`、`previous`）

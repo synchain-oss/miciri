@@ -10,6 +10,8 @@
 //   待开始时 advance 不推进。轻拍不按遍计时：每 2 秒听到一下，按 TAP_PATTERN（setTaps 可换）给判定，
 //   凑够 tapsNeeded 下有效就自己进字表；到上限（阶段表第 5 项的 listen）有效的不够 2 下就退回待开始重拍。
 //   自然念手动开始时念 30 秒（第 5 项的 listen），有声 20 秒才能结束。
+//   方向步第 2 个方向起（确认的第 2 遍）可以 backPhase 回到上一个；四个方向、确认的两遍收完先停住（live.held），
+//   finishPhase 往下走，redoPhase 回到最后一段重收。模拟里四个方向之后总要确认（不分析）。
 // - 自动推进（phases: "auto"）：各段首尾相接，按时长推进，startPhase、endPhase 回 no-phase。
 //
 // 接通是一轮观察窗（CONNECT_SEC，和插件一样长），只按时长推进；一轮结束时把 setInput 给的信号状态写进快照，
@@ -97,6 +99,9 @@ export function createFlowSim(snap, io, o = {}) {
     let inSeg = 0;
     let waiting = false;
     let reached = false;
+    let held = false; // 方向步收完一个阶段，等 finishPhase 或 redoPhase
+    let again = "none"; // ENUM_TAKE_AGAIN：这一段是回到上一个、还是重测最后一个来的
+    let starts = []; // 每一段开始收时的 elapsed，回去时进度退回这里
     // 下一轮接通观察会看到的信号状态（ENUM_SIGNAL_STATE 之一），null 时不改快照
     let input = null;
     let tapPattern = TAP_PATTERN;
@@ -171,6 +176,8 @@ export function createFlowSim(snap, io, o = {}) {
         const [kind, min] = s.need;
         const heard = waiting ? 0 : heardOf(s);
         if (!waiting && heard >= min) reached = true;
+        const canBack =
+            running === "direction" && !held && seg > 0 && segments[seg - 1].phase === s.phase && s.round > 1;
         Object.assign(snap.live, {
             phase: s.phase,
             round: s.round,
@@ -180,23 +187,49 @@ export function createFlowSim(snap, io, o = {}) {
             // 确认的第二遍假定背面更响
             directionIndex: s.phase === "direction" ? s.round - 1 : s.phase === "confirm" && s.round === 2 ? 2 : 0,
             waiting,
-            canEnd: !waiting && reached,
+            canEnd: !waiting && !held && reached,
             need: kind,
             needLeft: reached ? 0 : Math.max(0, min - heard),
             heard,
+            held,
+            canBack,
+            again,
         });
     };
-    const closeSegment = () => {
+    const nextSegment = () => {
         seg += 1;
         inSeg = 0;
         reached = false;
+        again = "none";
         snap.live.taps = [];
         if (seg >= segments.length) return finish(running);
+        starts[seg] = elapsed;
         waiting = true;
         showSegment();
     };
+    // 方向步每个阶段的最后一段收完先停住
+    const closeSegment = () => {
+        const last = seg + 1 >= segments.length || segments[seg + 1].phase !== segments[seg].phase;
+        if (running === "direction" && last) {
+            held = true;
+            return showSegment();
+        }
+        nextSegment();
+    };
+    // 回到第 i 段的起点重收（回到上一个、重测最后一个）
+    const retake = (i, how) => {
+        seg = i;
+        elapsed = starts[i] || 0;
+        snap.steps[running].progressSec = Math.min(elapsed, snap.steps[running].durationSec);
+        inSeg = 0;
+        reached = false;
+        held = false;
+        waiting = true;
+        again = how;
+        showSegment();
+    };
     const advanceManual = (sec) => {
-        if (waiting) return;
+        if (waiting || held) return;
         const s = segments[seg];
         const step = sec === Infinity ? s.sec - inSeg : Math.min(sec, s.sec - inSeg);
         inSeg += step;
@@ -247,6 +280,9 @@ export function createFlowSim(snap, io, o = {}) {
                 inSeg = 0;
                 waiting = id === "direction"; // 第一段随这一步开始；方向步的第一个方向也等“开始”（要先摆好话筒）
                 reached = false;
+                held = false;
+                again = "none";
+                starts = [0];
                 showSegment();
             } else update();
             io.push();
@@ -283,6 +319,28 @@ export function createFlowSim(snap, io, o = {}) {
             if (!running || !manual || waiting || running === "connect") return "no-phase";
             if (!reached) return "not-enough";
             closeSegment();
+            io.push();
+            return "ok";
+        },
+        /** 桥的 backPhase：方向步第 2 段起回到上一段的待开始，不能回时回 no-phase。 */
+        backPhase() {
+            if (!running || !manual || !snap.live.canBack) return "no-phase";
+            retake(seg - 1, "back");
+            io.push();
+            return "ok";
+        },
+        /** 桥的 redoPhase：收完停住时回到最后一段的待开始。 */
+        redoPhase() {
+            if (!running || !manual || !held) return "no-phase";
+            retake(seg, "redo");
+            io.push();
+            return "ok";
+        },
+        /** 桥的 finishPhase：收完停住时往下走（进确认，或收完这一步）。 */
+        finishPhase() {
+            if (!running || !manual || !held) return "no-phase";
+            held = false;
+            nextSegment();
             io.push();
             return "ok";
         },

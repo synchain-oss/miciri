@@ -12,6 +12,8 @@
 //     到时长上限照样自动结束；轻拍凑够了也自己结束（segmentFilled()）。待开始时收到的音频全部丢掉。重来时回到这一阶段的待开始，带着提示，不倒数。
 //     用户的点击会被话筒录进去：开始后先丢掉 click_guard_s 秒；样本先经过同样长的延迟再送去分析，
 //     用户结束时延迟里剩下的那段丢掉，到上限或自动收尾时照常全收。字表的几遍合成一段，一口气念完再结束。
+//     子类允许时（方向步）还有两样：back() 回到上一段（丢掉正在收的和上一段收到的，回到上一段的待开始）；
+//     一个阶段收完最后一段先停住（held），等用户 accept() 才做这一阶段的分析、往下走，或 redo() 重收最后一段。
 //
 // 本文件不涉及线程：Session 的工作线程把样本喂给 StepScript，单元测试也可以直接喂。
 // 分析都在这里调 core 的函数；每调一次分析就调一次 hook（宿主探针的分析计数）。
@@ -57,6 +59,9 @@ struct Live
     double needLeft = 0.0; // 还差多少（秒或个），够了是 0
     double heard = 0.0; // 这一段已收到多少，单位同 need
     std::vector<core::TapState> taps; // 位置步的轻拍（Manual）：每一下的判定，按先后；别的阶段与 Auto 下为空
+    bool held = false; // 这一阶段各段都收完了，等用户完成或重测最后一段（Manual，方向步）
+    bool canBack = false; // 现在可以回到上一段（Manual，方向步每个阶段的第 2 段起）
+    core::TakeAgain again = core::TakeAgain::None; // 这一段是回到上一个、还是重测最后一个来的
 };
 
 // 前面几步留下、后面几步要用的量。开始一步时整份复制给它，之后不再变
@@ -94,6 +99,10 @@ public:
     // false、什么都不改
     bool begin();
     bool end();
+    // 同样只在 Manual 下、子类允许时有效（见文件头）：回到上一段；停住时重测最后一段；停住时完成这一阶段
+    bool back();
+    bool redo();
+    bool accept();
     // 收完之后做整段分析，只能调一次
     virtual StepOutput finish() = 0;
     // 证据波形：分析那一路的包络加 results 里的事件；时间轴是这一步分析实际用到的样本（倒数与重来前的不算）
@@ -145,6 +154,11 @@ protected:
     // 这一段的最低量（只在 Manual 下问）；一段换成下一段时先调 segmentBegins()，清掉按段记的量
     virtual Need need(const Segment&) const { return {}; }
     virtual void segmentBegins(const Segment&) {}
+    // 回到上一段与收完停住（只在 Manual 下问）：这一段能不能回到同一阶段的上一段；这个阶段收完最后一段是否先停住；
+    // 丢掉这一段收到的音频（回到上一段、重测时调，之后对要重收的那一段调 segmentBegins()）
+    virtual bool canGoBack(const Segment&) const { return false; }
+    virtual bool holdsAtEnd(core::StepPhase) const { return false; }
+    virtual void dropSegment(const Segment&) {}
 
     StepContext ctx_;
     Live live_;
@@ -154,6 +168,12 @@ private:
     void restartPhase(core::FlowNotice notice);
     // 一段收尾：keep 为真时延迟里的样本照常送去分析（到上限、自动收尾），否则丢掉（用户结束）
     void closeSegment(const Segment& seg, bool keep, bool early);
+    // 一段收完之后：阶段结束的检查（可能重来），再进下一段
+    void advance(const Segment& seg, bool phaseEnds, bool early);
+    // 记下当前这一段的起点；回到第 index 段的起点重收（回到上一段、重测最后一段）
+    void markSegment();
+    void retake(std::size_t index, core::TakeAgain again);
+    bool backAllowed() const;
     void delay(const Segment& seg, const double* left, const double* right, std::size_t frames);
     void forward(const Segment& seg, const double* left, const double* right, std::size_t frames);
 
@@ -174,6 +194,13 @@ private:
     std::size_t guardLeft_ = 0; // 开始后还要丢掉的帧
     std::vector<double> delayL_, delayR_; // 点击保护的延迟：[delayHead_, size) 是还没送去分析的样本
     std::size_t delayHead_ = 0;
+    struct SegmentMark
+    {
+        std::size_t consumed = 0;
+        EnvelopeRecorder::Mark envelope;
+    };
+    std::vector<SegmentMark> marks_; // 每一段开始收时的位置，按段号；回到上一段、重测时退回
+    bool held_ = false; // 收完一个阶段的最后一段，等 accept() 或 redo()
 };
 
 std::unique_ptr<StepScript> makeScript(core::StepId id, const StepContext& ctx, AnalysisHook hook);

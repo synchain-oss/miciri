@@ -216,6 +216,20 @@ TEST_CASE("rewinding to the phase start drops everything after it, partial cell 
     CHECK(*std::max_element(a.max.begin(), a.max.end()) == 100);
 }
 
+TEST_CASE("rewinding to a later position is refused and changes nothing")
+{
+    const double fs = 48000.0;
+    EnvelopeRecorder r(fs);
+    feedBlocks(r, std::vector<double>(150, 0.1), 64);
+    const auto early = r.here();
+    feedBlocks(r, std::vector<double>(300, 0.9), 64);
+    const auto late = r.here();
+    REQUIRE(r.rewindTo(early));
+    CHECK(r.frames() == 150);
+    CHECK_FALSE(r.rewindTo(late));
+    CHECK(r.frames() == 150);
+}
+
 TEST_CASE("only plosive, sibilance and mouth marks become events, sorted by time, at most the limit")
 {
     core::AllResults r;
