@@ -380,6 +380,7 @@ try {
         [false, T.zh["common.scale.lockedLegacy"]],
         "旧语义下应显示锁定提示",
     );
+    await checkLegibility(run, lp, FD, "外壳（旧语义锁定提示）");
     await lp.eval(`${FD}.getElementById("scale-btn").click()`);
     run.eq(
         await lp.eval(`${FD}.querySelectorAll('[data-part="scale-menu"] [role=option]').length`),

@@ -75,6 +75,22 @@ try {
         await page.send("Input.dispatchKeyEvent", { type: "keyDown", text: "\r", ...key });
         await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
     };
+    // 步骤条是 12.5px，不归小字判据（11.5px 及以下）管，这里单独核对：每一步的字重不低于 --fw-ui（当前步是 600），
+    // “进阶”角标不单写字重，跟所在的步骤一样重
+    const stepWeightProblems = () =>
+        page.eval(`(() => {
+            const w = ${FD}.defaultView;
+            const token = Number(w.getComputedStyle(${FD}.documentElement).getPropertyValue("--fw-ui"));
+            if (!(token >= 400)) return ["--fw-ui 读不出 400 以上的字重"];
+            const fw = (e) => Number(w.getComputedStyle(e).fontWeight);
+            const out = [];
+            for (const b of ${FD}.querySelectorAll(".step")) {
+                if (fw(b) < token) out.push(b.dataset.step + "：字重 " + fw(b) + " < --fw-ui " + token);
+                const adv = b.querySelector(".step__adv");
+                if (adv && fw(adv) !== fw(b)) out.push(b.dataset.step + " 的进阶角标：字重 " + fw(adv) + "，所在步骤是 " + fw(b));
+            }
+            return out;
+        })()`);
     const goStep = async (id) => {
         await click(`.step[data-step="${id}"]`);
         await page.waitFor(`${q(".stk")}?.dataset.step === ${JSON.stringify(id)}`, { label: `翻到 ${id}` });
@@ -164,6 +180,7 @@ try {
         "step",
         "当前步有 aria-current",
     );
+    run.eq(await stepWeightProblems(), [], "步骤条字重不低于 --fw-ui，“进阶”角标跟所在步骤一样重");
     await click('.stk__peek[data-pos="down"]');
     await page.waitFor(`${q(".stk")}?.dataset.step === "gain"`, { label: "点下面露出的卡翻到增益" });
     run.eq(await page.eval(`${q(".stk__peek[data-pos='up']")}?.dataset.step`), "connect", "上面露出上一步");
@@ -545,6 +562,18 @@ try {
     await goStep("quiet");
     run.eq(await page.eval(`${FD}.querySelectorAll(".rc").length`), 2, "安静：两张结果卡");
     await checkLegibility(run, page, FD, "安静结果页");
+    await goStep("room");
+    await checkLegibility(run, page, FD, "房间结果页");
+    // 房间步要再测：结果页里是拍手槽位的小图（.slots-mini），槽位下的字也是浅玻璃上的小字。看完换回原样
+    await call(
+        `mutate((s) => { s.results.reverb.reliability = "retest"; s.live.claps = ["valid", "too-soft", "valid", "noisy"]; })`,
+    );
+    await page.waitFor(`${FD}.querySelectorAll(".slots-mini .slot").length === 4`, {
+        label: "房间要再测：结果页出现拍手槽位",
+    });
+    await checkLegibility(run, page, FD, "房间结果页（要再测）");
+    await call(`mutate((s) => { s.results.reverb.reliability = "trusted"; s.live.claps = []; })`);
+    await page.waitFor(`!${q(".slots-mini")}`, { label: "房间结果换回可信" });
     await goStep("position");
     run.eq(await page.eval(`${FD}.querySelectorAll(".rc").length`), 4, "位置：四张结果卡");
     await checkLegibility(run, page, FD, "位置结果页");
@@ -553,6 +582,7 @@ try {
     run.eq(await page.eval(`${FD}.querySelectorAll(".rd__pt").length`), 4, "方向：雷达四个点");
     run.eq(await page.eval(`${q(".rd__pt[data-max='1']")} !== null`), true, "方向：最响的点高亮");
     await checkLegibility(run, page, FD, "方向结果页");
+    run.eq(await stepWeightProblems(), [], "方向是当前步：步骤条字重不低于 --fw-ui，“进阶”角标跟当前步一样是 600");
     // 重测：显示准备页，开始才走桥
     await click(".pn__cta .sc-btn:not(.sc-btn--cta)");
     await page.waitFor(`!!${q('[data-part="prep"]')}`, { label: "点重测显示准备页" });

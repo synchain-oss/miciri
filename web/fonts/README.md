@@ -78,6 +78,9 @@ node scripts/run-checks.mjs --only fonts
 
 这些检查在 `compliance` 组里，随每个 PR 跑。词条里新增了字体里没有的字，它会判红并列出字符。
 
+字重区间那一条只看声明盖不盖得住内嵌字重，Miciri Sans 退回只有 400 的静态字体时它照样通过。所以页面冒烟里的
+`web-preview/tests/smoke-fonts-core.mjs` 另外钉住 `MiciriSans.woff2` 的 wght 轴是 400 到 600。
+
 ## 重新生成
 
 只在字符覆盖检查报红、或升级上游字体时，在能联网的开发机上运行；禁止手改 woff2：
