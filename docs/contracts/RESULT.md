@@ -33,7 +33,7 @@ status: frozen
 | `reverb` | `band`（`gated`） | 拍手算。T20 门限只作废那一下的那个频带，`gated` 表示作废太多、主指标给不出；给不出值的频带 `t20Sec` 为 0。房间建议只看它：干、正常不提，偏混与很混给建议（`src/core/decide`） | 偏混、很混按排序 |
 | `directRatio` | `severity`（`lowerBoundOnly`、`graded`） | 拍手算，只用没削波的几下，尾部测不到时只报下限（真值只会更高）。按两条经验值线分三档（越高越好），见下文“三档与推荐距离”；只有下限、且下限低于优秀的线时不分档（`graded` 为 `false`）。拍手相对扫频真值的偏移随房间与位置变化，线是经验值，不是标准。读数也用于重测位置之后的“上次 → 现在” | 否 |
 | `plosive`、`sibilance`、`click` | `severity`（`lowSensitivity`、`highBandDisabled`、齿音的 `graded`） | 三项各按两条经验值线分三档，`light`、`moderate`、`heavy` 就是优秀、一般、较差，见下文“三档与推荐距离”。喷麦取一遍字表里最重的一下，另给超过两条线的音节数；齿音按 6-12 kHz 对元音的比值，比不了时不分档（`graded` 为 `false`）；口水音按每分钟次数。喷麦的读数与齿音固定增益下的绝对电平也供重测位置之后的“上次 → 现在” | 否 |
-| `direction` | `kind` | 只回答“当前方向是不是最响”；亮度只显示、不参与判断；放反要重测那一对确认；没测过不算问题 | 两次的差都 ≥10 dB 才进 |
+| `direction` | `kind` | 只回答“当前方向是不是最响”；亮度只显示、不参与判断；放反要重测那一对确认；没测过不算问题。比较之前先过电平保护：任何一遍削波或真峰值过高，`kind` 为 `uncertain`、置信度 `retest` 加 `clipped`；正面那一遍太小或与自己的安静分不开，置信度 `retest` 加 `too-quiet`（见 `docs/contract-changes/20261130-direction-first.md`） | 两次的差都 ≥10 dB 才进 |
 | `distance` | `kind`（`drSign`、`plosiveSign`、`sibilanceSign`） | 由别的结果合成（`src/core/decide`），不给绝对判断，置信度恒为可信、不确定写在 `kind` 里。第一次测试只有 `maybe-too-far` 这条弱提示（当前、可信的噪声档位为差，且有当前、可信的 T20）；重测位置之后按 D/R、喷麦、齿音的“上次 → 现在”给 `closer`、`farther`、`no-change`，方向不一致为 `conflicting`。阈值在 `thresholds.json` 的 `distance` 分组，规则见下文 | 否 |
 
 ### 距离标尺的前后对比
