@@ -9,8 +9,11 @@
 import { decimal, fixed, withUnit } from "../../shared/numfmt.js";
 import { fmtDb, rateText } from "../meter/meter-core.js";
 
-/** 叠卡里的六张卡，按先后；第七页是报告。 */
-export const STEP_IDS = ["connect", "gain", "quiet", "room", "position", "direction"];
+/**
+ * 叠卡里的六张卡，按先后；第七页是报告。指向（可选）紧跟在连接后面：它比的是四个方向的相对电平，要在调增益之前做，
+ * 所以枚举的先后（桥契约的 ENUM_STEP_ID，工程与“回到上次页面”存的就是它）不是流程的先后，这里才是。
+ */
+export const STEP_IDS = ["connect", "direction", "gain", "quiet", "room", "position"];
 export const REPORT = "report";
 /** 词条里步骤名的键（词条沿用 pos、dir 的短名）。 */
 export const STEP_KEY = {
@@ -145,14 +148,19 @@ export function cardMode(state, id, forcePrep) {
     return s === "idle" ? "prep" : "result";
 }
 
-/** 打开窗口时落在哪一页：接通没通过、或者后面的步骤一个都没做过，是接通页；否则第一个没做完的步骤。 */
+/**
+ * 打开窗口时落在哪一页：接通没通过、或者后面的步骤一个都没做过，是接通页；否则第一个没做完的步骤。
+ * 指向是可选的：没测过不算没做完，别把窗口停在它上面；做了但过期、作废的才算。
+ */
 export function initialView(state) {
     const ids = visibleSteps(state);
     const running = ids.find((id) => statusOf(state, id) === "running");
     if (running) return running;
     if (stepState(state, "connect") !== "done") return "connect";
     if (ids.every((id) => id === "connect" || stepState(state, id) === "todo")) return "connect";
-    return ids.find((id) => id !== "connect" && stepState(state, id) !== "done") || ids[ids.length - 1];
+    const pending = (id) =>
+        id !== "connect" && stepState(state, id) !== "done" && !(id === "direction" && stepState(state, id) === "todo");
+    return ids.find(pending) || ids[ids.length - 1];
 }
 
 /** 相邻的页：dir 为 1 或 −1；越界返回 null。最后一页的下一页是报告。 */
@@ -303,7 +311,13 @@ export const voiceWord = (r) =>
         : r.graded === false || !Object.hasOwn(VOICE_WORD, r.severity)
           ? UNGRADED_WORD
           : VOICE_WORD[r.severity];
-export const dirWord = (d) => DIR_WORD[d.kind] || "flow.w.untested";
+/**
+ * 指向的电平保护：录音削波、或朝向正面那一遍声音太小时，原生不比四个方向，给“无法得出结论”和这两个再测原因。
+ * 返回卡上写的原因（词条键），不是这两种就是 null。
+ */
+const DIR_GUARD = { clipped: "flow.cf.why.clipped", "too-quiet": "flow.cf.why.quiet" };
+export const directionGuard = (d) => (d && d.reliability === "retest" && DIR_GUARD[d.retestReason]) || null;
+export const dirWord = (d) => (directionGuard(d) ? "flow.w.unk" : DIR_WORD[d.kind] || "flow.w.untested");
 
 /** 被分析的那一路：单声道取 L。 */
 export const laneOf = (state) =>
@@ -1175,6 +1189,19 @@ export const resultCards = {
      * 一个说别的方向领先）时“上次 → 现在”不比。
      */
     dir(d) {
+        // 没有比：没有数字、没有雷达，原因写在卡上
+        const guard = directionGuard(d);
+        if (guard)
+            return {
+                id: "dir",
+                word: dirWord(d),
+                nums: [],
+                none: true,
+                tone: "gray",
+                stale: !!d.stale,
+                retest: true,
+                why: guard,
+            };
         const raw = directionAdvantage(d);
         const text = signed(Math.abs(raw));
         const advantage = Number(text) === 0 ? 0 : raw;
@@ -1222,12 +1249,7 @@ export function resultModel(state, id) {
     const r = state.results || {};
     const bands = state.bands;
     const next = neighbour(state, id, 1);
-    const nextKey =
-        next === REPORT
-            ? "flow.btn.next.report"
-            : next === "direction"
-              ? "flow.btn.next.dir"
-              : `flow.btn.next.${STEP_KEY[next]}`;
+    const nextKey = next === REPORT ? "flow.btn.next.report" : `flow.btn.next.${STEP_KEY[next]}`;
     const goNext = { key: nextKey, to: next, icon: "arrow-r" };
     // 步骤自己的结果页：重测的就是这一步，按钮只写“重新测试”；报告与详情里要写步骤名，用 flow.btn.retest.<步骤>
     const retest = () => ({ key: "flow.btn.retest.here", retest: id, icon: "retry" });
@@ -1389,6 +1411,20 @@ export function resultModel(state, id) {
     }
     if (id === "direction" && r.direction) {
         const d = r.direction;
+        // 电平保护：不比。先去调增益，再回来重测；两种原因的说明与建议不同
+        const guard = directionGuard(d);
+        if (guard) {
+            const kind = d.retestReason === "clipped" ? "clip" : "quiet";
+            return {
+                cards: [resultCards.dir(d)],
+                cols: 1,
+                side: false,
+                expl: act(`flow.dr.${kind}.e`),
+                acts: [act(`flow.dr.${kind}.a`)],
+                viz: null,
+                ctas: [{ key: "flow.btn.go.gain", to: "gain", icon: "arrow-r", primary: true }, retest()],
+            };
+        }
         const advantage = directionAdvantage(d);
         const cur = Number.isInteger(d.currentIndex) && d.currentIndex >= 0 ? d.currentIndex : 0;
         const louder = louderOther(d);

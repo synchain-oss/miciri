@@ -27,7 +27,7 @@ import {
 } from "../flow/flow-core.js";
 
 /** 九张卡的固定顺序，以及每张卡对应的结果区段与步骤。 */
-export const CARD_ORDER = ["level", "noise", "hum", "room", "dr", "plosive", "sib", "mouth", "dir"];
+export const CARD_ORDER = ["dir", "level", "noise", "hum", "room", "dr", "plosive", "sib", "mouth"];
 export const STEP_OF = {
     level: "gain",
     noise: "quiet",

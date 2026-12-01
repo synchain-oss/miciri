@@ -246,7 +246,11 @@ function connectPage(state, ctx) {
         other: t(`flow.ch.${m.other}`),
         sec: m.sec,
     };
-    const startGain = () => ctx.start("gain");
+    // 指向（可选）排在连接后面：下一页是它的准备页，不直接开始；耳机麦没有指向，直接开始增益
+    const toDirection = neighbour(state, "connect", 1) === "direction";
+    const forward = toDirection
+        ? { key: "flow.btn.next.dir", on: () => ctx.go("direction") }
+        : { key: "flow.cn.cta", on: () => ctx.start("gain") };
     if (m.diag) {
         const d = m.diag;
         add(
@@ -265,7 +269,7 @@ function connectPage(state, ctx) {
                 "div",
                 { class: "pn__cta pn__cta--wrap" },
                 ghostBtn(ctx, "flow.btn.retry", () => ctx.recheck(), "retry"),
-                ctaBtn(ctx, "flow.cn.cta", startGain, {
+                ctaBtn(ctx, forward.key, forward.on, {
                     disabled: m.blocked,
                     describedby: m.blocked ? "dg-why" : null,
                 }),
@@ -326,7 +330,7 @@ function connectPage(state, ctx) {
         el(
             "div",
             { class: "pn__cta pn__cta--wrap" },
-            ctaBtn(ctx, "flow.cn.cta", startGain, { disabled: m.blocked, describedby: m.blocked ? "cn-why" : null }),
+            ctaBtn(ctx, forward.key, forward.on, { disabled: m.blocked, describedby: m.blocked ? "cn-why" : null }),
             m.blocked
                 ? el("p", {
                       class: "pn__sub pn__why",
@@ -439,7 +443,9 @@ function prepPage(state, id, ctx) {
             { class: `pn__cta${why ? " pn__cta--wrap" : ""}` },
             cta,
             why && why !== "flow.bn.offline" ? ghostBtn(ctx, "flow.pp.toconnect", () => ctx.go("connect"), "up") : null,
-            id === "direction" ? ghostBtn(ctx, "flow.pn.skip", () => ctx.go(REPORT), "arrow-r") : null,
+            id === "direction"
+                ? ghostBtn(ctx, "flow.pn.skip", () => ctx.go(neighbour(state, id, 1) || REPORT), "arrow-r")
+                : null,
             why ? el("p", { class: "pn__sub pn__why", id: "pp-why", text: t(why) }) : null,
         ),
     );
@@ -454,6 +460,8 @@ function prepPage(state, id, ctx) {
             { class: "pn__list" },
             p.items.map((key) => el("div", { class: "pn__row" }, el("span", { text: t(key, itemVars) }))),
         ),
+        // 指向可选，又要在调增益之前做：声音太大或太小都会测不准。放在右边这张卡里：左边这一页的步骤已经占满了高度
+        id === "direction" ? el("p", { class: "pn__sub", text: t("flow.pp.dir.opt") }) : null,
     );
     return el("div", { class: "panel sc-glass", data: { part: "prep", step: id } }, col, viz);
 }

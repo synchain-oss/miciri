@@ -957,7 +957,9 @@ try {
     const wait = (ms) => page.eval(`new Promise((r) => setTimeout(r, ${ms}))`);
     // 方向也做过（九张卡都有结果）；开窗的语言不变
     const withDirMutate = `${M}.mutate((s) => Object.assign(s, ${JSON.stringify(withDirection)}, { lang: s.lang }))`;
+    // 卡的顺序：指向排在连接后面，报告里它的卡也是第一张
     const ICON_ZH = [
+        ["dir", "重测话筒指向（指向）"],
         ["level", "重测增益（增益）"],
         ["noise", "重新测试底噪（底噪）"],
         ["hum", "重新测试底噪（电流声）"],
@@ -966,7 +968,6 @@ try {
         ["plosive", "重测距离（喷麦）"],
         ["sib", "重测距离（齿音）"],
         ["mouth", "重测距离（口水音）"],
-        ["dir", "重测话筒指向（指向）"],
     ];
     await load("", "ready");
     await page.eval(withDirMutate);
@@ -1191,10 +1192,10 @@ try {
     run.eq(
         enIcons.filter(([id]) => ["plosive", "dr", "noise", "dir"].includes(id)).map(([id, l]) => [id, l]),
         [
+            ["dir", "Re-test mic direction (Mic direction)"],
             ["noise", "Re-test noise floor (Noise floor)"],
             ["dr", "Re-test distance (D/R ratio)"],
             ["plosive", "Re-test distance (Plosives)"],
-            ["dir", "Re-test mic direction (Mic direction)"],
         ],
         "英文的重测图标名字",
     );

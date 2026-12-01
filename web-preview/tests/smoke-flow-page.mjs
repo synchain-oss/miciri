@@ -178,7 +178,11 @@ try {
 
     // ---- ② 叠卡与步骤条 ----
     const names = await page.eval(`[...${FD}.querySelectorAll(".step")].map((b) => b.dataset.step)`);
-    run.eq(names, ["connect", "gain", "quiet", "room", "position", "direction", "report"], "步骤条：6 步加报告");
+    run.eq(
+        names,
+        ["connect", "direction", "gain", "quiet", "room", "position", "report"],
+        "步骤条：6 步加报告，指向（可选）在连接后面",
+    );
     run.eq(
         await page.eval(`${q(".step[data-step='connect']")}.getAttribute("aria-current")`),
         "step",
@@ -186,8 +190,13 @@ try {
     );
     run.eq(await stepWeightProblems(), [], "步骤条字重不低于 --fw-ui，“进阶”角标跟所在步骤一样重");
     await click('.stk__peek[data-pos="down"]');
-    await page.waitFor(`${q(".stk")}?.dataset.step === "gain"`, { label: "点下面露出的卡翻到增益" });
+    await page.waitFor(`${q(".stk")}?.dataset.step === "direction"`, { label: "点下面露出的卡翻到指向（可选）" });
     run.eq(await page.eval(`${q(".stk__peek[data-pos='up']")}?.dataset.step`), "connect", "上面露出上一步");
+    run.eq(await page.eval(`${q(".stk__peek[data-pos='down']")}?.dataset.step`), "gain", "指向的下面露出增益");
+    await page.eval(
+        `${FD}.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", bubbles: true, cancelable: true }))`,
+    );
+    await page.waitFor(`${q(".stk")}?.dataset.step === "gain"`, { label: "PageDown 从指向翻到增益" });
     await page.eval(
         `${FD}.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", bubbles: true, cancelable: true }))`,
     );
@@ -246,7 +255,22 @@ try {
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消增益（二）" });
     await goStep("connect");
     await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "增益取消后接着观察" });
+    // 有指向步时，接通页的按钮是“下一步：指向（可选）”：翻到指向的准备页，不开始任何测试，接通观察接着跑
+    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号偏低：下一步可点");
+    run.eq(await text('[data-part="cta"]'), "下一步：指向（可选）", "接通页的按钮写下一步：指向（可选）");
+    await click('[data-part="cta"]');
+    await page.waitFor(`${q(".stk")}?.dataset.step === "direction"`, { label: "接通页的按钮翻到指向" });
+    run.eq(await page.eval(`${M}.sim.runningStep()`), "connect", "只是翻页：没有开始测试，接通观察接着跑");
+    run.eq(
+        await text(".pn__viz .pn__sub"),
+        "这一步可选，可以先跳过；声音太大或太小会测不准。",
+        "指向的准备页说明可选、声音大小会影响",
+    );
+    // 耳机麦没有指向步：接通页的按钮直接开始增益
+    await call(`mutate((s) => { s.micType = "headset"; })`);
+    await goStep("connect");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号偏低：开始增益测试可点");
+    run.eq(await text('[data-part="cta"]'), "开始增益测试", "耳机麦：接通页的按钮是开始增益测试");
     await click('[data-part="cta"]');
     await page.waitFor(`${M}.sim.runningStep() === "gain"`, { label: "先取消接通观察，再开增益" });
     run.check(
@@ -257,6 +281,7 @@ try {
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "1"`, { label: "增益进入远距离模式" });
     await click('[data-part="cancel"]');
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消增益" });
+    await call(`mutate((s) => { s.micType = "unknown"; })`);
     // 被拒（插件还没准备好音频时回 disabled）：不弹提示，隔几秒再试，准备好之后接着观察
     const refusedBefore = await connectStarts();
     await call(`setStartRefused(true)`);
@@ -651,11 +676,11 @@ try {
     run.eq(await page.eval(`${q('[data-part="connect"]')}.dataset.mode`), "zero", "再开窗：连接页仍写没有检测到信号");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "再开窗：开始增益测试仍不可用");
     // 无信号时别的步骤也不能开始：写原因，给回接通页的按钮；步骤条和折叠摘要不说“信号正常”
-    await goStep("gain");
+    await goStep("direction");
     run.eq(await connectStep(), "fail", "全零：步骤条上的接通是失败，不打勾");
     run.check((await connectPeek()).includes("没有检测到信号"), "全零：折叠的连接摘要写诊断");
     run.check(!(await connectPeek()).includes("信号正常"), "全零：折叠的连接摘要不写信号正常");
-    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "全零：增益准备页的开始不可用");
+    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "全零：指向准备页的开始不可用");
     run.eq(
         await page.eval(`!!${q("#pp-why")} && ${q('[data-part="cta"]')}.getAttribute("aria-describedby") === "pp-why"`),
         true,
@@ -665,29 +690,29 @@ try {
     await click(".pn__cta .sc-btn:not(.sc-btn--cta)");
     await page.waitFor(`${q(".stk")}?.dataset.step === "connect"`, { label: "点“回到接通”翻到接通页" });
     // 信号恢复：接通观察在别的页上也接着跑，下一轮听到声音，药丸自己转绿，开始也能点了
-    await goStep("gain");
+    await goStep("direction");
     await call(`sim.setInput("ok")`);
     await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "在增益页上也接着观察" });
     await call(`sim.advance(6)`);
     await page.waitFor(`${q('[data-part="signal-pill"]')}?.dataset.tone === "green"`, {
         label: "信号恢复：左栏药丸转绿",
     });
-    run.eq(await stackStep(), "gain", "信号恢复不翻页");
+    run.eq(await stackStep(), "direction", "信号恢复不翻页");
     run.eq(await connectStep(), "done", "信号恢复：步骤条上的接通打勾");
     run.check((await connectPeek()).includes("信号正常"), "信号恢复：折叠的接通摘要写信号正常");
-    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号恢复：增益的开始可点");
+    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号恢复：指向的开始可点");
     run.eq(await exists("#pp-why"), false, "信号恢复：不再写不能开始的原因");
     await sleep(200);
     run.eq(await page.eval(`${M}.sim.runningStep()`), null, "信号正常后不再开新的一轮");
-    // 做过增益、信号正常时再开窗：落在关窗前停的那一页（上面翻到了增益），不挑“第一个没做完的步骤”
+    // 做过增益、信号正常时再开窗：落在关窗前停的那一页（上面翻到了指向），不挑“第一个没做完的步骤”
     await call(`sim.complete(["gain"])`);
     await reopen("信号正常时关窗再开");
-    run.eq(await stackStep(), "gain", "信号正常再开窗：落在关窗前停的那一页");
+    run.eq(await stackStep(), "direction", "信号正常再开窗：落在关窗前停的那一页");
     // 先有后零：再开窗仍是关窗前那一页，不被拽回接通页；那一页的开始是锁着的，写原因、给回接通页的按钮。
     // 报告里的“重测”开不了时翻到接通页，不开始测量
     await call(`mutate((s) => { s.connect.signalState = "all-zero-after-signal"; })`);
     await reopen("先有后零时关窗再开");
-    run.eq(await stackStep(), "gain", "先有后零再开窗：仍落在关窗前停的那一页");
+    run.eq(await stackStep(), "direction", "先有后零再开窗：仍落在关窗前停的那一页");
     await goStep("quiet");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "先有后零再开窗：别的步骤的开始仍锁着");
     run.check(await exists("#pp-why"), "先有后零再开窗：那一页写着不能开始的原因");

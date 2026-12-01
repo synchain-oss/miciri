@@ -50,14 +50,12 @@
 .rp__grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    /* 第二行的喷麦、齿音、口水音卡要多放参考行和提示标记，第一行的卡内容少 */
-    grid-template-rows: minmax(0, 0.86fr) minmax(0, 1.14fr);
+    /* 第二行的喷麦、齿音、口水音卡要多放参考行和提示标记，第一行的卡内容少；
+       但指向卡在第一行，没测过时要在数字下面放一个按钮（法语三行），所以第一行不能太矮 */
+    grid-template-rows: minmax(0, 0.93fr) minmax(0, 1.07fr);
     gap: var(--sp-10);
     flex: 1;
     min-height: 0;
-}
-.rp[data-restored="1"] .rp__grid {
-    grid-template-rows: minmax(0, 0.93fr) minmax(0, 1.07fr);
 }
 /* 耳机麦没有方向卡：8 张卡，“做了改动？”格补满第二行 */
 .rp__grid[data-n="8"] .chg {
@@ -192,7 +190,7 @@
     position: absolute;
     left: var(--sp-12);
     right: var(--sp-12);
-    bottom: calc(var(--sp-10) + var(--sp-18) + var(--sp-8));
+    bottom: calc(var(--sp-10) + var(--sp-18) + var(--sp-4));
     z-index: 2;
 }
 /* 卡右上角的重测：只有图标，叠在“查看详情”按钮之上（同 .rc-slot__go），不占卡里的行，卡的排版不变。
