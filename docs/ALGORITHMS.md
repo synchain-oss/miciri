@@ -155,6 +155,8 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 亮度（3 到 10 kHz 对 300 到 1000 Hz）只显示，不参与判断：从背面进来的主要是房间声，亮度反而可能比正面高。
 四个方向最响与最轻差不到一定 dB 说“差别不大”；当前方向就是最响的说“最响”；别的方向比当前响一定 dB 以上时重测那一对，两次都成立才说“可能放反”。没测方向不算问题。
 
+方向排在增益前面，所以比较之前先过电平保护，任一条成立就不比、直接出“无法得出结论”（置信度重测）：任何一遍削波或真峰值过高（与增益步同一口径），原因是 `clipped`；正面那一遍的电平低于 `guard_min_level_dbfs`，或高出它自己的安静（帧电平的 `quiet_percentile` 百分位）不到 `guard_min_over_quiet_db`，原因是 `too-quiet`。削波优先。三个阈值都是起始值，待实录标定。
+
 ### “最该改”的排序
 
 无信号与数字削波固定在前；其余候选（方向、房间、电流声、增益、宽带噪声）按 影响 × 置信度 ÷ 修改代价 排序，低置信不进候选，过期的结果也不进。
@@ -167,7 +169,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 
 <!-- prettier-ignore-start -->
 <!-- thresholds:begin 以下由 scripts/gen-algorithms.mjs 按 thresholds.json 生成，不要手改 -->
-共 306 项，分 17 组：合成验证 108 项、待标定 192 项、实录标定 6 项。
+共 309 项，分 17 组：合成验证 108 项、待标定 195 项、实录标定 6 项。
 
 ### `no_signal`
 
@@ -492,6 +494,9 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 | `hop_ms` | 5 | 合成验证 2026-11-23 | 合成验证：起点在一个周期内逐样本平移，读数的变化在容差内 | frames overlap; one frame this often, each frame a whole number of these |
 | `active_top_percentile` | 95 | 合成验证 2026-11-12 | 合成验证 |  |
 | `active_within_top_db` | 20 | 合成验证 2026-11-12 | 合成验证 | active frames lie within this many dB of the top percentile |
+| `quiet_percentile` | 10 | 待标定 | 工程起始值，待实录标定：取这一遍自己的安静段电平的百分位 | a take's own quiet level is this percentile of all its K-weighted frame levels |
+| `guard_min_level_dbfs` | -50 | 待标定 | 工程起始值，待实录标定：正面这一遍的说话电平低到这里，多半已经和底噪混在一起 | level guard: the front take's active K-weighted level below this means the voice is too quiet and the comparison is inconclusive |
+| `guard_min_over_quiet_db` | 8 | 待标定 | 工程起始值，待实录标定：说话段比这一遍自己的安静段高不到这么多，就当作分不开 | level guard: the front take's active level minus its own quiet level below this means the voice cannot be told from the background and the comparison is inconclusive |
 
 ### `distance`
 

@@ -28,6 +28,9 @@ namespace
 {
 constexpr double kFs = 48000.0;
 const double kGuard = thr::session::click_guard_s;
+// “明显更响”的一遍：比 0.05 响 7.6 dB（超过确认重测的触发界线），真峰值仍在增益步“太响”的界线之下，
+// 否则方向步的电平保护会把它当成削波，不比较
+constexpr double kLouder = 0.12;
 
 session::StepContext manual(double fs = kFs)
 {
@@ -470,7 +473,7 @@ TEST_CASE("manual: each direction is started and ended on its own")
         CHECK(s->progressSec() == before);
         REQUIRE(s->begin());
         CHECK_FALSE(s->end());
-        const double level = d == 2 ? 0.2 : 0.05; // 背面明显更响
+        const double level = d == 2 ? kLouder : 0.05; // 背面明显更响
         feedUntil(*s, counting(kGuard + take, level, kGuard), [&] { return s->live().canEnd; }, 480);
         REQUIRE(s->live().canEnd); // 有声的秒数够了，不用等满上限
         CHECK(s->live().heard >= thr::session::direction_min_voice_s);
@@ -491,7 +494,8 @@ TEST_CASE("manual: each direction is started and ended on its own")
         if (r == 1)
             CHECK(s->live().directionIndex == 2); // 第二遍朝更响的背面
         REQUIRE(s->begin());
-        feedAll(*s, voice(kFs, kGuard + take + 0.5, r == 0 ? 0.05 : 0.2, 20 + static_cast<std::uint64_t>(r), kGuard));
+        feedAll(*s,
+                voice(kFs, kGuard + take + 0.5, r == 0 ? 0.05 : kLouder, 20 + static_cast<std::uint64_t>(r), kGuard));
     }
     REQUIRE_FALSE(s->done()); // 两遍收完同样先停住
     CHECK(s->live().held);
@@ -617,7 +621,7 @@ TEST_CASE("manual: the confirming pair can go back to its first take and holds a
 {
     auto s = session::makeScript(StepId::Direction, manual(), nullptr);
     for (int d = 0; d < 4; ++d)
-        sayDirection(*s, d == 2 ? 0.2 : 0.05); // 背面明显更响，要确认
+        sayDirection(*s, d == 2 ? kLouder : 0.05); // 背面明显更响，要确认
     REQUIRE(s->accept());
     REQUIRE(s->live().phase == StepPhase::Confirm);
     CHECK(s->live().round == 1);
@@ -639,7 +643,7 @@ TEST_CASE("manual: the confirming pair can go back to its first take and holds a
     CHECK(s->live().round == 2);
     CHECK(s->live().directionIndex == 2);
     CHECK(s->live().again == core::TakeAgain::Redo);
-    sayDirection(*s, 0.2);
+    sayDirection(*s, kLouder);
     REQUIRE(s->live().held);
     REQUIRE(s->accept());
     REQUIRE(s->done());

@@ -6,6 +6,7 @@
 
 #include "config/Thresholds.h"
 #include "level/KWeighting.h"
+#include "level/Level.h"
 #include "room/Butterworth.h"
 
 namespace miciri::core
@@ -21,6 +22,8 @@ DirectionTake measureDirectionTake(const std::vector<double>& samples, double sa
     if (hop == 0 || samples.size() < hop * parts)
         return out;
     const int order = static_cast<int>(thr::clap::filter_order);
+    // 削波与真峰值直接用增益分析的判定：增益步说“太响”的，这里同样不可信
+    out.overloaded = analyseGain(samples, nullptr, sampleRate).verdict.band == GainBand::TooLoud;
     dsp::BiquadCascade k = dsp::makeKWeighting(sampleRate);
     dsp::BiquadCascade num = dsp::makeButterworthBandpass(order, thr::direction::brightness_num_band_hz[0],
                                                           thr::direction::brightness_num_band_hz[1], sampleRate);
@@ -68,9 +71,25 @@ DirectionTake measureDirectionTake(const std::vector<double>& samples, double sa
     if (out.active)
     {
         out.levelDb = dsp::median(active);
+        out.quietDb = dsp::percentile(levels, thr::direction::quiet_percentile);
         out.brightnessDb = dsp::powerToDb(numSum) - dsp::powerToDb(denSum);
     }
     return out;
+}
+
+DirectionLevelIssue checkDirectionLevels(const std::array<DirectionTake, 4>& takes, int currentIndex,
+                                         bool repeatOverloaded)
+{
+    if (repeatOverloaded ||
+        std::any_of(takes.begin(), takes.end(), [](const DirectionTake& t) { return t.overloaded; }))
+        return DirectionLevelIssue::Clipped;
+    if (currentIndex < 0 || currentIndex > 3)
+        return DirectionLevelIssue::None;
+    const DirectionTake& front = takes[static_cast<std::size_t>(currentIndex)];
+    if (front.levelDb < thr::direction::guard_min_level_dbfs ||
+        front.levelDb - front.quietDb < thr::direction::guard_min_over_quiet_db)
+        return DirectionLevelIssue::TooQuiet;
+    return DirectionLevelIssue::None;
 }
 
 DirectionAnalysis decideDirection(const std::array<DirectionTake, 4>& takes, int currentIndex,
@@ -98,6 +117,15 @@ DirectionAnalysis decideDirection(const std::array<DirectionTake, 4>& takes, int
     {
         kind = DirectionCase::Uncertain;
         out.result.confidence = retest(RetestReason::TooShort);
+        return out;
+    }
+
+    const DirectionLevelIssue issue = checkDirectionLevels(takes, current, repeat && repeat->overloaded);
+    if (issue != DirectionLevelIssue::None)
+    {
+        kind = DirectionCase::Uncertain;
+        out.result.confidence =
+            retest(issue == DirectionLevelIssue::Clipped ? RetestReason::Clipped : RetestReason::TooQuiet);
         return out;
     }
 

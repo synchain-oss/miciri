@@ -111,7 +111,8 @@ MICIRI_DEFINE_ENUM(Reliability, MICIRI_ENUM_Reliability)
     X(DeviceProcessing, "device-processing")     \
     X(VoiceDetected, "voice-detected")           \
     X(OfflineRender, "offline-render")           \
-    X(LayoutChanged, "layout-changed")
+    X(LayoutChanged, "layout-changed")           \
+    X(TooQuiet, "too-quiet")
 MICIRI_DEFINE_ENUM(RetestReason, MICIRI_ENUM_RetestReason)
 
 // 各项结果的档位

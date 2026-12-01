@@ -901,7 +901,8 @@ private:
     std::int64_t plosiveEvents_ = 0, sibilantEvents_ = 0;
 };
 
-// ---- 方向：四个方向各唱一段；别的方向明显更响时追加确认，重唱当前方向与那个方向 ----
+// ---- 方向：四个方向各唱一段；别的方向明显更响时追加确认，重唱当前方向与那个方向。
+// 任一遍削波、或正面那一遍声音太小时 decideDirection 不比，直接出“无法得出结论”，不进确认 ----
 class DirectionStep final : public StepScript
 {
 public:
@@ -986,7 +987,9 @@ private:
             analysed();
             const auto other = core::measureDirectionTake(confirm_[1], ctx_.sampleRate);
             analysed();
-            analysis_ = core::decideDirection(takes_, kCurrent, core::DirectionRepeat{current.levelDb, other.levelDb});
+            analysis_ = core::decideDirection(
+                takes_, kCurrent,
+                core::DirectionRepeat{current.levelDb, other.levelDb, current.overloaded || other.overloaded});
         }
         return FlowNotice::None;
     }

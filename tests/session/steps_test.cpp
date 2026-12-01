@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -26,6 +27,9 @@ using core::StepPhase;
 
 namespace
 {
+// 方向步里“明显更响”的那一遍：比 0.05 响 7.6 dB（超过确认重测的触发界线），真峰值仍在增益步“太响”的界线之下，
+// 否则电平保护会把它当成削波，不进确认
+constexpr double kLouder = 0.12;
 std::atomic<int> gAnalyses{0};
 void countAnalysis() noexcept
 {
@@ -329,7 +333,7 @@ TEST_CASE("direction step adds the confirming pair when another direction is cle
     for (int d = 0; d < 4; ++d)
     {
         CHECK(s->live().directionIndex == d);
-        const double level = d == 2 ? 0.2 : 0.05; // 背面明显更响
+        const double level = d == 2 ? kLouder : 0.05; // 背面明显更响
         feedAll(*s, voice(fs, take, level, 10 + static_cast<std::uint64_t>(d)));
     }
     REQUIRE_FALSE(s->done());
@@ -339,12 +343,120 @@ TEST_CASE("direction step adds the confirming pair when another direction is cle
     CHECK(s->plannedSec() == Catch::Approx(6 * take));
     feedAll(*s, voice(fs, take, 0.05, 20));
     CHECK(s->live().directionIndex == 0);
-    feedAll(*s, voice(fs, take, 0.2, 21));
+    feedAll(*s, voice(fs, take, kLouder, 21));
     CHECK(s->done());
     CHECK(gAnalyses == 6); // 确认的两遍各计一次
     const auto out = s->finish();
     REQUIRE(out.results.direction.has_value());
     CHECK(out.results.direction->verdict.kind == core::DirectionCase::MaybeReversed);
+}
+
+// 方向步的电平保护：比的是四个方向的相对电平，增益没调好（削波、太小）时不比，结果是“无法得出结论”加原因
+namespace
+{
+std::vector<double> clippedVoice(double fs, double seconds, std::uint64_t seed)
+{
+    std::vector<double> x = voice(fs, seconds, 0.5, seed);
+    for (double& v : x)
+        v = std::clamp(v * 4.0, -1.0, 1.0);
+    return x;
+}
+
+// 四个方向各念一段，take(d) 给第 d 个方向的音频；返回这一步的方向结果
+core::DirectionResult directionTakes(const std::function<std::vector<double>(int)>& take, bool* done = nullptr)
+{
+    const double fs = 48000.0;
+    auto s = session::makeScript(StepId::Direction, mono(fs), nullptr);
+    for (int d = 0; d < 4; ++d)
+        feedAll(*s, take(d));
+    if (done != nullptr)
+        *done = s->done();
+    const auto out = s->finish();
+    REQUIRE(out.results.direction.has_value());
+    return *out.results.direction;
+}
+} // namespace
+
+TEST_CASE("direction step: normal takes are compared")
+{
+    const double fs = 48000.0;
+    const double take = thr::session::direction_take_s;
+    bool done = false;
+    const auto r =
+        directionTakes([&](int d) { return voice(fs, take, 0.05, 30 + static_cast<std::uint64_t>(d)); }, &done);
+    CHECK(done);
+    CHECK(r.confidence.level == core::Reliability::Trusted);
+    CHECK(r.verdict.kind == core::DirectionCase::SmallDifference);
+}
+
+TEST_CASE("direction step: a clipped take in any direction makes the result inconclusive")
+{
+    const double fs = 48000.0;
+    const double take = thr::session::direction_take_s;
+    for (int bad = 0; bad < 4; ++bad)
+    {
+        INFO("clipped direction " << bad);
+        bool done = false;
+        // 背面（2）明显更响：没有保护时要进确认的那一对；削波时不比，直接出结果
+        const auto r = directionTakes(
+            [&](int d) {
+                const auto seed = 40 + static_cast<std::uint64_t>(d);
+                return d == bad ? clippedVoice(fs, take, seed) : voice(fs, take, d == 2 ? kLouder : 0.05, seed);
+            },
+            &done);
+        CHECK(done);
+        CHECK(r.verdict.kind == core::DirectionCase::Uncertain);
+        CHECK(r.confidence.level == core::Reliability::Retest);
+        CHECK(r.confidence.reason == core::RetestReason::Clipped);
+    }
+}
+
+TEST_CASE("direction step: a front take that is too quiet makes the result inconclusive")
+{
+    const double fs = 48000.0;
+    const double take = thr::session::direction_take_s;
+    SECTION("the level is far too low")
+    {
+        bool done = false;
+        const auto r =
+            directionTakes([&](int d) { return voice(fs, take, 1e-4, 50 + static_cast<std::uint64_t>(d)); }, &done);
+        CHECK(done);
+        CHECK(r.verdict.kind == core::DirectionCase::Uncertain);
+        CHECK(r.confidence.reason == core::RetestReason::TooQuiet);
+    }
+    SECTION("the voice cannot be told from the take's own quiet")
+    {
+        // 说话约 -40 dBFS，停顿里的底噪也差不多响：电平不算太低，但和安静段分不开
+        const auto speech = [&](int d) {
+            auto x = voice(fs, take, 0.01, 60 + static_cast<std::uint64_t>(d));
+            mix(x, whiteNoise(x.size(), 0.006, 70 + static_cast<std::uint64_t>(d)));
+            return x;
+        };
+        const auto measured = core::measureDirectionTake(speech(0), fs);
+        REQUIRE(measured.active);
+        REQUIRE(measured.levelDb > thr::direction::guard_min_level_dbfs);
+        const auto r = directionTakes(speech);
+        CHECK(r.verdict.kind == core::DirectionCase::Uncertain);
+        CHECK(r.confidence.reason == core::RetestReason::TooQuiet);
+    }
+}
+
+TEST_CASE("direction step: a clipped confirming take is inconclusive, not a reversal")
+{
+    const double fs = 48000.0;
+    const double take = thr::session::direction_take_s;
+    auto s = session::makeScript(StepId::Direction, mono(fs), nullptr);
+    for (int d = 0; d < 4; ++d)
+        feedAll(*s, voice(fs, take, d == 2 ? kLouder : 0.05, 80 + static_cast<std::uint64_t>(d)));
+    REQUIRE_FALSE(s->done());
+    REQUIRE(s->live().phase == StepPhase::Confirm);
+    feedAll(*s, voice(fs, take, 0.05, 90));
+    feedAll(*s, clippedVoice(fs, take, 91));
+    REQUIRE(s->done());
+    const auto out = s->finish();
+    REQUIRE(out.results.direction.has_value());
+    CHECK(out.results.direction->verdict.kind == core::DirectionCase::Uncertain);
+    CHECK(out.results.direction->confidence.reason == core::RetestReason::Clipped);
 }
 
 TEST_CASE("expiry rules follow the contract")

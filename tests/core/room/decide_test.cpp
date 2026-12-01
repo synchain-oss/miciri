@@ -3,6 +3,7 @@
 // 方向的测量与判断、房间建议的每一档、距离标尺（用合成的读数）、方向测试的提示方式。
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -21,7 +22,7 @@ std::array<core::DirectionTake, 4> takesAt(std::array<double, 4> levels, std::ar
 {
     std::array<core::DirectionTake, 4> t{};
     for (std::size_t i = 0; i < 4; ++i)
-        t[i] = {levels[i], brightness[i], true};
+        t[i] = {levels[i], brightness[i], true, levels[i] - 40.0, false}; // 安静段比说话段低 40 dB：分得开
     return t;
 }
 
@@ -124,6 +125,90 @@ TEST_CASE("direction verdicts")
         CHECK(d.result.verdict.kind == DirectionCase::Uncertain);
         CHECK(d.result.confidence.level == core::Reliability::Retest);
     }
+}
+
+TEST_CASE("direction level guard: clipped or too quiet takes are not compared")
+{
+    using core::DirectionLevelIssue;
+    using core::RetestReason;
+    // 当前方向最响，没有保护时是“最响”
+    const auto fine = takesAt({-30.0, -32.5, -35.5, -45.0});
+    REQUIRE(core::decideDirection(fine, 0).result.verdict.kind == DirectionCase::Best);
+    CHECK(core::checkDirectionLevels(fine, 0) == DirectionLevelIssue::None);
+
+    SECTION("any take that clipped makes the result inconclusive, whichever direction it was")
+    {
+        for (std::size_t i = 0; i < 4; ++i)
+        {
+            auto takes = fine;
+            takes[i].overloaded = true;
+            const core::DirectionAnalysis d = core::decideDirection(takes, 0);
+            INFO("take " << i);
+            CHECK(d.result.verdict.kind == DirectionCase::Uncertain);
+            CHECK(d.result.confidence.level == core::Reliability::Retest);
+            CHECK(d.result.confidence.reason == RetestReason::Clipped);
+            CHECK_FALSE(d.needsRepeat);
+        }
+    }
+    SECTION("a clipped confirming pair is inconclusive too, and not a reversal")
+    {
+        const auto back = takesAt({-30.0, -32.5, -35.5, -45.0});
+        const core::DirectionAnalysis d = core::decideDirection(back, 3, core::DirectionRepeat{-44.0, -31.0, true});
+        CHECK(d.result.verdict.kind == DirectionCase::Uncertain);
+        CHECK(d.result.confidence.reason == RetestReason::Clipped);
+        CHECK_FALSE(core::directionIsPriority(d));
+    }
+    SECTION("a front take below the minimum level is too quiet")
+    {
+        auto takes = fine;
+        takes[0].levelDb = thr::direction::guard_min_level_dbfs - 1.0;
+        takes[0].quietDb = takes[0].levelDb - 40.0;
+        const core::DirectionAnalysis d = core::decideDirection(takes, 0);
+        CHECK(d.result.verdict.kind == DirectionCase::Uncertain);
+        CHECK(d.result.confidence.reason == RetestReason::TooQuiet);
+        takes[0].levelDb = thr::direction::guard_min_level_dbfs + 1.0;
+        takes[0].quietDb = takes[0].levelDb - 40.0;
+        CHECK(core::decideDirection(takes, 0).result.confidence.level == core::Reliability::Trusted);
+    }
+    SECTION("a front take that cannot be told from its own quiet is too quiet")
+    {
+        auto takes = fine;
+        takes[0].quietDb = takes[0].levelDb - (thr::direction::guard_min_over_quiet_db - 1.0);
+        const core::DirectionAnalysis d = core::decideDirection(takes, 0);
+        CHECK(d.result.confidence.reason == RetestReason::TooQuiet);
+        takes[0].quietDb = takes[0].levelDb - (thr::direction::guard_min_over_quiet_db + 1.0);
+        CHECK(core::decideDirection(takes, 0).result.confidence.level == core::Reliability::Trusted);
+    }
+    SECTION("only the front take is judged for being too quiet; clipping comes first")
+    {
+        auto takes = fine;
+        takes[3].levelDb = thr::direction::guard_min_level_dbfs - 10.0; // 背面本来就低
+        takes[3].quietDb = takes[3].levelDb;
+        CHECK(core::decideDirection(takes, 0).result.confidence.level == core::Reliability::Trusted);
+        takes[0].levelDb = thr::direction::guard_min_level_dbfs - 10.0;
+        takes[1].overloaded = true;
+        CHECK(core::checkDirectionLevels(takes, 0) == DirectionLevelIssue::Clipped);
+    }
+}
+
+TEST_CASE("direction takes measure their own quiet and flag clipping from the gain analysis")
+{
+    const double fs = 48000.0;
+    const std::vector<double> speech = voice(fs, 4.0, 0.05, 3); // 音节之间是数字零
+    const core::DirectionTake normal = core::measureDirectionTake(speech, fs);
+    REQUIRE(normal.active);
+    CHECK_FALSE(normal.overloaded);
+    CHECK(normal.levelDb - normal.quietDb > thr::direction::guard_min_over_quiet_db);
+
+    std::vector<double> noisy = speech; // 停顿里填上和说话差不多响的底噪：分不开
+    mix(noisy, whiteNoise(noisy.size(), 0.03, 5));
+    const core::DirectionTake blurred = core::measureDirectionTake(noisy, fs);
+    CHECK(blurred.levelDb - blurred.quietDb < thr::direction::guard_min_over_quiet_db);
+
+    std::vector<double> hot = voice(fs, 4.0, 0.5, 3);
+    for (double& v : hot)
+        v = std::clamp(v * 4.0, -1.0, 1.0);
+    CHECK(core::measureDirectionTake(hot, fs).overloaded);
 }
 
 TEST_CASE("room advice reads T20 only")

@@ -45,6 +45,21 @@ MEASURES_ARE_PLAIN(DirectionMeasures);
 MEASURES_ARE_PLAIN(DistanceMeasures);
 static_assert(!isMeasures<Evidence>, "evidence is variable length and must not be mistaken for measures");
 
+// 工程状态与“回到上次页面”存的是步骤的枚举值与名字，流程的先后（界面里的步骤条）另有一张表：
+// 指向挪到连接后面不动这里，已存的工程读回来仍是原来的步骤与页面
+TEST_CASE("step ids keep their numeric values and names whatever order the flow shows them in")
+{
+    CHECK(static_cast<int>(StepId::Connect) == 0);
+    CHECK(static_cast<int>(StepId::Gain) == 1);
+    CHECK(static_cast<int>(StepId::Quiet) == 2);
+    CHECK(static_cast<int>(StepId::Room) == 3);
+    CHECK(static_cast<int>(StepId::Position) == 4);
+    CHECK(static_cast<int>(StepId::Direction) == 5);
+    CHECK(kStepIdNames.size() == 6);
+    CHECK(std::string(kStepIdNames[1]) == "gain");
+    CHECK(std::string(kStepIdNames[5]) == "direction");
+}
+
 TEST_CASE("result contract: names, plain measures and tone mapping")
 {
     checkNames(kSignalStateNames);
@@ -58,6 +73,8 @@ TEST_CASE("result contract: names, plain measures and tone mapping")
     checkNames(kToneNames);
     checkNames(kReliabilityNames);
     checkNames(kRetestReasonNames);
+    CHECK(std::string(kRetestReasonNames[static_cast<std::size_t>(RetestReason::LayoutChanged)]) == "layout-changed");
+    CHECK(static_cast<std::size_t>(RetestReason::TooQuiet) == kRetestReasonNames.size() - 1); // 追加在末尾
     checkNames(kGainBandNames);
     checkNames(kNoiseBandNames);
     checkNames(kHumKindNames);
