@@ -1497,7 +1497,7 @@ try {
     await reopen("位置结果页关窗再开");
     run.eq(await viewNow(), "position", "停在位置结果页再开窗：首屏是位置");
     await page.eval(
-        `[...${qa('[data-part="result"] .pn__cta .sc-btn')}].find((b) => b.textContent.includes("重测位置")).click()`,
+        `[...${qa('[data-part="result"] .pn__cta .sc-btn')}].find((b) => b.textContent.includes("重新测试")).click()`,
     );
     await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "position"`, { label: "位置准备页" });
     await click('[data-part="prep"] [data-part="cta"]');
