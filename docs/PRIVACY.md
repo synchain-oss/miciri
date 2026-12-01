@@ -26,7 +26,7 @@ what the plug-in keeps. If any of it changes, this page changes in the same pull
 - Your test results are saved in the plug-in's state, which your DAW writes into the project file: the numbers and verdicts
   of each test (and of the previous run), which steps are done and when they finished, which results are out of date,
   the microphone type you chose, the sample rate and channel count at the time of the test, whether you dismissed the channel
-  hint, the changes you reported between two position tests (gain changed, room changed), the readings later steps reuse
+  hint, the changes you reported between two distance tests (gain changed, room changed), the readings later steps reuse
   (speech level, noise floor), which page the window was on (a page name such as "report"), and the waveform envelope behind the evidence view (each small slice of time keeps only a minimum
   and a maximum whole number).
 - No audio is saved, and nobody can hear what you said from what is saved. The slices of the envelope are fine, though (about

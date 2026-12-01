@@ -241,6 +241,7 @@ export function createShell(o) {
     about.panel.append(
         aboutTitle,
         el("p", { class: "sc-modal__body", data: { t: "about.body" } }),
+        el("p", { class: "sc-modal__body", data: { part: "about-copyright", t: "about.copyright" } }),
         el("p", { class: "sc-modal__body", data: { t: "about.gpl" } }),
         aboutContact,
         el("div", { class: "mc-modal__actions" }, aboutLicense, aboutClose),

@@ -11,7 +11,7 @@ export default {
         "common.scale.overflow": "超出当前屏幕",
         "common.scale.confirmBody": "窗口已按新档位缩放。{s} 秒内不保存，会自动回到原来的档位。",
         "common.scale.keep": "保存",
-        "common.scale.lockedLegacy": "当前系统版本只支持 100% 缩放",
+        "common.scale.lockedLegacy": "当前系统版本只支持 100% 缩放。",
     },
     en: {
         "common.cancel": "Cancel",
@@ -21,7 +21,7 @@ export default {
         "common.scale.confirmBody":
             "The window now uses the new scale. If you do not keep it within {s} seconds, it returns to the previous one.",
         "common.scale.keep": "Keep",
-        "common.scale.lockedLegacy": "This system version only supports 100% scale",
+        "common.scale.lockedLegacy": "This system version only supports 100% scale.",
     },
     fr: {
         "common.cancel": "Annuler",
@@ -31,6 +31,6 @@ export default {
         "common.scale.confirmBody":
             "La fenêtre utilise la nouvelle échelle. Si vous ne la conservez pas dans les {s}\u00a0s, elle revient à la précédente.",
         "common.scale.keep": "Conserver",
-        "common.scale.lockedLegacy": "Cette version du système ne prend en charge que l’échelle 100\u00a0%",
+        "common.scale.lockedLegacy": "Cette version du système ne prend en charge que l’échelle 100\u00a0%.",
     },
 };

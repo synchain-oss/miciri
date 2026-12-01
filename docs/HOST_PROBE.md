@@ -45,7 +45,7 @@
 | `blocksAllZero` | 内容全是 0 的块数（+0 与 -0 都算 0；NaN、Inf、非规格化数算有内容） |
 | `blocksNonZero` | 有内容的块数 |
 | `editorOpens`、`editorCloses` | 编辑器被创建、被销毁的次数 |
-| `analysisCount` | 测试的工作线程每调一次分析函数加一（房间步边收边看拍手也算；编辑器开着、信号还不正常时界面自己开的接通观察，一轮做完也算，关窗即取消）；验证宿主与宿主报离线渲染时不开始测试，必须是 0。例外：宿主没报的离线渲染要等快于实时的判断，房间步在那之前边收边看拍手的几次会计入（这一步随后作废），见 `KNOWN_ISSUES.md` |
+| `analysisCount` | 测试的工作线程每调一次分析函数加一（房间步边收边看拍手也算；编辑器开着、信号还不正常时界面自己开的连接观察，一轮做完也算，关窗即取消）；验证宿主与宿主报离线渲染时不开始测试，必须是 0。例外：宿主没报的离线渲染要等快于实时的判断，房间步在那之前边收边看拍手的几次会计入（这一步随后作废），见 `KNOWN_ISSUES.md` |
 | `uiReady` | 页面完成启动的次数：页面拿到并应用了第一份快照，向插件报告启动完成。每打开一次窗口（或点一次重试）且页面起来了，加一 |
 | `uiFallback` | 编辑器切到兜底面板的次数（缺运行时、页面缺失、启动出错、看门狗超时都算） |
 | `bridgeRoundTrips` | 桥往返次数：页面调一次插件的桥函数并拿到回执，加一（兜底面板显示时回的 not-ready 也算）。为 0 说明页面一次都没调到插件 |
@@ -109,7 +109,7 @@
   带参数的三个（`setMicType`、`startStep`、`reportChange`）必须给字符串 `arg`，取值同桥契约的枚举；其余不带 `arg`。
 - `phases`（可选）：`"auto"`（缺省）或 `"manual"`，决定之后开始的步骤怎样分段，取值以外的一律判脚本不合规。
   缺省的自动推进里各段首尾相接、按时长推进，下面“拼时间轴”的表照用，五个分段函数（`startPhase` 到 `finishPhase`）都回 `no-phase`。
-  关编辑器窗口时，正在跑的若是接通就取消，不管是界面开的还是脚本开的；脚本开 `connect` 时不要同时开关插件窗口。
+  关编辑器窗口时，正在跑的若是连接就取消，不管是界面开的还是脚本开的；脚本开 `connect` 时不要同时开关插件窗口。
   `manual` 时同界面一样：第一段随 `startStep` 开始（方向步的第一个方向也待开始），之后每一段待开始，等脚本的 `startPhase`；
   收够最低量后 `endPhase` 可以提前结束，
   没收够回 `not-enough`（记下，接着往下走）。`startPhase` 在上一段还在进行时回 `busy`、每一拍重试，所以可以写在上一段收完之前；
@@ -153,7 +153,7 @@
 | `actions` | ✓ | ✓ | 已执行完的动作日志：`index`、`at`、`do`、`arg`、`firstTriedSec`（第一次尝试时的样本秒）、`doneSec`（拿到非 `busy` 回执时）、`busyReplies`、`reply` |
 
 `snapshot` 与桥的快照（`requestInitialState` 的回执）出自同一个拼装函数（`src/plugin/BridgeSnapshot.h`，编辑器也用它），
-`micType`、`device`、`recommendedDistance`、`nav`（页面上报的位置，探针脚本不动它；没开过窗时是接通页，读了工程的是工程里存的那一页）等非界面字段都在，键序相同。区别只有三处：没有编辑器才有的界面字段
+`micType`、`device`、`recommendedDistance`、`nav`（页面上报的位置，探针脚本不动它；没开过窗时是连接页，读了工程的是工程里存的那一页）等非界面字段都在，键序相同。区别只有三处：没有编辑器才有的界面字段
 `lang`、`uiScale`、`guideSeen`；`connect.callbackAgeSec` 是会话的占位值（编辑器用墙钟覆盖它）；`fixes` 里没有只有墙钟才看得出的“没有回调”。
 
 音频只存在于内存，探针的输出文件也不写包络的逐格采样：那是由录音派生的波形，测试用的文件用不着它；写出去的只有
@@ -205,4 +205,4 @@
 计数、全 0 判断、JSON 与原子写文件的逻辑不依赖宿主，`tests/plugin/host_probe_test.cpp` 在默认（OFF）构建里照常编译、运行；
 带探针的处理器接线由 `tests/plugin/host_probe_processor_test.cpp` 守着，它把处理器源文件在 `MICIRI_HOST_PROBE=1` 下再编一遍。
 脚本的解析与按样本秒调度（`busy` 时等待、不合规的脚本一个动作也不执行）在 `tests/plugin/host_probe_script_test.cpp`，同样在 OFF 构建里跑；
-`tests/plugin/host_probe_autorun_test.cpp` 用假宿主在没有编辑器时按脚本跑接通步，核对 step、final 文件与快照里的状态。
+`tests/plugin/host_probe_autorun_test.cpp` 用假宿主在没有编辑器时按脚本跑连接步，核对 step、final 文件与快照里的状态。

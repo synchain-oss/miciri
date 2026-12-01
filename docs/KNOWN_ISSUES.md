@@ -11,7 +11,7 @@ Miciri 另外比较收到的音频时长与实际经过的时间：明显快于�
 原因显示为离线渲染。局限：
 
 - 这一判断要等测试开始后至少 `session.realtime_check_min_s` 秒，或者这一步收满时才做；在那之前收到的音频不会被分析，
-  房间步边收边看拍手的那几次除外（它们的结果随这一步一起作废）。
+  房混步边收边看拍手的那几次除外（它们的结果随这一步一起作废）。
 - 渲染速度不快于实时（例如宿主的“实时渲染”或很重的工程）时分不出来：这时插件收到的是工程里的音频，测出来的是那段音频，
   不是话筒。测试时请不要同时渲染。
 
@@ -30,7 +30,7 @@ actually passed: audio arriving clearly faster than real time (more than `sessio
 step, and the reason is shown as offline rendering. Limits:
 
 - The check waits until the step has run for at least `session.realtime_check_min_s` seconds, or until the step has
-  collected all its audio. Audio received before that is not analysed, except for the room step's live clap checks
+  collected all its audio. Audio received before that is not analysed, except for the room reverb step's live clap checks
   (their results are voided together with the step).
 - A render that is not faster than real time (for example the host's "real-time render", or a heavy project) cannot be
   told apart: the plug-in then receives the project's audio and measures that audio, not the microphone. Please do not
@@ -58,7 +58,7 @@ off, where audio arriving faster than real time voids the step: it is covered by
 | GarageBand、Logic | macOS，AU | 未测 |
 | 其他宿主 | - | 未测 |
 
-插件收到的是宿主送来的音频：宿主没开监听、轨道没 arm、或把轨道静音时，插件收不到信号，接通页会提示“可能”是这些原因。
+插件收到的是宿主送来的音频：宿主没开监听、轨道没 arm、或把轨道静音时，插件收不到信号，连接页会提示“可能”是这些原因。
 插件读不到宿主的监听和 arm 状态，所以这类提示只能写“可能”。具体到每个宿主怎么设置，本项目不教，请看宿主自己的说明。
 
 ## Host compatibility (DAWs)
@@ -121,21 +121,21 @@ None of the following has been tested. Please do not read it as "should work":
 
 ## 没有单声道轨的宿主
 
-REAPER 里即使把输出渲染成单声道，插件收到的主总线仍然是两路，所以“只有一路有声音”“一路明显更响”“两路是同一个声音”这几条提示里
+REAPER 里即使把输出渲染成单声道，插件收到的主总线仍然是两个声道，所以“只有一个声道接收到了信号”“有一个声道明显更响”“两个声道声音一致”这几条提示里
 “改成单声道轨道”的建议，在 REAPER 里做不到。这些提示仍然只说“可能”，也不影响测试。FL Studio 等宿主是否也没有单声道轨，未测。
 [DAW_COMPATIBILITY.md](DAW_COMPATIBILITY.md) 里记着改写这类提示的建议文案，等手测确认后再采用。
 
 ## Hosts without mono tracks
 
 In REAPER the plug-in's main bus is two channels even when the output is rendered to a mono file, so the advice "switch to a mono
-track" in the notices "only one channel has sound", "one channel is much louder" and "both channels carry the same sound" cannot be
+track" in the notices "only one channel received a signal", "one channel is much louder" and "both channels carry the same sound" cannot be
 followed there. Those notices still only say "possibly", and they do not affect the tests. Whether FL Studio and similar hosts are
 the same is untested. Suggested rewording for such notices is in [DAW_COMPATIBILITY.md](DAW_COMPATIBILITY.md); it will be adopted
 once a manual test confirms it.
 
 ## 没有信号和很安静分不开
 
-话筒没接好、幻象电源没开、增益为零时，插件收到的是一路极低的噪声；房间很安静又没人说话时，信号看起来也一样。两种情况在信号上分不开，
+话筒没接好、幻象电源没开、增益为零时，插件收到的是极低的噪声；房间很安静又没人说话时，信号看起来也一样。两种情况在信号上分不开，
 所以这一种提示只写“可能”，“开始增益测试”不锁，可以照常往下测。
 完全没收到音频、收到的全是零、先有声音后变成全零这三种情形分得清：这时按钮会锁住，直到收到声音。
 
@@ -150,14 +150,14 @@ signal was there and then turned exactly zero, the case is clear and the button 
 
 找拍手时，增益步的说话电平给出一条线，第一下拍手之前点鼠标、走动这类小声音过不了它。没有测增益、或增益结果已经过期时没有这条线，
 这类声音只要高于 `clap.floor_dbfs`、又在第一下真拍手之前出现，就会显示成一下“太轻”。显示了的不会收回，会占一格、不算有效。
-测过增益再测房间，这类声音一般过不了这条线。增益测完又在声卡上把增益调低很多，这条线会偏高，轻拍得很轻时可能不被认成一下。
+测过增益再测房混，这类声音一般过不了这条线。增益测完又在声卡上把增益调低很多，这条线会偏高，轻拍得很轻时可能不被认成一下。
 
 ## A small sound before the first clap can count as a clap without a gain result
 
 When claps are found, the speech level from the gain step sets a bar that mouse clicks and footsteps before the first clap do not
 reach. Without a gain result, or when it has gone stale, there is no such bar: a sound like that above `clap.floor_dbfs`, heard
 before the first real clap, shows as a clap that was too soft. A clap once shown is not taken back, so it keeps its slot and does
-not count as valid. With the gain tested before the room, such sounds usually stay below the bar. If you turn the gain down a lot on the interface after the gain step, the bar sits too high
+not count as valid. With the gain tested before the room reverb, such sounds usually stay below the bar. If you turn the gain down a lot on the interface after the gain step, the bar sits too high
 and a very light clap may not be taken as one.
 
 ## 判档的数值大多还没有用真实录音标定
@@ -165,15 +165,15 @@ and a very light clap may not be taken as one.
 `thresholds.json` 里每个阈值都标着状态：`pending`（规格起始值）、`synthetic`（合成信号验证过）或 `calibrated`（在真实录音上核对过）。
 按实录标定的只有少数几项（削波检查的电平下限、电流声与啸叫的几项判据），其余仍待标定；各状态各有多少项，见 [ALGORITHMS.md](ALGORITHMS.md)
 里阈值表开头的计数（由 `thresholds.json` 生成）。
-读数本身可以参考；档位（好、一般、差，干、偏混、很混）只是起始判断，不是认证，也不能代替耳朵。房间混响只测 500 Hz 以上。
+读数本身可以参考；档位（优秀、一般、较差；房混是干、正常、房混较大、房混严重）只是起始判断，不是认证，也不能代替耳朵。房间混响只测 500 Hz 以上。
 
 现有的实录样本是 2026 年 11 月的一批录音：3 间房、2 位说话人、2 支话筒。说话人和话筒是一一绑定的，分不开“人的差别”和“话筒的差别”；
 房间里没有很干的，也没有很大的空间。样本能说明什么、不能说明什么，见 [ALGORITHMS.md](ALGORITHMS.md)。
 
 D/R、喷麦、齿音、口水音按两条线分成优秀、一般、较差。这几条线是经验值，不是标准，也没有验证为质量界线：落在较差不等于录不了，
-落在优秀也不保证没有问题。喷麦取一遍字表里最重的一下，但较差要至少两下超过较差的线：只有一下超过时算一般，
-卡上写“1/N 个字超过较差线”，所以在推荐距离上偶然喷重一下不会让报告顶部说位置较差。反过来，两下偶然的重喷也会到较差，
-这时再测一次位置看是不是偶然。
+落在优秀也不保证没有问题。喷麦取一遍素材里最显著的样本，但较差要至少两下超过较差的线：只有一下超过时算一般，
+卡上写“1/N 个字超过最低标准线”，所以在推荐距离上偶然喷重一下不会让报告顶部说距离较差。反过来，两下偶然的重喷也会到较差，
+这时再测一次距离看是不是偶然。
 
 ## Most thresholds are not yet calibrated on real recordings
 
@@ -181,31 +181,31 @@ Every threshold in `thresholds.json` carries a state: `pending` (a starting valu
 or `calibrated` (checked on real recordings). Only a few are calibrated so far (the level floor of the clipping check and some of
 the hum and whistle checks); the rest are still waiting. How many thresholds are in each state is the count at the top of the
 threshold table in [ALGORITHMS.md](ALGORITHMS.md), which is generated from `thresholds.json`. The numbers are useful as readings;
-the bands (good, fair, poor; dry, lively, very reverberant) are starting judgements, not a certification, and they do not replace
+the bands (excellent, fair, poor; dry, normal, strong reverb, severe reverb) are starting judgements, not a certification, and they do not replace
 your ears. Room reverberation is measured above 500 Hz only.
 
 The real recordings so far are one batch from November 2026: 3 rooms, 2 speakers, 2 microphones. Each speaker used one microphone,
 so the difference between people cannot be told from the difference between microphones; there is no very dry room and no very
 large space. What the batch does and does not show is written in [ALGORITHMS.md](ALGORITHMS.md).
 
-The direct-to-room ratio, plosives, sibilance and mouth noise are graded good, fair or poor against two lines each. The lines
-are rules of thumb, not a standard, and have not been validated as quality limits: poor does not mean you cannot record, and good
-does not promise there is no problem. Plosives take the heaviest single pop of a word list, but poor needs at least two words
-over the poor line: with only one the card is fair and says "1/N words over the Poor line", so a single accidental pop at the
-suggested distance does not make the top of the report call the position poor. Two accidental pops still reach poor; if that
-happens, re-test the position to see whether it was a one-off.
+The direct-to-reverb ratio (D/R), plosives, sibilance and mouth noise are graded excellent, fair or poor against two lines each. The lines
+are rules of thumb, not a standard, and have not been validated as quality limits: poor does not mean you cannot record, and excellent
+does not promise there is no problem. Plosives take the most prominent sample of the reading material, but poor needs at least two words
+over the poor line: with only one the card is fair and says "1/N words over the minimum standard line", so a single accidental pop at the
+suggested distance does not make the top of the report call the distance poor. Two accidental pops still reach poor; if that
+happens, re-test the distance to see whether it was a one-off.
 
 ## 口水音的档位只是粗提示
 
 口水音的检测会把 t、k 的送气音误算进去，所以读数会偏高；有的说话人刻意咂嘴时，读数仍到不了较差，所以没有提示不等于没有口水音。
-次数按录音时长（两张字表加自然念的总长，含停顿）折算成每分钟，字表念得短时读数会高一点。读数在线附近时，档位可能时有时无。
+次数按录音时长（录音素材的总长，含停顿）折算成每分钟，素材读得短时读数会高一点。读数在线附近时，档位可能时有时无。
 把它当作“可能有”的粗提示，不要当作结论，也不要拿它和别人的读数比。
 
 ## The mouth-noise grade is only a rough hint
 
 The mouth-noise detector also counts the aspiration of t and k, so its count reads high. Some speakers who smack their lips on
 purpose still do not reach poor, so no hint does not mean no mouth noise. The count is turned into a rate per minute of recording
-(both word lists and the natural reading, pauses included), and short word lists make it read a little higher. Near a line the
+(the reading material, pauses included), and a short reading makes it read a little higher. Near a line the
 grade can come and go. Treat it as a rough "possibly", not as a conclusion, and do not compare your reading with other
 people's.
 
@@ -305,7 +305,7 @@ measurements. Wear headphones, or turn the speakers down. This is not a plug-in 
 
 - 用旧版本的 Miciri 打开新版本存的工程：旧版本读不懂新格式（或者读到它不认识的取值），报告从空白开始；存工程时它把新版本存的
   那份原样写回，所以之后再用新版本打开，结果还在。代价是在旧版本里新测的结果存不进去。
-- 房间步拍手的逐下判定只在测的时候有，不存：重开工程后房间卡还在，房间没测成时说明换成一句不带次数的“读数不够确定”，
+- 房混步拍手的逐下判定只在测的时候有，不存：重开工程后房混卡还在，房混没测成时说明换成一句不带次数的“读数不够确定”，
   那一组拍手的小图要重测才有。
 - “测于”的时刻取的是做完那一步时电脑的时钟，时钟不对它也不对。
 - 一步进行中宿主给插件状态（比如撤销、载入预设）时，这一步按取消处理，要重新开始：宿主给的状态会换掉结果，测到一半的数据
@@ -321,8 +321,8 @@ Test results are saved with the project (format in [contracts/STATE.md](contract
   does not know), so the report starts empty; when the project is saved it writes the newer version's data back unchanged, so
   the results are still there the next time the newer version opens it. The cost is that results measured in the older version
   meanwhile are not saved.
-- The per-clap verdicts of the room step exist only while it runs and are not saved: after reopening, the room card is there;
-  if the room could not be judged, the explanation becomes a general "this reading is not certain enough" without the clap
+- The per-clap verdicts of the Room reverb step exist only while it runs and are not saved: after reopening, the Reverb T20 card
+  is there; if the room reverb could not be judged, the explanation becomes a general "this reading is not certain enough" without the clap
   counts, and the small clap chart needs a retest.
 - "Measured" uses the computer's clock when the step finished; if the clock was wrong, so is the time.
 - If the host hands the plug-in its state while a step is running (for example on undo or when loading a preset), that step is
@@ -337,7 +337,7 @@ Test results are saved with the project (format in [contracts/STATE.md](contract
 插件窗口的法语文案（含应用内指南和原生兜底面板）由维护者写成，没有请母语者审校，措辞可能不地道，也可能留有拼写或排版的疏漏。
 发现问题请开 issue，写明哪一页、哪一句。
 
-- 法语的爆破音字表和齿音字表是按发音挑的，还没有拿检测器在真实录音上标定过：哪些词最容易触发读数、读数能不能和中英文字表直接比，都没有测过。
+- 法语的爆破音素材和齿音素材是按发音挑的，还没有拿检测器在真实录音上标定过：哪些词最容易触发读数、读数能不能和中英文素材直接比，都没有测过。
 - 版面在预览页上按 1120×700 逐个状态核对过；在宿主里只在 REAPER 里看过连接页首屏和报告页（读回来的结果）。详情窗、远程模式、其他各步的页面，以及 macOS 上的 WebKit，还没有看过。
 - 安装向导和使用指南没有法语版。
 
@@ -347,9 +347,9 @@ The French text of the plug-in window (the in-app guide and the native fallback 
 not been reviewed by a native speaker, so some wording may be unidiomatic and there may be spelling or typography slips. If you
 find one, open an issue and say which page and which sentence.
 
-- The French plosive and sibilant word lists were chosen by sound and have not been calibrated against the detector on real
+- The French plosive and sibilant material was chosen by sound and has not been calibrated against the detector on real
   recordings: which words trigger the readings most easily, and whether the readings compare directly with the Chinese and English
-  lists, have not been tested.
+  material, have not been tested.
 - The layout was checked state by state on the preview page at 1120×700. Inside a host, only the first screen of the connect page and
   the report page (results read back from a project) have been looked at, in REAPER. The detail window, the remote mode, the other
   steps, and WebKit on macOS have not.

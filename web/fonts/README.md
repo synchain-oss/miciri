@@ -16,7 +16,7 @@
 | `MiciriSans.woff2` | IBM Plex Sans 3.201，可变字体，字重轴收窄到 wght=400 到 600（默认 400）、固定到 wdth=100，改名 | 355 | 46436 | 正文与小字 |
 | `MiciriMono.woff2` | IBM Plex Mono 2.3 Regular（400），改名 | 349 | 18612 | 标签、读数、状态灯 |
 | `MiciriMono-Medium.woff2` | IBM Plex Mono 2.3 Medium（500），改名，字符集与 Regular 相同 | 349 | 19224 | 浅玻璃面上的英文等宽小标签（字重 500） |
-| `NotoSansSC.woff2` | Noto Sans SC 2.004，字重轴收窄到 300 到 700 | 4172 | 1068812 | 汉字与全角标点，三条字体栈共同的内嵌回退 |
+| `NotoSansSC.woff2` | Noto Sans SC 2.004，字重轴收窄到 300 到 700 | 4173 | 1070204 | 汉字与全角标点，三条字体栈共同的内嵌回退 |
 
 字形数是 cmap 里的码位数；字节数是 `scripts/fetch_fonts.py` 当前产出的大小，重跑后在同一个 PR 里更新这张表。
 

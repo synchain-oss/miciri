@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // 流程页与左栏输入卡的纯逻辑冒烟（不要浏览器）：
-//   ① 假后端的档位边界与 thresholds.json 逐项相等（界面的区间、目标区、文案里的数都从快照来，所以占位值不能漂）；
+//   ① 假后端的档位边界与 thresholds.json 逐项相等（界面的区间、目标区间、文案里的数都从快照来，所以占位值不能漂）；
 //   ② 步骤表：耳机麦没有方向步；“轻拍 3 次”是位置步表里独立的一行，源码里只有这一处提到它，删掉这一行就是删掉它；
 //   ③ 接通页诊断、测试中视图（含五种重来、成功屏）、拍手槽位、结果页的数据模型；
 //      一轮停下来算做完、取消还是作废（做过的步骤取消后原生恢复成 done，不能当成做完）；从报告发起的重测做完一步后去哪，
 //      成功屏写的就是那里；预览的模拟取消时和插件一样恢复开始前的状态；
-//   ④ 数字随快照走：改 bands，区间条、目标区和建议里的数跟着变；
+//   ④ 数字随快照走：改 bands，区间条、目标区间和建议里的数跟着变；
 //   ⑤ 左栏：弹道、信号药丸的优先级、结果标记；
 //   ⑥ 反例：每一类检查都有一个会变红的坏样例。
 //
@@ -207,7 +207,7 @@ run.eq(flow.remoteModel(snap()), null, "没有步骤在跑时没有测试中视�
 const gainRun = flow.remoteModel(running("gain", { phaseDurationSec: 8, phaseElapsedSec: 3 }));
 run.check(
     gainRun.tone === "violet" && gainRun.count === 5 && gainRun.zone && gainRun.bar,
-    "增益：紫色，倒计时来自阶段，显示目标区",
+    "增益：紫色，倒计时来自阶段，显示目标区间",
 );
 const success = flow.remoteModel(done(snap(), ["gain"]), { justFinished: "gain" });
 run.check(success.tone === "green" && success.icon === "check", "刚完成：绿色成功屏");
@@ -556,7 +556,7 @@ run.check(
             !held.back &&
             held.count === null &&
             held.bar === false,
-        "收完停住：只有“完成”和“重测最后一个”，不倒数、不画电平条",
+        "收完停住：只有“完成”和“重测最后一个”，不倒数、不画电平表",
     );
     run.eq(held.cmd, { key: "flow.rm.dir.held" }, "收完停住：四个方向都念完了");
     run.eq(held.dots, { total: 4, on: 4, cur: 0 }, "收完停住：四个点都勾上");
@@ -730,6 +730,41 @@ const gainClip = R("gain", ["gain"], (s) => {
     s.results.gain = { ...s.results.gain, digitalClip: true, band: "too-loud", tone: "red" };
 });
 run.check(gainClip.cards[0].note && gainClip.ctas[0].retest === "gain", "增益削波：带说明，主按钮是重测");
+// 步骤自己的结果页上重测的就是这一步，按钮与建议不带步骤名；报告与详情里仍写步骤名（flow.btn.retest.<步骤> 与 flow.gr.retest）
+{
+    const fs2 = (await at("web/app/flow/flow-strings.js")).default;
+    const pages = [
+        [
+            "gain",
+            R(
+                "gain",
+                ["gain"],
+                (s) => (s.results.gain = { ...s.results.gain, digitalClip: true, band: "too-loud", tone: "red" }),
+            ),
+        ],
+        ["quiet", R("quiet", ["quiet"])],
+        ["room", R("room", ["room"])],
+    ];
+    for (const [id, m] of pages) {
+        const keys = m.ctas.filter((c) => c.retest).map((c) => c.key);
+        run.eq(keys, ["flow.btn.retest.here"], `${id} 结果页：重测按钮只用不带步骤名的 flow.btn.retest.here`);
+    }
+    run.eq(
+        pages[0][1].acts.map((a) => a.key).filter((k) => k.startsWith("flow.gr.retest")),
+        ["flow.gr.retest.here"],
+        "增益结果页的“调完后重测”建议用不带步骤名的 flow.gr.retest.here",
+    );
+    run.eq(
+        [
+            fs2.zh["flow.btn.retest.here"],
+            fs2.zh["flow.gr.retest.here"],
+            fs2.zh["flow.btn.retest.gain"],
+            fs2.zh["flow.gr.retest"],
+        ],
+        ["重新测试", "调完后重新测试", "重测增益", "调完后重测增益"],
+        "步骤结果页写“重新测试”，报告里带步骤名的“重测增益”“调完后重测增益”保留",
+    );
+}
 run.eq(
     R("quiet", ["quiet"]).cards.map((c) => c.id),
     ["noise", "hum"],
@@ -1277,9 +1312,9 @@ run.eq(flow.resultModel(snap(), "gain"), null, "没有结果时结果页没有�
     delete bare.bands;
     run.check(
         !flow.prepModel(bare, "gain").items.includes("flow.ms.target"),
-        "快照没有 bands：增益准备页不列目标区一条",
+        "快照没有 bands：增益准备页不列目标区间一条",
     );
-    run.check(flow.prepModel(snap(), "gain").items.includes("flow.ms.target"), "有 bands 时增益准备页列出目标区");
+    run.check(flow.prepModel(snap(), "gain").items.includes("flow.ms.target"), "有 bands 时增益准备页列出目标区间");
 }
 
 // ---- ④ 数字随快照走 ----
@@ -1318,8 +1353,8 @@ const held = meter.advance({ ...fall, heldMs: 3000 }, -80, 100);
 run.check(held.peakDb < -8, "保持时间过后峰值才回落");
 run.eq(meter.fmtDb(-6.04), "−6.0", "负号用 U+2212");
 run.eq(meter.fmtDb(-0.04), "0.0", "舍入到 0 不带负号");
-run.eq(meter.targetZone(BANDS), { lo: -12, hi: -6 }, "目标区取自 bands");
-run.eq(meter.targetZone(null), null, "没有 bands 就不画目标区");
+run.eq(meter.targetZone(BANDS), { lo: -12, hi: -6 }, "目标区间取自 bands");
+run.eq(meter.targetZone(null), null, "没有 bands 就不画目标区间");
 const pill = (c, device) => {
     const s = snap();
     Object.assign(s.connect, c);

@@ -404,7 +404,7 @@ try {
         await showScene(scene);
         await scan(`报告（${scene}）`);
     }
-    // 句子里的步骤名小写（“mesurer à nouveau seulement gain, silence”），导航里的步骤名仍是大写开头
+    // 句子里的步骤名小写（“mesurer à nouveau seulement gain, bruit de fond”），导航里的步骤名仍是大写开头
     await showScene("staleGain");
     const staleText = await page.eval(`${FD}.body.innerText`);
     run.check(/à nouveau seulement [a-zé]/.test(staleText), "报告（staleGain）：句子里的步骤名小写");
@@ -466,6 +466,11 @@ try {
     await page.waitFor(`!!${q('[data-part="about"]')} && !${q('[data-part="about"]')}.closest("[hidden]")`, {
         label: "关于窗",
     });
+    run.eq(
+        await page.eval(`${q('[data-part="about-copyright"]')}?.textContent ?? null`),
+        "© 2026 Synchain",
+        "法语的关于窗版权行与中文同文",
+    );
     await sleep(350);
     await scan("关于窗");
     await escape();

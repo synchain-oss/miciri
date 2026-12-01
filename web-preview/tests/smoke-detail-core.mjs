@@ -88,7 +88,11 @@ for (const id of CARD_ORDER) {
         [true, "flow.btn.retest.dir", ["direction"], true],
         "方向过期卡：按钮是“重测方向”，先开准备页（要用户先转话筒）",
     );
-    run.eq([dict.zh["detail.dir.go"], dict.en["detail.dir.go"]], ["去测方向", "Test the direction"], "“去测方向”词条");
+    run.eq(
+        [dict.zh["detail.dir.go"], dict.en["detail.dir.go"]],
+        ["去测话筒指向", "Test the mic direction"],
+        "“去测方向”词条",
+    );
     // 有结果的卡都有重测按钮（有效的也有），和卡角的图标是同一个动作
     const ready = withDir(SCENES.ready());
     run.eq(
@@ -108,8 +112,8 @@ for (const id of CARD_ORDER) {
         "有效的卡也有重测按钮",
     );
     const lowc = detailOf("noise", SCENES.lowConfidence());
-    run.eq(lowc.cta && lowc.cta.key, "flow.btn.retest.quiet", "要再测的卡也给重测按钮，写“重测安静”");
-    // 底噪要用增益步留下的说话电平：增益过期时只重测安静必然是“再测”，详情的按钮先带上增益
+    run.eq(lowc.cta && lowc.cta.key, "flow.btn.retest.quiet", "要再测的卡也给重测按钮，写“重测底噪”");
+    // 底噪要用增益步留下的说话电平：增益过期时只重测底噪必然是“再测”，详情的按钮先带上增益
     const gainStale = staled(SCENES.ready(), "gain");
     run.eq(
         [detailOf("noise", gainStale).cta.steps, detailOf("hum", gainStale).cta.steps],
@@ -117,12 +121,12 @@ for (const id of CARD_ORDER) {
             ["gain", "quiet"],
             ["gain", "quiet"],
         ],
-        "增益过期：底噪与电流声详情的按钮先重测增益再重测安静",
+        "增益过期：底噪与电流声详情的按钮先重测增益再重测底噪",
     );
     run.eq(
         [detailOf("noise", gainStale).cta.key, detailOf("hum", gainStale).cta.key],
         ["flow.btn.retest.gainQuiet", "flow.btn.retest.gainQuiet"],
-        "增益过期：底噪与电流声详情的按钮写“重测增益和安静”（先开始的是增益步）",
+        "增益过期：底噪与电流声详情的按钮写“重测增益和底噪”（先开始的是增益步）",
     );
     run.check(
         lowc.notes.some((n) => n.key.startsWith("flow.cf.why.")),
@@ -190,7 +194,7 @@ function buildMissingRoom() {
     const nb = measured();
     delete nb.bands;
     const d = detailOf("level", nb);
-    run.eq([d.expl.key, d.rows[0].rel], ["detail.level.e0", null], "缺 bands：增益不写目标区，也没有相对值");
+    run.eq([d.expl.key, d.rows[0].rel], ["detail.level.e0", null], "缺 bands：增益不写目标区间，也没有相对值");
     run.check(!detailOf("noise", nb).notes.some((n) => n.key === "detail.n.noise"), "缺 bands：底噪不写档位边界");
     const z = withSection(measured(), "click", { count: 0, perMinute: 0, loudestRelDb: 0, loudestDbfs: 0 });
     const m = detailOf("mouth", z);
@@ -319,7 +323,7 @@ function buildMissingRoom() {
     );
     run.eq(
         keys(detailOf("sib", over)),
-        ["flow.lines.db", "flow.tip.angle-soften-de-ess", "detail.sib.lv", "detail.sib.dist"],
+        ["flow.lines.db", "flow.tip.angle-soften-de-ess", "detail.sib.lv"],
         "齿音较差：不说退后，所以不带推荐距离；最后说明两个频段的电平只用来和上次比",
     );
     run.eq(
@@ -338,7 +342,7 @@ function buildMissingRoom() {
     );
     run.eq(
         keys(detailOf("sib", SCENES.voiceMixed())),
-        ["flow.lines.db", "detail.sib.lv", "detail.sib.dist"],
+        ["flow.lines.db", "detail.sib.lv"],
         "齿音一般：只有线，没有提示",
     );
     run.eq(
@@ -353,7 +357,7 @@ function buildMissingRoom() {
     );
     run.eq(
         keys(detailOf("sib", SCENES.sibNarrow())),
-        ["detail.n.nograde", "detail.sib.lv", "detail.sib.dist"],
+        ["detail.n.nograde", "detail.sib.lv"],
         "齿音比不了：不分档，不写线，说这一次不分档",
     );
     run.eq(
