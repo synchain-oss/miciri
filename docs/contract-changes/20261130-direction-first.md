@@ -17,7 +17,7 @@
 | 追加 | 内容 |
 |---|---|
 | `ENUM_RETEST_REASON` 末尾 | `too-quiet`：声音太小，这一项没法比（用在指向的“无法得出结论”上）。`RetestReason` 的 X 宏表末尾追加 `TooQuiet`，界面的镜像数组同步追加 |
-| `thresholds.json` 的 `direction` 组 | `quiet_percentile`、`guard_min_level_dbfs`、`guard_min_over_quiet_db`，三项都是起始值，状态 `pending`；生成的 `thr::direction::*` 与 `docs/ALGORITHMS.md` 的表随之更新 |
+| `thresholds.json` 的 `direction` 组 | `quiet_percentile`、`guard_min_level_dbfs`、`guard_min_over_quiet_db`、`guard_quiet_check_below_dbfs`，四项都是起始值，状态 `pending`；生成的 `thr::direction::*` 与 `docs/ALGORITHMS.md` 的表随之更新 |
 
 没有新增桥函数、快照字段、事件，也没有改任何已有字段的含义；`BRIDGE_API_VERSION` 不变。
 
@@ -28,7 +28,9 @@
 1. **削波了。** 四遍里任何一遍，或确认的那一对里任何一遍，按增益步同样的口径判成太响（削波，或真峰值高过 `gain.tp_too_loud_above_dbfs`），
    结果是 `kind = uncertain`，`confidence` 是 `retest` 加 `clipped`。优先于下一条。
 2. **声音太小。** 朝向正面（当前方向）的那一遍，活跃帧电平中位数低于 `direction.guard_min_level_dbfs`，或者比这一遍自己的安静
-   （帧电平的 `direction.quiet_percentile` 百分位）高出不到 `direction.guard_min_over_quiet_db`，说话和这一遍的底噪分不开：
+   （帧电平的 `direction.quiet_percentile` 百分位）高出不到 `direction.guard_min_over_quiet_db`，说话和这一遍的底噪分不开；
+   后一条只在正面这一遍的电平低于 `direction.guard_quiet_check_below_dbfs` 时才用：一口气连续朗读、没有停顿时，“安静”会落在说话上，
+   够响的一遍不能因此被说成太小、被建议调大增益。结果是
    `kind = uncertain`，`confidence` 是 `retest` 加 `too-quiet`。只看正面这一遍，另外三遍轻不算问题（背面本来就该轻）。
 
 保护触发时不追加确认；结果仍按“指向已经测过”算，不会再被当成没测，“没测指向”仍不进“最该改”。

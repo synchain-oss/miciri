@@ -170,9 +170,11 @@ TEST_CASE("direction level guard: clipped or too quiet takes are not compared")
         takes[0].quietDb = takes[0].levelDb - 40.0;
         CHECK(core::decideDirection(takes, 0).result.confidence.level == core::Reliability::Trusted);
     }
-    SECTION("a front take that cannot be told from its own quiet is too quiet")
+    SECTION("a quiet front take that cannot be told from its own quiet is too quiet")
     {
-        auto takes = fine;
+        auto takes = takesAt({-38.0, -40.5, -43.5, -53.0}); // 和 fine 一样的差，整体低 8 dB
+        REQUIRE(takes[0].levelDb < thr::direction::guard_quiet_check_below_dbfs);
+        REQUIRE(takes[0].levelDb > thr::direction::guard_min_level_dbfs);
         takes[0].quietDb = takes[0].levelDb - (thr::direction::guard_min_over_quiet_db - 1.0);
         const core::DirectionAnalysis d = core::decideDirection(takes, 0);
         CHECK(d.result.confidence.reason == RetestReason::TooQuiet);
@@ -189,6 +191,37 @@ TEST_CASE("direction level guard: clipped or too quiet takes are not compared")
         takes[1].overloaded = true;
         CHECK(core::checkDirectionLevels(takes, 0) == DirectionLevelIssue::Clipped);
     }
+}
+
+TEST_CASE("direction level guard: continuous reading at a normal level is not too quiet")
+{
+    using core::DirectionLevelIssue;
+    using core::RetestReason;
+    // 一口气连续朗读、没有停顿：包络在 0.5 到 1 之间起伏，“安静段”落在说话上
+    const double fs = 48000.0;
+    const double seconds = 4.0;
+    std::vector<double> reading(static_cast<std::size_t>(seconds * fs), 0.0);
+    for (int k = 1; k <= 6; ++k)
+        mix(reading, sine(fs, 150.0 * k, 0.1 / k, seconds));
+    for (std::size_t i = 0; i < reading.size(); ++i)
+        reading[i] *= 0.75 + 0.25 * std::sin(2.0 * 3.141592653589793 * 4.0 * static_cast<double>(i) / fs);
+    const core::DirectionTake front = core::measureDirectionTake(reading, fs);
+    REQUIRE(front.active);
+    CHECK_FALSE(front.overloaded);
+    CHECK(front.levelDb > thr::direction::guard_quiet_check_below_dbfs);
+    CHECK(front.levelDb - front.quietDb < thr::direction::guard_min_over_quiet_db);
+    auto takes = takesAt({front.levelDb, front.levelDb - 2.5, front.levelDb - 5.5, front.levelDb - 15.0});
+    takes[0] = front;
+    CHECK(core::checkDirectionLevels(takes, 0) == DirectionLevelIssue::None);
+    CHECK(core::decideDirection(takes, 0).result.confidence.reason != RetestReason::TooQuiet);
+
+    // 同样没有停顿，但整体低到这个电平以下：仍然说声音太小
+    std::vector<double> low = reading;
+    for (double& v : low)
+        v *= fromDb(thr::direction::guard_quiet_check_below_dbfs - front.levelDb - 6.0);
+    takes[0] = core::measureDirectionTake(low, fs);
+    REQUIRE(takes[0].levelDb > thr::direction::guard_min_level_dbfs);
+    CHECK(core::checkDirectionLevels(takes, 0) == DirectionLevelIssue::TooQuiet);
 }
 
 TEST_CASE("direction takes measure their own quiet and flag clipping from the gain analysis")

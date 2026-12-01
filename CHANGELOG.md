@@ -80,8 +80,9 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   peak is too high), or the take facing the front is too quiet or cannot be told from its own quiet moments, the result is
   inconclusive with the reason "The recording clipped" or "The voice was too quiet", instead of comparing the four directions.
   The result page offers "Go to gain" and "Re-test", and the card, report and details name the reason. New retest reason
-  `too-quiet` and new starting thresholds `direction.quiet_percentile`, `guard_min_level_dbfs` and `guard_min_over_quiet_db`
-  (all pending, to be calibrated on real recordings); see `docs/contract-changes/20261130-direction-first.md`.
+  `too-quiet` and new starting thresholds `direction.quiet_percentile`, `guard_min_level_dbfs`, `guard_min_over_quiet_db` and
+  `guard_quiet_check_below_dbfs` (all pending, to be calibrated on real recordings; the own-quiet check only applies below
+  the last one, so continuous reading at a normal level is not called too quiet); see `docs/contract-changes/20261130-direction-first.md`.
 - Window wording revised after the maintainer's review (first batch; the later pages are still being reviewed). Chinese: the
   steps are now called 连接 and 底噪 (they were 接通 and 安静), shown in the step bar, buttons, report and guide; English calls the
   second one "Noise floor" (it was "Quiet") and French "Bruit de fond" (it was "Silence"). The two sides of a stereo track are

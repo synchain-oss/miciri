@@ -945,6 +945,13 @@
       "source": "工程起始值，待实录标定：说话段比这一遍自己的安静段高不到这么多，就当作分不开",
       "date": null,
       "note": "level guard: the front take's active level minus its own quiet level below this means the voice cannot be told from the background and the comparison is inconclusive"
+    },
+    "guard_quiet_check_below_dbfs": {
+      "value": -30.0,
+      "state": "pending",
+      "source": "工程起始值，待实录标定：正面这一遍高于这个电平时声音已经够响；连续朗读没有停顿时“安静段”会落在说话上，所以只在低于它时才用相对安静的判据",
+      "date": null,
+      "note": "level guard: the own-quiet check (guard_min_over_quiet_db) applies only when the front take's active level is below this; above it the take is loud enough and continuous speech without pauses must not read as too quiet"
     }
   },
   "distance": {
