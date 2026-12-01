@@ -99,8 +99,9 @@ Each step is short, and some have several parts (for example the light claps, th
   next part. Until then Finish is grayed out and the page says what is still needed.
 - The two parts that count claps (the room reverb claps and the light claps of the distance step) end by themselves once they have
   enough, so you do not need to come back to press Finish. While they run the big number is "n / N valid" instead of a
-  countdown. One short of the end it says "one more and it finishes (moves on) by itself"; if Finish is already available, a
-  line below says you can press it now if you can't get one more.
+  countdown. One short of the end it says "It finishes by itself once enough audio is collected" (or "It moves on by itself once
+  the measurement is done"); if Finish is already available, a line below says "We already have the audio we need. Press Finish to
+  stop early."
 - You do not have to press Finish: a part ends by itself at its time limit. The "about N seconds" in the title is that limit,
   and parts that run on time count down the seconds left.
 - If a part has to be redone (for example because time ran out before there were enough valid light claps), it goes back to
@@ -161,7 +162,7 @@ Start button on the preparation page; for each later part press Start, and press
 
 You do not need to memorize the material and Miciri does not judge whether you said them correctly. It measures how much of what the
 microphone hears is the direct voice versus the room (D/R), plosives (the puffs of air on p, t, k), sibilance (the hiss on s and sh),
-and mouth clicks. Each is graded good, fair or poor against two lines that are rules of thumb, not a standard; the lines are in
+and mouth clicks. Each is graded excellent, fair or poor against two lines that are rules of thumb, not a standard; the lines are in
 the card's details. A poor card gives one short tip. Plosives are graded on the most prominent sample, but poor needs at least two
 words over the poor line; with only one it is fair, and the card says how many words went over the line.
 The sibilance card shows "6–12 kHz vs vowel": how loud the high hiss of s and sh is against the vowel right after it, in decibels;
@@ -206,7 +207,7 @@ and the keyboard works too: + and − zoom in time, ↑ and ↓ zoom the height 
 ← and → move, and 0 resets both. Where a zoomed-in waveform is cut off at the top or bottom edge, a short red line marks the cut.
 The two readouts above the waveform show the current zoom in time and in height, and the markers stay on the same moments either way.
 
-- **Retest only what you changed.** After "Report" you will see "Made an adjustment?" with three buttons: *I changed the gain*, *I moved*,
+- **Retest only what you changed.** After "Report" you will see "Any adjustments?" with three buttons: *I changed the gain*, *I moved my position*,
   *I changed the room*. They mark the affected cards stale, and one click retests only those.
 - **Retest one item.** Every card with a result, except the distance card, has a small retest button in its top-right corner,
   and its detail has the same button at the bottom. It reruns the whole step that produced the card, then brings you back to the
@@ -253,14 +254,14 @@ with "Back to Connect" next to it.
 - **T20 (reverberation time)**: an estimate of how long a sound takes to die away in the room, taken from the first 20 dB of the
   fade after a clap. Longer means a livelier, more echoey room.
 - **D/R (direct-to-reverb ratio)**: how loud the direct voice is compared with the room's reflections at your position. It falls as you
-  move away. +12 dB or more is good and under +5 dB is poor (rules of thumb); when it is poor, move a little closer. When only a
+  move away. +12 dB or more is excellent and under +5 dB is poor (rules of thumb); when it is poor, move a little closer. When only a
   lower bound under +12 dB is known, it is not graded. Miciri also uses it to compare before and after you move.
 - **Plosive**: the puff of air on p, t and k that overloads the microphone with a low thump. Graded on the most prominent sample: 9 dB or
-  less is good, and at least two words over 15 dB is poor (one alone is fair; rules of thumb); when it is poor, add a pop filter or step back within the suggested distance.
+  less is excellent, and at least two words over 15 dB is poor (one alone is fair; rules of thumb); when it is poor, add a pop filter or step back within the suggested distance.
 - **Sibilance**: the sharp hiss on s and sh. Too much sounds piercing. Miciri gives it as how loud the 6–12 kHz hiss is against
-  the vowel right after it. −3 dB or less is good and over +2 dB is poor (rules of thumb); when it is poor, angle the microphone
-  slightly off the front of your mouth, say the s a little softer, and de-ess after recording.
-- **Mouth noise**: small clicks and wet sounds from the mouth. They are usually worse when you are very close. The count over the reading material is turned into a rate per minute. 45 per minute or less is good and over 75 is poor (rules of
+  the vowel right after it. −3 dB or less is excellent and over +2 dB is poor (rules of thumb); when it is poor, angle the microphone
+  slightly off the front of your mouth and say the s a little softer. The further off-axis, the duller the sound.
+- **Mouth noise**: small clicks and wet sounds from the mouth. They are usually worse when you are very close. The count over the reading material is turned into a rate per minute. 45 per minute or less is excellent and over 75 is poor (rules of
   thumb; breathy t and k can be counted by mistake). When it is poor, step back a little within the suggested distance; if it is
   still poor the next time, drink some water, because a dry mouth makes it worse.
 - **Dynamic / condenser microphone**: a dynamic microphone is rugged and needs more gain; a condenser is more sensitive and needs
@@ -301,5 +302,5 @@ Miciri tests only during real-time playback or monitoring. In an offline render 
 your microphone. Known limits are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 **How accurate are the results?**
-The readings are real measurements, but the cut-offs between "good", "fair" and "poor" are starting values that have not yet been
+The readings are real measurements, but the cut-offs between "excellent", "fair" and "poor" are starting values that have not yet been
 calibrated on real recordings. Use them as guidance and trust your ears for the final word.

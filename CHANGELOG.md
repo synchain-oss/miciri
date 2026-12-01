@@ -81,7 +81,10 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   优秀 and 良好 (the top grade is Excellent in all three languages), 房混较大 and 房混严重, 无法得出结论, 指向正确 and
   话筒可能指向错误. The hum lines say how far a peak stands above the background noise (背景噪声), the waveform is the sample
   waveform and the plosive reading takes the most prominent sample, and A-weighting has a one-line explanation. The long note about the
-  distance comparison was removed from the sibilance detail, and the native fallback panel text was reworded as well.
+  distance comparison was removed from the sibilance detail, and the native fallback panel text was reworded as well. One clap before
+  the claps end by themselves, the large-type page now says "It finishes by itself once enough audio is collected" ("It moves on by itself
+  once the measurement is done" for the light claps), and when Finish is already available the line below says "We already have the audio
+  we need. Press Finish to stop early."
 - You start and finish each part of a test step. The Start button on the preparation page starts the first part; every later
   part waits for Start, with no countdown and no time limit on the wait. Finish becomes available once the part has the minimum
   it needs (for example a few seconds of voice, a few good claps, or six syllables of a word list), so a word list can end as soon

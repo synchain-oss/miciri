@@ -162,7 +162,7 @@ and a very light clap may not be taken as one.
 
 D/R、喷麦、齿音、口水音按两条线分成优秀、一般、较差。这几条线是经验值，不是标准，也没有验证为质量界线：落在较差不等于录不了，
 落在优秀也不保证没有问题。喷麦取一遍素材里最显著的样本，但较差要至少两下超过较差的线：只有一下超过时算一般，
-卡上写“1/N 个字超过较差线”，所以在推荐距离上偶然喷重一下不会让报告顶部说距离较差。反过来，两下偶然的重喷也会到较差，
+卡上写“1/N 个字超过最低标准线”，所以在推荐距离上偶然喷重一下不会让报告顶部说距离较差。反过来，两下偶然的重喷也会到较差，
 这时再测一次距离看是不是偶然。
 
 ## Most thresholds are not yet calibrated on real recordings
@@ -178,12 +178,12 @@ The real recordings so far are one batch from November 2026: 3 rooms, 2 speakers
 so the difference between people cannot be told from the difference between microphones; there is no very dry room and no very
 large space. What the batch does and does not show is written in [ALGORITHMS.md](ALGORITHMS.md).
 
-The direct-to-room ratio, plosives, sibilance and mouth noise are graded good, fair or poor against two lines each. The lines
-are rules of thumb, not a standard, and have not been validated as quality limits: poor does not mean you cannot record, and good
+The direct-to-reverb ratio (D/R), plosives, sibilance and mouth noise are graded excellent, fair or poor against two lines each. The lines
+are rules of thumb, not a standard, and have not been validated as quality limits: poor does not mean you cannot record, and excellent
 does not promise there is no problem. Plosives take the most prominent sample of the reading material, but poor needs at least two words
-over the poor line: with only one the card is fair and says "1/N words over the Poor line", so a single accidental pop at the
-suggested distance does not make the top of the report call the position poor. Two accidental pops still reach poor; if that
-happens, re-test the position to see whether it was a one-off.
+over the poor line: with only one the card is fair and says "1/N words over the minimum standard line", so a single accidental pop at the
+suggested distance does not make the top of the report call the distance poor. Two accidental pops still reach poor; if that
+happens, re-test the distance to see whether it was a one-off.
 
 ## 口水音的档位只是粗提示
 
@@ -304,9 +304,9 @@ The French text of the plug-in window (the in-app guide and the native fallback 
 not been reviewed by a native speaker, so some wording may be unidiomatic and there may be spelling or typography slips. If you
 find one, open an issue and say which page and which sentence.
 
-- The French plosive and sibilant material was chosen by sound and have not been calibrated against the detector on real
+- The French plosive and sibilant material was chosen by sound and has not been calibrated against the detector on real
   recordings: which words trigger the readings most easily, and whether the readings compare directly with the Chinese and English
-  lists, have not been tested.
+  material, have not been tested.
 - The layout was checked state by state on the preview page at 1120×700 only; the French window has not been looked at inside a
   host such as REAPER.
 - The installer wizard and the user guide are not translated into French.

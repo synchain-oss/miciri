@@ -120,6 +120,15 @@ const ROOM_OK =
     /换个房间|换了房间|已更换房间|房间已更换|这个房间|房间里|先处理房间|多的房间|房间越干|我换了房间|软家具和窗帘多的房间/g;
 const HUM_KEYS = /^(?:flow\.(?:cd\.hum\.note|qr\.hum\.e|qr\.humweak\.e)|detail\.(?:hum\.e|col\.floor))$/;
 const GRADE_LINE_KEYS = /^flow\.lines\.|^detail\.n\.(?:noise|dr\.lower)$/;
+// 大字页“位置”的自然朗读那一页：{sec} 是这一段的总秒数（倒计时是旁边的大数字），不是剩余秒数，所以句子里不能说“还剩”
+const POS_NATURAL_KEY = /^flow\.rm\.pos\.n$/;
+// 方向页大字页的指令：话筒朗读写 Read、Lisez（和准备页、“保持距离和音量”那一句一致）
+const DIR_RUN_KEYS = /^flow\.rm\.dir\./;
+// 用话筒的哪一面造句的大字页指令，要说清是这一面“朝向你”（正面、侧面、背面只是面的名字）
+const FACE_YOU_KEYS = /^flow\.rm\.dir\.(?:at|back|redo|cf\.1)$/;
+// 法语界面一律用 vous：不出现 tu 的代词与物主词，句首也不出现 tu 形的命令式（Vérifie、Clique、Lis……）
+const FR_TU =
+    /(?<![\p{L}])(?:tu|toi|ton|ta|tes)(?![\p{L}])|(?:^|[.!?:;»]\s*|\u202f[:;?!]\s*)(?:Vérifie|Clique|Lis|Choisis|Teste|Regarde|Utilise|Mets|Place|Reste|Fais|Prends|Active|Désactive|Ajoute|Retire|Essaie|Réessaie|Ouvre|Ferme|Garde|Évite|Éteins|Attends|Parle|Lance|Tourne|Rapproche|Éloigne|Baisse|Augmente|Règle|Sélectionne|Relis|Refais)(?![\p{L}-])/u;
 export const TERM_RULES = {
     zh: [
         PILL_ELLIPSIS,
@@ -163,6 +172,8 @@ export const TERM_RULES = {
         { name: "证据波形（应写样本波形）", re: /证据/ },
         { name: "最重的一下（应写最显著的样本）", re: /最重/ },
         { name: "计权（应写加权）", re: /计权/ },
+        { name: "{sec} 是这一段的总秒数，不是剩余秒数，不写“还剩”", re: /剩/, keys: POS_NATURAL_KEY },
+        { name: "话筒的哪一面造句，要写“朝向你”", re: /^(?!.*朝向你)/, keys: FACE_YOU_KEYS },
         {
             name: "档位词按第二批：优秀、良好、房混较大、房混严重、无法得出结论、指向正确、话筒可能指向错误、未测试",
             re: /^(?:好|合适|偏混|很混|不确定|方向对|可能放反|未测)$/,
@@ -210,6 +221,12 @@ export const TERM_RULES = {
         },
         { name: "阈值句里最高档写 excellent", re: /\bgood\b/i, keys: GRADE_LINE_KEYS },
         {
+            name: "{sec} 是这一段的总秒数，不是剩余秒数，不写 left、remaining",
+            re: /\bleft\b|\bremaining\b/i,
+            keys: POS_NATURAL_KEY,
+        },
+        { name: "方向页的指令写 Read，不写 Speak（中文是朗读）", re: /\bSpeak\b/, keys: DIR_RUN_KEYS },
+        {
             name: "档位词按第二批：Strong reverb、Severe reverb、Inconclusive、Aimed correctly",
             re: /^(?:Echoey|Very echoey|Not sure|Facing well|May be reversed)$/,
             keys: /^flow\.w\./,
@@ -246,6 +263,13 @@ export const TERM_RULES = {
             keys: /^flow\.w\.(?:v|snr)\.good$/,
         },
         { name: "阈值句里最高档写 excellent", re: /\bbien\b|« bien »/i, keys: GRADE_LINE_KEYS },
+        {
+            name: "{sec} 是这一段的总秒数，不是剩余秒数，不写 encore、restant",
+            re: /\bEncore\b|\brestants?\b|\brestent\b/i,
+            keys: POS_NATURAL_KEY,
+        },
+        { name: "方向页的指令写 Lisez，不写 Parlez（中文是朗读）", re: /\bParlez\b/, keys: DIR_RUN_KEYS },
+        { name: "法语界面一律用 vous，不写 tu 的代词、物主词与命令式", re: FR_TU },
         {
             name: "档位词按第二批：Réverbération forte、Réverbération sévère、Non concluant",
             re: /^(?:Réverbérante|Très réverbérante|Incertain|Peut-être à l’envers)$/,
@@ -297,6 +321,14 @@ export const DOC_UI_RULES = [
     { name: "测试素材，不是字表", re: /字表/ },
     { name: "按钮是“重测上一项”“重测最后一项”", re: /回到上一个[”“]|重测最后一个/ },
     { name: "样本波形，不是证据波形", re: /证据波形/ },
+    // 文档里引用界面上的字，要和界面一致：报告页的按钮问句、喷麦卡上的“几个字超过线”、档位词
+    { name: "报告页的问句是“做了调整？”", re: /做了改动/ },
+    {
+        name: "差一下时大字写“采集到足够的素材后会自动结束”（继续的那段写“测量完成后会自动继续”），不写“再拍一下就自动…”",
+        re: /再拍一下就自动/,
+    },
+    { name: "喷麦卡写“超过最低标准线”，不写“超过较差线”", re: /个字超过较差线/ },
+    { name: "档位词是“优秀、一般、较差”，不写“好、一般、差”", re: /好、一般、差/ },
 ];
 export const DOC_UI_RULES_EN = [
     {
@@ -306,6 +338,24 @@ export const DOC_UI_RULES_EN = [
     { name: "Test material, not word lists", re: /\bword lists?\b/i },
     { name: "Sample waveform, not evidence waveform", re: /\bevidence waveform\b/i },
     { name: "Most prominent sample, not heaviest pop", re: /\bheaviest (?:single )?pop\b/i },
+    // 文档里引用界面上的字，要和界面一致：报告页的按钮问句、喷麦卡上的“几个字超过线”、档位词、齿音提示、比值的叫法
+    { name: "The report asks “Any adjustments?”", re: /Made an? (?:adjustment|change)\?/ },
+    { name: "The report button is “I moved my position”", re: /\*I moved\*/ },
+    {
+        name: "One short of the end the big line says “It finishes by itself once enough audio is collected”",
+        re: /one more and it finishes/i,
+    },
+    { name: "The plosive card says “words over the minimum standard line”", re: /words over the Poor line/ },
+    {
+        name: "The top grade is excellent, not good (good is only the gain's fit grade)",
+        re: /graded good, fair|\bis good(?:,| and (?:under|over|at least|above|below))|"good", "fair"|\band good$/i,
+    },
+    { name: "It is the direct-to-reverb ratio (D/R), not direct-to-room", re: /direct-to-room/i },
+    {
+        name: "The step is Distance: re-test the distance, not the position",
+        re: /\bre-?test(?:ing)? the position\b|call the position\b/i,
+    },
+    { name: "The sibilance tip no longer mentions de-essing", re: /de-ess after recording/i },
 ];
 export const DOC_UI_FILES = ["README.zh-CN.md", "docs/USER_GUIDE.zh-CN.md", "docs/KNOWN_ISSUES.md"];
 export const DOC_UI_FILES_EN = ["README.md", "docs/USER_GUIDE.md", "docs/KNOWN_ISSUES.md"];
@@ -325,6 +375,45 @@ export const DOC_TERM_FILES = [
     "docs/ALGORITHMS.md",
     "tests/host/README.md",
 ];
+/**
+ * 文档里照抄界面上的字的地方：每一条是 [文件, 语言, 引文, 词条键]。引文必须出现在文件里（折行按一个空格算），并且等于词条（{k}、{n} 当作 1、N 写，
+ * 不换行空格当作普通空格，末尾的句号可以省）。界面文字改了而文档没跟上，这里就变红；旧说法的黑名单（DOC_UI_RULES）管不到的新改动靠它兜住。
+ */
+export const DOC_UI_QUOTES = [
+    ["docs/USER_GUIDE.md", "en", "Any adjustments?", "report.acts"],
+    ["docs/USER_GUIDE.md", "en", "I changed the gain", "report.chg.gain"],
+    ["docs/USER_GUIDE.md", "en", "I moved my position", "report.chg.pos"],
+    ["docs/USER_GUIDE.md", "en", "I changed the room", "report.chg.room"],
+    ["docs/USER_GUIDE.md", "en", "It finishes by itself once enough audio is collected", "flow.rm.one.end"],
+    ["docs/USER_GUIDE.md", "en", "It moves on by itself once the measurement is done", "flow.rm.one.next"],
+    ["docs/USER_GUIDE.md", "en", "We already have the audio we need. Press Finish to stop early.", "flow.rm.one.sub"],
+    ["docs/KNOWN_ISSUES.md", "en", "1/N words over the minimum standard line", "flow.cd.plosive.over.h"],
+    ["docs/USER_GUIDE.zh-CN.md", "zh", "做了调整？", "report.acts"],
+    ["docs/USER_GUIDE.zh-CN.md", "zh", "我调了增益", "report.chg.gain"],
+    ["docs/USER_GUIDE.zh-CN.md", "zh", "我挪了位置", "report.chg.pos"],
+    ["docs/USER_GUIDE.zh-CN.md", "zh", "我换了房间", "report.chg.room"],
+    ["docs/USER_GUIDE.zh-CN.md", "zh", "采集到足够的素材后会自动结束", "flow.rm.one.end"],
+    ["docs/USER_GUIDE.zh-CN.md", "zh", "测量完成后会自动继续", "flow.rm.one.next"],
+    ["docs/USER_GUIDE.zh-CN.md", "zh", "我们已经有了需要的素材，点击“结束”提前退出。", "flow.rm.one.sub"],
+    ["docs/KNOWN_ISSUES.md", "zh", "1/N 个字超过最低标准线", "flow.cd.plosive.over.h"],
+];
+/** @returns {string[]} 问题列表；空表表示这条引文在文件里、并且和词条一致 */
+export function docQuoteProblems(docText, dict, [file, lang, quote, key]) {
+    const out = [];
+    const norm = (t) =>
+        t
+            .replace(/[\u00a0\u202f]/g, " ")
+            .replace(/\{k\}/g, "1")
+            .replace(/\{n\}/g, "N");
+    const have = dict[lang] && dict[lang][key];
+    if (typeof have !== "string") return [`${file}：词条 ${lang} ${key} 不存在`];
+    if (norm(have).replace(/[.。]$/, "") !== quote.replace(/[.。]$/, ""))
+        out.push(`${file}：引文“${quote}”与词条 ${lang} ${key}（“${norm(have)}”）不一致`);
+    // 文档里一句话会折行，按空白折成一个空格再找
+    if (!docText.replace(/\s+/g, " ").includes(quote))
+        out.push(`${file}：没有找到引文“${quote}”（词条 ${lang} ${key}）`);
+    return out;
+}
 export function docTermProblems(text, rules = DOC_TERM_RULES) {
     const out = [];
     text.split("\n").forEach((line, i) => {
@@ -340,7 +429,7 @@ export function docTermProblems(text, rules = DOC_TERM_RULES) {
  *      三种语言句末都要有句末标点；清单漏掉某一条时，由后缀这一层兜住（大字页的副句 flow.rm.one.sub 三种语言同时漏了，
  *      “三种语言一致”那一层就查不出来）；
  *   1. SENTENCE_KEYS：已定为整句的词条，三种语言句末都要有句末标点（句号、问号或感叹号，后面可跟收尾的引号或括号）；
- *   2. PHRASE_KEYS：按键名认出的按钮、步骤名、标题、药丸、指令行，句末不得写句号（药丸的三个句点“...”不算句号）；
+ *   2. PHRASE_KEYS：按键名认出的按钮、步骤名、标题、药丸、指令行与报告里的动作条（report.fx.*.a1、.a2、.a3），句末不得写句号（药丸的三个句点“...”不算句号）；
  *   3. 中文一条词条里已经有两句（句号后面还有字），末尾就必须也有句末标点，不能只给前一句收尾；读屏名（.aria）是拼接出来的，不管；
  *   4. 英文与法语照中文的意思写：同一个键，中文收句号、英法也收，中文不收、英法也不收。
  * 清单外的短语式提示（准备页的清单项、大字页的状态行、报告的动作条）按短语处理，不要求也不禁止。
@@ -364,7 +453,7 @@ export const SENTENCE_KEYS = [
 ];
 export const SENTENCE_SUFFIX = /\.(e|b|l|sub|body)$/;
 export const PHRASE_KEYS =
-    /^flow\.step\.|^flow\.btn\.|\.t0?$|\.cmd$|\.h$|^meter\.sig\.(?!.*aria)|^common\.(cancel|close|scale\.(title|overflow|keep))$|^flow\.rm\.(start|end|cancel)$|^flow\.rs\.nobands$/;
+    /^flow\.step\.|^flow\.btn\.|\.t0?$|\.cmd$|\.h$|^meter\.sig\.(?!.*aria)|^common\.(cancel|close|scale\.(title|overflow|keep))$|^flow\.rm\.(start|end|cancel)$|^flow\.rs\.nobands$|^report\.fx\.[\w.-]+\.a\d$/;
 // 药丸的三个句点“...”不是句号：句点前面还是句点就不算
 const SENT_END = {
     zh: /[。！？][”」）)]*$/,
@@ -446,6 +535,15 @@ for (const f of DOC_UI_FILES_EN)
         docTermProblems(readText(ROOT, f), DOC_UI_RULES_EN),
         [],
         `${f}：面向用户的英文文档里步骤名与用语跟界面一致（Room reverb、Distance、Mic direction、test material）`,
+    );
+
+const allDict = { zh: {}, en: {}, fr: {} };
+for (const d of parts) for (const l of Object.keys(allDict)) Object.assign(allDict[l], d[l]);
+for (const q of DOC_UI_QUOTES)
+    run.eq(
+        docQuoteProblems(readText(ROOT, q[0]), allDict, q),
+        [],
+        `${q[0]}：引文“${q[2]}”与界面词条 ${q[3]}（${q[1]}）一致`,
     );
 
 // 合并：键重名要抛错
@@ -781,6 +879,48 @@ run.check(tpf("bien ≥ {a} dB", "flow.lines.dr").length > 0, "反例：fr 阈�
 run.check(tpf("Très réverbérante", "flow.w.verymixed").length > 0, "反例：fr 的档位词 Très réverbérante 应当被查出");
 run.check(tpf("Incertain", "flow.w.d.unsure").length > 0, "反例：fr 的档位词 Incertain 应当被查出");
 
+// 审查后补的规则：“还剩”与总秒数、方向页的 Read 与“朝向你”、法语的 vous
+run.check(tpz("还剩 {sec} 秒，请循环朗读", "flow.rm.pos.n").length > 0, "反例：{sec} 是总秒数，写“还剩”应当被查出");
+run.check(tpz("请循环朗读 {sec} 秒，到时间会自动结束", "flow.rm.pos.n").length === 0, "正例：不说“剩”的写法不报");
+run.check(tpz("还剩 {n} 下", "flow.rm.need").length === 0, "正例：别的键里的“剩”不报");
+run.check(tpe("{sec} s left: read it on a loop", "flow.rm.pos.n").length > 0, "反例：en 的 left 应当被查出");
+run.check(
+    tpe("Read it on a loop for {sec} s; it stops by itself when time is up", "flow.rm.pos.n").length === 0,
+    "正例：en 不说 left 的写法不报",
+);
+run.check(tpf("Encore {sec} s : lisez en boucle", "flow.rm.pos.n").length > 0, "反例：fr 的 Encore 应当被查出");
+run.check(
+    tpf("Lisez en boucle pendant {sec} s ; arrêt automatique", "flow.rm.pos.n").length === 0,
+    "正例：fr 不说 encore 的写法不报",
+);
+run.check(tpz("侧面，朗读 {sec} 秒", "flow.rm.dir.at").length > 0, "反例：用面名造句却没写“朝向你”应当被查出");
+run.check(tpz("让{d}朝向你，朗读 {sec} 秒", "flow.rm.dir.cf.1").length === 0, "正例：写了“朝向你”不报");
+run.check(tpz("转到{d}，朗读 {sec} 秒", "flow.rm.dir.cf.2").length === 0, "正例：第 2 遍是转过去，不要求“朝向你”");
+run.check(
+    tpe("“{d}” facing you. Speak for {sec} s", "flow.rm.dir.at").length > 0,
+    "反例：en 方向页的 Speak 应当被查出",
+);
+run.check(
+    tp("朝向你", "“{d}” facing you. Read for {sec} s", "bon", "flow.rm.dir.at").length === 0,
+    "正例：en 方向页写 Read 不报",
+);
+run.check(tpf("« {d} » vers vous. Parlez {sec} s", "flow.rm.dir.at").length > 0, "反例：fr 方向页的 Parlez 应当被查出");
+run.check(
+    tp("朝向你", "ok", "« {d} » vers vous. Lisez {sec} s", "flow.rm.dir.at").length === 0,
+    "正例：fr 方向页写 Lisez 不报",
+);
+run.check(
+    tpf("Vérifie si l’orientation du micro est correcte. Lisez le texte de test.", "flow.pp.dir.l").length > 0,
+    "反例：fr 句首的 Vérifie（tu 的命令式）应当被查出",
+);
+run.check(tpf("Clique sur Démarrer").length > 0, "反例：fr 的 Clique 应当被查出");
+run.check(tpf("Vérifie ton micro").length > 0, "反例：fr 的 ton 应当被查出");
+run.check(
+    tpf("Cette étape vérifie si l’orientation du micro est correcte. Vérifiez le micro, cliquez sur Démarrer.")
+        .length === 0,
+    "正例：fr 的 vous 命令式与第三人称的 vérifie 不报",
+);
+
 // 药丸里的省略号：只管 meter.sig.*，别处的省略号不报
 const tpk = (k, zh) => termProblems({ zh: { [k]: zh }, en: { [k]: "ok" }, fr: { [k]: "bon" } });
 run.check(tpk("meter.sig.idle", "等待输入中…").length > 0, "反例：药丸里的 … 应当被查出");
@@ -867,6 +1007,102 @@ run.check(
     "正例：Room reverb、Distance、Mic direction 不报",
 );
 
+// 引文表：引文与词条不一致、文件里找不到引文都要变红；{k}/{n}、不换行空格、末尾句号按约定忽略
+const quoteDict = {
+    en: { "a.k": "{k}/{n} words over the line", "a.s": "Press\u00a0Finish." },
+    zh: { "a.k": "{k}/{n} 个字超过线" },
+};
+const dq = (text, quote, lang, key) => docQuoteProblems(text, quoteDict, ["x.md", lang, quote, key]);
+run.check(
+    dq('says "1/N words over the line"', "1/N words over the line", "en", "a.k").length === 0,
+    "正例：{k}/{n} 写成 1/N 的引文不报",
+);
+run.check(
+    dq("Press Finish", "Press Finish", "en", "a.s").length === 0,
+    "正例：不换行空格与末尾句号按普通空格、可省处理",
+);
+run.check(
+    dq('says "1/N words over the Poor line"', "1/N words over the Poor line", "en", "a.k").length > 0,
+    "反例：引文与词条不一致应当被查出",
+);
+run.check(
+    dq("says something else", "1/N words over the line", "en", "a.k").length > 0,
+    "反例：文件里没有这句引文应当被查出",
+);
+run.check(dq("x", "1/N 个字超过线", "zh", "a.nokey").length > 0, "反例：词条键不存在应当被查出");
+run.check(du("大字写“再拍一下就自动结束”").length > 0, "反例：中文文档里的旧大字“再拍一下就自动…”应当被查出");
+run.check(
+    duEn('it says "one more and it finishes (moves on) by itself"').length > 0,
+    "反例：英文文档里的旧大字 one more and it finishes 应当被查出",
+);
+run.check(
+    duEn("*I changed the gain*, *I moved*, *I changed the room*").length > 0,
+    "反例：英文文档里的按钮名 I moved 应当被查出",
+);
+
+// 文档里引用界面上的字：报告页的问句、喷麦卡上的字、档位词、齿音提示与比值的叫法
+run.check(du("报告页会问“做了改动？”").length > 0, "反例：中文文档里的“做了改动”应当被查出");
+run.check(du("卡上写“1/N 个字超过较差线”").length > 0, "反例：中文文档里的“超过较差线”应当被查出");
+run.check(du("“好、一般、差”之间的分界").length > 0, "反例：中文文档里的“好、一般、差”应当被查出");
+run.check(
+    du("“做了调整？”，卡上写“1/N 个字超过最低标准线”，“优秀、一般、较差”之间的分界").length === 0,
+    "正例：与界面一致的引文不报",
+);
+run.check(
+    duEn('you will see "Made an adjustment?" with three buttons').length > 0,
+    "反例：英文文档里的 Made an adjustment? 应当被查出",
+);
+run.check(duEn('you will see "Any adjustments?" with three buttons').length === 0, "正例：Any adjustments? 不报");
+run.check(
+    duEn('the card is fair and says "1/N words over the Poor line"').length > 0,
+    "反例：英文文档里的 the Poor line 应当被查出",
+);
+run.check(
+    duEn('the card says "1/N words over the minimum standard line"; poor needs two words over the poor line').length ===
+        0,
+    "正例：minimum standard line 与描述性的 the poor line 不报",
+);
+run.check(
+    duEn("Each is graded good, fair or poor against two lines").length > 0,
+    "反例：英文文档里的 graded good 应当被查出",
+);
+run.check(
+    duEn("+12 dB or more is good and under +5 dB is poor").length > 0,
+    "反例：英文文档里的“is good and under”应当被查出",
+);
+run.check(
+    duEn("  less is good, and at least two words over 15 dB is poor").length > 0,
+    "反例：英文文档里换行后的“less is good,”应当被查出",
+);
+run.check(
+    duEn('the cut-offs between "good", "fair" and "poor"').length > 0,
+    "反例：英文文档里的 “good”, “fair” 应当被查出",
+);
+run.check(
+    duEn(
+        "graded excellent, fair or poor; +12 dB or more is excellent; neither good nor bad; a good margin; excellent, fair and poor",
+    ).length === 0,
+    "正例：excellent 与别处的 good（neither good nor bad、a good margin）不报",
+);
+run.check(duEn("The direct-to-room ratio is graded").length > 0, "反例：英文文档里的 direct-to-room 应当被查出");
+run.check(duEn("The direct-to-reverb ratio (D/R) is graded").length === 0, "正例：direct-to-reverb 不报");
+run.check(
+    duEn("so the top of the report does not call the position poor").length > 0,
+    "反例：英文文档里的 call the position 应当被查出",
+);
+run.check(
+    duEn("re-test the position to see whether it was a one-off").length > 0,
+    "反例：英文文档里的 re-test the position 应当被查出",
+);
+run.check(
+    duEn("retest the distance, it moved; your recording position").length === 0,
+    "正例：distance 与人站的地方不报",
+);
+run.check(
+    duEn("say the s a little softer, and de-ess after recording").length > 0,
+    "反例：英文文档里的“de-ess after recording”应当被查出",
+);
+
 // 句号：整句没有句号、按钮写了句号、中文收了而英法没收，每种都要能变红
 const pp = (zh, en = "Ok.", fr = "Bon.", key = "x.sent", sk = ["x.sent"]) =>
     periodProblems({ zh: { [key]: zh }, en: { [key]: en }, fr: { [key]: fr } }, sk);
@@ -883,6 +1119,16 @@ run.check(
     "反例：步骤名写了句号应当被查出",
 );
 run.check(pp("好", "ok", "bon", "flow.pp.gain.t", []).length === 0, "正例：标题不写句号");
+run.check(
+    pp("调整后点下面的按钮重测距离。", "Re-test the distance.", "Retestez la distance.", "report.fx.farnoise.a2", [])
+        .length === 3,
+    "反例：报告里的动作条写了句号应当被查出，每种语言各报一条",
+);
+run.check(
+    pp("调整后点下面的按钮重测距离", "Re-test the distance", "Retestez la distance", "report.fx.farnoise.a2", [])
+        .length === 0,
+    "正例：报告里的动作条不写句号",
+);
 run.check(pp("增益。", "Gain", "Gain", "flow.pp.gain.t", []).length > 0, "反例：标题写了句号应当被查出");
 run.check(
     pp("等待输入中...", "Waiting...", "Attente...", "meter.sig.idle", []).length === 0,
