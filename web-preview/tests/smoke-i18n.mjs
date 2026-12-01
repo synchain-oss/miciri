@@ -144,7 +144,12 @@ export const TERM_RULES = {
         { name: "目标区、目标区域（应写目标区间）", re: /目标区(?!间)/ },
         { name: "麦克风（应写话筒）", re: /麦克风/ },
         { name: "电平条（应写电平表）", re: /电平条/ },
-        { name: "房间（步骤、测量与结果应写房混；实际的屋子才写房间）", re: /房间/, strip: ROOM_OK, allow: RESTORED_KEYS },
+        {
+            name: "房间（步骤、测量与结果应写房混；实际的屋子才写房间）",
+            re: /房间/,
+            strip: ROOM_OK,
+            allow: RESTORED_KEYS,
+        },
         {
             name: "位置（步骤与结果应写距离；人站的地方、实际挪动才写位置）",
             re: /位置/,
