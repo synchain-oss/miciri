@@ -70,6 +70,19 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- Step order: Mic direction (optional) now comes right after Connect and before Gain (Connect, Mic direction, Gain, Noise floor,
+  Room reverb, Distance, Report), in the step bar, the "Step n of 7" line, the cards above and below, "Next" and the report's cards.
+  It compares the level of the four directions with each other, so it is best done before the gain is set, and skipping it
+  goes straight to Gain; not testing it is not a problem and never becomes the one thing to change first. The Connect page's button
+  is now "Next: Mic direction (optional)" (still "Start the gain test" with a headset, which has no direction step). The step ids,
+  and the page names saved with a project, do not change, so a project saved before reads back as it was.
+- Mic direction gets a level guard, because it now runs before the gain is checked. If a take in any direction clipped (or its true
+  peak is too high), or the take facing the front is too quiet or cannot be told from its own quiet moments, the result is
+  inconclusive with the reason "The recording clipped" or "The voice was too quiet", instead of comparing the four directions.
+  The result page offers "Go to gain" and "Re-test", and the card, report and details name the reason. New retest reason
+  `too-quiet` and new starting thresholds `direction.quiet_percentile`, `guard_min_level_dbfs`, `guard_min_over_quiet_db` and
+  `guard_quiet_check_below_dbfs` (all pending, to be calibrated on real recordings; the own-quiet check only applies below
+  the last one, so continuous reading at a normal level is not called too quiet); see `docs/contract-changes/20261130-direction-first.md`.
 - Window wording revised after the maintainer's review (first batch; the later pages are still being reviewed). Chinese: the
   steps are now called 连接 and 底噪 (they were 接通 and 安静), shown in the step bar, buttons, report and guide; English calls the
   second one "Noise floor" (it was "Quiet") and French "Bruit de fond" (it was "Silence"). The two sides of a stereo track are

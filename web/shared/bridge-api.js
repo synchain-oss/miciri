@@ -244,6 +244,7 @@ export const ENUM_RETEST_REASON = [
     "voice-detected",
     "offline-render",
     "layout-changed",
+    "too-quiet",
 ];
 export const ENUM_GAIN_BAND = ["too-quiet", "quiet", "good", "loud", "too-loud"];
 export const ENUM_NOISE_BAND = ["bad", "fair", "good"];

@@ -1186,3 +1186,28 @@ TEST_CASE("a bad or unknown page only loses the page, never the results")
         CHECK(out.page.empty());
     }
 }
+
+TEST_CASE("a direction result that was not compared because of the level guard reads back with its reason")
+{
+    // 指向排在增益前面之后，削波和声音太小会让这一项“无法得出结论”：原因随结果存进工程，重开还在。
+    // 步骤编号和页面名没有动，所以改顺序之前存的工程照常读回（上面按名字存页面的用例已经覆盖）
+    for (const auto why : {core::RetestReason::Clipped, core::RetestReason::TooQuiet})
+    {
+        INFO(core::toString(why));
+        session::SavedState w;
+        core::DirectionResult dr;
+        dr.verdict.kind = core::DirectionCase::Uncertain;
+        dr.confidence = core::retest(why);
+        w.results.direction = dr;
+        w.page = "direction";
+        const Bytes bytes = session::state::encode(w);
+        session::SavedState out;
+        REQUIRE(session::state::decode(bytes.data(), bytes.size(), out) == session::state::Read::Loaded);
+        REQUIRE(out.results.direction);
+        CHECK(out.results.direction->verdict.kind == core::DirectionCase::Uncertain);
+        CHECK(out.results.direction->confidence.level == core::Reliability::Retest);
+        CHECK(out.results.direction->confidence.reason == why);
+        CHECK(out.page == "direction");
+        CHECK(session::state::encode(out) == bytes);
+    }
+}

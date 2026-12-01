@@ -79,7 +79,7 @@ The window opens with a large level meter. Speak, and when the meter moves, the 
   the liquid is the average level), the buffer size, a clip lamp that goes out by itself 5 seconds after the last clip (or when you
   click it), and the microphone type (dynamic, condenser, USB, headset or not sure; you can skip it). After tests, the meter also
   shows marks for the noise floor, hum and the loudest mouth click; hover over a mark to see what it is.
-- **The step bar** across the top: Connect, Gain, Noise floor, Room reverb, Distance, Mic direction (optional) and Report. Each step is marked not started,
+- **The step bar** across the top: Connect, Mic direction (optional), Gain, Noise floor, Room reverb, Distance and Report. Each step is marked not started,
   in progress, done, stale or failed. Click a step, a card above or below, or "Next" to move; scrolling also turns the page.
 - **The corner buttons**: language (Simplified Chinese, English or French; it follows your system language the first time, and
   your choice is remembered), window scale, the "?" button that opens the in-app guide, and
@@ -124,11 +124,41 @@ is not measured or stale, and purple is the current or next step.
 Choose your microphone type if you know it (or skip), and speak. Miciri starts listening as soon as the plug-in window opens;
 you do not need to press anything. Until the signal is fine it keeps listening, one round (about 6 seconds) after another, also
 while you are on another page, and the signal status at the top left follows it. Once you speak, the card changes to "Signal
-received" and "Start the gain test" becomes available. Closing the plug-in window stops the listening. This step also
+received" and "Next: Mic direction (optional)" becomes available (with the microphone type "headset" there is no mic direction step, and the button says "Start the gain test"). Closing the plug-in window stops the listening. This step also
 reports the sample rate and buffer size, and on a stereo track whether both channels carry sound.
 If something looks wrong, the card says what it may be; see [If no signal arrives](#if-no-signal-arrives).
 
-### 2. Gain (about 8 seconds)
+### 2. Mic direction (optional, about 25 seconds)
+
+This step comes right after Connect and before Gain, and it is optional: press "Skip, go to gain" on its preparation page if you do not want it. It compares the level of the four directions with each other, so the voice must not be recorded too loud or too quiet (see "When the voice is too loud or too quiet" below).
+
+Speak toward the microphone for a few seconds in each of four directions, one part per direction: turn, press Start, speak,
+press Finish when you have enough, then turn to the next one. The first direction works the same way: after the Start button on
+the preparation page, sit back, set the microphone, then press Start. Directions are named by which side of the microphone faces
+you: the side facing you at the start is the front, and each later direction is another quarter turn the same way, giving the
+side, the back and the other side.
+Keep the same distance from your mouth and the same voice level as in the first direction: the step compares the four
+directions with each other, so leaning in or speaking louder would show up as a difference that is not the microphone's.
+From the second direction on, a Redo the previous one button sits next to Start. Press it if a take went wrong or you turned the wrong way,
+even halfway through: that take and the previous direction are both thrown away, and you go back to the previous direction,
+turn that side towards you as shown, and press Start. After the fourth direction the step stops: press Done to see the result,
+or Redo the last one to read it again in place, without turning. The confirming pair works the same way, and each take says which take it is and which side should face you.
+Miciri only answers one question: is the current
+direction the loudest and brightest one? If another direction is clearly louder it repeats that pair to be sure, and only then says the microphone may face the wrong way. It does not guess your microphone model. If you chose "headset" as the microphone
+type, this step is hidden.
+The number on the direction card is always positive: when the direction is right, it is how much louder it is than the loudest
+other direction; when another direction is louder, the card says which side and by how much. It is the same difference the
+radar shows, both from the first pass; when a repeat confirmed it, the card also says so.
+Not testing direction never stops the report from saying you are ready to record.
+
+**When the voice is too loud or too quiet.** The four directions are compared by relative level, and a gain that is not set properly distorts that difference. So Miciri first looks at the takes themselves and gives no verdict when they are not usable (the card says "Cannot tell"):
+
+- A take in any direction clipped, or its true peak is too high: the reason is "The recording clipped"; lower the gain a little and test again.
+- The take facing the front is too quiet, or the voice cannot be told from that take's own quiet moments: the reason is "The voice was too quiet"; raise the gain a little, or move closer to the microphone, and test again.
+
+The result page has "Go to gain" and "Re-test" buttons, and the report and the details name the reason. The limits are starting values that still need calibrating on real recordings.
+
+### 3. Gain (about 8 seconds)
 
 Use your voice as loudly as you will when recording. After a few seconds Finish becomes available; if you do not press it, the step ends at its
 time limit. Miciri reads the peak level (true peak) and whether the signal clipped. The target range is shown on the meter, and
@@ -136,14 +166,14 @@ the top of the blue liquid is the same true peak that the step judges, so your l
 again; if you are far below the range, raise it. Miciri does not tell you which knob to turn, because it cannot read your
 hardware: for a USB microphone it is the system input volume.
 
-### 3. Noise floor (about 8 seconds)
+### 4. Noise floor (about 8 seconds)
 
 Press Start, then stay silent and still; after a few seconds you may press Finish. Miciri measures the noise floor (as a
 signal-to-noise ratio against your voice level) and looks for mains hum. The step does not restart by itself when it hears a
 sound: if someone spoke or something was bumped, test again afterwards. It also looks for signs that your device is processing the sound (a noise gate or heavy
 noise reduction), which would make the other results look better than the room really is.
 
-### 4. Room reverb (about 20 seconds)
+### 5. Room reverb (about 20 seconds)
 
 Stand about 1 meter from the microphone and clap hard. Every clap gets feedback, and the card shows how many valid claps it has
 out of four. With four valid claps the step ends by itself, and Miciri accepts up to eight; a round that is spoiled is marked
@@ -151,7 +181,7 @@ void. At the third valid clap it says one more clap finishes the step; Finish is
 each clap it estimates how long the room rings (T20) in four bands. Clapping hard is what this step wants, so loud claps are fine.
 If the card says the device may have a noise gate or noise reduction on, turn it off and clap again.
 
-### 5. Distance (about 1.5 minutes)
+### 6. Distance (about 1.5 minutes)
 
 Go back to the place where you record, at the distance you normally use. There are four parts. The first one starts with the
 Start button on the preparation page; for each later part press Start, and press Finish when you are done. You may finish a part as soon as you have read the material, without waiting for the time to run out.
@@ -182,27 +212,6 @@ Miciri also shows a suggested distance for your microphone type: about 15 cm for
 dynamic ones, and none for a headset. It is common practice, not a measurement.
 After you move and measure the distance again, Miciri compares D/R, plosives and sibilance with last time and says whether you
 seem closer, seem farther, or have not changed noticeably. The first time it can only hint that you may be too far.
-
-### 6. Mic direction (optional, about 25 seconds)
-
-Speak toward the microphone for a few seconds in each of four directions, one part per direction: turn, press Start, speak,
-press Finish when you have enough, then turn to the next one. The first direction works the same way: after the Start button on
-the preparation page, sit back, set the microphone, then press Start. Directions are named by which side of the microphone faces
-you: the side facing you at the start is the front, and each later direction is another quarter turn the same way, giving the
-side, the back and the other side.
-Keep the same distance from your mouth and the same voice level as in the first direction: the step compares the four
-directions with each other, so leaning in or speaking louder would show up as a difference that is not the microphone's.
-From the second direction on, a Redo the previous one button sits next to Start. Press it if a take went wrong or you turned the wrong way,
-even halfway through: that take and the previous direction are both thrown away, and you go back to the previous direction,
-turn that side towards you as shown, and press Start. After the fourth direction the step stops: press Done to see the result,
-or Redo the last one to read it again in place, without turning. The confirming pair works the same way, and each take says which take it is and which side should face you.
-Miciri only answers one question: is the current
-direction the loudest and brightest one? If another direction is clearly louder it repeats that pair to be sure, and only then says the microphone may face the wrong way. It does not guess your microphone model. If you chose "headset" as the microphone
-type, this step is hidden.
-The number on the direction card is always positive: when the direction is right, it is how much louder it is than the loudest
-other direction; when another direction is louder, the card says which side and by how much. It is the same difference the
-radar shows, both from the first pass; when a repeat confirmed it, the card also says so.
-Not testing direction never stops the report from saying you are ready to record.
 
 ## The report and retesting
 
@@ -252,7 +261,7 @@ Miciri cannot read your DAW's monitoring or arm state, so these hints always say
 | The two channels are opposite in phase | The two channels carry the same voice but one is inverted; a mono mix-down could cancel. Check the cable and the interface's phase switch |
 
 The very-low-noise case cannot be told apart from a very quiet room with nobody speaking, so it only says "possibly" and
-"Start the gain test" stays usable. When no audio callbacks arrive, when the signal is exactly zero from the start, or when it was
+the button that moves on from the Connect page ("Next: Mic direction (optional)", or "Start the gain test" with a headset) stays usable. When no audio callbacks arrive, when the signal is exactly zero from the start, or when it was
 there and then turned exactly zero, the button is locked until sound arrives; "Start" on the other steps is locked as well,
 with "Back to Connect" next to it.
 

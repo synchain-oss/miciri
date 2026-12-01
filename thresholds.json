@@ -924,6 +924,34 @@
       "source": "合成验证",
       "date": "2026-11-12",
       "note": "active frames lie within this many dB of the top percentile"
+    },
+    "quiet_percentile": {
+      "value": 10,
+      "state": "pending",
+      "source": "工程起始值，待实录标定：取这一遍自己的安静段电平的百分位",
+      "date": null,
+      "note": "a take's own quiet level is this percentile of all its K-weighted frame levels"
+    },
+    "guard_min_level_dbfs": {
+      "value": -50.0,
+      "state": "pending",
+      "source": "工程起始值，待实录标定：正面这一遍的说话电平低到这里，多半已经和底噪混在一起",
+      "date": null,
+      "note": "level guard: the front take's active K-weighted level below this means the voice is too quiet and the comparison is inconclusive"
+    },
+    "guard_min_over_quiet_db": {
+      "value": 8.0,
+      "state": "pending",
+      "source": "工程起始值，待实录标定：说话段比这一遍自己的安静段高不到这么多，就当作分不开",
+      "date": null,
+      "note": "level guard: the front take's active level minus its own quiet level below this means the voice cannot be told from the background and the comparison is inconclusive"
+    },
+    "guard_quiet_check_below_dbfs": {
+      "value": -30.0,
+      "state": "pending",
+      "source": "工程起始值，待实录标定：正面这一遍高于这个电平时声音已经够响；连续朗读没有停顿时“安静段”会落在说话上，所以只在低于它时才用相对安静的判据",
+      "date": null,
+      "note": "level guard: the own-quiet check (guard_min_over_quiet_db) applies only when the front take's active level is below this; above it the take is loud enough and continuous speech without pauses must not read as too quiet"
     }
   },
   "distance": {

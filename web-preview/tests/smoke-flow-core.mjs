@@ -22,6 +22,7 @@ const ROOT = repoRoot();
 const run = createRun("流程页逻辑");
 const at = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 const flow = await at("web/app/flow/flow-core.js");
+const api = await at("web/shared/bridge-api.js");
 const meter = await at("web/app/meter/meter-core.js");
 const { BANDS, buildSnapshot, PLAN_SEC, recommendedDistanceOf } = await at("web-preview/mock/snapshot.js");
 const { resultsFor } = await at("web-preview/mock/results.js");
@@ -81,6 +82,18 @@ const done = (s, ids) => {
 
 // ---- ② 步骤表 ----
 run.eq(flow.visibleSteps(snap()), flow.STEP_IDS, "默认显示全部 6 步");
+// 流程的先后：连接 → 指向（可选）→ 增益 → 底噪 → 房混 → 距离 → 报告。桥契约的 StepId 枚举（工程与回到上次页面存的）不动
+run.eq(
+    flow.STEP_IDS,
+    ["connect", "direction", "gain", "quiet", "room", "position"],
+    "步骤条的先后：指向紧跟在连接后面，在增益之前",
+);
+run.eq(
+    api.ENUM_STEP_ID,
+    ["connect", "gain", "quiet", "room", "position", "direction"],
+    "桥契约的步骤枚举不随流程的先后动（存在工程里的是它）",
+);
+run.eq([...flow.STEP_IDS].sort(), [...api.ENUM_STEP_ID].sort(), "流程的步骤与桥契约的步骤是同一组");
 run.eq(flow.visibleSteps(snap({ micType: "headset" })).includes("direction"), false, "耳机麦没有方向步");
 // 接通的状态只看信号判断：接通观察每做完一轮都把接通记成 done，不管听到的是什么
 const sig = (s, signalState, connectStatus = "done") => {
@@ -91,6 +104,21 @@ const sig = (s, signalState, connectStatus = "done") => {
 run.eq(flow.initialView(snap()), "connect", "没有任何结果时落在接通页");
 run.eq(flow.initialView(sig(snap(), "ok")), "connect", "接通通过了、后面一步都没做：仍落在接通页");
 run.eq(flow.initialView(sig(done(snap(), ["gain", "quiet"]), "ok")), "room", "落在第一个没做完的步骤");
+run.eq(
+    flow.initialView(sig(done(snap(), ["gain"]), "ok")),
+    "quiet",
+    "指向是可选的：没测过不算没做完，窗口不停在它上面",
+);
+run.eq(
+    flow.initialView(sig(done(snap(), ["direction", "gain", "quiet", "room", "position"]), "ok")),
+    "position",
+    "全做完了落在最后一步（距离），不是指向",
+);
+{
+    const stale = sig(done(snap(), ["direction", "gain"]), "ok");
+    stale.steps.direction.status = "stale";
+    run.eq(flow.initialView(stale), "direction", "测过的指向过期了：算没做完，落在它上面");
+}
 run.eq(
     flow.initialView(sig(done(snap(), ["gain"]), "very-low-noise")),
     "quiet",
@@ -138,7 +166,11 @@ run.eq(
     ["flow.sum.connect"],
     "接通摘要：两路相同不算问题，写信号正常",
 );
-run.eq(flow.neighbour(snap(), "direction", 1), "report", "最后一步的下一页是报告");
+run.eq(flow.neighbour(snap(), "position", 1), "report", "最后一步（距离）的下一页是报告");
+run.eq(flow.neighbour(snap(), "connect", 1), "direction", "连接的下一页是指向");
+run.eq(flow.neighbour(snap(), "direction", 1), "gain", "指向的下一页是增益（跳过指向也去增益）");
+run.eq(flow.neighbour(snap(), "gain", -1), "direction", "增益的上一页是指向");
+run.eq(flow.neighbour(snap({ micType: "headset" }), "connect", 1), "gain", "耳机麦没有指向：连接的下一页是增益");
 run.eq(flow.neighbour(snap({ micType: "headset" }), "position", 1), "report", "耳机麦时位置步之后直接是报告");
 run.eq(flow.neighbour(snap(), "connect", -1), null, "第一页没有上一页");
 
@@ -234,8 +266,13 @@ run.eq(
     const pos = done(snap(), ["gain", "quiet", "room", "position"]);
     run.eq(
         flow.remoteModel(pos, { justFinished: "position" }).sub.vars.name.word,
-        "flow.step.dir",
-        "照常的流程做完位置：下一步写方向",
+        "flow.step.report",
+        "照常的流程做完位置（最后一步）：下一步写报告",
+    );
+    run.eq(
+        flow.remoteModel(done(snap(), ["direction"]), { justFinished: "direction" }).sub.vars.name.word,
+        "flow.step.gain",
+        "做完指向：下一步写增益",
     );
     run.eq(
         flow.remoteModel(pos, { justFinished: "position", after: flow.REPORT }).sub,
@@ -808,6 +845,64 @@ const dirRes = R("direction", ["direction"], (s) => {
     s.results.direction = { ...s.results.direction, levelDb: [-6, -2, 0, -3], currentIndex: 1 };
 });
 run.eq(dirRes.viz.rel, [-2, 0, -3, -6], "方向雷达：把当前方向转到第一位，再取相对最响的差");
+
+// 指向的电平保护：削波、正面那一遍声音太小时原生不比，卡上没有数字也没有雷达，结果页给“去增益”与“重新测试”
+for (const [reason, why, kind] of [
+    ["clipped", "flow.cf.why.clipped", "clip"],
+    ["too-quiet", "flow.cf.why.quiet", "quiet"],
+]) {
+    const m = R("direction", ["direction"], (st) => {
+        st.results.direction = {
+            ...st.results.direction,
+            kind: "uncertain",
+            reliability: "retest",
+            retestReason: reason,
+            tone: "none",
+        };
+    });
+    const c = m.cards[0];
+    run.check(
+        c.none && c.retest && c.why === why && c.nums.length === 0 && c.word === "flow.w.unk",
+        `指向 ${reason}：灰卡，没有数字，写原因“${why}”，词是“无法判断”`,
+    );
+    run.eq([m.viz, m.side], [null, true], `指向 ${reason}：不画雷达（没有比），说明放右栏、不留空框`);
+    run.eq(
+        [m.expl.key, m.acts.map((x) => x.key)],
+        [`flow.dr.${kind}.e`, [`flow.dr.${kind}.a`]],
+        `指向 ${reason}：说明与建议按原因写`,
+    );
+    run.eq(
+        m.ctas.map((b) => [b.key, b.to || b.retest, !!b.primary]),
+        [
+            ["flow.btn.go.gain", "gain", true],
+            ["flow.btn.retest.here", "direction", false],
+        ],
+        `指向 ${reason}：主按钮“去增益”，再给“重新测试”`,
+    );
+    {
+        const st = done(snap(), ["direction"]);
+        st.results.direction = { ...st.results.direction, reliability: "retest", retestReason: reason, tone: "none" };
+        run.eq(
+            flow.peekSegments(st, "direction")[0].vars.w.word,
+            "flow.w.unk",
+            `指向 ${reason}：摘要卡写“无法判断”，不写“不确定”`,
+        );
+    }
+}
+{
+    // 别的再测原因（比如某一遍太短）不走保护：照常有卡有雷达
+    const m = R("direction", ["direction"], (st) => {
+        st.results.direction = {
+            ...st.results.direction,
+            kind: "uncertain",
+            reliability: "retest",
+            retestReason: "too-short",
+            tone: "none",
+        };
+    });
+    run.check(!m.cards[0].none && m.viz && m.viz.kind === "radar", "指向：别的再测原因不走电平保护");
+    run.eq(m.ctas[0].key, "flow.btn.next.gain", "指向的结果页：下一步是增益");
+}
 
 // 方向卡的数：和词同向，数字写成正的；说明写当前方向领先，还是哪一面朝你时更响
 {

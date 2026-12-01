@@ -217,6 +217,7 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     run.eq(
         core.CARD_ORDER.map((id) => [id, all[id].steps, all[id].key, all[id].prep]),
         [
+            ["dir", ["direction"], "flow.btn.retest.dir", true],
             ["level", ["gain"], "flow.btn.retest.gain", false],
             ["noise", ["quiet"], "flow.btn.retest.quiet", false],
             ["hum", ["quiet"], "flow.btn.retest.quiet", false],
@@ -225,7 +226,6 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
             ["plosive", ["position"], "flow.btn.retest.pos", false],
             ["sib", ["position"], "flow.btn.retest.pos", false],
             ["mouth", ["position"], "flow.btn.retest.pos", false],
-            ["dir", ["direction"], "flow.btn.retest.dir", true],
         ],
         "每张卡重测产出它的整步：位置四张卡都是重测位置，底噪与电流声是重测底噪，方向先开准备页",
     );
@@ -323,6 +323,31 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         "九张卡，顺序固定",
     );
     run.eq(core.cardsOf({ ...s, micType: "headset" }).length, 8, "耳机麦：八张卡，没有方向卡");
+    run.eq(
+        core.CARD_ORDER,
+        ["dir", "level", "noise", "hum", "room", "dr", "plosive", "sib", "mouth"],
+        "卡的先后跟流程一样：指向（可选）在最前，位置的四张卡排在一起",
+    );
+    // 指向的电平保护：削波、声音太小时没有数字，原因写在卡上，报告里读得到
+    for (const [reason, why] of [
+        ["clipped", "flow.cf.why.clipped"],
+        ["too-quiet", "flow.cf.why.quiet"],
+    ]) {
+        const g = structuredClone(s);
+        g.results.direction = withResult("direction", {
+            kind: "uncertain",
+            reliability: "retest",
+            retestReason: reason,
+            tone: "none",
+        });
+        g.steps.direction.status = "done";
+        const card = core.cardsOf(g).find((c) => c.id === "dir");
+        run.eq(
+            [card.none, card.retest, card.why, card.nums, card.word],
+            [true, true, why, [], "flow.w.unk"],
+            `方向卡：${reason} 时不比，没有数字，写原因，词是“无法判断”`,
+        );
+    }
     const dir = cards.find((c) => c.id === "dir");
     run.eq([dir.missing, dir.tone, dir.nums], [true, "gray", []], "方向没测：灰色的“未测”卡");
     const sib = cards.find((c) => c.id === "sib");

@@ -37,4 +37,9 @@ TEST_CASE("thresholds keep their bands in order")
 
     CHECK(thr::direction::small_difference_db < thr::direction::repeat_trigger_db);
     CHECK(thr::direction::repeat_trigger_db < thr::direction::priority_db);
+    CHECK((thr::direction::quiet_percentile > 0.0 && thr::direction::quiet_percentile < 50.0));
+    CHECK(thr::direction::guard_min_level_dbfs < 0.0);
+    CHECK(thr::direction::guard_min_over_quiet_db > 0.0);
+    CHECK(thr::direction::guard_quiet_check_below_dbfs > thr::direction::guard_min_level_dbfs);
+    CHECK(thr::direction::guard_quiet_check_below_dbfs < 0.0);
 }
