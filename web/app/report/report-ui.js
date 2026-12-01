@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// 报告页的组件：最该改的一件事、距离卡（前后对比）、九张结果卡加一个“做了改动？”格。
+// 报告页的组件：工程里存的上次结果那一行、最该改的一件事、距离卡（前后对比）、九张结果卡加一个“做了改动？”格。
 // 只把 report-core 算出的数据画成 DOM；不读桥，动作经 ctx 回调交给 flow-main。全程只用 DOM API，文字走词条。
 //
 // ctx：{ t, go(view), openPrep(step), retestSteps(steps), retestItem(retest), reportChange(kind), copy(text), openDetail(cardId) }
@@ -9,7 +9,16 @@ import { el } from "../../shared/dom.js";
 import { ctaBtn, ghostBtn, recDistLine, resultCard } from "../flow/flow-ui.js";
 import { STEP_KEY } from "../flow/flow-core.js";
 import { ic } from "../flow/icons.js";
-import { CHANGE_KINDS, cardRetest, cardsOf, copyParts, directionSlot, distanceModel, fixModel } from "./report-core.js";
+import {
+    CHANGE_KINDS,
+    cardRetest,
+    cardsOf,
+    copyParts,
+    directionSlot,
+    distanceModel,
+    fixModel,
+    restoredModel,
+} from "./report-core.js";
 
 const TONE_ICON = { red: "alert", amber: "info", green: "circle-check", gray: "stale" };
 
@@ -240,11 +249,22 @@ function dirGo(state, ctx) {
     );
 }
 
+/** 结果是工程里存的上次结果时的页顶一行：测于何时（或哪几天）；之后动过什么，点“做了改动？”里对应的按钮再重测。 */
+function restoredLine(m, ctx) {
+    const text = m.from
+        ? ctx.t("report.restored.range", { from: m.from, to: m.to })
+        : m.when
+          ? ctx.t("report.restored", { when: m.when })
+          : ctx.t("report.restored.undated");
+    return el("p", { class: "rp__restored", data: { part: "restored" } }, ic("stale", 14), el("span", { text }));
+}
+
 /** 整页报告。返回根节点（tabindex -1，翻页后把焦点交给它）。 */
 export function renderReport(state, ctx) {
     const cards = cardsOf(state);
     const fix = fixModel(state);
     const slot = directionSlot(state, fix);
+    const restored = restoredModel(state);
     return el(
         "div",
         {
@@ -252,8 +272,9 @@ export function renderReport(state, ctx) {
             tabindex: "-1",
             role: "region",
             aria: { label: ctx.t("report.aria") },
-            data: { part: "report-page", step: "report" },
+            data: { part: "report-page", step: "report", restored: restored ? "1" : null },
         },
+        restored ? restoredLine(restored, ctx) : null,
         el("div", { class: "rp__top" }, fixCard(fix, state, ctx), distanceCard(distanceModel(state), ctx)),
         el(
             "div",

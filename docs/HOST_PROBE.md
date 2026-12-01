@@ -153,11 +153,13 @@
 | `actions` | ✓ | ✓ | 已执行完的动作日志：`index`、`at`、`do`、`arg`、`firstTriedSec`（第一次尝试时的样本秒）、`doneSec`（拿到非 `busy` 回执时）、`busyReplies`、`reply` |
 
 `snapshot` 与桥的快照（`requestInitialState` 的回执）出自同一个拼装函数（`src/plugin/BridgeSnapshot.h`，编辑器也用它），
-`micType`、`device`、`recommendedDistance` 等非界面字段都在，键序相同。区别只有三处：没有编辑器才有的界面字段
+`micType`、`device`、`recommendedDistance`、`nav`（页面上报的位置，探针脚本不动它；没开过窗时是连接页，读了工程的是工程里存的那一页）等非界面字段都在，键序相同。区别只有三处：没有编辑器才有的界面字段
 `lang`、`uiScale`、`guideSeen`；`connect.callbackAgeSec` 是会话的占位值（编辑器用墙钟覆盖它）；`fixes` 里没有只有墙钟才看得出的“没有回调”。
 
-音频与它的波形只存在于内存：包络的逐格采样就是录音的波形，所以不写进文件；写出去的只有分析给出的数值（结果、事件的时刻与电平）。
-输出文件只在宿主测试构建里写，写到测试者自己指定的仓库外目录。
+音频只存在于内存，探针的输出文件也不写包络的逐格采样：那是由录音派生的波形，测试用的文件用不着它；写出去的只有
+分析给出的数值（结果、事件的时刻与电平）和包络的格宽、格数。插件 state 不一样：包络跟着结果存进宿主的工程文件，
+这是维护者的决定（重开工程后详情里的证据图还在），格式见 `docs/contracts/STATE.md`，从中能看出什么见
+`docs/PRIVACY.zh-CN.md`。输出文件只在宿主测试构建里写，写到测试者自己指定的仓库外目录。
 
 ## 拼时间轴：计划时长从哪里读
 

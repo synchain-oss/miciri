@@ -8,9 +8,11 @@
 // 找不到任何一个包时整套跳过（退出码 2）并写明缺什么，绝不记成通过；CI 设了 MICIRI_REQUIRE_AXE=1，
 // 此时缺包不再是跳过而是失败，免得有人删掉安装步骤后 axe 悄悄变成空转。
 //
-// 中文与法语各审一遍（法语的 lang 属性、对话框名字与按钮名字都要过）。
-// 审八个状态：默认页；远距离模式里还不能结束、可以结束、待开始；默认页上打开着的应用内指南、报告页、
-// 报告页上打开着的详情窗（过期的卡）、打开着带证据画布的详情窗。
+// 中文与法语各审一遍（法语的 lang 属性、对话框名字与按钮名字都要过）。每个状态审之前先核对 html 的 lang 属性真是这一遍的语言：
+// 场景快照自带 lang，套上去会把界面盖回中文，所以套快照时要同时写 lang，否则“法语”一遍审的是中文页。
+// 审十一个状态：默认页；远距离模式里还不能结束、可以结束、待开始；方向步的回到上一个、四个方向都念完；
+// 默认页上打开着的应用内指南、报告页、报告页上打开着的详情窗（过期的卡）、打开着带证据画布的详情窗、
+// 页顶有“工程里存的上次结果”那一行的报告页。
 //
 // 用法：node web-preview/tests/smoke-axe-page.mjs [仓库根]
 
@@ -65,6 +67,12 @@ try {
         // 同一套规则审几个状态：默认页、报告页、报告页上打开着的详情窗（背景 inert、对话框名字、焦点）
         const audit = async (name) => {
             const label = `${name}，${lang}`;
+            // 套快照时 lang 会被快照自带的值盖回去：审之前先确认界面真在这门语言上，否则“，fr”审的是别的语言
+            run.eq(
+                await frame.evaluate(() => document.documentElement.lang),
+                lang,
+                `${label}：审的时候 html 的 lang 属性是 ${lang}`,
+            );
             const result = await frame.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa"] }));
             const bad = result.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
             for (const v of bad) {
@@ -127,7 +135,10 @@ try {
             async (u) => (await import(u)).SCENES.staleGain(),
             `${server.url}/web-preview/mock/report-fixtures.js`,
         );
-        await page.evaluate((x) => window.__MICIRI_MOCK__.mutate((st) => Object.assign(st, x)), snap);
+        await page.evaluate(
+            ([x, l]) => window.__MICIRI_MOCK__.mutate((st) => Object.assign(st, x, { lang: l })),
+            [snap, lang],
+        );
         await frame.evaluate(() => document.querySelector('.step[data-step="report"]').click());
         await frame.waitForSelector('[data-part="report-page"]');
         await audit("报告页");
@@ -145,7 +156,10 @@ try {
             async (u) => (await import(u)).SCENES.evidence(),
             `${server.url}/web-preview/mock/report-fixtures.js`,
         );
-        await page.evaluate((x) => window.__MICIRI_MOCK__.mutate((st) => Object.assign(st, x)), withEvidence);
+        await page.evaluate(
+            ([x, l]) => window.__MICIRI_MOCK__.mutate((st) => Object.assign(st, x, { lang: l })),
+            [withEvidence, lang],
+        );
         await frame.evaluate(() => {
             const b = document.querySelector('[data-part="card-open"][data-card="plosive"]');
             b.focus();
@@ -153,6 +167,25 @@ try {
         });
         await frame.waitForSelector('[data-part="evidence-canvas"]', { state: "visible" });
         await audit("详情窗（带证据画布）");
+        // 重开工程读回来的结果：报告页顶多一行
+        await page.keyboard.press("Escape");
+        await frame.waitForSelector('[data-part="detail"]', { state: "hidden" });
+        const restored = await page.evaluate(
+            async (u) => (await import(u)).SCENES.restored(),
+            `${server.url}/web-preview/mock/report-fixtures.js`,
+        );
+        await page.evaluate(
+            ([x, l]) => window.__MICIRI_MOCK__.mutate((st) => Object.assign(st, x, { lang: l })),
+            [restored, lang],
+        );
+        await frame.waitForSelector('[data-part="restored"]', { state: "visible" });
+        run.check(
+            (await frame.evaluate(() => document.querySelector('[data-part="restored"]').textContent)).startsWith(
+                lang === "fr" ? "Derniers résultats" : "这些是工程里存的",
+            ),
+            `${lang}：页顶那一行是用 ${lang} 写的`,
+        );
+        await audit("报告页（工程里存的上次结果）");
         await page.close();
     }
 } finally {

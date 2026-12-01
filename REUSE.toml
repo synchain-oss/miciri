@@ -122,7 +122,7 @@ precedence = "override"
 SPDX-FileCopyrightText = "2019-2020 kirakira"
 SPDX-License-Identifier = "MIT"
 
-# 界面字体：四个 woff2 子集逐文件登记 OFL-1.1，版权行与字体 name 表的 nameID 0 逐字一致（scripts/checks.d/fonts.mjs 核对），
+# 界面字体：五个 woff2 子集（四个字体族）逐文件登记 OFL-1.1，版权行与字体 name 表的 nameID 0 逐字一致（scripts/checks.d/fonts.mjs 核对），
 # 不用目录通配：同目录的 README.md 是本仓自己写的，归兜底块。来源、改动与改名依据见 third_party/fonts/SOURCE.txt 与 THIRD-PARTY-NOTICES.md。
 [[annotations]]
 path = "web/fonts/SpaceGrotesk.woff2"
@@ -137,7 +137,7 @@ SPDX-FileCopyrightText = "2019 IBM Corp. All rights reserved."
 SPDX-License-Identifier = "OFL-1.1"
 
 [[annotations]]
-path = "web/fonts/MiciriMono.woff2"
+path = ["web/fonts/MiciriMono.woff2", "web/fonts/MiciriMono-Medium.woff2"]
 precedence = "override"
 SPDX-FileCopyrightText = "2017 IBM Corp. All rights reserved."
 SPDX-License-Identifier = "OFL-1.1"

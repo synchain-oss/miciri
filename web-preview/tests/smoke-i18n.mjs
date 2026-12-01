@@ -118,6 +118,9 @@ const PILL_ELLIPSIS = {
  */
 const ROOM_OK =
     /换个房间|换了房间|已更换房间|房间已更换|这个房间|房间里|先处理房间|多的房间|房间越干|我换了房间|软家具和窗帘多的房间/g;
+// 报告页顶“工程里存的上次结果”那一行：“动过增益、位置或房间”说的是实际的动作，三个词对着下面“做了调整？”格里的三个按钮
+// （我调了增益、我挪了位置、我换了房间），不是步骤名，位置与房间照写
+const RESTORED_KEYS = ["report.restored", "report.restored.range", "report.restored.undated"];
 const HUM_KEYS = /^(?:flow\.(?:cd\.hum\.note|qr\.hum\.e|qr\.humweak\.e)|detail\.(?:hum\.e|col\.floor))$/;
 const GRADE_LINE_KEYS = /^flow\.lines\.|^detail\.n\.(?:noise|dr\.lower)$/;
 // 大字页“位置”的自然朗读那一页：{sec} 是这一段的总秒数（倒计时是旁边的大数字），不是剩余秒数，所以句子里不能说“还剩”
@@ -141,7 +144,7 @@ export const TERM_RULES = {
         { name: "目标区、目标区域（应写目标区间）", re: /目标区(?!间)/ },
         { name: "麦克风（应写话筒）", re: /麦克风/ },
         { name: "电平条（应写电平表）", re: /电平条/ },
-        { name: "房间（步骤、测量与结果应写房混；实际的屋子才写房间）", re: /房间/, strip: ROOM_OK },
+        { name: "房间（步骤、测量与结果应写房混；实际的屋子才写房间）", re: /房间/, strip: ROOM_OK, allow: RESTORED_KEYS },
         {
             name: "位置（步骤与结果应写距离；人站的地方、实际挪动才写位置）",
             re: /位置/,
@@ -155,6 +158,7 @@ export const TERM_RULES = {
                 "flow.pr.e.unknown",
                 "flow.tip.s.pop-filter",
                 "report.chg.pos",
+                ...RESTORED_KEYS,
                 "report.fx.rs2.h",
                 "report.dist.aria",
                 "detail.ev.aria.ev",
@@ -194,11 +198,13 @@ export const TERM_RULES = {
             name: "room（步骤、测量与结果应写 room reverb；实际的屋子才写 room）",
             re: /\broom\b(?! reverb)/i,
             strip: /(?:[Tt]his|another|a|the|in the) room(?! reverb)|I changed the room|Room changed|The room has been changed|deal with the room/g,
+            allow: RESTORED_KEYS,
         },
         {
             name: "position（步骤与结果应写 distance；人站的地方、实际挪动才写 position）",
             re: /\bposition\b/i,
             strip: /recording position|The position was adjusted|I moved my position|between positions|(?:last|current) position/g,
+            allow: RESTORED_KEYS,
         },
         {
             name: "direction（话筒方向检查应写 mic direction；四个朝向的 directions 不动）",
@@ -244,11 +250,13 @@ export const TERM_RULES = {
             name: "pièce（步骤、测量与结果应写 réverbération；实际的屋子才写 pièce）",
             re: /\bpièce\b/i,
             strip: /[Cc]ette pièce|dans (?:cette|la|une) pièce|de pièce|La pièce a été changée|Pièce modifiée|la pièce est plus sèche|d’abord de la pièce/g,
+            allow: RESTORED_KEYS,
         },
         {
             name: "position（步骤与结果应写 distance；人站的地方、实际挪动才写 position）",
             re: /\bposition\b/i,
             strip: /position d’enregistrement|La position a été ajustée|de position|entre les positions|position (?:précédente|actuelle)/g,
+            allow: RESTORED_KEYS,
         },
         {
             name: "orientation（话筒方向检查的句子写 l’orientation du micro）",

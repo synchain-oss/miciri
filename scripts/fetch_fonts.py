@@ -4,10 +4,12 @@
 
 只有本脚本联网；运行期的 web/ 一律使用本地 @font-face，全仓禁止在线字体服务的域名引用。
 
-四款字体，源文件都取自 google/fonts 仓的同一个钉死的提交，并校验 sha256：
+四个字体族、五个文件，源文件都取自 google/fonts 仓的同一个钉死的提交，并校验 sha256：
   - Space Grotesk：可变字体，固定到 wght=600（标题与大数字只用这一档），输出 SpaceGrotesk.woff2；
   - IBM Plex Sans：可变字体，字重轴收窄到 400 到 600、字宽固定到 wdth=100，改名为 Miciri Sans，输出 MiciriSans.woff2；
-  - IBM Plex Mono：静态 Regular，改名为 Miciri Mono，输出 MiciriMono.woff2；
+  - IBM Plex Mono：静态 Regular（400），改名为 Miciri Mono，输出 MiciriMono.woff2；
+  - IBM Plex Mono：静态 Medium（500），同样改名为 Miciri Mono（样式名 Medium），输出 MiciriMono-Medium.woff2，
+    因为 Plex Mono 没有可变版本，等宽的英文小标签要 500 只能再带一个静态文件；
   - Noto Sans SC：可变字体，字重轴收窄到 300 到 700，输出 NotoSansSC.woff2。
 Plex 的保留字体名是 "Plex"，子集化算 Modified Version，按 OFL-1.1 第 3 条不得使用该名字，
 所以 name 表、文件名和 CSS 族名都改为 Miciri Sans 与 Miciri Mono；版权与许可记录（nameID 0、7、13、14）原样保留。
@@ -51,6 +53,7 @@ UPSTREAM_BASE = "https://raw.githubusercontent.com/google/fonts/%s/ofl/" % UPSTR
 SOURCES = {
     "IBMPlexSans.ttf": ("ibmplexsans/IBMPlexSans%5Bwdth,wght%5D.ttf", "3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3"),
     "IBMPlexMono.ttf": ("ibmplexmono/IBMPlexMono-Regular.ttf", "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46"),
+    "IBMPlexMonoMedium.ttf": ("ibmplexmono/IBMPlexMono-Medium.ttf", "a9b4c49bb299e05b5f6c481e7fb5e78943d2793249a0c8874ab574a2d1ea6755"),
     "SpaceGrotesk.ttf": ("spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf", "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72"),
     "NotoSansSC.ttf": ("notosanssc/NotoSansSC%5Bwght%5D.ttf", "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da"),
 }
@@ -63,6 +66,7 @@ OUTPUTS = [
     ("SpaceGrotesk.woff2", "SpaceGrotesk.ttf", {"wght": 600}, ("Space Grotesk", "SemiBold", "SpaceGrotesk-SemiBold", None, 600), "latin"),
     ("MiciriSans.woff2", "IBMPlexSans.ttf", {"wght": (400, 600), "wdth": 100}, ("Miciri Sans", "Regular", "MiciriSans-Regular", "Plex", 400), "latin"),
     ("MiciriMono.woff2", "IBMPlexMono.ttf", None, ("Miciri Mono", "Regular", "MiciriMono-Regular", "Plex", 400), "latin"),
+    ("MiciriMono-Medium.woff2", "IBMPlexMonoMedium.ttf", None, ("Miciri Mono", "Medium", "MiciriMono-Medium", "Plex", 500), "latin"),
     ("NotoSansSC.woff2", "NotoSansSC.ttf", {"wght": (300, 700)}, ("Noto Sans SC", "Light", "NotoSansSC-Light", None, 300), "all"),
 ]
 
@@ -383,7 +387,7 @@ def alias_nnbsp(font):
 
 
 USAGE = """用法：python scripts/fetch_fonts.py [输出目录] [--source-dir 目录] [--print-charset] [--help]
-  默认输出 <仓库根>/web/fonts，覆盖四个 woff2。
+  默认输出 <仓库根>/web/fonts，覆盖五个 woff2。
   --source-dir 目录   使用已下载的源文件（文件名见 SOURCES），仍然校验 sha256。
   --print-charset     只扫描并打印字符集统计，不联网、不写文件。
   --help, -h          打印本说明并退出。"""
@@ -428,7 +432,7 @@ def main(argv):
         data = build_font(cache[src], latin if which == "latin" else everything, axes, rename)
         with open(os.path.join(out, fname), "wb") as f:
             f.write(data)
-        print("OK %-20s %8d 字节%s" % (fname, len(data), "（已改名）" if rename and rename[3] else ""))
+        print("OK %-24s %8d 字节%s" % (fname, len(data), "（已改名）" if rename and rename[3] else ""))
     print("->", out)
     return 0
 

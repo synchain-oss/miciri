@@ -15,6 +15,12 @@
 //      点了开始产出它的整步、做完回报告，成功屏写“下一步：回到报告”；底噪在增益过期时先测增益（名字写“重测增益和底噪”）；方向先开准备页，做完也回报告；
 //      详情里有结果的卡都有重测按钮；取消（报告发起的、队列里的、准备页开始的）不显示成功屏，报告发起的回报告；
 //      取消的桥调用抛错时这一步还在跑，之后正常做完仍算完成；不能测时去接通页。
+//   ⑭ 重开窗口回到上次的页面（关窗重开，导航状态留在“处理器”里）：停在报告、结果页、准备页重开还在原处；从报告发起的重测进行中、
+//      排队中途、等开始的准备页、成功屏上关窗重开，照样按队列走完回报告；重开后取消回报告；连续重开两次不丢；点重测到第一份“在跑”
+//      快照之间关窗也接得上；页面被强制换页（耳机麦没有方向步）时重测的去处作废；处理器给了坏值回接通页。
+//   ⑮ 工程里存的上次结果：页顶一行写测于何时（中英法文、不是今年带年份、法语的最长写法），只占一行，最挤的场景加上它卡片仍不溢出；
+//      “我动过了”不让它消失，做完新的一步就没了。重开工程时“处理器”读回了结果和存的页面：存的是报告，开窗首屏就是报告、
+//      页顶那一行在；存的是别的页（或没存，回接通页）就落在那一页。
 // 没有浏览器时整套跳过（退出码 2），不是通过。
 //
 // 用法：node web-preview/tests/smoke-report-page.mjs [仓库根]
@@ -29,7 +35,9 @@ import { checkLegibility } from "./lib/legibility.mjs";
 const ROOT = repoRoot();
 const run = createRun("报告页（页面）");
 if (!findBrowser()) run.skip(NO_BROWSER_HINT);
-const { SCENES } = await import(pathToFileURL(path.join(ROOT, "web-preview/mock/report-fixtures.js")).href);
+const { SCENES, restoredFrom } = await import(
+    pathToFileURL(path.join(ROOT, "web-preview/mock/report-fixtures.js")).href
+);
 const { resultsFor } = await import(pathToFileURL(path.join(ROOT, "web-preview/mock/results.js")).href);
 
 const FD = "document.getElementById('frame').contentDocument";
@@ -63,7 +71,7 @@ try {
         await page.waitFor(`${FD}?.documentElement.dataset.ready === "1"`, {
             label: "首个快照应用后 data-ready 应为 1",
         });
-        await show(scene, query.includes("lang=en") ? "en" : "zh");
+        await show(scene, (/lang=(en|fr)/.exec(query) || [])[1] || "zh");
     };
     const show = async (scene, lang = "zh") => {
         const snap = SCENES[scene]();
@@ -91,22 +99,25 @@ try {
     run.eq(await page.eval(`${q('[data-part="distance"]')}.dataset.st`), "fresh", "距离卡");
     run.eq(await exists(".stk--report .rp"), true, "报告在整页容器里，没有叠卡的上下露出");
     run.eq(await page.eval(`${qa(".stk__peek")}.length`), 0, "报告页没有摘要卡");
-    const fitReport = () =>
+    // skip：法语下顶部卡的高度、重测图标与小标题的间距另由 smoke-fr-page 的版面检查把关，这里不判；
+    // 法语只用本函数核对“页顶那一行没有把卡片挤出主区、挤得内容溢出”
+    const fitReport = (skip = []) =>
         page.eval(`(() => {
+        const skip = ${JSON.stringify(skip)};
         const main = ${q("#main")}.getBoundingClientRect();
         const bad = [];
         // 顶部一行的高度是固定的：卡里的内容不能把它撑出去压到下面的卡上
         const top = ${q(".rp__top")}.getBoundingClientRect();
-        for (const n of ${qa(".rp .fix, .rp .dist")}) {
+        for (const n of skip.includes("top") ? [] : ${qa(".rp .fix, .rp .dist")}) {
             if (n.getBoundingClientRect().bottom > top.bottom + 1) bad.push(n.className + " 超出顶部一行");
         }
-        for (const n of ${qa(".rp .rc, .rp .fix, .rp .dist, .rp .chg")}) {
+        for (const n of ${qa(".rp .rc, .rp .fix, .rp .dist, .rp .chg, .rp__restored")}) {
             const r = n.getBoundingClientRect();
             if (r.left < main.left - 1 || r.right > main.right + 1 || r.top < main.top - 1 || r.bottom > main.bottom + 1) bad.push(n.className + " 超出主区");
             if (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1) bad.push(n.className + " 内容溢出");
         }
         // 卡角的重测图标叠在卡上：整个在卡内，不压住卡名、词和数字
-        for (const b of ${qa(".rp .rc-slot__retest")}) {
+        for (const b of skip.includes("icon") ? [] : ${qa(".rp .rc-slot__retest")}) {
             const card = b.parentElement.querySelector(".rc");
             const c = card.getBoundingClientRect();
             const r = b.getBoundingClientRect();
@@ -265,6 +276,12 @@ try {
     run.eq(await text("#dt-title"), "增益", "面板标题是卡名");
     run.check((await page.eval(`${qa(".dt__tbl tbody tr")}.length`)) >= 3, "表格有读数行");
     run.eq(await page.eval(`${qa('.dt__tbl tr[data-hl="1"]')}.length`), 1, "表格有一行高亮");
+    // 详情面板是深色面，小字保持 400（shell-glass.css 的 .dk 把 --fw-ui 设回 400）。表格里的读数是等宽拉丁数字，
+    // Miciri Mono 有了 500 的字面之后，写死 500 会让它们在深色面上第一次画成半粗。
+    const tableWeights = await page.eval(
+        `[...new Set([...${qa(".dt__tbl td b")}].map((e) => ${FD}.defaultView.getComputedStyle(e).fontWeight))]`,
+    );
+    run.eq(tableWeights, ["400"], "详情表格里的读数在深色面上保持 400，不因 Miciri Mono 有了 500 而变半粗");
     run.eq(await inert(), true, "打开后背景 inert");
     run.eq(await page.eval(`${FD}.activeElement.dataset.part`), "detail-close", "焦点在关闭按钮上");
     run.eq(await exists(".dt__stale"), false, "有效的卡不写“已过期”");
@@ -773,6 +790,8 @@ try {
             "noChange",
             "retestedQuiet",
             "evidence",
+            "restored",
+            "restoredStale",
             "voiceMixed",
             "voicePoor",
             "voiceFair",
@@ -1190,7 +1209,476 @@ try {
     await finishRun();
     await backOnReport("英文：做完回到报告");
     run.eq(await successes(), ["Next: back to the report"], "英文成功屏写 Next: back to the report");
+
+    // ---- ⑮ 工程里存的上次结果 ----
+    const line = () => text('[data-part="restored"]');
+    const lineHeight = () => page.eval(`Math.round(${q('[data-part="restored"]')}.getBoundingClientRect().height)`);
+    await load("", "ready");
+    run.eq(await exists('[data-part="restored"]'), false, "不是读回来的结果：没有那一行");
+    await load("", "restored");
+    run.eq(
+        await line(),
+        "这些是工程里存的上次结果，测于 11月30日 14:05。之后动过增益、位置或房间的话，点下面对应的按钮再重测。",
+        "读回来的结果：页顶一行写测于何时，之后动过什么点下面的按钮",
+    );
+    run.eq(
+        await page.eval(`${q(".rp")}.firstElementChild.dataset.part`),
+        "restored",
+        "那一行在报告的最上面，在“最该改”之前",
+    );
+    run.check((await lineHeight()) <= 17, "中文只占一行");
+    await load("?lang=en", "restored");
+    run.eq(
+        await line(),
+        "Last results saved in this project, measured Nov 30, 14:05. Changed the gain, position or room since? Re-test with the matching button below.",
+        "英文的那一行",
+    );
+    run.check((await lineHeight()) <= 17, "英文只占一行");
+    // 不是今年的：带年份，英文仍只占一行
+    const lastYear = restoredFrom(SCENES.ready(), new Date(new Date().getFullYear() - 1, 11, 31, 23, 59).getTime());
+    await page.eval(`${M}.mutate((s) => Object.assign(s, ${JSON.stringify(lastYear)}, { lang: "en" }))`);
+    await page.waitFor(
+        `${q('[data-part="restored"]')}?.textContent.includes("Dec 31, ${new Date().getFullYear() - 1}, 23:59")`,
+        {
+            label: "去年的结果带年份",
+        },
+    );
+    run.check((await lineHeight()) <= 17, "英文带年份也只占一行");
+    run.eq(await fitReport(), [], "英文带年份：报告不溢出");
+    // 各步不在同一天：写日期范围；最长的是两头都带年份的英文，仍只占一行
+    const spread = restoredFrom(SCENES.ready(), new Date(new Date().getFullYear(), 10, 30, 14, 5).getTime());
+    spread.steps.gain.doneAtMs = new Date(new Date().getFullYear() - 1, 11, 30, 8, 0).getTime();
+    await page.eval(`${M}.mutate((s) => Object.assign(s, ${JSON.stringify(spread)}, { lang: "en" }))`);
+    const range = `measured Dec 30, ${new Date().getFullYear() - 1} – Nov 30, ${new Date().getFullYear()}.`;
+    await page.waitFor(`${q('[data-part="restored"]')}?.textContent.includes(${JSON.stringify(range)})`, {
+        label: "跨年的日期范围",
+    });
+    run.check((await lineHeight()) <= 17, "英文跨年的日期范围也只占一行");
+    run.eq(await fitReport(), [], "英文跨年的日期范围：报告不溢出");
+    await page.eval(`${M}.mutate((s) => Object.assign(s, ${JSON.stringify(spread)}, { lang: "zh" }))`);
+    await page.waitFor(
+        `${q('[data-part="restored"]')}?.textContent.includes("至 ${new Date().getFullYear()}年11月30日")`,
+        {
+            label: "中文日期范围",
+        },
+    );
+    run.check((await lineHeight()) <= 17, "中文跨年的日期范围也只占一行");
+    // 那一行不折行时要多宽（量一份不折行的副本，不动页面上的那一行），与它能用的宽度（容器右边界减去文字左边）
+    const lineWidths = () =>
+        page.eval(`(() => {
+        const p = ${q('[data-part="restored"]')};
+        const s = p.querySelector("span");
+        const c = s.cloneNode(true);
+        c.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap";
+        p.appendChild(c);
+        const w = c.getBoundingClientRect().width;
+        c.remove();
+        return { w, avail: p.getBoundingClientRect().right - s.getBoundingClientRect().left };
+    })()`);
+    // 法语：句子最长，日期也最长（月份全名，范围两头各带年份，“1er”比别的日子长，九月最长）；仍只占一行，卡片不溢出
+    await load("?lang=fr", "restored");
+    run.eq(
+        await line(),
+        "Derniers résultats du projet, mesurés le 30\u00a0novembre à 14:05. Gain, position ou pièce modifiés\u202f? Retestez avec le bouton concerné.",
+        "法语的那一行",
+    );
+    run.check((await lineHeight()) <= 17, "法语只占一行");
+    run.eq(await fitReport(["top", "icon"]), [], "法语：页顶那一行没有把卡片挤出主区");
+    const frYear = new Date().getFullYear();
+    const frLast = restoredFrom(SCENES.ready(), new Date(frYear - 1, 11, 31, 23, 59).getTime());
+    await page.eval(`${M}.mutate((s) => Object.assign(s, ${JSON.stringify(frLast)}, { lang: "fr" }))`);
+    await page.waitFor(
+        `${q('[data-part="restored"]')}?.textContent.includes("31\u00a0décembre\u00a0${frYear - 1} à 23:59")`,
+        { label: "法语：去年的结果带年份" },
+    );
+    run.check((await lineHeight()) <= 17, "法语带年份也只占一行");
+    // 起止两头的月份由 m1、m2 给（从 0 数，起在去年、止在今年）；日取每月一日，“1er”比别的日子写得长
+    const frRange = async (m1, m2) => {
+        const snap = restoredFrom(SCENES.ready(), new Date(frYear, m2, 1, 14, 5).getTime());
+        snap.steps.gain.doneAtMs = new Date(frYear - 1, m1, 1, 8, 0).getTime();
+        await page.eval(`${M}.mutate((s) => Object.assign(s, ${JSON.stringify(snap)}, { lang: "fr" }))`);
+        const name = (m) => new Date(2000, m, 1).toLocaleDateString("fr-FR", { month: "long" });
+        await page.waitFor(
+            `${q('[data-part="restored"]')}?.textContent.includes("mesurés du 1er\u00a0${name(m1)}\u00a0${frYear - 1} au 1er\u00a0${name(m2)}\u00a0${frYear}.")`,
+            { label: `法语：${name(m1)} ${frYear - 1} 到 ${name(m2)} ${frYear}` },
+        );
+        return (await lineWidths()).w;
+    };
+    // 九月到九月、每月一日：折成两行会把下面的卡片顶出去，所以不只要一行，还要留余量（别的 WebView 的排版可能略宽）
+    const sepSep = await frRange(8, 8);
+    const { avail } = await lineWidths();
+    run.check((await lineHeight()) <= 17, "法语跨年的日期范围（九月、每月一日）也只占一行");
+    run.eq(await fitReport(["top", "icon"]), [], "法语跨年的日期范围：页顶那一行没有把卡片挤出主区");
+    run.check(
+        sepSep <= avail * 0.98,
+        `法语九月到九月的那一行宽 ${sepSep.toFixed(1)} px，不超过可用宽度 ${avail.toFixed(1)} px 的 98%`,
+    );
+    // 九月真的是最宽的：两头的月份宽度相加，各扫一头（另一头固定九月）就能推出最宽的组合
+    const fromScan = [];
+    const toScan = [];
+    for (let m = 0; m < 12; m++) fromScan.push(await frRange(m, 8));
+    for (let m = 0; m < 12; m++) toScan.push(await frRange(8, m));
+    const widest = Math.max(...fromScan) + Math.max(...toScan) - sepSep;
+    run.check(
+        widest <= avail * 0.98,
+        `法语最宽的日期组合宽 ${widest.toFixed(1)} px（起 ${fromScan.indexOf(Math.max(...fromScan)) + 1} 月、止 ${toScan.indexOf(Math.max(...toScan)) + 1} 月），不超过可用宽度的 98%`,
+    );
+    run.check(widest <= sepSep + 0.5, "九月到九月就是最宽的组合");
+    // 页顶多了一行：最挤的几个场景加上它，卡片仍不溢出
+    for (const lang of ["zh", "en", "fr"]) {
+        for (const scene of ["veryBoomy", "room1Dir", "lowConfidence", "voicePoor", "closer", "sibNarrow"]) {
+            await load(lang === "zh" ? "" : `?lang=${lang}`, scene);
+            const at = new Date(new Date().getFullYear(), 10, 30, 14, 5).getTime();
+            // 法语用最长的写法：增益是去年九月一日测的、其余是今年九月一日，页顶是两头带年份的日期范围
+            const gainAt = lang === "fr" ? new Date(new Date().getFullYear() - 1, 8, 1, 8, 0).getTime() : at;
+            const restAt = lang === "fr" ? new Date(new Date().getFullYear(), 8, 1, 14, 5).getTime() : at;
+            await page.eval(
+                `${M}.mutate((s) => { s.restored = true; for (const k of Object.keys(s.steps)) s.steps[k].doneAtMs = ${restAt}; s.steps.gain.doneAtMs = ${gainAt}; })`,
+            );
+            await page.waitFor(`!!${q('[data-part="restored"]')}`, { label: `${lang} ${scene} 加上那一行` });
+            run.eq(
+                await fitReport(lang === "fr" ? ["top", "icon"] : []),
+                [],
+                `${lang} 场景 ${scene} 加上那一行：报告不溢出`,
+            );
+        }
+    }
+    // “我动过了”只标过期，那一行还在；做完新的一步，那一行就没了
+    await load("", "restored");
+    await click(".chg .sc-btn:nth-of-type(1)");
+    await page.waitFor(`${q(".fix")}?.dataset.tone === "gray"`, { label: "调了增益后顶部变成灰色" });
+    run.eq(await exists('[data-part="restored"]'), true, "“我调了增益”之后那一行还在");
+    await click('[data-part="card-retest"][data-card="room"]');
+    await testing("room");
+    run.eq(await exists('[data-part="restored"]'), true, "这一步还在测：报告里那一行还在");
+    await finishRun();
+    await backOnReport("房间做完回到报告");
+    run.eq(await exists('[data-part="restored"]'), false, "做完新的一步：那一行没了");
     void settle;
+
+    // ---- ⑭ 重开窗口回到上次的页面；从报告发起的重测进行中关窗再开，仍回报告 ----
+    // 像插件那样：编辑器析构（假后端关窗）后重新装载页面，快照与导航状态留在“处理器”（假后端）里
+    const reopen = async (label) => {
+        await page.eval(`(${FD}.documentElement.dataset.closed = "1", true)`);
+        await page.eval(`${M}.closeEditor()`);
+        await page.eval(`(document.getElementById("frame").contentWindow.location.reload(), true)`);
+        await page.waitFor(
+            `(() => { const d = ${FD}?.documentElement; return !!d && d.dataset.closed !== "1" && d.dataset.ready === "1"; })()`,
+            { label },
+        );
+    };
+    const nav = () => page.eval(`${M}.currentNav()`);
+    const onPrep = (step, label) =>
+        page.waitFor(
+            `${q('[data-part="prep"]')}?.dataset.step === "${step}" && ${FD}.getElementById("shell").dataset.remote === "0"`,
+            { timeout: 8000, label },
+        );
+    for (const lang of ["zh", "en"]) {
+        const en = lang === "en";
+        const back = en ? "Next: back to the report" : "下一步：回到报告";
+        const next = (name) => (en ? `Next: ${name}` : `下一步：${name}`);
+        const query = en ? "?lang=en" : "";
+
+        // 停在报告 -> 重开 -> 首屏是报告（不是接通页）
+        await load(query, "ready");
+        run.eq(await viewNow(), "report", `${lang}：停在报告`);
+        run.eq((await nav()).page, "report", `${lang}：页面把“停在报告”报给了处理器`);
+        await reopen(`${lang}：停在报告时关窗再开`);
+        await settle();
+        run.eq(await viewNow(), "report", `${lang}：重开后首屏是报告`);
+        run.eq(await exists('[data-part="report-page"]'), true, `${lang}：重开后画的是报告页`);
+
+        // 从报告点卡角重测增益 -> 进行中关窗重开 -> 这一步继续显示进行中，测完回报告
+        await load(query, "ready");
+        await page.eval(withDirMutate);
+        await click('[data-part="card-retest"][data-card="level"]');
+        await testing("gain");
+        run.eq(
+            await nav(),
+            { page: "gain", retest: true, queue: [], armed: false },
+            `${lang}：重测进行中，处理器记着“从报告发起、做完回报告”`,
+        );
+        await reopen(`${lang}：增益进行中关窗再开`);
+        await testing("gain");
+        run.eq(await measured(), ["gain"], `${lang}：重开后没有再开始一次增益`);
+        await watchSuccess();
+        run.eq(await finishRun(), null, `${lang}：增益步走完`);
+        await backOnReport(`${lang}：重开后做完回到报告`);
+        run.eq(await successes(), [back], `${lang}：重开后成功屏写“${back}”`);
+        run.eq(await measured(), ["gain"], `${lang}：重开后做完，没有多开一步`);
+        run.eq(
+            await nav(),
+            { page: "report", retest: false, queue: [], armed: false },
+            `${lang}：回到报告后重测的去处清掉`,
+        );
+
+        // 重开后取消：仍判得对，回报告、没有成功屏
+        await load(query, "ready");
+        await click('[data-part="card-retest"][data-card="level"]');
+        await testing("gain");
+        await reopen(`${lang}：增益进行中关窗再开（取消）`);
+        await testing("gain");
+        await watchSuccess();
+        await click('[data-part="cancel"]');
+        await settled();
+        await wait(1900);
+        run.eq([await successes(), await viewNow()], [[], "report"], `${lang}：重开后取消：没有成功屏，回到报告`);
+    }
+
+    // 排队的几步：增益过期，点底噪的重测图标是“重测增益和安静”，增益做完落在安静的准备页，安静做完回报告。
+    // 每个交界处关窗再开都照样按队列走完
+    await load("", "staleGain");
+    await watchSuccess();
+    await click('[data-part="card-retest"][data-card="noise"]');
+    await testing("gain");
+    run.eq(
+        await nav(),
+        { page: "gain", retest: true, queue: ["quiet"], armed: false },
+        "重测增益和安静：处理器记着增益在跑、之后还有安静",
+    );
+    await reopen("增益进行中关窗再开（队列里还有安静）");
+    await testing("gain");
+    await finishRun();
+    await onPrep("quiet", "重开后增益做完落在安静的准备页");
+    run.eq(
+        await nav(),
+        { page: "quiet", retest: true, queue: [], armed: true },
+        "增益做完落在安静的准备页：处理器记着这一页在等用户点开始",
+    );
+    await reopen("安静的准备页等开始时关窗再开");
+    await onPrep("quiet", "重开后仍是安静的准备页");
+    run.eq(await measured(), ["gain"], "重开后安静仍等用户自己点开始");
+    await click('[data-part="prep"] [data-part="cta"]');
+    await testing("quiet");
+    await reopen("安静进行中关窗再开");
+    await testing("quiet");
+    await watchSuccess();
+    await finishRun();
+    await backOnReport("重开后安静做完回到报告");
+    run.eq(await successes(), ["下一步：回到报告"], "队列走完：成功屏写“下一步：回到报告”，回到报告");
+    run.eq(await measured(), ["gain", "quiet"], "队列走完：测过的是增益和安静各一次");
+
+    // 窗口关着的时候这一步在后台做完了：重开后按“做完”往下走，队列有下一步就落在它的准备页，没有了回报告
+    await load("", "staleGain");
+    await click('[data-part="card-retest"][data-card="noise"]');
+    await testing("gain");
+    await page.eval(`${M}.closeEditor()`);
+    await finishRun();
+    await page.eval(`(document.getElementById("frame").contentWindow.location.reload(), true)`);
+    await onPrep("quiet", "窗口关着时增益做完：重开后落在安静的准备页");
+    run.eq(await measured(), ["gain"], "窗口关着时增益做完：安静仍等用户自己点开始");
+    await click('[data-part="prep"] [data-part="cta"]');
+    await testing("quiet");
+    await page.eval(`${M}.closeEditor()`);
+    await finishRun();
+    await page.eval(`(document.getElementById("frame").contentWindow.location.reload(), true)`);
+    await backOnReport("窗口关着时最后一步做完：重开后直接落在报告");
+    run.eq(await nav(), { page: "report", retest: false, queue: [], armed: false }, "落在报告后重测的去处清掉");
+
+    // 方向：从报告点重测先开准备页（等用户摆好话筒），关窗再开仍在那一页，开始、做完回报告
+    await load("", "ready");
+    await page.eval(withDirMutate);
+    await page.waitFor(`!!${q('[data-part="card-retest"][data-card="dir"]')}`, { label: "方向卡有重测图标" });
+    await click('[data-part="card-retest"][data-card="dir"]');
+    await onPrep("direction", "方向准备页");
+    await reopen("方向准备页等开始时关窗再开");
+    await onPrep("direction", "重开后仍是方向准备页");
+    await watchSuccess();
+    await click('[data-part="prep"] [data-part="cta"]');
+    await testing("direction");
+    await finishRun();
+    await backOnReport("重开后方向做完回到报告");
+    run.eq(await successes(), ["下一步：回到报告"], "重开后从方向准备页开始的一轮做完回报告");
+
+    // 不是从报告发起的：停在位置的结果页重开仍是位置页；从步骤页开始的一轮在跑时重开，做完留在这一步，不回报告
+    await load("", "ready");
+    await page.eval(`${q('.step[data-step="position"]')}.click()`);
+    await page.waitFor(`${q('[data-part="result"]')}?.dataset.step === "position"`, { label: "位置结果页" });
+    await reopen("位置结果页关窗再开");
+    run.eq(await viewNow(), "position", "停在位置结果页再开窗：首屏是位置");
+    await page.eval(
+        `[...${qa('[data-part="result"] .pn__cta .sc-btn')}].find((b) => b.textContent.includes("重测位置")).click()`,
+    );
+    await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "position"`, { label: "位置准备页" });
+    await click('[data-part="prep"] [data-part="cta"]');
+    await testing("position");
+    run.eq(
+        await nav(),
+        { page: "position", retest: false, queue: [], armed: false },
+        "从步骤页开始的重测：处理器没有记“回报告”",
+    );
+    await reopen("步骤页开始的位置步进行中关窗再开");
+    await testing("position");
+    await finishRun();
+    await settled();
+    await wait(1900);
+    run.eq(await viewNow(), "position", "步骤页开始的一轮重开后做完：留在这一步，不回报告");
+
+    // 处理器给了坏值：回到接通页，并把页面此刻的位置报回去
+    await load("", "ready");
+    await page.eval(`${M}.setNavRaw({ page: "nowhere", retest: true })`);
+    await reopen("处理器给了未知页面");
+    run.eq(await viewNow(), "connect", "未知的页面 id：回到接通页");
+    run.eq((await nav()).page, "connect", "坏值被页面此刻的位置覆盖");
+    await page.eval(`${M}.setNavRaw("report")`);
+    await reopen("处理器给了不是对象的值");
+    run.eq(await viewNow(), "connect", "nav 不是对象：回到接通页");
+    await page.eval(`${M}.setNavRaw({ page: "gain", retest: true, queue: [3, "x", null], armed: true })`);
+    await reopen("处理器给了写坏的队列");
+    run.eq(await viewNow(), "gain", "队列写坏：页面仍是 nav 记的那一页");
+    run.eq(await nav(), { page: "gain", retest: false, queue: [], armed: false }, "队列写坏：当没有重测，且被页面纠正");
+
+    // ---- ⑭b 边界：页面被强制换页、点重测到第一份“在跑”快照之间关窗、成功屏期间关窗、连续重开、重开后取消 ----
+    // 取回的重测落在方向的准备页，话筒类型此刻改成耳机麦（方向步没了）：页面被换到别的页，重测的去处跟着作废，
+    // 重开后停在页面落脚的那一页，不会被当成“窗口关着时做完了”而走到报告
+    await load("", "ready");
+    await page.eval(withDirMutate);
+    await page.waitFor(`!!${q('[data-part="card-retest"][data-card="dir"]')}`, { label: "方向卡有重测图标" });
+    await click('[data-part="card-retest"][data-card="dir"]');
+    await onPrep("direction", "方向准备页");
+    run.eq(
+        await nav(),
+        { page: "direction", retest: true, queue: [], armed: true },
+        "方向准备页等开始：处理器记着从报告发起、等开始",
+    );
+    await page.eval(`${M}.mutate((s) => { s.micType = "headset"; })`);
+    await page.waitFor(`${q(".stk")}?.dataset.step !== "direction"`, { label: "方向步没了：页面被换到别的页" });
+    const landed = await viewNow();
+    run.check(landed !== "report", `页面被换到 ${landed}，不是报告`);
+    run.eq(
+        await nav(),
+        { page: landed, retest: false, queue: [], armed: false },
+        "页面被强制换页：重测的去处作废，处理器记着页面落脚的那一页",
+    );
+    await reopen("话筒改成耳机麦、页面被换页之后关窗再开");
+    run.eq(await viewNow(), landed, "重开后仍停在页面落脚的那一页，没有走到报告");
+
+    // 点了重测、第一步的“在跑”快照还没到时关窗：去处在点的那一刻就报给处理器，重开后这一步照样回报告。
+    // 中间来了别的快照（页面还在报告上）也不能把它改回“报告”
+    for (const [label, between] of [
+        ["紧接着关窗", ""],
+        ["中间又来了一份快照", `${M}.mutate(() => {}), `],
+    ]) {
+        await load("", "ready");
+        await watchSuccess();
+        // 同一拍里点完就关窗：页面再也收不到第一份“在跑”快照
+        await page.eval(
+            `(${q('[data-part="card-retest"][data-card="level"]')}.click(), ${between}${M}.closeEditor(), true)`,
+        );
+        await page.eval(`new Promise((r) => setTimeout(r, 60))`);
+        run.eq(
+            await nav(),
+            { page: "gain", retest: true, queue: [], armed: false },
+            `点重测（${label}）：第一份“在跑”快照之前，处理器已记着增益加回报告的去处`,
+        );
+        await reopen(`点重测后${label}、关窗再开`);
+        await testing("gain");
+        await watchSuccess();
+        await finishRun();
+        await backOnReport(`点重测后${label}、重开：做完回到报告`);
+        run.eq(await successes(), ["下一步：回到报告"], `点重测后${label}、重开：成功屏写“下一步：回到报告”`);
+    }
+    // 开始被拒（回 disabled）：去处撤回，处理器记着页面还在报告上
+    await load("", "ready");
+    await page.eval(`${M}.setStartRefused(true)`);
+    await click('[data-part="card-retest"][data-card="level"]');
+    await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { timeout: 8000, label: "开始被拒" });
+    await wait(100);
+    run.eq((await nav()).retest, false, "开始被拒：没有留下“从报告发起”的去处");
+    await page.eval(`${M}.setStartRefused(false)`);
+
+    // 成功屏停留期间关窗（队列里还有安静）：按“做完”往下走，落在安静的准备页；没有下一步时落在报告
+    await load("", "staleGain");
+    await click('[data-part="card-retest"][data-card="noise"]');
+    await testing("gain");
+    await finishRun();
+    await page.waitFor(`!!${q('.rm[data-struct="success"]')}`, { timeout: 8000, label: "增益的成功屏" });
+    await reopen("增益的成功屏上关窗再开（队列里还有安静）");
+    await onPrep("quiet", "成功屏期间关窗：重开后落在安静的准备页");
+    run.eq(await measured(), ["gain"], "成功屏期间关窗：安静仍等用户自己点开始");
+    run.eq(
+        await nav(),
+        { page: "quiet", retest: true, queue: [], armed: true },
+        "成功屏期间关窗：处理器记着安静的准备页在等开始",
+    );
+    await load("", "ready");
+    await click('[data-part="card-retest"][data-card="level"]');
+    await testing("gain");
+    await finishRun();
+    await page.waitFor(`!!${q('.rm[data-struct="success"]')}`, { timeout: 8000, label: "增益的成功屏（单项）" });
+    await reopen("增益的成功屏上关窗再开（没有下一步）");
+    await backOnReport("成功屏期间关窗、没有下一步：重开后落在报告");
+
+    // 连续关窗重开两次：重测的去处不丢
+    await load("", "staleGain");
+    await click('[data-part="card-retest"][data-card="noise"]');
+    await testing("gain");
+    await reopen("增益进行中第一次关窗再开");
+    await testing("gain");
+    await reopen("增益进行中第二次关窗再开");
+    await testing("gain");
+    run.eq(
+        await nav(),
+        { page: "gain", retest: true, queue: ["quiet"], armed: false },
+        "连续重开两次：处理器仍记着增益加队列里的安静",
+    );
+    await finishRun();
+    await onPrep("quiet", "连续重开两次后增益做完：落在安静的准备页");
+    await reopen("安静准备页第一次关窗再开");
+    await reopen("安静准备页第二次关窗再开");
+    await onPrep("quiet", "安静准备页连续重开两次：仍在那一页");
+
+    // 重开后在准备页点开始，再取消：回报告，没有成功屏，不再算重测
+    await watchSuccess();
+    await click('[data-part="prep"] [data-part="cta"]');
+    await testing("quiet");
+    await click('[data-part="cancel"]');
+    await settled();
+    await wait(1900);
+    run.eq([await successes(), await viewNow()], [[], "report"], "重开后在准备页点开始、再取消：没有成功屏，回到报告");
+    run.eq(await nav(), { page: "report", retest: false, queue: [], armed: false }, "取消回报告后重测的去处清掉");
+
+    // ---- ⑮b 重开工程：“处理器”读回了结果（restored）和存的页面（工程只存页面，读回来不是重测）----
+    // 窗口关着的时候把“处理器”换成读完工程的样子，再装载页面：首屏由快照的 nav 决定，测试不点任何步骤
+    const reopenProject = async (query, navPage, label) => {
+        await load(query, "ready");
+        await page.eval(`(${FD}.documentElement.dataset.closed = "1", true)`);
+        await page.eval(`${M}.closeEditor()`);
+        const lang = query.includes("lang=en") ? "en" : "zh";
+        await page.eval(
+            `${M}.mutate((s) => Object.assign(s, ${JSON.stringify(SCENES.restored())}, { lang: ${JSON.stringify(lang)} }))`,
+        );
+        await page.eval(`${M}.setNavRaw(${JSON.stringify({ page: navPage, retest: false, queue: [], armed: false })})`);
+        await page.eval(`(document.getElementById("frame").contentWindow.location.reload(), true)`);
+        await page.waitFor(
+            `(() => { const d = ${FD}?.documentElement; return !!d && d.dataset.closed !== "1" && d.dataset.ready === "1"; })()`,
+            { label },
+        );
+    };
+    for (const query of ["", "?lang=en"]) {
+        const lang = query ? "en" : "zh";
+        await reopenProject(query, "report", `${lang}：重开工程，存的是报告`);
+        await settle();
+        run.eq(await viewNow(), "report", `${lang}：重开工程，首屏是存的报告页`);
+        run.eq(await exists('[data-part="restored"]'), true, `${lang}：重开工程落在报告上，页顶那一行在`);
+        run.eq(
+            await page.eval(`${q(".rp")}.firstElementChild.dataset.part`),
+            "restored",
+            `${lang}：那一行在报告的最上面`,
+        );
+        run.eq(
+            await nav(),
+            { page: "report", retest: false, queue: [], armed: false },
+            `${lang}：页面报回去的仍是报告`,
+        );
+    }
+    await reopenProject("", "position", "重开工程，存的是位置页");
+    await page.waitFor(`${q(".stk")}?.dataset.step === "position"`, { label: "重开工程落在位置页" });
+    run.eq(await viewNow(), "position", "存的是位置页：首屏是位置页，不是报告");
+    run.eq(await exists('[data-part="restored"]'), false, "不在报告上：没有那一行");
+    await reopenProject("", "connect", "重开工程，没存页面（回接通页）");
+    await wait(300);
+    run.eq(await viewNow(), "connect", "没存页面：首屏是接通页，结果读回来了也不挑报告");
 } finally {
     await browser.close();
     server.close();

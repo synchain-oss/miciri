@@ -14,6 +14,7 @@
 // 四项分三档、档界是经验值，所以不占“最该改”。但结论不能和它们矛盾：第 5 条里四项有较差（原生给红）的卡时，
 // 顶部卡不写“可以开始录音了”，也不写“已测的几项没有要改的”，改成琥珀的“现在的结论”：增益、安静和房间合格，
 // 位置有几项较差，动作是那几张卡的提示，主按钮重测位置。
+// 结果是工程里存的上次结果时（快照的 restored），页顶多一行说明测于何时（restoredModel）。
 
 import {
     cardExtras,
@@ -510,6 +511,71 @@ export function copyParts(state, cards = cardsOf(state), fix = fixModel(state)) 
         .map(([key, id]) => ({ key, v: num(id) }))
         .filter((p) => p.v !== null);
     return { parts, fix: fix.tone === "gray" ? null : fix.head, ok: fix.eyebrow === "report.fix.ok" };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 工程里存的上次结果
+
+const DATE_LOCALE = { zh: "zh-CN", en: "en-US", fr: "fr-FR" };
+
+/**
+ * 法语的日期：月份写全名（30 novembre à 14:05），套进句子“mesurés le …”读得通。在 Intl 的输出上只改两处：
+ * 每月一日写 1er（Intl 给的是 1）；日与月、月与年之间用不换行空格（U+00A0），免得数字被折到行尾。
+ * 时分之间的冒号是时刻的写法，前面不加空格。
+ */
+function frenchDate(formatter, d) {
+    const parts = formatter.formatToParts(d);
+    return parts
+        .map((p, i) => {
+            if (p.type === "day") return p.value === "1" ? "1er" : p.value;
+            const between =
+                p.type === "literal" &&
+                ["day", "month"].includes(parts[i - 1]?.type) &&
+                ["month", "year"].includes(parts[i + 1]?.type);
+            return between ? "\u00a0" : p.value;
+        })
+        .join("");
+}
+
+/**
+ * 页顶那一行：结果是重开工程时从工程里读回来的、之后还没做完接通以外的新的一步（快照 restored 为真）才有，否则返回 null。
+ * 时刻取接通以外各步做完的时刻（接通观察是界面在没有信号时自己开的，它做完不说明结果是新的），按界面语言写，
+ * 不是今年的带上年份：
+ *   - 都在同一天：when 是最近的那个，带时分（中文“11月30日 14:05”，英文“Nov 30, 14:05”，法语“30 novembre à 14:05”）；
+ *   - 不在同一天：from、to 是最早与最近的日期，不带时分，免得一个月前测的卡看着像今天测的；
+ *   - 一个也不知道（没有记录、超出日期范围、非数）：when 为 null，那一行不写时刻。
+ */
+export function restoredModel(state, now = Date.now()) {
+    if (!state || state.restored !== true) return null;
+    const days = Object.entries(state.steps || {})
+        .filter(([id, s]) => id !== "connect" && s && Number.isFinite(s.doneAtMs) && s.doneAtMs > 0)
+        .map(([, s]) => new Date(s.doneAtMs))
+        .filter((d) => Number.isFinite(d.getTime()))
+        .sort((a, b) => a - b);
+    if (days.length === 0) return { when: null };
+    const first = days[0];
+    const last = days[days.length - 1];
+    const lang = state.lang === "en" || state.lang === "fr" ? state.lang : "zh";
+    const year = new Date(now).getFullYear();
+    const fmt = (d, opts) => {
+        const f = new Intl.DateTimeFormat(DATE_LOCALE[lang], {
+            month: lang === "en" ? "short" : "long",
+            day: "numeric",
+            ...opts,
+        });
+        return lang === "fr" ? frenchDate(f, d) : f.format(d);
+    };
+    if (first.toDateString() === last.toDateString())
+        return {
+            when: fmt(last, {
+                hour: "2-digit",
+                minute: "2-digit",
+                hourCycle: "h23",
+                ...(last.getFullYear() !== year ? { year: "numeric" } : {}),
+            }),
+        };
+    const opts = first.getFullYear() !== year || last.getFullYear() !== year ? { year: "numeric" } : {};
+    return { from: fmt(first, opts), to: fmt(last, opts) };
 }
 
 export { STEP_IDS };

@@ -31,6 +31,7 @@ export const BRIDGE_FUNCTIONS = [
     "backPhase",
     "redoPhase",
     "finishPhase",
+    "setNav",
 ];
 
 // 原生推给界面（纯下行，界面只订阅）
@@ -69,6 +70,8 @@ export const SNAPSHOT_ROOT = [
     "advice",
     "previous",
     "recommendedDistance",
+    "nav",
+    "restored",
 ];
 export const SNAPSHOT_DEVICE = ["sampleRate", "bufferSize", "layout", "hostName", "offlineRender"];
 export const SNAPSHOT_CONNECT = [
@@ -83,7 +86,15 @@ export const SNAPSHOT_CONNECT = [
     "analysedChannel",
 ];
 // steps.<StepId>.<字段>；invalidReason 取 ENUM_RETEST_REASON
-export const SNAPSHOT_STEP = ["status", "progressSec", "durationSec", "invalidReason", "evidenceRev", "runs"];
+export const SNAPSHOT_STEP = [
+    "status",
+    "progressSec",
+    "durationSec",
+    "invalidReason",
+    "evidenceRev",
+    "runs",
+    "doneAtMs",
+];
 
 // results.<区段>.<字段>：每个区段 = 该结果的连续量 + 档位 + RESULT_COMMON；字段名即 Result 结构的 camelCase 名
 export const RESULT_SECTIONS = [
@@ -334,3 +345,8 @@ export const ENUM_PHASE_NEED = ["none", "seconds", "voice-seconds", "claps", "sy
 export const ENUM_TAP_STATE = ["valid", "clipped", "unmeasured"];
 // 版本 4（回到上一个、重测最后一个）：手动开始时这一段是怎么来的（live.again）
 export const ENUM_TAKE_AGAIN = ["none", "back", "redo"];
+// 追加（重开窗口回到上次的页面）：根上的 nav 是页面经 setNav 上报、留在处理器里的页面级位置。
+// page 取 ENUM_NAV_PAGE（步骤条上的六页加报告）；retest：这一轮重测是从报告发起的，做完回报告；queue：之后还要做的几步（步骤名）；
+// armed：正停在这一页的准备页等用户点开始。setNav 的参数就是这个形状的对象
+export const SNAPSHOT_NAV = ["page", "retest", "queue", "armed"];
+export const ENUM_NAV_PAGE = ["connect", "gain", "quiet", "room", "position", "direction", "report"];

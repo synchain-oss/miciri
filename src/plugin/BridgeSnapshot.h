@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // 桥快照的拼装：Session 写的 JSON（步骤、结果、档位、实时信息、接通诊断、建议、上次、推荐距离），
-// 再并上处理器一侧的非界面字段（micType、device）。键名与键序按 BridgeApi.h 的 kSnapshotRoot。
+// 再并上处理器一侧的非界面字段（micType、device，以及页面上报的导航状态 nav）。
+// 键名与键序按 BridgeApi.h 的 kSnapshotRoot。
 // 编辑器（requestInitialState 与 miciri.state）和测试构建的宿主探针共用这一份，两边不会漂移；
 // 只有编辑器才有的东西由调用方给：界面字段（lang、uiScale、guideSeen），以及按墙钟观察的回调年龄。
 #pragma once

@@ -19,9 +19,23 @@ miciri_add_test(NAME plugin_passthrough
   SOURCES passthrough_test.cpp EditorStub.cpp "${_plugin_src}/MiciriProcessor.cpp"
   LINK miciri_session juce::juce_audio_processors)
 
+# 工程状态：处理器 A 做完一步后取状态、处理器 B 读回，快照一致；zlib 压缩与坏数据（读写本身在 tests/session/state_test.cpp）；
+# 界面停的那一页跟着存，读回后快照的 nav 是它（所以一起编快照的拼装）。
+# 测试线程跑一会儿消息循环，等“工程改了”的通知送到，需要放开模态循环。
+miciri_add_test(NAME plugin_state
+  SOURCES state_test.cpp EditorStub.cpp "${_plugin_src}/MiciriProcessor.cpp" "${_plugin_src}/BridgeSnapshot.cpp"
+  LINK miciri_session juce::juce_audio_processors
+  DEFINITIONS JUCE_MODAL_LOOPS_PERMITTED=1)
+
 # 桥快照的拼装（编辑器与宿主探针共用）：键序按契约，输出与抽成共用函数之前的编辑器逐字节相同。
 miciri_add_test(NAME plugin_bridge_snapshot
   SOURCES bridge_snapshot_test.cpp EditorStub.cpp "${_plugin_src}/MiciriProcessor.cpp" "${_plugin_src}/BridgeSnapshot.cpp"
+  LINK miciri_session juce::juce_audio_processors)
+
+# 界面的导航状态（重开窗口回到上次的页面）：setNav 的参数校验（未知页面、超长字符串、字段矛盾）、坏值回到接通页、
+# 处理器存取。参数校验在 BridgeBase.cpp 里，所以一起编。
+miciri_add_test(NAME plugin_nav_state
+  SOURCES nav_state_test.cpp EditorStub.cpp "${_plugin_src}/MiciriProcessor.cpp" "${_plugin_src}/BridgeBase.cpp"
   LINK miciri_session juce::juce_audio_processors)
 
 # 宿主探针的核心逻辑（全 0 判断、分类、JSON、原子写文件、环境变量开关）与自动操作脚本（解析、按样本秒调度）：
