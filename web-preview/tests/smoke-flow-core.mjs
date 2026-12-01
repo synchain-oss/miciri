@@ -865,7 +865,7 @@ for (const [reason, why, kind] of [
         c.none && c.retest && c.why === why && c.nums.length === 0 && c.word === "flow.w.unk",
         `指向 ${reason}：灰卡，没有数字，写原因“${why}”，词是“无法判断”`,
     );
-    run.eq(m.viz, null, `指向 ${reason}：不画雷达（没有比）`);
+    run.eq([m.viz, m.side], [null, true], `指向 ${reason}：不画雷达（没有比），说明放右栏、不留空框`);
     run.eq(
         [m.expl.key, m.acts.map((x) => x.key)],
         [`flow.dr.${kind}.e`, [`flow.dr.${kind}.a`]],

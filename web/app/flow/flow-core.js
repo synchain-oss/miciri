@@ -1411,14 +1411,15 @@ export function resultModel(state, id) {
     }
     if (id === "direction" && r.direction) {
         const d = r.direction;
-        // 电平保护：不比。先去调增益，再回来重测；两种原因的说明与建议不同
+        // 电平保护：不比。先去调增益，再回来重测；两种原因的说明与建议不同。没有雷达可画，
+        // 说明与建议放进右栏（和位置结果页同一个版式），不留一个空框
         const guard = directionGuard(d);
         if (guard) {
             const kind = d.retestReason === "clipped" ? "clip" : "quiet";
             return {
                 cards: [resultCards.dir(d)],
                 cols: 1,
-                side: false,
+                side: true,
                 expl: act(`flow.dr.${kind}.e`),
                 acts: [act(`flow.dr.${kind}.a`)],
                 viz: null,
