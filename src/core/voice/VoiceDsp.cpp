@@ -79,9 +79,14 @@ std::vector<double> framePowerDb(const std::vector<double>& x, std::size_t n, st
 
 Spectrogram spectrogram(const std::vector<double>& x, double rate, double frameMs, double hopMs)
 {
-    Spectrogram s;
     const auto n = static_cast<std::size_t>(std::max<long long>(2, offsetSamples(frameMs, rate)));
     const auto hop = static_cast<std::size_t>(std::max<long long>(1, offsetSamples(hopMs, rate)));
+    return spectrogramSamples(x, rate, n, hop);
+}
+
+Spectrogram spectrogramSamples(const std::vector<double>& x, double rate, std::size_t n, std::size_t hop)
+{
+    Spectrogram s;
     s.frameLength = n;
     s.binHz = rate / static_cast<double>(n);
     s.hopSeconds = static_cast<double>(hop) / rate;

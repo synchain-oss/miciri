@@ -4,6 +4,7 @@
 // 数值只是占位的合理值，不代表任何算法结果。冒烟测试用 withResult() 改单个字段，造出各种档位。
 
 import {
+    RESULT_BANDWIDTH,
     RESULT_CLICK,
     RESULT_COMMON,
     RESULT_DIRECT_RATIO,
@@ -166,24 +167,44 @@ const BUILDERS = {
             },
             "green",
         ),
+    bandwidth: () =>
+        section(
+            "bandwidth",
+            RESULT_BANDWIDTH,
+            { state: "ok", cutoffHz: 0, source: "noise", marginDb: 18, levelDb: Array(26).fill(-84) },
+            "none",
+        ),
 };
 
 /**
  * 过期规则（与 RESULT 契约的过期规则表一致，按区段）：调增益让增益、噪声、电流声、齿音过期；
- * 挪位置让增益、噪声、位置相关的（D/R、喷麦、齿音、口水音、方向、距离）过期，电流声与房间保持有效；换房间全部过期。
+ * 挪位置让增益、噪声、位置相关的（D/R、喷麦、齿音、口水音、方向、距离）过期，电流声与房间保持有效；
+ * 带宽跟噪声一起过期，换房间全部过期。
  */
 export const STALE_SECTIONS = {
-    gain: ["gain", "noise", "hum", "sibilance"],
-    position: ["gain", "noise", "directRatio", "plosive", "sibilance", "click", "direction", "distance"],
-    room: ["gain", "noise", "hum", "reverb", "directRatio", "plosive", "sibilance", "click", "direction", "distance"],
+    gain: ["gain", "noise", "hum", "sibilance", "bandwidth"],
+    position: ["gain", "noise", "directRatio", "plosive", "sibilance", "click", "direction", "distance", "bandwidth"],
+    room: [
+        "gain",
+        "noise",
+        "hum",
+        "reverb",
+        "directRatio",
+        "plosive",
+        "sibilance",
+        "click",
+        "direction",
+        "distance",
+        "bandwidth",
+    ],
 };
 
 /** 每一步做完后出现的结果区段。 */
 export const STEP_SECTIONS = {
     gain: ["gain"],
-    quiet: ["noise", "hum"],
+    quiet: ["noise", "hum", "bandwidth"],
     room: ["reverb"],
-    position: ["directRatio", "plosive", "sibilance", "click", "distance"],
+    position: ["directRatio", "plosive", "sibilance", "click", "distance", "bandwidth"],
     direction: ["direction"],
 };
 

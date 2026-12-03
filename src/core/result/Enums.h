@@ -256,5 +256,9 @@ MICIRI_DEFINE_ENUM(TapState, MICIRI_ENUM_TapState)
 // 用户要重测最后一段；none 是照计划来的。换到下一段时回到 none
 #define MICIRI_ENUM_TakeAgain(X) X(None, "none") X(Back, "back") X(Redo, "redo")
 MICIRI_DEFINE_ENUM(TakeAgain, MICIRI_ENUM_TakeAgain)
+#define MICIRI_ENUM_BandwidthState(X) X(Unknown, "unknown") X(Ok, "ok") X(Cutoff, "cutoff")
+MICIRI_DEFINE_ENUM(BandwidthState, MICIRI_ENUM_BandwidthState)
+#define MICIRI_ENUM_BandwidthSource(X) X(Noise, "noise") X(Speech, "speech")
+MICIRI_DEFINE_ENUM(BandwidthSource, MICIRI_ENUM_BandwidthSource)
 // clang-format on
 } // namespace miciri::core

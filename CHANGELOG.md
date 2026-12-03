@@ -12,6 +12,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
+- Recording-chain high-frequency cutoff check. The noise-floor step gives the result, and reading in the distance step can
+  add a warning. The bridge snapshot includes the result, and the plugin saves it with the project.
 - Analysis core (no JUCE dependency, double precision): peak, true peak and clipping; noise floor; mains hum; channel check on
   stereo tracks; room reverberation (T20); direct-to-room ratio at the recording position; direction check; plosives,
   sibilance and mouth noise; and the choice of "the one thing worth changing first".

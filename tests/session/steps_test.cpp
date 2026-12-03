@@ -470,16 +470,19 @@ TEST_CASE("expiry rules follow the contract")
                 out.push_back(static_cast<Section>(i));
         return out;
     };
-    CHECK(hit(core::ChangeKind::Gain) ==
-          std::vector<Section>{Section::Gain, Section::Noise, Section::Hum, Section::Sibilance, Section::Distance});
+    CHECK(hit(core::ChangeKind::Gain) == std::vector<Section>{Section::Gain, Section::Noise, Section::Hum,
+                                                              Section::Sibilance, Section::Distance,
+                                                              Section::Bandwidth});
     CHECK(hit(core::ChangeKind::Position) == std::vector<Section>{Section::Gain, Section::Noise, Section::DirectRatio,
                                                                   Section::Plosive, Section::Sibilance, Section::Click,
-                                                                  Section::Direction, Section::Distance});
+                                                                  Section::Direction, Section::Distance,
+                                                                  Section::Bandwidth});
     CHECK(hit(core::ChangeKind::Room).size() == session::kSectionCount);
     const auto layout = session::staleOnLayoutChange();
     CHECK(layout[static_cast<std::size_t>(Section::Gain)]);
     CHECK(layout[static_cast<std::size_t>(Section::Hum)]);
     CHECK(layout[static_cast<std::size_t>(Section::Distance)]); // 距离的弱提示用 SNR
+    CHECK(layout[static_cast<std::size_t>(Section::Bandwidth)]);
     CHECK_FALSE(layout[static_cast<std::size_t>(Section::Reverb)]);
 }
 
@@ -697,6 +700,7 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     v.results.click = core::ClickResult{};
     v.results.direction = core::DirectionResult{};
     v.results.distance = core::DistanceResult{};
+    v.results.bandwidth.emplace().measures.levelDb.fill(-80.5);
     v.live.claps = {core::ClapState::Valid, core::ClapState::Truncated};
     v.live.clapDetails = {core::ReverbClap{}, core::ReverbClap{}};
     v.live.taps = {core::TapState::Valid, core::TapState::Clipped};
@@ -739,6 +743,11 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     CHECK(r["click"].keys() == withCommon(bridge::kResultClick));
     CHECK(r["direction"].keys() == withCommon(bridge::kResultDirection));
     CHECK(r["distance"].keys() == withCommon(bridge::kResultDistance));
+    CHECK(r["bandwidth"].keys() == withCommon(bridge::kResultBandwidth));
+    CHECK(r["bandwidth"]["state"].text == "unknown");
+    CHECK(r["bandwidth"]["source"].text == "noise");
+    REQUIRE(r["bandwidth"]["levelDb"].items.size() == 26);
+    CHECK(r["bandwidth"]["levelDb"].items.back().number == -80.5);
     CHECK(r["reverb"]["t20Sec"].items.size() == 4);
     CHECK(r["gain"]["tone"].text == "none"); // 再测没有结论
     CHECK(r["gain"]["retestReason"].text == "too-short");

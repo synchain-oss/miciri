@@ -90,6 +90,9 @@ status: frozen
   是“现在减上次”（dB），对应的 `drSign`、`plosiveSign`、`sibilanceSign`（`ENUM_DISTANCE_SIGN`）是 `not-compared`、`gain-changed`、
   `room-changed` 时不是测量值（为 0），界面不显示数值；`empiricalLimitM` 是按 T20 估的经验距离上限（米，经验值，没有 T20 时为 0）；
   `kind` 取 `ENUM_DISTANCE_CASE`。规则见 `RESULT.md` 的“距离标尺的前后对比”。
+  末尾追加 `bandwidth`（`RESULT_BANDWIDTH`）：依次为 `state`（`ENUM_BANDWIDTH_STATE`，`unknown`、`ok`、`cutoff`）、
+  `cutoffHz`、`source`（`ENUM_BANDWIDTH_SOURCE`，`noise`、`speech`）、`marginDb`、`levelDb`。电平是 26 个数字的数组，
+  色调为 `none`。安静步产出、位置步可更新；详见 `RESULT.md` 的“录音链路的高频截止”。
 
 - 根上追加 `nav`（`SNAPSHOT_NAV`，在 `restored` 之前）：页面经 `setNav` 上报、留在处理器里的页面级位置，重开窗口、重开工程时用来决定首屏，
   见“重开窗口回到上次的页面”。
