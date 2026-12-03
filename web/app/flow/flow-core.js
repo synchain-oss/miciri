@@ -15,6 +15,7 @@ import { fmtDb, rateText } from "../meter/meter-core.js";
  */
 export const STEP_IDS = ["connect", "direction", "gain", "quiet", "room", "position"];
 export const REPORT = "report";
+export const PHRASE = "phrase";
 /** 词条里步骤名的键（词条沿用 pos、dir 的短名）。 */
 export const STEP_KEY = {
     connect: "connect",
@@ -198,7 +199,7 @@ export function restoreNav(state, nav) {
     const plain = (view) => ({ view, retest: false, queue: [], armed: null, prep: false });
     if (nav === undefined) return plain(initialView(state));
     const ids = visibleSteps(state);
-    const pages = [...ids, REPORT];
+    const pages = [...ids, REPORT, PHRASE];
     const sound = !!nav && typeof nav === "object" && !Array.isArray(nav);
     const pageKnown = sound && typeof nav.page === "string" && pages.includes(nav.page);
     const page = pageKnown ? nav.page : "connect";
@@ -209,7 +210,7 @@ export function restoreNav(state, nav) {
         Array.isArray(q) &&
         q.every((id, i) => STEP_IDS.includes(id) && id !== "connect" && id !== page && q.indexOf(id) === i);
     // 页面回退成接通页时（不认识、此刻没有），重测的去处是按原来那一页算的，整个作废
-    const retest = pageKnown && nav.retest === true && page !== REPORT && queueOk(nav.queue);
+    const retest = pageKnown && nav.retest === true && page !== REPORT && page !== PHRASE && queueOk(nav.queue);
     const queue = retest ? nav.queue.filter((id) => pages.includes(id)) : [];
     if (running)
         return retest && page === running
@@ -223,9 +224,9 @@ export function restoreNav(state, nav) {
     return { view: next, retest: true, queue: queue.slice(queue.indexOf(next) + 1), armed: next, prep: true };
 }
 
-/** 页面此刻的导航状态，换成 setNav 的参数：报告页上没有重测；队列只留步骤页上还会去的几步。 */
+/** 页面此刻的导航状态，换成 setNav 的参数：队列只留步骤页上还会去的几步。 */
 export function navPayload({ view, retesting, queue, armed }) {
-    const retest = !!retesting && view !== REPORT;
+    const retest = !!retesting && view !== REPORT && view !== PHRASE;
     return {
         page: view,
         retest,

@@ -144,6 +144,9 @@ const stepsOf = (m) => m.cta.steps;
         "调了增益：只重测增益与安静（齿音单独过期不催位置步）",
     );
     const p = core.fixModel(SCENES.stalePosition());
+    const layout = SCENES.staleGain();
+    layout.results.sibilance.stale = false;
+    run.eq(core.fixModel(layout).head.key, "report.fx.rs1.h", "声道布局变了，距离过期也不提示挪过位置");
     run.eq(
         [p.head.key, stepsOf(p), p.acts.length],
         ["report.fx.rs2.h", ["gain", "quiet", "position"], 2],

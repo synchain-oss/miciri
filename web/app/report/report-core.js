@@ -165,7 +165,7 @@ const SIGN_FIELDS = [
 /**
  * 距离卡：标尺和三项读数（D/R、喷麦、齿音）在所有状态下都占位。重测位置之后，按三项的变化说更近、更远、没有明显变化或说不准；
  * 没有可比的前后时标尺是空轨道、读数写占位，增益调过或换过房间时读数写“无法比较”的原因；第一次可能另有“可能离远了”的弱提示。
- * 状态 st：none（位置还没测）、fresh、stale（位置挪过）、low（原生要再测）。read 是一句话，sign 的 delta 是现在减上次（dB）。
+ * 状态 st：none（位置还没测）、fresh、stale（测量已过期）、low（原生要再测）。read 是一句话，sign 的 delta 是现在减上次（dB）。
  */
 export function distanceModel(state) {
     const d = results(state).distance;
@@ -345,10 +345,10 @@ function fixFor(item, state, p) {
     return null;
 }
 
-/** 过期的原因看哪些区段过期：换房间让房间声过期；挪位置让位置相关的过期；调增益只让增益、底噪、电流声、齿音过期。 */
+/** 距离区段在调增益和挪位置时都会过期，用直混比、喷麦和口水音区分是否挪过位置。 */
 const STALE_CAUSE = [
     ["rs3", ["reverb"]],
-    ["rs2", ["directRatio", "plosive", "click", "distance"]],
+    ["rs2", ["directRatio", "plosive", "click"]],
     ["rs1", ["gain", "noise", "hum", "sibilance"]],
 ];
 /** 重测要带上的步骤：只看它自己的主要区段（齿音单独过期不催用户重测一整步位置）。 */

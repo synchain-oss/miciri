@@ -65,15 +65,15 @@ try {
         );
         await frame.evaluate(axeSource);
         // 同一套规则审几个状态：默认页、报告页、报告页上打开着的详情窗（背景 inert、对话框名字、焦点）
-        const audit = async (name) => {
+        const audit = async (name, target = frame) => {
             const label = `${name}，${lang}`;
             // 套快照时 lang 会被快照自带的值盖回去：审之前先确认界面真在这门语言上，否则“，fr”审的是别的语言
             run.eq(
-                await frame.evaluate(() => document.documentElement.lang),
+                await target.evaluate(() => document.documentElement.lang),
                 lang,
                 `${label}：审的时候 html 的 lang 属性是 ${lang}`,
             );
-            const result = await frame.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa"] }));
+            const result = await target.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa"] }));
             const bad = result.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
             for (const v of bad) {
                 run.check(false, `axe（${label}）${v.impact} ${v.id}：${v.help}（${v.nodes.length} 处）`);
@@ -186,6 +186,13 @@ try {
             `${lang}：页顶那一行是用 ${lang} 写的`,
         );
         await audit("报告页（工程里存的上次结果）");
+        for (const scene of ["noRef", "gainChanged", "rejected"]) {
+            await page.goto(`${server.url}/web-preview/index.html?lang=${lang}&scene=${scene}`);
+            const phraseFrame = page.frame({ url: /\/web\/app\/shell\/index\.html$/ });
+            await phraseFrame.waitForSelector('[data-part="phrase-page"]');
+            await phraseFrame.evaluate(axeSource);
+            await audit(`参考句 ${scene}`, phraseFrame);
+        }
         await page.close();
     }
 } finally {

@@ -16,6 +16,7 @@ import {
     DIR_NAMES,
     neighbour,
     peekSegments,
+    PHRASE,
     prepModel,
     REPORT,
     resultModel,
@@ -24,6 +25,7 @@ import {
     visibleSteps,
 } from "./flow-core.js";
 import { ic, STATE_ICON } from "./icons.js";
+import { phraseEntry } from "../phrase/phrase-ui.js";
 
 /** 词条变量里 { word: 键 } 的值先翻译成当前语言的词，再交给 t。 */
 export const tv = (t, vars) =>
@@ -130,6 +132,11 @@ function banner(b, ctx) {
  * @param {number} fromPx 翻页动画的起点位移（px，0 表示不动画）
  */
 export function renderStack(host, state, view, ctx, fromPx = 0) {
+    if (view === PHRASE) {
+        const page = ctx.phrase(state);
+        host.replaceChildren(el("div", { class: "stk", data: { part: "stack", step: PHRASE } }, page));
+        return page;
+    }
     // 报告是整页：不叠卡，没有上下露出的摘要卡；回到前面的步骤只走步骤条
     if (view === REPORT && ctx.report) {
         const page = ctx.report(state);
@@ -279,6 +286,7 @@ function connectPage(state, ctx) {
                     disabled: m.blocked,
                     describedby: m.blocked ? "dg-why" : null,
                 }),
+                state.phrase?.hasReference ? phraseEntry(ctx, true) : null,
                 d.dismiss
                     ? el(
                           "button",
@@ -337,6 +345,7 @@ function connectPage(state, ctx) {
             "div",
             { class: "pn__cta pn__cta--wrap" },
             ctaBtn(ctx, forward.key, forward.on, { disabled: m.blocked, describedby: m.blocked ? "cn-why" : null }),
+            state.phrase?.hasReference ? phraseEntry(ctx, true) : null,
             m.blocked
                 ? el("p", {
                       class: "pn__sub pn__why",

@@ -171,8 +171,10 @@ try {
     await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "direction"`, { label: "小按钮进方向准备页" });
     await load("", "conflicting");
     run.eq(await page.eval(`${q(".fix")}.dataset.tone`), "green", "说不准：距离不进最该改，顶部仍是绿的");
-    run.eq(await page.eval(`${qa(".fix__btns .sc-btn")}.length`), 2, "主按钮下有去测方向的次要按钮");
-    await click(".fix__btns .sc-btn:not(.sc-btn--cta)");
+    run.eq(await page.eval(`${qa(".fix__btns .sc-btn")}.length`), 3, "主按钮下有方向与参考句入口");
+    run.check(await exists('.fix__btns [data-part="phrase-entry"]'), "conflicting 报告有设为参考入口");
+    run.eq(await page.eval(`${q(".fix__btns > :last-child")}.dataset.part`), "phrase-entry", "参考句入口排在方向之后");
+    await click('.fix__btns .sc-btn:not(.sc-btn--cta):not([data-part="phrase-entry"])');
     await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "direction"`, { label: "次要按钮进方向准备页" });
     await load("", "veryBoomy");
     await page.eval(`${M}.mutate((s) => { s.micType = "headset"; })`);

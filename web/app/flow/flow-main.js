@@ -25,6 +25,7 @@ import {
     connectModel,
     initialView,
     navPayload,
+    PHRASE,
     REPORT,
     remoteModel,
     restoreNav,
@@ -42,6 +43,9 @@ import { renderReport } from "../report/report-ui.js";
 import reportStrings from "../report/report-strings.js";
 import { createGuide } from "../guide/guide-ui.js";
 import guideStrings from "../guide/guide-strings.js";
+import { phraseProgress } from "../phrase/phrase-core.js";
+import { phraseCountdown, renderPhrase } from "../phrase/phrase-ui.js";
+import phraseStrings from "../phrase/phrase-strings.js";
 
 /** 成功屏停留的时间（ms）；叠卡一格的高度（设计 px，与 flow.css 里主区的分配一致）。 */
 const SUCCESS_MS = 1600;
@@ -62,7 +66,16 @@ function start(shell) {
     const { bridge } = shell;
     const { layers } = shell.regions;
     // installDicts 是整体替换，不是追加：外壳已装的两份要连同本页的一起再装一次
-    installDicts(commonStrings, shellStrings, flowStrings, meterStrings, reportStrings, detailStrings, guideStrings);
+    installDicts(
+        commonStrings,
+        shellStrings,
+        flowStrings,
+        meterStrings,
+        reportStrings,
+        detailStrings,
+        guideStrings,
+        phraseStrings,
+    );
     const t = (k, v) => shell.t(k, v);
 
     // ---- 左栏 ----
@@ -142,6 +155,7 @@ function start(shell) {
     let ownRound = false;
     let connectWasRunning = false;
     const stepRunning = (id) => !!(state && state.steps && state.steps[id] && state.steps[id].status === "running");
+    const phraseRunning = () => state?.phrase?.status === "running";
 
     const bridgeFailed = () => shell.showToast("shell.err.generic");
     const receipt = (r) => {
@@ -191,14 +205,92 @@ function start(shell) {
 
     // ---- 动作 ----
     const pages = () => [...visibleSteps(state), REPORT];
-    function go(id, animate = true) {
-        if (!state || id === view || !pages().includes(id)) return;
+    let phraseLoop = false;
+    let phrasePending = false;
+    let phraseConfirm = false;
+    let phraseRebuild = false;
+    let phraseFocus = null;
+    let singleTakeFrom = null;
+    let phraseStopping = false;
+    let queuedNav = null;
+    let announced = "";
+    const phraseLive = el("div", {
+        class: "sr-only",
+        data: { part: "phrase-live" },
+        aria: { live: "polite", atomic: true },
+    });
+    shell.root.append(phraseLive);
+    const phraseBlocked = () =>
+        connectModel(state).blocked || STEP_IDS.some((id) => id !== "connect" && stepRunning(id));
+    const phraseBlockedReason = (s) => {
+        const { blocked, redBlock, offline } = connectModel(s);
+        if (!blocked) return null;
+        return redBlock ? "flow.dg.blocked" : offline ? "flow.bn.offline" : "flow.cn.blocked";
+    };
+
+    async function phraseCommand(name) {
+        if (phrasePending) return;
+        const start = name === "startPhraseRef" || name === "startPhraseCheck";
+        if (start && (phraseBlocked() || phraseRunning())) return;
+        if (name === "startPhraseCheck") singleTakeFrom = phraseLoop ? null : (state.phrase?.loopSeq ?? 0);
+        if (name === "stopPhraseLoop") {
+            singleTakeFrom = null;
+            phraseStopping = true;
+        }
+        phrasePending = true;
+        renderAll();
+        const r = await phase(() => (start ? startAfterObserving(() => bridge[name]()) : bridge[name]()));
+        if (r?.ok) {
+            if (name === "deletePhraseRef") {
+                phraseConfirm = false;
+                phraseLoop = false;
+                phraseFocus = "phrase-start";
+            }
+            if (name === "startPhraseRef") phraseRebuild = false;
+        } else {
+            if (name === "startPhraseCheck") singleTakeFrom = null;
+            if (name === "stopPhraseLoop") phraseStopping = false;
+        }
+        phrasePending = false;
+        if (queuedNav) {
+            const [id, animate] = queuedNav;
+            queuedNav = null;
+            const cleanup = r?.ok && start ? (name === "startPhraseRef" ? "cancelStep" : "stopPhraseLoop") : null;
+            go(id, animate, cleanup);
+        }
+        renderAll();
+        stopAfterSingleTake();
+    }
+
+    // 桥始终开启循环。单遍模式等本次循环产生第一个结果，再停下并保留结果。
+    function stopAfterSingleTake() {
+        if (singleTakeFrom === null || phrasePending) return;
+        const phrase = state.phrase;
+        if (phrase.status === "invalid") singleTakeFrom = null;
+        if (phrase.mode === "compare" && phrase.takeIndex > 0 && phrase.loopSeq !== singleTakeFrom)
+            void phraseCommand("stopPhraseLoop");
+    }
+
+    function go(id, animate = true, cleanup = null) {
+        if (!state || id === view || (id !== PHRASE && !pages().includes(id))) return;
+        if (view === PHRASE) {
+            if (phrasePending) {
+                queuedNav = [id, animate];
+                return;
+            }
+            if (cleanup) void phraseCommand(cleanup);
+            else if (state.phrase?.mode === "compare" && !phraseStopping) void phraseCommand("stopPhraseLoop");
+            else if (state.phrase?.mode === "reference") void phraseCommand("cancelStep");
+            phraseConfirm = false;
+            phraseRebuild = false;
+            phraseFocus = null;
+        }
         // 从报告重测时停着等开始的那一页：翻到别处就不重测了
         if (retesting && id !== armed) dropRetest();
         const from = pages().indexOf(view);
         const to = pages().indexOf(id);
         forcePrep.delete(view);
-        animFrom = animate && from >= 0 ? Math.sign(to - from) * STACK_SLOT : 0;
+        animFrom = animate && from >= 0 && to >= 0 ? Math.sign(to - from) * STACK_SLOT : 0;
         focusCur = true;
         view = id;
         renderAll();
@@ -212,7 +304,7 @@ function start(shell) {
             // 和按钮同一个口径：没有声音进来（或还没听到、宿主在离线渲染）时不开始，按钮本来就是灰的
             if (state && connectModel(state).blocked) return Promise.resolve(null);
             return Promise.resolve()
-                .then(() => startAfterObserving(id))
+                .then(() => startAfterObserving(() => bridge.startStep(id)))
                 .then(receipt)
                 .catch(bridgeFailed);
         },
@@ -234,6 +326,35 @@ function start(shell) {
             }
         },
         report: (s) => renderReport(s, ctx),
+        phrase: (s) =>
+            renderPhrase(s, {
+                ...ctx,
+                phraseUi: {
+                    loop: phraseLoop,
+                    pending: phrasePending,
+                    confirm: phraseConfirm,
+                    rebuild: phraseRebuild,
+                    stopping: phraseStopping,
+                    blocked: phraseBlocked(),
+                    why: phraseBlockedReason(s),
+                    detailsOpen: !!shell.regions.main.querySelector("[data-part='phrase-details'][open]"),
+                    command: phraseCommand,
+                    toggleLoop() {
+                        phraseLoop = !phraseLoop;
+                        renderAll();
+                    },
+                    confirmDelete(on) {
+                        phraseConfirm = on;
+                        phraseFocus = on ? "phrase-cancel-delete" : "phrase-delete";
+                        renderAll();
+                    },
+                    prepareRebuild(on) {
+                        phraseRebuild = on;
+                        phraseFocus = on ? "phrase-start" : "phrase-rebuild";
+                        renderAll();
+                    },
+                },
+            }),
         openPrep(id) {
             if (!state || !pages().includes(id)) return;
             forcePrep.add(id);
@@ -349,7 +470,7 @@ function start(shell) {
 
     // 开一步：接通观察在跑就先取消它（只取消一次：快照可能还没跟上）；刚叫停的那一步还在收尾时回 busy，稍等再试。
     // 这期间界面不再自动开接通观察
-    async function startAfterObserving(id) {
+    async function startAfterObserving(command) {
         starting = true;
         try {
             let r;
@@ -359,7 +480,7 @@ function start(shell) {
                     cancelled = true;
                     await bridge.cancelStep();
                 }
-                r = await bridge.startStep(id);
+                r = await command();
                 if (!(r && r.ok === false && r.reason === "busy") || i >= BUSY_RETRIES) return r;
                 await wait(BUSY_RETRY_MS);
             }
@@ -374,7 +495,7 @@ function start(shell) {
         if (!state || observePending || starting) return;
         const offline = !!(state.device && state.device.offlineRender);
         if (Date.now() < refusedUntil || offline || (state.connect && state.connect.signalState === "ok")) return;
-        if (STEP_IDS.some(stepRunning)) return;
+        if (STEP_IDS.some(stepRunning) || phraseRunning()) return;
         observePending = true;
         Promise.resolve()
             .then(() => bridge.startStep("connect"))
@@ -405,16 +526,28 @@ function start(shell) {
             state.device,
             { ...connectModel(state), sec: view === "connect" ? connectModel(state).sec : 0 },
             without(state.steps, ["connect"]),
-            without(state.results, ["noSignal", "channels"]),
+            without(state.results, view === PHRASE ? ["noSignal", "channels"] : ["noSignal", "channels", "phrase"]),
             state.bands,
             state.live && [state.live.claps, state.live.clapsNeeded, state.live.clapsMax],
             state.restored,
+            view === PHRASE
+                ? [
+                      state.phrase,
+                      without(phraseProgress(state.live), ["seconds"]),
+                      phraseLoop,
+                      phrasePending,
+                      phraseConfirm,
+                      phraseRebuild,
+                      phraseStopping,
+                      singleTakeFrom,
+                  ]
+                : state.phrase?.hasReference,
         ]);
 
     function renderAll() {
         if (!state) return;
         const ids = pages();
-        if (!view || !ids.includes(view)) {
+        if (!view || (view !== PHRASE && !ids.includes(view))) {
             // 这一页现在没有了（话筒改成耳机麦，方向步没了）：重测的去处是按那一页记的，一并作废
             if (view) dropRetest();
             view = initialView(state);
@@ -429,23 +562,58 @@ function start(shell) {
             return;
         }
         const sig = signature();
-        if (!pagePending && sig === lastSig) return;
+        if (!pagePending && sig === lastSig) {
+            const countdown = view === PHRASE && shell.regions.main.querySelector("[data-part='phrase-countdown']");
+            if (countdown) {
+                const text = phraseCountdown(t, phraseProgress(state.live).seconds);
+                if (countdown.textContent !== text) countdown.firstChild.data = text;
+            }
+            return;
+        }
         pagePending = false;
         lastSig = sig;
+        const active = document.activeElement;
+        const activePhrase = view === PHRASE && active?.closest("[data-part='phrase-page']");
+        const activePart = activePhrase ? active.dataset.part : null;
+        const activeDetails = activePhrase && active.matches("summary");
+        const phraseScroll = view === PHRASE ? shell.regions.main.querySelector(".phr")?.scrollTop : null;
         renderSteps(shell.regions.steps, state, view, ctx);
         const cur = renderStack(shell.regions.main, state, view, ctx, animFrom);
+        const result = view === PHRASE && state.results?.phrase;
+        const resultHeading = result && cur.querySelector("[data-part='phrase-result'] h3");
+        const announcement = resultHeading
+            ? JSON.stringify([state.phrase?.loopSeq, result.takeIndex, resultHeading.textContent])
+            : "";
+        if (announcement !== announced) {
+            announced = announcement;
+            phraseLive.textContent = resultHeading
+                ? `${t("phrase.round", { n: result.takeIndex })} · ${resultHeading.textContent}`
+                : "";
+        }
         animFrom = 0;
         if (focusCur) {
             focusCur = false;
             cur.focus({ preventScroll: true });
+        } else if (view === PHRASE) {
+            if (phraseScroll) cur.scrollTop = phraseScroll;
+            const part = phraseFocus || activePart;
+            const target = part
+                ? cur.querySelector(`[data-part="${part}"]:not([disabled])`)
+                : activeDetails
+                  ? cur.querySelector("summary")
+                  : null;
+            if (target || activePhrase) (target || cur).focus({ preventScroll: true });
+            phraseFocus = null;
         }
     }
 
     shell.onState((s) => {
         state = s;
+        if (s.phrase?.mode !== "compare") phraseStopping = false;
         if (!restored) {
             restored = true;
             restoreFromNav(s);
+            phraseLoop = s.phrase?.mode === "compare";
         }
         // 接通从进行中变成不在跑：那一轮（不管谁开的）已经结束
         const connectRunning = stepRunning("connect");
@@ -507,6 +675,7 @@ function start(shell) {
             }
         }
         prevRunning = running;
+        stopAfterSingleTake();
         renderAll();
     });
 
@@ -540,6 +709,7 @@ function start(shell) {
     const guideWanted = (s) =>
         !!s &&
         !s.guideSeen &&
+        s.phrase?.status !== "running" &&
         !Object.entries(s.steps || {}).some(([id, x]) => id !== "connect" && x && x.status === "running");
     shell.onState((s) => {
         if (guideAuto || !guideWanted(s)) return;
@@ -548,7 +718,7 @@ function start(shell) {
         });
     });
     // 报告是整页：从报告回前面的步骤只走步骤条，滚轮和翻页键不翻回去
-    const idle = () => state && !remote.shown && !modalOpen() && !guide.isOpen() && view !== REPORT;
+    const idle = () => state && !remote.shown && !modalOpen() && !guide.isOpen() && view !== REPORT && view !== PHRASE;
     const step = (dir) => {
         const ids = pages();
         const j = ids.indexOf(view) + dir;

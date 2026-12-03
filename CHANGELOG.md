@@ -12,6 +12,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
+- A standalone reference-phrase page for capturing two reference takes and checking the microphone setup between recordings.
+  Read once or loop, with tolerance gauges and gain or distance advice, in Chinese, English, and French.
 - Reference-phrase session, bridge, and project-state support: standalone two-take reference capture (3 s of silence with the
   first 0.3 s dropped via `phrase.silence_drop_s`, followed by 1–15 s of speech). Only manual speech stop drops the tail via
   `session.click_guard_s`; speech can also end automatically after ~1 s of trailing silence. The reference is saved when both
@@ -201,6 +203,9 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Fixed
 
+- The report no longer says the recording position moved after a gain-only or channel-layout change.
+- The preview marks distance results stale after a gain change and invalidates all result sections after a room change,
+  matching the native session.
 - Evidence waveform: after Alt + wheel (vertical zoom), Ctrl + wheel no longer stops working until you click the waveform again.
   Pressing and releasing Alt on its own puts a Windows host into menu mode, which takes keyboard focus away from the plug-in
   window, and the Alt + wheel gesture always ends with releasing Alt. The window now blocks a bare Alt key; Alt with any other
