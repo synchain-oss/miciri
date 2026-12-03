@@ -7,15 +7,15 @@ export default {
     zh: {
         "flow.bw.title": "高频上限",
         "flow.bw.cutoff":
-            "高频在约 {khz} kHz 处被截断。可能选错了输入设备、用了蓝牙或电话通路，或者设备的采样率设得太低。检查一下设备设置。",
+            "高频在约 {khz} kHz 处被截断。可能选错了输入设备、用了蓝牙或电话模式，或者设备的采样率设得太低。请检查一下设备设置。",
         "flow.bw.ok": "没有发现高频截断。",
-        "flow.bw.unknown": "底噪太低，看不出高频上限（不影响其他结果）。",
-        "flow.bw.fromSpeech": "这次的高频上限是朗读时判断的，见报告。",
-        "flow.bw.caption": "示意：安静时的底噪频谱形状，不是话筒的频响",
+        "flow.bw.unknown": "底噪太低，无法检测高频上限（不影响其他结果）。",
+        "flow.bw.fromSpeech": "高频上限基于朗读部分判断。",
+        "flow.bw.caption": "示意：安静时的底噪频谱形状",
         "flow.bw.approx": "约 {khz} kHz",
         "flow.bw.pill": "高频被截断（约 {khz} kHz）",
-        "flow.bw.report": "高频在约 {khz} kHz 处被截断，检查输入设备和采样率。",
-        "flow.bw.reportSpeech": "高频在约 {khz} kHz 处被截断，检查输入设备和采样率（由朗读判断）。",
+        "flow.bw.report": "高频在约 {khz} kHz 处被截断，请检查输入设备和采样率。",
+        "flow.bw.reportSpeech": "高频在约 {khz} kHz 处被截断，请检查输入设备和采样率（基于人声素材判断）。",
         "flow.bw.details": "截止频率约 {khz} kHz，来源：{source}，余量 {margin}。",
         "flow.bw.sourceNoise": "底噪",
         "flow.bw.sourceSpeech": "朗读",
@@ -135,7 +135,7 @@ export default {
         "flow.pp.dir.2":
             "再按提示依次转到另外 {others} 个方向。每次沿同一个方向转四分之一圈。尽量保持和话筒的距离和朗读音量的一致性。可以移动话筒。",
         "flow.pp.dir.3": "每个方向调整好位置后再点“开始”，保持朗读的一致性。可以返回上一项重录。",
-        "flow.pp.dir.opt": "这一步可选，可以先跳过；声音太大或太小会测不准。",
+        "flow.pp.dir.opt": "这一步是可选步骤；请适当控制音量以减少测试误差。",
         "flow.pos.words.p": "怕 跑 拍 炮 / 他 踢 开 哭",
         "flow.pos.words.s": "四 三 丝 / 书 西 七",
         "flow.rm.step": "{name} · 第 {n} 步",
@@ -286,7 +286,7 @@ export default {
         "flow.cf.why.tail": "尾音被底噪盖住，无法判断",
         "flow.cf.why.voice": "测试时有人声",
         "flow.cf.why.unsure": "此次测量结果无法得出结论",
-        "flow.cf.why.clipped": "削波了",
+        "flow.cf.why.clipped": "识别到削波",
         "flow.cf.why.quiet": "声音太小",
         "flow.cd.hum.note": "{f} Hz 信号高于背景噪声 · 占噪声能量 {p}%",
         "flow.cd.mouth.note": "基于 {s} 秒录音",
@@ -298,7 +298,7 @@ export default {
         "flow.btn.next.pos": "下一步：距离",
         "flow.btn.next.dir": "下一步：指向（可选）",
         "flow.btn.next.gain": "下一步：增益",
-        "flow.btn.go.gain": "去增益",
+        "flow.btn.go.gain": "前往增益卡片",
         "flow.btn.next.report": "看报告",
         "flow.btn.retest.gain": "重测增益",
         "flow.btn.retest.quiet": "重新测试底噪",
@@ -413,10 +413,9 @@ export default {
         "flow.qr.bad.a1": "关掉风扇、空调，或者离噪声源远一点，再测一次",
         "flow.dr.best.e": "转到别的方向没有更响更亮，话筒当前指向正确。",
         "flow.dr.unsure.e": "这次测量结果无法分析，可以重测一次。",
-        "flow.dr.clip.e": "这次录音里出现了削波。指向比的是四个方向的相对电平，削波会让差距失真，所以无法得出结论。",
+        "flow.dr.clip.e": "这次录音里出现了削波。削波会让指向判断失真，所以无法得出结论。",
         "flow.dr.clip.a": "先把增益调低一些，再测一次指向",
-        "flow.dr.quiet.e":
-            "这次朗读的声音太小，或者和周围的底噪分不开。指向比的是四个方向的相对电平，声音太小会测不准，所以无法得出结论。",
+        "flow.dr.quiet.e": "这次朗读的声音太小，或底噪太大。无法得出结论。",
         "flow.dr.quiet.a": "先把增益调大一些，或者靠近话筒一点，再测一次指向",
         "flow.ch.left": "左",
         "flow.ch.right": "右",
@@ -424,12 +423,12 @@ export default {
     en: {
         "flow.bw.title": "High-frequency limit",
         "flow.bw.cutoff":
-            "High frequencies are cut off at about {khz} kHz. The wrong input device may be selected, a Bluetooth or phone audio path may be in use, or the device sample rate may be too low. Check your device settings.",
+            "High frequencies are cut off at about {khz} kHz. You may have selected the wrong input device, used Bluetooth or phone mode, or set the sample rate too low. Check your device settings.",
         "flow.bw.ok": "No high-frequency cutoff detected.",
-        "flow.bw.fromSpeech": "The high-frequency limit was determined from speech. See the report.",
+        "flow.bw.fromSpeech": "The high-frequency limit was determined from the reading.",
         "flow.bw.unknown":
-            "The noise floor is too low to determine the high-frequency limit. Other results are unaffected.",
-        "flow.bw.caption": "Illustration of the quiet noise spectrum, not the mic’s frequency response",
+            "The noise floor is too low to detect the high-frequency limit (other results are unaffected).",
+        "flow.bw.caption": "Illustration of the noise floor spectrum during silence",
         "flow.bw.approx": "About {khz} kHz",
         "flow.bw.pill": "High frequencies cut off (about {khz} kHz)",
         "flow.bw.report": "High frequencies are cut off at about {khz} kHz. Check the input device and sample rate.",
@@ -567,8 +566,7 @@ export default {
             "Then turn to the other {others} directions as prompted. Each time turn it a quarter turn the same way. Try to keep the same distance from the mic and the same reading volume. You can move the mic.",
         "flow.pp.dir.3":
             "Press Start once each direction is set, and keep your reading consistent. You can go back to the previous one to record it again.",
-        "flow.pp.dir.opt":
-            "This step is optional, so you can skip it for now. A voice that is too loud or too quiet makes the result unreliable.",
+        "flow.pp.dir.opt": "This step is optional. Keep your voice at a moderate level to reduce measurement error.",
         "flow.pos.words.p": "pop pick pay / top tea key",
         "flow.pos.words.s": "see say so / she shoe show",
         "flow.rm.step": "{name} · Step {n}",
@@ -732,7 +730,7 @@ export default {
         "flow.cf.why.tail": "The tail is buried in the noise floor, so it cannot be judged",
         "flow.cf.why.voice": "Voices were present during the test",
         "flow.cf.why.unsure": "This measurement is inconclusive",
-        "flow.cf.why.clipped": "The recording clipped",
+        "flow.cf.why.clipped": "Clipping detected",
         "flow.cf.why.quiet": "The voice was too quiet",
         "flow.cd.hum.note": "{f} Hz signal above the background noise · {p}% of noise energy",
         "flow.cd.mouth.note": "Based on {s} s of recording",
@@ -744,7 +742,7 @@ export default {
         "flow.btn.next.pos": "Next: Distance",
         "flow.btn.next.dir": "Next: Mic direction (optional)",
         "flow.btn.next.gain": "Next: Gain",
-        "flow.btn.go.gain": "Go to gain",
+        "flow.btn.go.gain": "Go to the gain card",
         "flow.btn.next.report": "See the report",
         "flow.btn.retest.gain": "Re-test gain",
         "flow.btn.retest.quiet": "Re-test noise floor",
@@ -877,10 +875,9 @@ export default {
         "flow.dr.best.e": "No other direction is louder and brighter, so the current direction is right.",
         "flow.dr.unsure.e": "This measurement could not be analyzed. You can run it again.",
         "flow.dr.clip.e":
-            "The recording clipped. The mic direction test compares the relative level of the four directions, and clipping distorts that difference, so the result is inconclusive.",
+            "The recording clipped. Clipping distorts the mic direction measurement. The result is inconclusive.",
         "flow.dr.clip.a": "Lower the gain a little, then test the mic direction again",
-        "flow.dr.quiet.e":
-            "The voice was too quiet, or could not be told apart from the background noise. The mic direction test compares the relative level of the four directions, and a quiet voice makes that unreliable, so the result is inconclusive.",
+        "flow.dr.quiet.e": "The reading was too quiet or the noise floor was too high. The result is inconclusive.",
         "flow.dr.quiet.a": "Raise the gain a little or move closer to the mic, then test the mic direction again",
         "flow.ch.left": "left",
         "flow.ch.right": "right",
@@ -888,20 +885,18 @@ export default {
     fr: {
         "flow.bw.title": "Limite des hautes fréquences",
         "flow.bw.cutoff":
-            "Les hautes fréquences sont coupées vers {khz}\u00a0kHz. Il se peut que le mauvais périphérique d’entrée soit sélectionné, que le son passe par Bluetooth ou par un canal téléphonique, ou que la fréquence d’échantillonnage soit trop basse. Vérifiez les réglages du périphérique.",
+            "Les hautes fréquences sont coupées vers {khz}\u00a0kHz. Le périphérique d’entrée sélectionné peut être le mauvais, le mode Bluetooth ou téléphonique peut être actif, ou la fréquence d’échantillonnage peut être trop basse. Vérifiez les réglages du périphérique.",
         "flow.bw.ok": "Aucune coupure des hautes fréquences détectée.",
-        "flow.bw.fromSpeech":
-            "La limite des hautes fréquences a été déterminée pendant la lecture. Consultez le rapport.",
+        "flow.bw.fromSpeech": "La limite des hautes fréquences a été déterminée à partir de la lecture.",
         "flow.bw.unknown":
-            "Le bruit de fond est trop faible pour déterminer la limite des hautes fréquences, sans incidence sur les autres résultats.",
-        "flow.bw.caption":
-            "Schéma du spectre du bruit de fond au repos, sans représenter la réponse en fréquence du micro",
+            "Le bruit de fond est trop faible pour détecter la limite des hautes fréquences (sans incidence sur les autres résultats).",
+        "flow.bw.caption": "Schéma du spectre du bruit de fond au repos",
         "flow.bw.approx": "Environ {khz}\u00a0kHz",
         "flow.bw.pill": "Hautes fréquences coupées (environ {khz}\u00a0kHz)",
         "flow.bw.report":
-            "Hautes fréquences coupées vers {khz}\u00a0kHz. Vérifiez l’entrée audio et la fréquence d’échantillonnage.",
+            "Les hautes fréquences sont coupées vers {khz}\u00a0kHz. Vérifiez l’entrée audio et la fréquence d’échantillonnage.",
         "flow.bw.reportSpeech":
-            "Hautes fréquences coupées vers {khz}\u00a0kHz. Vérifiez l’entrée audio et la fréquence d’échantillonnage (coupure détectée à partir de la lecture).",
+            "Les hautes fréquences sont coupées vers {khz}\u00a0kHz. Vérifiez l’entrée audio et la fréquence d’échantillonnage (coupure détectée à partir de la voix).",
         "flow.bw.details":
             "Fréquence de coupure\u202f: environ {khz}\u00a0kHz. Source\u202f: {source}. Marge\u202f: {margin}.",
         "flow.bw.sourceNoise": "bruit de fond",
@@ -1038,7 +1033,7 @@ export default {
         "flow.pp.dir.3":
             "Cliquez sur «\u202fDémarrer\u202f» une fois chaque orientation en place, en lisant toujours pareil. Vous pouvez revenir à la précédente pour la refaire.",
         "flow.pp.dir.opt":
-            "Cette étape est facultative, vous pouvez la passer pour l’instant. Une voix trop forte ou trop faible rend la mesure peu fiable.",
+            "Cette étape est facultative. Gardez un volume de voix modéré pour réduire les erreurs de mesure.",
         "flow.pos.words.p": "pas pain pont / tout thé cou",
         "flow.pos.words.s": "si sa sous / chat chou chez",
         "flow.rm.step": "{name} · Étape {n}",
@@ -1205,7 +1200,7 @@ export default {
         "flow.cf.why.tail": "Fin du son noyée dans le bruit de fond\u202f: pas de conclusion",
         "flow.cf.why.voice": "Des voix étaient présentes pendant le test",
         "flow.cf.why.unsure": "La mesure n’est pas concluante",
-        "flow.cf.why.clipped": "L’enregistrement a saturé",
+        "flow.cf.why.clipped": "Saturation détectée",
         "flow.cf.why.quiet": "La voix était trop faible",
         "flow.cd.hum.note": "Signal à {f}\u00a0Hz au-dessus du bruit ambiant · {p}\u00a0% de l’énergie du bruit",
         "flow.cd.mouth.note": "Sur {s}\u00a0s d’enregistrement",
@@ -1217,7 +1212,7 @@ export default {
         "flow.btn.next.pos": "Suivant\u202f: Distance",
         "flow.btn.next.dir": "Suivant\u202f: Orientation (facultative)",
         "flow.btn.next.gain": "Suivant\u202f: Gain",
-        "flow.btn.go.gain": "Aller au gain",
+        "flow.btn.go.gain": "Aller à la carte du gain",
         "flow.btn.next.report": "Voir le rapport",
         "flow.btn.retest.gain": "Retester le gain",
         "flow.btn.retest.quiet": "Retester le bruit de fond",
@@ -1360,10 +1355,9 @@ export default {
             "Aucune autre orientation n’est plus forte et plus brillante\u202f: l’orientation actuelle est la bonne.",
         "flow.dr.unsure.e": "Cette mesure n’a pas pu être analysée. Vous pouvez la refaire.",
         "flow.dr.clip.e":
-            "L’enregistrement a saturé. Le test d’orientation compare le niveau relatif des quatre orientations, et la saturation fausse cet écart\u202f: la mesure n’est pas concluante.",
+            "L’enregistrement a saturé. La saturation fausse la mesure de l’orientation du micro. Le résultat n’est pas concluant.",
         "flow.dr.clip.a": "Baissez un peu le gain, puis refaites le test d’orientation",
-        "flow.dr.quiet.e":
-            "La voix était trop faible, ou elle se distinguait mal du bruit de fond. Le test d’orientation compare le niveau relatif des quatre orientations, et une voix faible rend cet écart peu fiable\u202f: la mesure n’est pas concluante.",
+        "flow.dr.quiet.e": "La voix était trop faible ou le bruit de fond trop élevé. Le résultat n’est pas concluant.",
         "flow.dr.quiet.a": "Augmentez un peu le gain ou rapprochez-vous du micro, puis refaites le test d’orientation",
         "flow.ch.left": "gauche",
         "flow.ch.right": "droit",

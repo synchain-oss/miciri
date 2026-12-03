@@ -63,8 +63,8 @@ if (routesOk && !process.argv.includes("--routes-only")) {
         };
         for (const [lang, sentence] of Object.entries({
             zh: "她拍拍手，悄悄说：四十只兔子跑上山坡。",
-            en: "Please pack two shirts and some crisp crackers.",
-            fr: "Ce petit chat saute sur quatre chaises.",
+            en: "She claps her hands and whispers: forty rabbits run up the hill.",
+            fr: "Elle tape dans ses mains et chuchote\u202f: quarante lapins montent la colline.",
         })) {
             for (const [scene, snapshot] of scenes) {
                 const { phrase, results, live } = snapshot();
@@ -100,7 +100,15 @@ if (routesOk && !process.argv.includes("--routes-only")) {
 
             const words = phraseWords[lang];
             await show(lang, "gainChanged");
-            await page.eval(`${mock}.mutate(s => { s.results.phrase.alphaDeltaDb = 10; })`);
+            await page.eval(`${mock}.mutate(s => {
+                s.results.phrase.alphaDeltaDb = 10;
+                s.results.phrase.rate = 1.076;
+            })`);
+            run.eq(
+                await page.eval(`${q('[data-part="phrase-details"] dl > div:last-child dd')}.textContent`),
+                lang === "fr" ? "108\u00a0%" : "108%",
+                `${lang}：语速显示为取整后的百分比`,
+            );
             const resultText = await page.eval(`${part("phrase-result")}.textContent`);
             run.check(
                 !resultText.includes(words["phrase.outside.silence"]) &&

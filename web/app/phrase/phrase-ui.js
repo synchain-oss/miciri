@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { el } from "../../shared/dom.js";
-import { fixed, integer, withUnit } from "../../shared/numfmt.js";
+import { integer, withUnit } from "../../shared/numfmt.js";
 import { signed } from "../flow/flow-core.js";
 import { phraseFailure, phraseProgress, phraseResult } from "./phrase-core.js";
 
@@ -60,7 +60,7 @@ function readings(t, result, open) {
     const values = [
         ["phrase.measure.pitch", result.f0DeltaSemitones, (v) => t("phrase.semitones", { n: signed(v) })],
         ["phrase.measure.room", result.roomDeltaDb, (v) => withUnit(signed(v), "dB")],
-        ["phrase.measure.rate", result.rate, (v) => t("phrase.rate-value", { n: fixed(v, 2) })],
+        ["phrase.measure.rate", result.rate, (v) => t("phrase.rate-value", { n: integer(v * 100) })],
     ];
     return el(
         "details",

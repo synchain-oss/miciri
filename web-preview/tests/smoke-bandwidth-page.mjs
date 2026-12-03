@@ -23,20 +23,20 @@ try {
                 && n.scrollHeight <= n.clientHeight + 1 && n.scrollWidth <= n.clientWidth + 1;
         })()`);
     for (const [lang, words] of Object.entries({
-        zh: ["没有发现高频截断", "底噪太低", "约 8 kHz", "由朗读判断", "这次的高频上限是朗读时判断的，见报告。"],
+        zh: ["没有发现高频截断", "底噪太低", "约 8 kHz", "基于人声素材判断", "高频上限基于朗读部分判断。"],
         en: [
             "No high-frequency cutoff detected",
             "The noise floor is too low",
             "about 8 kHz",
             "detected from speech",
-            "The high-frequency limit was determined from speech. See the report.",
+            "The high-frequency limit was determined from the reading.",
         ],
         fr: [
             "Aucune coupure",
             "Le bruit de fond est trop faible",
             "environ 8 kHz",
-            "détectée à partir de la lecture",
-            "La limite des hautes fréquences a été déterminée pendant la lecture. Consultez le rapport.",
+            "détectée à partir de la voix",
+            "La limite des hautes fréquences a été déterminée à partir de la lecture.",
         ],
     })) {
         for (const [state, scene] of Object.entries({
