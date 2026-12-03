@@ -153,7 +153,8 @@ const SIGN_FIELDS = [
 ];
 
 /**
- * 距离卡：第一次只有“可能离远了”这条弱提示；重测位置之后，按 D/R、喷麦、齿音的变化说更近、更远、没有明显变化或说不准。
+ * 距离卡：标尺和三项读数（D/R、喷麦、齿音）在所有状态下都占位。重测位置之后，按三项的变化说更近、更远、没有明显变化或说不准；
+ * 没有可比的前后时标尺是空轨道、读数写占位，增益调过或换过房间时读数写“无法比较”的原因；第一次可能另有“可能离远了”的弱提示。
  * 状态 st：none（位置还没测）、fresh、stale（位置挪过）、low（原生要再测）。read 是一句话，sign 的 delta 是现在减上次（dB）。
  */
 export function distanceModel(state) {
@@ -183,7 +184,9 @@ export function distanceModel(state) {
     const signs = SIGN_FIELDS.map(([key, sk, dk]) => {
         // 没做前后对比时只保留“增益已调整 / 房间已更换”这类原因，其余写占位
         const sign =
-            fresh && SIGN_KINDS.includes(d[sk]) && (compared || CHANGED_KINDS.includes(d[sk])) ? d[sk] : "not-compared";
+            d && fresh && SIGN_KINDS.includes(d[sk]) && (compared || CHANGED_KINDS.includes(d[sk]))
+                ? d[sk]
+                : "not-compared";
         const directional = sign === "closer" || sign === "farther" || sign === "no-change";
         return { key, label: label[key], sign, delta: directional && Number.isFinite(d[dk]) ? signed(d[dk]) : null };
     });

@@ -102,7 +102,15 @@ function signChip(ctx, c, compared) {
             el("i", { class: "sc-dot" }),
             el("span", { text: t(c.label || `report.ev.${c.key}`) }),
         ),
-        el("b", { class: "ev__sign", text: compared || c.sign !== "not-compared" ? t(`report.sign.${c.sign}`) : "—" }),
+        compared || c.sign !== "not-compared"
+            ? el("b", { class: "ev__sign", text: t(`report.sign.${c.sign}`) })
+            : // 没有可比的前后：屏幕上是与语言无关的占位“—”，读屏软件读到的是“无法比较”
+              el(
+                  "b",
+                  { class: "ev__sign" },
+                  el("span", { text: "—", aria: { hidden: "true" } }),
+                  el("span", { class: "sr-only", text: t("report.sign.not-compared") }),
+              ),
         c.delta ? el("i", { class: "ev__d sc-num", text: t("report.sign.db", { v: c.delta }) }) : null,
     );
 }

@@ -960,7 +960,9 @@ try {
                 if (!compared) {
                     const T = STRINGS[lang];
                     run.eq(
-                        await page.eval(`[...${qa(".dist__list .ev__sign")}].map((e) => e.textContent)`),
+                        await page.eval(
+                            `[...${qa(".dist__list .ev__sign")}].map((e) => (e.querySelector("[aria-hidden]") || e).textContent)`,
+                        ),
                         (why || ["—", "—", "—"]).map((k) => (k === "—" ? k : T[`report.sign.${k}`])),
                         why ? `${label}：比不了的原因写在读数里` : `${label}：空状态三项都是占位`,
                     );
