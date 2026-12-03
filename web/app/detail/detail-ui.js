@@ -169,7 +169,12 @@ export function createDetail(o) {
                       "div",
                       { class: "dt__notes" },
                       d.notes.map((n) =>
-                          el("div", { class: "dt__note" }, ic("info", 14), el("span", { text: t(n.key, n.vars) })),
+                          el(
+                              "div",
+                              { class: "dt__note" },
+                              ic("info", 14),
+                              el("span", { text: t(n.key, tv(t, n.vars)) }),
+                          ),
                       ),
                   )
                 : null,

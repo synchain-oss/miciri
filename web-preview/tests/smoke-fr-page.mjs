@@ -28,7 +28,9 @@ import { NBSP, NNBSP, renderedFrenchProblems } from "./lib/french.mjs";
 const ROOT = repoRoot();
 const run = createRun("法语页面");
 if (!findBrowser()) run.skip(NO_BROWSER_HINT);
-const { SCENES } = await import(pathToFileURL(path.join(ROOT, "web-preview/mock/report-fixtures.js")).href);
+const { SCENES, restoredFrom } = await import(
+    pathToFileURL(path.join(ROOT, "web-preview/mock/report-fixtures.js")).href
+);
 
 const FD = "document.getElementById('frame').contentDocument";
 const M = "window.__MICIRI_MOCK__";
@@ -389,8 +391,9 @@ try {
     await scan("左栏结果标记的悬停提示", { popup: true });
 
     // ---- ②③ 报告与详情 ----
-    const showScene = async (scene) => {
-        const snap = SCENES[scene]();
+    const showScene = async (scene, restored = false) => {
+        const initial = SCENES[scene]();
+        const snap = restored ? restoredFrom(initial) : initial;
         await page.eval(
             `${M}.sim.cancel(), ${M}.mutate((s) => Object.assign(s, ${JSON.stringify(snap)}, { lang: "fr" }))`,
         );
@@ -404,6 +407,8 @@ try {
         await showScene(scene);
         await scan(`报告（${scene}）`);
     }
+    await showScene("bandwidthSpeech", true);
+    await scan("报告（朗读补报与测量日期同时显示）");
     // 句子里的步骤名小写（“mesurer à nouveau seulement gain, bruit de fond”），导航里的步骤名仍是大写开头
     await showScene("staleGain");
     const staleText = await page.eval(`${FD}.body.innerText`);

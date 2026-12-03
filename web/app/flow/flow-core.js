@@ -517,14 +517,15 @@ export function connectModel(state) {
     };
 }
 
-/** 横幅：宿主离线渲染、采样率变了；设备处理迹象只在安静步的结果页出现。 */
+/** 流程页横幅：宿主离线渲染、采样率变化和设备处理。 */
 export function bannersFor(state, view) {
+    if (view === REPORT) return [];
     const out = [];
     if (state.device && state.device.offlineRender) out.push({ tone: "amber", icon: "alert", key: "flow.bn.offline" });
     if (STEP_IDS.some((id) => state.steps && state.steps[id] && state.steps[id].invalidReason === "rate-changed"))
         out.push({ tone: "amber", icon: "alert", key: "flow.bn.sr" });
     const dev = state.results && state.results.deviceProcessing;
-    if (view === "quiet" && dev && dev.detected)
+    if (view === "quiet" && dev?.detected)
         out.push({ tone: "amber", icon: "alert", key: "flow.bn.device", vars: { ms: Math.round(dev.longestZeroMs) } });
     return out;
 }
@@ -1333,6 +1334,7 @@ export function resultModel(state, id) {
             expl,
             acts,
             viz: bands ? snrViz(bands, nz.snrDb) : null,
+            bandwidth: r.bandwidth?.source === "speech" ? { state: "unknown" } : r.bandwidth,
             ctas: [{ ...goNext, primary: true }, retest()],
         };
     }

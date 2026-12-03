@@ -12,6 +12,7 @@
 import { el } from "../../shared/dom.js";
 import { withUnit } from "../../shared/numfmt.js";
 import { installMenu } from "../../shared/menu.js";
+import { kHz } from "../flow/flow-core.js";
 import {
     advance,
     analysedLane,
@@ -134,6 +135,11 @@ export function createMeterCard(o) {
     const chipRate = el("span", { class: "sc-chip", data: { part: "chip-rate" } });
     const chipBuf = el("span", { class: "sc-chip", data: { part: "chip-buffer" } });
     const chipCh = el("span", { class: "sc-chip", data: { part: "chip-channels" } });
+    const bandwidthPill = el("span", {
+        class: "sc-pill lcard__bandwidth",
+        hidden: true,
+        data: { part: "bandwidth-pill" },
+    });
     const micBtn = el("button", {
         type: "button",
         class: "sc-select",
@@ -152,6 +158,7 @@ export function createMeterCard(o) {
         el("div", {}, meter),
         el("div", { class: "readout" }, tpLabel, el("span", {}, readout, unit)),
         el("div", { class: "lcard__chips" }, chipRate, chipBuf, chipCh),
+        bandwidthPill,
         el("div", { class: "lcard__field" }, micLabel, micWrap),
     );
     host.append(card);
@@ -340,6 +347,14 @@ export function createMeterCard(o) {
     function setState(next) {
         if (!next) return;
         state = next;
+        const bw = next.results?.bandwidth;
+        bandwidthPill.hidden = bw?.state !== "cutoff";
+        if (!bandwidthPill.hidden) {
+            const vars = { khz: kHz(bw.cutoffHz) };
+            bandwidthPill.textContent = t("flow.bw.pill", vars);
+            bandwidthPill.title = t("flow.bw.cutoff", vars);
+            bandwidthPill.dataset.tone = bw.stale ? "gray" : "amber";
+        }
         const stereo = !!next.device && next.device.layout === "stereo";
         const zone = targetZone(next.bands);
         meter.dataset.ch = stereo ? "st" : "mono";

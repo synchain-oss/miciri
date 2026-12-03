@@ -21,6 +21,14 @@
     gap: var(--sp-6);
     flex-wrap: wrap;
 }
+.lcard__bandwidth {
+    align-self: flex-start;
+    max-width: 100%;
+    white-space: normal;
+}
+.lcard__bandwidth[hidden] {
+    display: none;
+}
 .lcard__field {
     display: flex;
     flex-direction: column;

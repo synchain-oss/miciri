@@ -12,6 +12,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
+- 底噪结果页增加高频上限和底噪频谱示意。发现截断时，输入卡和报告提示检查输入设备和采样率。
 - Recording-chain high-frequency cutoff check. The noise-floor step gives the result, and reading in the distance step can
   add a warning. The bridge snapshot includes the result, and the plugin saves it with the project.
 - Analysis core (no JUCE dependency, double precision): peak, true peak and clipping; noise floor; mains hum; channel check on

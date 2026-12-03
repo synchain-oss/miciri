@@ -171,10 +171,18 @@ const BUILDERS = {
         section(
             "bandwidth",
             RESULT_BANDWIDTH,
-            { state: "ok", cutoffHz: 0, source: "noise", marginDb: 18, levelDb: Array(26).fill(-84) },
+            { state: "ok", cutoffHz: 0, source: "noise", marginDb: 18, levelDb: bandwidthLevels() },
             "none",
         ),
 };
+
+/** 合成频带电平，截止后保留少量起伏。 */
+export function bandwidthLevels(cutoffHz = Infinity) {
+    return Array.from({ length: 26 }, (_, i) => {
+        const hz = 1000 * 2 ** ((i + 0.5) / 6);
+        return -78 - i * 0.45 + Math.sin(i * 1.2) * 2 - (hz >= cutoffHz ? 34 : 0);
+    });
+}
 
 /**
  * 过期规则（与 RESULT 契约的过期规则表一致，按区段）：调增益让增益、噪声、电流声、齿音过期；

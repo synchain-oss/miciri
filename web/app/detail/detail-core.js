@@ -107,6 +107,7 @@ const BODY = {
     noise(state, r) {
         const n = r.noise;
         const b = state.bands;
+        const bw = r.bandwidth;
         return {
             expl: A("detail.noise.e", { v: fmtDb(n.snrDb) }),
             cols: [ABS, "detail.col.speech"],
@@ -118,6 +119,15 @@ const BODY = {
                 A("detail.n.dbfs"),
                 A("detail.n.aw"),
                 ...(b ? [A("detail.n.noise", { lo: fmtDb(b.snrBadBelowDb), hi: fmtDb(b.snrGoodAboveDb) })] : []),
+                ...(bw?.state === "cutoff"
+                    ? [
+                          A("flow.bw.details", {
+                              khz: kHz(bw.cutoffHz),
+                              source: { word: bw.source === "speech" ? "flow.bw.sourceSpeech" : "flow.bw.sourceNoise" },
+                              margin: withUnit(fmtDb(bw.marginDb), "dB"),
+                          }),
+                      ]
+                    : []),
             ],
         };
     },

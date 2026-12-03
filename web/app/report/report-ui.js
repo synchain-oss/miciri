@@ -11,6 +11,7 @@ import { STEP_KEY } from "../flow/flow-core.js";
 import { ic } from "../flow/icons.js";
 import {
     CHANGE_KINDS,
+    bandwidthNotice,
     cardRetest,
     cardsOf,
     copyParts,
@@ -230,6 +231,7 @@ function retestIcon(card, r, ctx) {
 function cardSlot(card, extra, ctx, state) {
     const { t } = ctx;
     const face = resultCard(card, false, true, ctx);
+    if (extra) face.querySelector(".rc__nums").replaceWith(extra);
     const retest = cardRetest(card.id, state);
     // 首次测量：写在可信度的上面，和“上次 → 现在”同一个位置、同一个样式
     if (card.first) {
@@ -249,12 +251,11 @@ function cardSlot(card, extra, ctx, state) {
             data: { part: "card-open", card: card.id },
             on: { click: () => ctx.openDetail(card.id) },
         }),
-        extra,
         retest ? retestIcon(card, retest, ctx) : null,
     );
 }
 
-/** 方向卡上的“测一下方向”（方向还没测过时）：叠在数字和可信度之间。测过以后由卡角的重测图标负责。 */
+/** 方向未测时，按钮占读数的位置。测过以后由卡角的重测图标负责。 */
 function dirGo(state, ctx) {
     const sec = state.steps && state.steps.direction ? Math.round(state.steps.direction.durationSec || 0) : 0;
     return el(
@@ -285,6 +286,7 @@ export function renderReport(state, ctx) {
     const fix = fixModel(state);
     const slot = directionSlot(state, fix);
     const restored = restoredModel(state);
+    const bandwidth = bandwidthNotice(state);
     return el(
         "div",
         {
@@ -292,9 +294,21 @@ export function renderReport(state, ctx) {
             tabindex: "-1",
             role: "region",
             aria: { label: ctx.t("report.aria") },
-            data: { part: "report-page", step: "report", restored: restored ? "1" : null },
+            data: {
+                part: "report-page",
+                step: "report",
+                restored: restored ? "1" : null,
+            },
         },
         restored ? restoredLine(restored, ctx) : null,
+        bandwidth
+            ? el(
+                  "p",
+                  { class: "rp__bandwidth", data: { part: "bandwidth-notice", tone: "amber" } },
+                  ic("alert", 14),
+                  el("span", { text: ctx.t(bandwidth.key, bandwidth.vars) }),
+              )
+            : null,
         el("div", { class: "rp__top" }, fixCard(fix, state, ctx), distanceCard(distanceModel(state), ctx)),
         el(
             "div",

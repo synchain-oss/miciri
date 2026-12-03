@@ -12,6 +12,8 @@
 import { DESIGN } from "../web/shared/design-box.js";
 import { LANGS } from "../web/shared/i18n.js";
 import { createMockBackend } from "./mock/backend.js";
+import { SCENES } from "./mock/report-fixtures.js";
+import { defaultNav } from "./mock/nav.js";
 
 const query = new URLSearchParams(location.search);
 const lang = LANGS.includes(query.get("lang")) ? query.get("lang") : "zh";
@@ -33,6 +35,13 @@ window.__MICIRI_MOCK__ = createMockBackend({
     scaleLocked: query.get("locked") === "1",
     phases: query.get("phases") === "auto" ? "auto" : "manual",
 });
+// scene=bandwidthOk|bandwidthCutoff|bandwidthUnknown|bandwidthSpeech 打开预置的高频上限场景。
+const scene = query.get("scene");
+if (["bandwidthOk", "bandwidthCutoff", "bandwidthUnknown", "bandwidthSpeech"].includes(scene)) {
+    const mock = window.__MICIRI_MOCK__;
+    mock.mutate((s) => Object.assign(s, SCENES[scene](), { lang, uiScale, guideSeen: s.guideSeen }));
+    mock.setNavRaw({ ...defaultNav(), page: scene === "bandwidthSpeech" ? "report" : "quiet" });
+}
 frame.src = "../web/app/shell/index.html";
 
 // autorun=1：每秒把流程模拟推进 1 秒，手动点开始就能看完整的一轮（冒烟不用它，直接调 sim.advance）；

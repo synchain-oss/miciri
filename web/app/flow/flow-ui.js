@@ -14,6 +14,7 @@ import {
     cardMode,
     connectModel,
     DIR_NAMES,
+    kHz,
     neighbour,
     peekSegments,
     prepModel,
@@ -119,13 +120,9 @@ function peek(state, id, pos, ctx) {
 function banner(b, ctx) {
     return el(
         "div",
-        { class: "stk__banner" },
-        el(
-            "div",
-            { class: "sc-banner", data: { tone: b.tone } },
-            ic(b.icon, 16),
-            el("span", { class: "sc-banner__text", text: tt(ctx.t, b.key, b.vars) }),
-        ),
+        { class: "sc-banner", data: { tone: b.tone } },
+        ic(b.icon, 16),
+        el("span", { class: "sc-banner__text", text: tt(ctx.t, b.key, b.vars) }),
     );
 }
 
@@ -163,8 +160,18 @@ export function renderStack(host, state, view, ctx, fromPx = 0) {
     );
     const track = el(
         "div",
-        { class: "stk__track", style: fromPx ? { "--from": `${fromPx}px` } : null },
-        banners.map((b) => banner(b, ctx)),
+        {
+            class: "stk__track",
+            data: { banners: banners.length ? "1" : null },
+            style: fromPx ? { "--from": `${fromPx}px` } : null,
+        },
+        banners.length
+            ? el(
+                  "div",
+                  { class: "stk__banner" },
+                  banners.map((b) => banner(b, ctx)),
+              )
+            : null,
         upId ? peek(state, upId, "up", ctx) : null,
         cur,
         downId ? peek(state, downId, "down", ctx) : null,
@@ -619,11 +626,80 @@ export function radar(v, ctx) {
     ];
 }
 
+function bandwidthChart(bw, t) {
+    const left = 12;
+    const right = 248;
+    const top = 19;
+    const bottom = 76;
+    const x = (khz) => left + ((right - left) * Math.log(khz)) / Math.log(20);
+    const levels = bw.levelDb;
+    const peak = Math.max(...levels);
+    // 至少留出 30 dB 的绘图范围，避免把细小起伏画成断崖。
+    const range = Math.max(30, peak - Math.min(...levels));
+    const points = levels.map((db, i) => {
+        const hz = 2 ** ((i + 0.5) / 6);
+        return `${x(hz).toFixed(2)},${(top + ((bottom - top) * (peak - db)) / range).toFixed(2)}`;
+    });
+    const cutoff = bw.state === "cutoff" ? clamp(x(bw.cutoffHz / 1000), left, right) : null;
+    const offset = cutoff === null ? null : (cutoff - left) / (right - left);
+    return svg(
+        "svg",
+        { viewBox: "0 0 260 94", role: "img", "aria-label": t("flow.bw.caption") },
+        cutoff === null
+            ? null
+            : svg(
+                  "linearGradient",
+                  { id: "bw-stroke", gradientUnits: "userSpaceOnUse", x1: left, x2: right, y1: 0, y2: 0 },
+                  svg("stop", { offset, class: "bw__normal" }),
+                  svg("stop", { offset, class: "bw__tail" }),
+              ),
+        cutoff === null
+            ? null
+            : svg("rect", { class: "bw__shade", x: cutoff, y: top, width: right - cutoff, height: bottom - top }),
+        [1, 2, 5, 10, 20].map((khz) => [
+            svg("line", { class: "bw__grid", x1: x(khz), x2: x(khz), y1: top, y2: bottom }),
+            svg("text", { x: x(khz), y: 91, "text-anchor": "middle", text: `${khz}k` }),
+        ]),
+        svg("polyline", {
+            class: "bw__line",
+            points: points.join(" "),
+            stroke: cutoff === null ? "currentColor" : "url(#bw-stroke)",
+        }),
+        cutoff === null
+            ? null
+            : [
+                  svg("line", { class: "bw__mark", x1: cutoff, x2: cutoff, y1: top, y2: bottom }),
+                  svg("text", {
+                      class: "bw__label",
+                      x: clamp(cutoff, left + 46, right - 46),
+                      y: 13,
+                      "text-anchor": "middle",
+                      text: t("flow.bw.approx", { khz: kHz(bw.cutoffHz) }),
+                  }),
+              ],
+    );
+}
+
+function bandwidthBlock(bw, t) {
+    const chart = bw.state !== "unknown" && bw.levelDb?.length && bw.levelDb.every(Number.isFinite);
+    return el(
+        "section",
+        {
+            class: "bw",
+            data: { part: "bandwidth", tone: bw.stale ? "gray" : bw.state === "cutoff" ? "amber" : "gray" },
+        },
+        el("h3", { class: "sc-eyebrow", text: t("flow.bw.title") }),
+        chart ? bandwidthChart(bw, t) : null,
+        chart ? el("small", { text: t("flow.bw.caption") }) : null,
+        el("p", { text: t(`flow.bw.${bw.state}`, bw.state === "cutoff" ? { khz: kHz(bw.cutoffHz) } : undefined) }),
+    );
+}
+
 function resultPage(state, id, m, ctx) {
     const { t } = ctx;
     const k = STEP_KEY[id];
     const col = el("div", { class: "pn__col" });
-    const viz = el("div", { class: "pn__viz" });
+    const viz = el("div", { class: `pn__viz${m.bandwidth ? " pn__viz--bw" : ""}` });
     const multi = m.cards.length > 1;
     const panel = el(
         "div",
@@ -689,6 +765,7 @@ function resultPage(state, id, m, ctx) {
             ),
         );
     else if (v && v.kind === "radar") add(viz, radar(v, ctx));
+    if (m.bandwidth) add(viz, bandwidthBlock(m.bandwidth, t));
     if (m.bars)
         add(
             viz,
