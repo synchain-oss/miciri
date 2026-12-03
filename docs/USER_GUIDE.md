@@ -153,10 +153,10 @@ Not testing direction never stops the report from saying you are ready to record
 
 **When the voice is too loud or too quiet.** The four directions are compared by relative level, and a gain that is not set properly distorts that difference. So Miciri first looks at the takes themselves and gives no verdict when they are not usable (the card says "Cannot tell"):
 
-- A take in any direction clipped, or its true peak is too high: the reason is "The recording clipped"; lower the gain a little and test again.
+- A take in any direction clipped, or its true peak is too high: the reason is "Clipping detected"; lower the gain a little and test again.
 - The take facing the front is too quiet, or the voice cannot be told from that take's own quiet moments: the reason is "The voice was too quiet"; raise the gain a little, or move closer to the microphone, and test again.
 
-The result page has "Go to gain" and "Re-test" buttons, and the report and the details name the reason. The limits are starting values that still need calibrating on real recordings.
+The result page has "Go to the gain card" and "Re-test" buttons, and the report and the details name the reason. The limits are starting values that still need calibrating on real recordings.
 
 ### 3. Gain (about 8 seconds)
 
