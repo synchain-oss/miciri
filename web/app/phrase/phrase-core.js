@@ -18,8 +18,13 @@ export function phraseResult(result) {
         conclusion: result.stale ? "stale" : result.state === "unknown" ? unknown : result.state,
         tone: result.stale || result.tone === "none" ? "gray" : result.tone,
         actions: different ? [ACTION[result.hint] || "try-again"] : [],
+        // 增益变了时安静段底噪跟着同样平移，原生正是据此给出增益提示，不再单列成“底噪不一样”
         outside: different
-            ? ["silence", "alpha"].filter((id) => beyond(result[`${id}DeltaDb`], result[`${id}LimitDb`]))
+            ? ["silence", "alpha"].filter(
+                  (id) =>
+                      !(id === "silence" && result.hint === "gain-changed") &&
+                      beyond(result[`${id}DeltaDb`], result[`${id}LimitDb`]),
+              )
             : [],
         quietHint: !result.stale && !result.silenceReliable,
         pointers: pointers.map((id) => {

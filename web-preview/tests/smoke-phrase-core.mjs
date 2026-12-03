@@ -23,9 +23,14 @@ if (run.check(typeof phraseResult === "function", "有参考句对照模型")) {
     }
     const gain = PHRASE_SCENES.gainChanged().results.phrase;
     run.eq(
-        phraseResult({ ...gain, silenceDeltaDb: 4, alphaDeltaDb: -5 }).outside,
+        phraseResult({ ...gain, hint: "none", silenceDeltaDb: 4, alphaDeltaDb: -5 }).outside,
         ["silence", "alpha"],
         "列出超容差的非指针项",
+    );
+    run.eq(
+        phraseResult({ ...gain, silenceDeltaDb: 4, alphaDeltaDb: -5 }).outside,
+        ["alpha"],
+        "增益变了时底噪跟着平移，不单列安静段",
     );
     run.eq(
         phraseResult({ ...gain, state: "unknown", unknownReason: "missing-measures" }).conclusion,
