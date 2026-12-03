@@ -1287,7 +1287,7 @@ try {
     await load("", "restored");
     run.eq(
         await line(),
-        "这些是工程里存的上次结果，测于 11月30日 14:05。之后动过增益、位置或房间的话，点下面对应的按钮再重测。",
+        "这些是工程里存的上次结果，测于 11月30日 14:05。如果调整过增益、位置或房间，点击下面对应的按钮重测。",
         "读回来的结果：页顶一行写测于何时，之后动过什么点下面的按钮",
     );
     run.eq(
@@ -1299,7 +1299,7 @@ try {
     await load("?lang=en", "restored");
     run.eq(
         await line(),
-        "Last results saved in this project, measured Nov 30, 14:05. Changed the gain, position or room since? Re-test with the matching button below.",
+        "Last results saved in this project, measured Nov 30, 14:05. Gain, position or room changed? Retest with the matching button below.",
         "英文的那一行",
     );
     run.check((await lineHeight()) <= 17, "英文只占一行");
@@ -1348,7 +1348,7 @@ try {
     await load("?lang=fr", "restored");
     run.eq(
         await line(),
-        "Derniers résultats du projet, mesurés le 30\u00a0novembre à 14:05. Gain, position ou pièce modifiés\u202f? Retestez avec le bouton concerné.",
+        "Derniers résultats du projet, mesurés le 30\u00a0novembre à 14:05. Gain, position ou pièce modifiés\u202f? Relancez le bon test ci-dessous.",
         "法语的那一行",
     );
     run.check((await lineHeight()) <= 17, "法语只占一行");

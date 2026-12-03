@@ -190,6 +190,10 @@ try {
             await page.goto(`${server.url}/web-preview/index.html?lang=${lang}&scene=${scene}`);
             const phraseFrame = page.frame({ url: /\/web\/app\/shell\/index\.html$/ });
             await phraseFrame.waitForSelector('[data-part="phrase-page"]');
+            if (scene === "gainChanged") {
+                const rate = phraseFrame.locator('[data-part="phrase-details"] dl > div:last-child dd');
+                run.eq(await rate.textContent(), lang === "fr" ? "100\u00a0%" : "100%", `${lang}：语速百分比`);
+            }
             await phraseFrame.evaluate(axeSource);
             await audit(`参考句 ${scene}`, phraseFrame);
         }

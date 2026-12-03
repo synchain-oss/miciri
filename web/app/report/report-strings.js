@@ -21,10 +21,10 @@ export default {
         "report.prev": "上次 {a} → 现在 {b}",
         "report.first": "首次测量",
         "report.restored":
-            "这些是工程里存的上次结果，测于 {when}。之后动过增益、位置或房间的话，点下面对应的按钮再重测。",
+            "这些是工程里存的上次结果，测于 {when}。如果调整过增益、位置或房间，点击下面对应的按钮重测。",
         "report.restored.range":
-            "这些是工程里存的上次结果，测于 {from} 至 {to}。之后动过增益、位置或房间的话，点下面对应的按钮再重测。",
-        "report.restored.undated": "这些是工程里存的上次结果。之后动过增益、位置或房间的话，点下面对应的按钮再重测。",
+            "这些是工程里存的上次结果，测于 {from} 至 {to}。如果调整过增益、位置或房间，点击下面对应的按钮重测。",
+        "report.restored.undated": "这些是工程里存的上次结果。如果调整过增益、位置或房间，点击下面对应的按钮重测。",
         "report.cd.noise.note": "数值越大，底噪越小",
         "report.cp.head": "Miciri：",
         "report.cp.level": "增益 {v} dBTP",
@@ -104,7 +104,7 @@ export default {
         "report.dist.near": "更近",
         "report.dist.far": "更远",
         "report.dist.legend": "虚线上次 · 实线现在",
-        "report.dist.compare-hint": "挪动后重测距离，这里会比较前后。",
+        "report.dist.compare-hint": "挪动后请重测距离。",
         "report.sign.closer": "更近",
         "report.sign.farther": "更远",
         "report.sign.no-change": "没有明显变化",
@@ -132,11 +132,11 @@ export default {
         "report.prev": "Before {a} → Now {b}",
         "report.first": "First measurement",
         "report.restored":
-            "Last results saved in this project, measured {when}. Changed the gain, position or room since? Re-test with the matching button below.",
+            "Last results saved in this project, measured {when}. Gain, position or room changed? Retest with the matching button below.",
         "report.restored.range":
-            "Last results saved in this project, measured {from} – {to}. Changed the gain, position or room since? Re-test with the matching button below.",
+            "Last results saved in this project, measured {from} – {to}. Gain, position or room changed? Retest with the matching button below.",
         "report.restored.undated":
-            "Last results saved in this project. Changed the gain, position or room since? Re-test with the matching button below.",
+            "Last results saved in this project. Gain, position or room changed? Retest with the matching button below.",
         "report.cd.noise.note": "Higher number, quieter floor",
         "report.cp.head": "Miciri: ",
         "report.cp.level": "gain {v} dBTP",
@@ -221,7 +221,7 @@ export default {
         "report.dist.near": "Closer",
         "report.dist.far": "Farther",
         "report.dist.legend": "dashed last · solid now",
-        "report.dist.compare-hint": "Move and retest the distance to compare.",
+        "report.dist.compare-hint": "Re-test distance after moving.",
         "report.sign.closer": "Closer",
         "report.sign.farther": "Farther",
         "report.sign.no-change": "Unchanged",
@@ -249,11 +249,11 @@ export default {
         "report.prev": "Avant {a} → Maintenant {b}",
         "report.first": "Première mesure",
         "report.restored":
-            "Derniers résultats du projet, mesurés le {when}. Gain, position ou pièce modifiés\u202f? Retestez avec le bouton concerné.",
+            "Derniers résultats du projet, mesurés le {when}. Gain, position ou pièce modifiés\u202f? Relancez le bon test ci-dessous.",
         "report.restored.range":
-            "Derniers résultats du projet, mesurés du {from} au {to}. Gain, position ou pièce modifiés\u202f? Retestez avec le bouton concerné.",
+            "Derniers résultats du projet, mesurés du {from} au {to}. Gain, position ou pièce modifiés\u202f? Relancez le bon test ci-dessous.",
         "report.restored.undated":
-            "Derniers résultats du projet. Gain, position ou pièce modifiés\u202f? Retestez avec le bouton concerné.",
+            "Derniers résultats du projet. Gain, position ou pièce modifiés\u202f? Relancez le bon test ci-dessous.",
         "report.cd.noise.note": "Plus le nombre est grand, plus le bruit de fond est faible",
         "report.cp.head": "Miciri\u202f: ",
         "report.cp.level": "gain {v}\u00a0dBTP",
@@ -348,7 +348,7 @@ export default {
         "report.dist.near": "Plus près",
         "report.dist.far": "Plus loin",
         "report.dist.legend": "tirets avant · trait après",
-        "report.dist.compare-hint": "Déplacez-vous puis retestez la distance pour comparer.",
+        "report.dist.compare-hint": "Retestez la distance après avoir bougé.",
         "report.sign.closer": "Plus près",
         "report.sign.farther": "Plus loin",
         "report.sign.no-change": "Inchangé",

@@ -10,7 +10,8 @@ what the plug-in keeps. If any of it changes, this page changes in the same pull
 ## In short
 
 - Audio is analysed in memory. It is **never written to disk, never uploaded, never logged**.
-- Your test results (numbers, verdicts, the evidence envelope, and reference-phrase features when you create one — not audio) are saved in your DAW project.
+- Test results (numbers, verdicts, evidence envelopes, and the reference-phrase features saved when you build a reference)
+  are saved in your DAW project.
 - The plug-in does not use the network: no telemetry, no accounts, no update check, no crash upload.
 - Audio passes through the plug-in unchanged, bit for bit.
 
@@ -23,21 +24,21 @@ what the plug-in keeps. If any of it changes, this page changes in the same pull
 
 ## What is saved in your DAW project
 
-- Your test results are saved in the plug-in's state, which your DAW writes into the project file: the numbers and verdicts
-  of each test (and of the previous run), which steps are done and when they finished, which results are out of date,
-  the microphone type you chose, the sample rate and channel count at the time of the test, whether you dismissed the channel
-  hint, the changes you reported between two distance tests (gain changed, room changed), the readings later steps reuse
-  (speech level, noise floor), which page the window was on (a page name such as "report"), the waveform envelope behind the evidence view (each small slice of time keeps only a minimum
-  and a maximum whole number), and — if you build a reference phrase — the numerical features of the two reference takes and the latest comparison result.
-- No audio is saved. The slices of the envelope are fine (about
-  2 ms each in the shorter steps): they show how loud and how fast you spoke, and give a rough idea of how your pitch rose and fell.
-  Saving the envelope is the maintainer's decision, so that the evidence view in the details still works after you reopen
-  the project. A saved reference-phrase feature set is not audio and cannot recreate the recording exactly, but it keeps
-  a rough spectrum and pitch every 10 ms, so specialised tools could synthesise speech that sounds similar.
+- Your test results are saved in the plug-in’s state, which your DAW writes into the project file. This includes the numbers
+  and verdicts for each test, the completed steps and when they finished, the list of out-of-date tests, the mic type you
+  chose, the sample rate and channel count during measurement, the channel hint setting, the changes you reported between two
+  distance tests (adjusted gain or changed rooms), the readings used by later steps (speech level and noise floor), the page
+  the window was on, the waveform envelopes shown as evidence in the details, and, if you built a reference phrase, the
+  numerical features of both reference takes and the latest comparison result.
+- The plug-in does not save audio. The finest envelope slices are about 2 ms long, and each slice keeps only a minimum and a maximum whole number. The envelope shows the loudness and rhythm
+  of speech and gives a rough estimate of how pitch changed. Reference-phrase features are not audio and cannot reproduce
+  the original recording exactly. They capture a rough spectrum and pitch every 10 ms, which specialised tools may use
+  to synthesise similar-sounding speech.
 - When you reopen the project the results come back, and the report says at the top that these are the saved results and when
   they were measured.
-- Deleting the reference or the project clears the reference-phrase features. To remove all saved results, delete the plug-in from the track (or replace it with a new instance) and save the project; deleting the
-  project file removes them too. The interface language, window scale and guide setting are not in the project.
+- Deleting the reference or the project clears the reference-phrase features. To clear all results, remove the plug-in from
+  the track (or replace it with a new instance), then save the project. The interface language, window scale and guide
+  settings are not stored in the project.
 
 ## What is written to disk
 

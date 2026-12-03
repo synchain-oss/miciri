@@ -87,6 +87,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- Updated interface copy following the maintainers’ third review, replaced the English and French reference phrases,
+  displayed reading speed as a percentage, and revised the privacy wording.
 - Report: the distance ruler and its three readings (D/R, plosives, sibilance) are always shown. Before there is a
   before/after comparison they show an empty track, a dash for each reading and a short note to move and retest.
 - Step order: Mic direction (optional) now comes right after Connect and before Gain (Connect, Mic direction, Gain, Noise floor,

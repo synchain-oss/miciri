@@ -65,7 +65,7 @@ export default {
             "最显著的样本只检测 {f} kHz 以上，口水音主要影响的频段。表中显示峰值电平，以及与录音平均电平的对比。",
         "detail.dir.none": "这一项暂未测试。",
         "detail.n.dbfs": "注意单位为 dBFS，不是声压级 dBA，不能和噪声计的读数直接比较。",
-        "detail.n.aw": "A 加权按人耳对不同频率的敏感程度计算，很低和很高的频率算得轻一些。",
+        "detail.n.aw": "A 加权按人耳对不同频率的敏感程度计算响度。",
         "detail.n.noise": "信噪比高于 {hi} dB(A) 为优秀，低于 {lo} dB(A) 为差。",
         "detail.n.hum": "50 Hz 或 60 Hz（及整数倍）常见于电源干扰；房间里有机器噪音时也可能出现。",
         "detail.n.t20": "T20 取衰减曲线的前一段拟合，再外推到 60 dB。",
@@ -151,7 +151,7 @@ export default {
         "detail.n.dbfs":
             "Note that the unit is dBFS, not sound pressure level in dBA, so it cannot be compared directly with a sound level meter.",
         "detail.n.aw":
-            "A-weighting follows how sensitive the human ear is at different frequencies: very low and very high frequencies count for less.",
+            "A-weighting measures loudness by accounting for how sensitive human hearing is to different frequencies.",
         "detail.n.noise": "A signal-to-noise ratio above {hi} dB(A) is excellent, below {lo} dB(A) is poor.",
         "detail.n.hum":
             "50 Hz or 60 Hz (and multiples) is common with mains interference; machine noise in the room can also cause it.",
@@ -241,7 +241,7 @@ export default {
         "detail.n.dbfs":
             "Notez que l’unité est le dBFS, et non le niveau de pression acoustique en dBA\u202f: on ne peut pas la comparer directement à la mesure d’un sonomètre.",
         "detail.n.aw":
-            "La pondération A suit la sensibilité de l’oreille humaine selon la fréquence\u202f: les fréquences très graves et très aiguës comptent moins.",
+            "La pondération A mesure le volume perçu en tenant compte de la sensibilité de l’oreille humaine aux différentes fréquences.",
         "detail.n.noise":
             "Un rapport signal/bruit supérieur à {hi}\u00a0dB(A) est «\u202fexcellent\u202f», inférieur à {lo}\u00a0dB(A) «\u202fmédiocre\u202f».",
         "detail.n.hum":
