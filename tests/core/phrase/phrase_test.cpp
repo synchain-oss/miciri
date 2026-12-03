@@ -139,7 +139,7 @@ TEST_CASE("参考句排除削波配对")
     std::size_t clean = 0, excluded = 0;
     for (const auto& [i, j] : alignment.path)
     {
-        clean += a.voiced[i] && b.voiced[j] && !a.clipped[i] && !b.clipped[j];
+        clean += a.active[i] && b.active[j] && !a.clipped[i] && !b.clipped[j];
         excluded += b.clipped[j] != 0;
     }
     CHECK(excluded > 0);
@@ -173,6 +173,7 @@ TEST_CASE("参考句空输入和无语音返回测不出")
     const auto shortTake = analysePhraseTake(silence, sine(fs, 140, 0.15, 0.16), fs);
     CHECK(checkPhrase(a, a, shortTake).state == PhraseState::Unknown);
     CHECK(checkPhrase(a, a, silent).state == PhraseState::Unknown);
+    CHECK(checkPhrase(a, empty, a).state == PhraseState::Unknown);
     const auto result = checkPhrase(empty, empty, empty);
     CHECK(result.state == PhraseState::Unknown);
     for (double d : values(result.delta))
@@ -201,5 +202,165 @@ TEST_CASE("参考句输出不含无穷，缺词尾时保留缺测")
         CHECK_FALSE(std::isinf(d));
     for (double d : values(result.limit))
         CHECK_FALSE(std::isinf(d));
+}
+
+TEST_CASE("参考句低频比、alpha 和词尾差的方向与数值")
+{
+    auto a = analysePhraseTake(quiet(48000), sentence(48000), 48000);
+    for (auto& bands : a.bandDb)
+    {
+        bands.fill(-180.0);
+        bands[0] = bands[9] = -20.0;
+    }
+    auto b = a;
+    for (auto& bands : b.bandDb)
+        bands[0] += 4.0;
+    REQUIRE_FALSE(b.wordTails.empty());
+    for (auto& tail : b.wordTails)
+        tail.second += 3.0;
+    const auto delta = comparePhrase(a, b, alignPhrase(a, b));
+    CHECK(delta.lowDb == within(4.0, 0.01));
+    CHECK(delta.alphaDb == within(-4.0, 0.01));
+    CHECK(delta.roomDb == within(3.0, 0.01));
+}
+
+TEST_CASE("参考句用配对基频测半音差")
+{
+    constexpr double fs = 48000;
+    const auto silence = quiet(fs);
+    const auto a = analysePhraseTake(silence, sine(fs, 180.0, 0.1, 1.0), fs);
+    auto b = analysePhraseTake(silence, sine(fs, 180.0 * std::exp2(2.0 / 12.0), 0.1, 1.0), fs);
+    CHECK(b.f0MedianSemitones - a.f0MedianSemitones == within(2.0, 0.05));
+    // 总体基频读数不参与沿路径的配对。
+    b.f0MedianSemitones += 6.0;
+    CHECK(comparePhrase(a, b, alignPhrase(a, b)).f0Semitones == within(2.0, 0.05));
+}
+
+TEST_CASE("参考句允许无基频的活跃语音")
+{
+    constexpr double fs = 48000;
+    std::vector<double> speech(static_cast<std::size_t>(fs));
+    addHiss(speech, fs, 0.1, 0.8, 0.025, 41);
+    const auto a = analysePhraseTake(quiet(fs), speech, fs);
+    CHECK(std::isnan(a.f0MedianSemitones));
+    CHECK(checkPhrase(a, a, a).state == PhraseState::Consistent);
+    CHECK(alignPhrase(a, a).cleanPoints >= 70);
+}
+
+TEST_CASE("参考句跨采样率共用频带，超出共同范围时缺测")
+{
+    const auto sample = [](double fs) {
+        std::vector<double> speech(static_cast<std::size_t>(fs));
+        addSineBand(speech, fs, 150, 3250, 50, 0.035, 0.05, 0.95, 42);
+        return analysePhraseTake(quiet(fs), speech, fs);
+    };
+    const auto a = sample(8000), b = sample(48000);
+    const auto fit = alignPhrase(a, b);
+    CAPTURE(fit.cost, fit.cleanPoints);
+    REQUIRE(fit.sameSentence);
+    const auto delta = comparePhrase(a, b, fit);
+    CHECK(std::isnan(delta.highDb));
+    CHECK(delta.levelDb == within(0.0, 0.35));
+    auto gain = a;
+    for (double& db : gain.levelDb)
+        db += 6.0;
+    gain.silenceLevelDb += 6.0;
+    CHECK(checkPhrase(a, a, gain).hint == PhraseHint::GainChanged);
+
+    const auto c = sample(16000);
+    const auto shared = alignPhrase(c, b);
+    REQUIRE(shared.sameSentence);
+    auto brighter = b;
+    for (auto& bands : brighter.bandDb)
+        bands.back() += 50.0; // 该带完全高于共同的 7.2 kHz 上限。
+    CHECK(alignPhrase(c, brighter).cost == within(shared.cost, 1e-9));
+    const double high = comparePhrase(c, b, shared).highDb;
+    REQUIRE(std::isfinite(high));
+    CHECK(comparePhrase(c, brighter, shared).highDb == within(high, 1e-9));
+}
+
+TEST_CASE("参考句底噪单动及电平小幅变化不给原因")
+{
+    constexpr double fs = 48000;
+    const auto silence = quiet(fs);
+    const auto speech = sentence(fs);
+    const auto a = analysePhraseTake(silence, speech, fs);
+    const auto noise = checkPhrase(a, a, analysePhraseTake(scaled(silence, 2), speech, fs));
+    CHECK(noise.state == PhraseState::Different);
+    CHECK(noise.hint == PhraseHint::None);
+    const auto level = checkPhrase(a, a, analysePhraseTake(silence, scaled(speech, 3), fs));
+    CHECK(level.state == PhraseState::Different);
+    CHECK(level.hint == PhraseHint::None);
+}
+
+TEST_CASE("参考句语音及安静段非有限样本按零处理")
+{
+    constexpr double fs = 48000;
+    auto speech = sentence(fs);
+    auto silence = quiet(fs);
+    for (auto* samples : {&speech, &silence})
+    {
+        (*samples)[15000] = std::numeric_limits<double>::infinity();
+        (*samples)[20000] = std::numeric_limits<double>::quiet_NaN();
+    }
+    const auto a = analysePhraseTake(silence, speech, fs);
+    for (auto* samples : {&speech, &silence})
+        (*samples)[15000] = (*samples)[20000] = 0.0;
+    const auto b = analysePhraseTake(silence, speech, fs);
+    CHECK(a.bandDb == b.bandDb);
+    CHECK(a.levelDb == b.levelDb);
+    CHECK(a.silenceBandDb == b.silenceBandDb);
+    CHECK(a.silenceLevelDb == b.silenceLevelDb);
+    CHECK(a.f0MedianSemitones == b.f0MedianSemitones);
+}
+
+TEST_CASE("参考句大比例削波排除差值并报告点数不足")
+{
+    const auto a = analysePhraseTake(quiet(48000), sine(48000, 180, 0.1, 1.0), 48000);
+    const auto path = alignPhrase(a, a);
+    REQUIRE(path.sameSentence);
+    auto b = a;
+    for (std::size_t i = 0; i < b.levelDb.size() * 3 / 4; ++i)
+    {
+        b.clipped[i] = 1;
+        b.levelDb[i] += 20.0;
+        b.bandDb[i][0] += 30.0;
+    }
+    // 固定路径单独检验差值统计，避免对齐拒绝掩盖这条断言。
+    CHECK(comparePhrase(a, b, path).levelDb == within(0.0, 1e-9));
+    CHECK(comparePhrase(a, b, path).lowDb == within(0.0, 1e-9));
+    const auto fit = alignPhrase(a, b);
+    CHECK_FALSE(fit.sameSentence);
+    CHECK(fit.match == PhraseMatch::InsufficientPoints);
+    CHECK(checkPhrase(a, a, b).state == PhraseState::Unknown);
+}
+
+TEST_CASE("参考句首尾削波尖峰不延长有效范围")
+{
+    constexpr double fs = 48000;
+    const auto silence = quiet(fs);
+    auto speech = sentence(fs, false, 1.0, 0.6, 0.6);
+    const auto a = analysePhraseTake(silence, speech, fs);
+    addTick(speech, fs, 0.1, 1.1);
+    addTick(speech, fs, 2.9, 1.1);
+    const auto b = analysePhraseTake(silence, speech, fs);
+    CHECK(a.bandDb.size() == b.bandDb.size());
+    CHECK(alignPhrase(a, b).sameSentence);
+}
+
+TEST_CASE("参考句保存活跃标志并容纳非有限谱值")
+{
+    const auto a = analysePhraseTake(quiet(48000), sentence(48000), 48000);
+    const auto aa = alignPhrase(a, a);
+    REQUIRE(aa.sameSentence);
+    auto b = a;
+    b.silenceLevelDb += 90.0;
+    CHECK(alignPhrase(a, b).cost == within(0.0, 1e-9));
+    b.bandDb.front()[0] = std::numeric_limits<double>::quiet_NaN();
+    b.bandDb.back()[1] = std::numeric_limits<double>::infinity();
+    CHECK(std::isfinite(alignPhrase(a, b).cost));
+    const PhraseTake empty;
+    CHECK(
+        std::all_of(empty.silenceBandDb.begin(), empty.silenceBandDb.end(), [](double db) { return std::isnan(db); }));
 }
 } // namespace

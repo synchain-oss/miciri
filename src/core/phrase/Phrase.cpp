@@ -141,21 +141,30 @@ double activityThreshold(const std::vector<double>& levels, const std::vector<st
                                                 p::activity_below_level_db);
 }
 
-std::vector<double> pitchSignal(const std::vector<double>& x, double fs, std::size_t stride)
+std::vector<double> pitchSignal(const std::vector<double>& x, double fs, dsp::Decimator& decimator)
 {
-    // 二阶巴特沃斯低通，先滤波再抽取。
+    // 窗函数 sinc 抽取后，再用二阶巴特沃斯低通。
     const double k = std::tan(dsp::kPi * p::pitch_lowpass_hz / fs);
     const double d = 1.0 + std::sqrt(2.0) * k + k * k;
     const double b = k * k / d;
     dsp::BiquadCascade filter({{b, 2.0 * b, b, 2.0 * (k * k - 1.0) / d, (1.0 - std::sqrt(2.0) * k + k * k) / d}});
+    const auto delay = decimator.delaySamples();
+    const auto stride = static_cast<std::size_t>(decimator.factor());
+    const auto count = x.size() + delay;
     std::vector<double> y;
-    y.reserve(x.size() / stride + 1);
-    for (std::size_t i = 0; i < x.size(); ++i)
+    y.reserve(count / stride + 1);
+    std::array<double, 4096> buffer{};
+    for (std::size_t start = 0; start < count;)
     {
-        const double v = filter.process(boundedSample(x[i]));
-        if (i % stride == 0)
-            y.push_back(v);
+        const auto n = std::min(buffer.size(), count - start);
+        for (std::size_t i = 0; i < n; ++i)
+            buffer[i] = start + i < x.size() ? boundedSample(x[start + i]) : 0.0;
+        decimator.push(buffer.data(), n, y);
+        start += n;
     }
+    for (double& v : y)
+        v = filter.process(v);
+    y.erase(y.begin(), y.begin() + static_cast<std::ptrdiff_t>(delay / stride));
     return y;
 }
 
@@ -219,22 +228,22 @@ void collectTails(PhraseTake& out, const Frames& frames, const std::vector<std::
 bool hasFrames(const PhraseTake& x)
 {
     const auto n = x.bandDb.size();
-    return n >= 2 && n == x.levelDb.size() && n == x.voiced.size() && n == x.clipped.size() &&
+    return n >= 2 && n == x.levelDb.size() && n == x.active.size() && n == x.voiced.size() && n == x.clipped.size() &&
            std::isfinite(x.hopSec) && x.hopSec > 0.0;
 }
 
-bool cleanVoiced(const PhraseTake& x, std::size_t i)
+bool cleanActive(const PhraseTake& x, std::size_t i)
 {
-    return x.voiced[i] && !x.clipped[i] && std::isfinite(x.levelDb[i]);
+    return x.active[i] && !x.clipped[i] && std::isfinite(x.levelDb[i]);
 }
 
-bool enoughVoice(const PhraseTake& x)
+bool enoughActivity(const PhraseTake& x)
 {
     if (!hasFrames(x))
         return false;
     std::size_t count = 0;
     for (std::size_t i = 0; i < x.levelDb.size(); ++i)
-        if (cleanVoiced(x, i) && ++count >= minPoints)
+        if (cleanActive(x, i) && ++count >= minPoints)
             return true;
     return false;
 }
@@ -243,7 +252,6 @@ bool enoughVoice(const PhraseTake& x)
 PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vector<double>& speech, double sampleRate)
 {
     PhraseTake out;
-    out.silenceBandDb.fill(nan);
     if (!std::isfinite(sampleRate) || sampleRate < p::sample_rate_hz[0] || sampleRate > p::sample_rate_hz[1])
         return out;
 
@@ -280,56 +288,85 @@ PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vect
     const double cutoff = activityThreshold(levels, frames.clipped, out.silenceLevelDb);
     std::vector<std::uint8_t> active(levels.size());
     std::transform(levels.begin(), levels.end(), active.begin(), [cutoff](double db) { return db >= cutoff; });
-    const auto firstIt = std::find(active.begin(), active.end(), 1);
-    if (firstIt == active.end())
+    std::size_t first = 0, end = active.size();
+    while (first < end && (!active[first] || frames.clipped[first]))
+        ++first;
+    while (end > first && (!active[end - 1] || frames.clipped[end - 1]))
+        --end;
+    if (first == end)
         return out;
-    const auto first = static_cast<std::size_t>(firstIt - active.begin());
-    const auto last =
-        active.size() - 1 - static_cast<std::size_t>(std::find(active.rbegin(), active.rend(), 1) - active.rbegin());
-    const auto stride = static_cast<std::size_t>(std::max(1L, std::lround(sampleRate / p::pitch_sample_rate_hz)));
-    const auto signal = pitchSignal(speech, sampleRate, stride);
-    std::vector<std::uint8_t> voiced(last - first + 1);
+    const int factor = dsp::decimationFactor(sampleRate, p::pitch_sample_rate_hz);
+    const auto stride = static_cast<std::size_t>(factor);
+    const double pitchRate = sampleRate / factor;
+    dsp::Decimator decimator(factor);
+    const auto signal = pitchSignal(speech, pitchRate, decimator);
+    out.voiced.resize(end - first);
+    out.f0Semitones.resize(end - first, nan);
     std::vector<double> pitches, corr;
-    for (auto i = first; i <= last; ++i)
+    for (auto i = first; i < end; ++i)
     {
         if (!active[i] || frames.clipped[i])
             continue;
         const auto start = i * hop;
         const auto a = (start > pad ? start - pad : 0) / stride;
         const auto z = std::min(signal.size(), (start + win + pad) / stride);
-        const double f0 = pitch(signal.data() + a, z - a, sampleRate / static_cast<double>(stride), corr);
+        const double f0 = pitch(signal.data() + a, z - a, pitchRate, corr);
         if (std::isfinite(f0))
         {
-            voiced[i - first] = 1;
+            out.voiced[i - first] = 1;
+            out.f0Semitones[i - first] = f0;
             pitches.push_back(f0);
         }
     }
-    if (pitches.empty())
-        return out;
-
     out.f0MedianSemitones = median(std::move(pitches));
-    out.voiced = std::move(voiced);
-    const auto begin = static_cast<std::ptrdiff_t>(first), end = static_cast<std::ptrdiff_t>(last + 1);
-    out.levelDb.assign(levels.begin() + begin, levels.begin() + end);
-    out.clipped.assign(frames.clipped.begin() + begin, frames.clipped.begin() + end);
-    out.bandDb.reserve(last - first + 1);
-    for (auto i = first; i <= last; ++i)
+    const auto beginOffset = static_cast<std::ptrdiff_t>(first), endOffset = static_cast<std::ptrdiff_t>(end);
+    out.levelDb.assign(levels.begin() + beginOffset, levels.begin() + endOffset);
+    out.clipped.assign(frames.clipped.begin() + beginOffset, frames.clipped.begin() + endOffset);
+    out.active.assign(active.begin() + beginOffset, active.begin() + endOffset);
+    out.bandDb.reserve(end - first);
+    for (auto i = first; i < end; ++i)
     {
         auto powers = mel.powers(speech.data() + i * hop);
         std::transform(powers.begin(), powers.end(), powers.begin(), dsp::powerToDb);
         out.bandDb.push_back(powers);
     }
-    collectTails(out, frames, active, first, last);
+    collectTails(out, frames, active, first, end - 1);
     return out;
 }
 
 namespace
 {
-std::vector<Bands> shapes(const PhraseTake& take)
+Bands overlapWeights(double top, const std::array<double, 2>& band);
+
+std::vector<Bands> shapes(const PhraseTake& take, double commonTop)
 {
+    std::array<Bands, kPhraseBands> weights{};
+    const bool remap = take.bandTopHz != commonTop;
+    if (remap)
+    {
+        const auto edges = melEdges(commonTop);
+        double lo = edges.front();
+        for (std::size_t i = 0; i < kPhraseBands; ++i)
+        {
+            const double hi = i + 1 == kPhraseBands ? commonTop : (edges[i + 1] + edges[i + 2]) / 2.0;
+            weights[i] = overlapWeights(take.bandTopHz, {lo, hi});
+            lo = hi;
+        }
+    }
     auto result = take.bandDb;
     for (auto& bands : result)
     {
+        for (double& db : bands)
+            if (!std::isfinite(db))
+                db = dsp::powerToDb(0.0);
+        // 按频率覆盖比例把功率分配到以较低带宽为上限的 mel 网格。
+        if (remap)
+        {
+            Bands power{};
+            std::transform(bands.begin(), bands.end(), power.begin(), dsp::dbToPower);
+            for (std::size_t i = 0; i < bands.size(); ++i)
+                bands[i] = dsp::powerToDb(std::inner_product(power.begin(), power.end(), weights[i].begin(), 0.0));
+        }
         const double top = *std::max_element(bands.begin(), bands.end());
         for (double& db : bands)
             db = std::clamp(db - top, -p::shape_dynamic_range_db, 0.0);
@@ -414,16 +451,24 @@ PhraseAlignment alignPhrase(const PhraseTake& a, const PhraseTake& b)
     PhraseAlignment out;
     if (!hasFrames(a) || !hasFrames(b))
         return out;
+    if (!std::isfinite(a.bandTopHz) || !std::isfinite(b.bandTopHz))
+        return out;
+    const double top = std::min(a.bandTopHz, b.bandTopHz);
+    if (top <= p::band_min_hz)
+        return out;
+    const auto noPath =
+        enoughActivity(a) && enoughActivity(b) ? PhraseMatch::Mismatch : PhraseMatch::InsufficientPoints;
     const auto n = a.levelDb.size(), m = b.levelDb.size();
     if (std::max(n, m) - std::min(n, m) >= std::min(n, m))
+    {
+        out.match = noPath;
         return out;
-    const auto shapeA = shapes(a), shapeB = shapes(b);
-    const double cutoffA = activityThreshold(a.levelDb, a.clipped, a.silenceLevelDb);
-    const double cutoffB = activityThreshold(b.levelDb, b.clipped, b.silenceLevelDb);
+    }
+    const auto shapeA = shapes(a, top), shapeB = shapes(b, top);
     const auto cost = [&](std::size_t i, std::size_t j) {
         if (a.clipped[i] || b.clipped[j])
             return p::dtw_clipped_cost_db;
-        const bool activeA = a.levelDb[i] >= cutoffA, activeB = b.levelDb[j] >= cutoffB;
+        const bool activeA = cleanActive(a, i), activeB = cleanActive(b, j);
         if (activeA != activeB)
             return p::dtw_activity_mismatch_db;
         if (!activeA)
@@ -487,7 +532,10 @@ PhraseAlignment alignPhrase(const PhraseTake& a, const PhraseTake& b)
 
     const double total = read(n - 1, m - 1);
     if (!std::isfinite(total))
+    {
+        out.match = noPath;
         return out;
+    }
     for (auto i = n - 1, j = m - 1; i != 0 && j != 0;)
     {
         out.path.emplace_back(i, j);
@@ -504,9 +552,11 @@ PhraseAlignment alignPhrase(const PhraseTake& a, const PhraseTake& b)
     // 起点及每步终点权重为 2，步内补点权重为 1。权重和等于两边帧数之和。
     out.cost = total / (static_cast<double>(n) + static_cast<double>(m));
     for (const auto& [i, j] : out.path)
-        if (cleanVoiced(a, i) && cleanVoiced(b, j))
+        if (cleanActive(a, i) && cleanActive(b, j))
             ++out.cleanPoints;
-    out.sameSentence = out.cost <= p::dtw_cost_max_db && out.cleanPoints >= minPoints;
+    if (out.cleanPoints >= minPoints)
+        out.match = out.cost <= p::dtw_cost_max_db ? PhraseMatch::Match : PhraseMatch::Mismatch;
+    out.sameSentence = out.match == PhraseMatch::Match;
     return out;
 }
 
@@ -515,10 +565,14 @@ PhraseMeasures comparePhrase(const PhraseTake& a, const PhraseTake& b, const Phr
     PhraseMeasures out;
     if (!alignment.sameSentence || alignment.path.empty() || !hasFrames(a) || !hasFrames(b))
         return out;
-    const auto weights = [](double top) {
-        return std::array{overlapWeights(top, p::low_band_hz), overlapWeights(top, p::mid_band_hz),
-                          overlapWeights(top, p::high_band_hz), overlapWeights(top, p::alpha_high_hz),
-                          overlapWeights(top, p::alpha_low_hz)};
+    const double commonTop = std::min(a.bandTopHz, b.bandTopHz);
+    const auto weights = [commonTop](double top) {
+        const auto clippedWeights = [top, commonTop](const std::array<double, 2>& band) {
+            return overlapWeights(top, {band[0], std::min(commonTop, band[1])});
+        };
+        return std::array{clippedWeights(p::low_band_hz), clippedWeights(p::mid_band_hz),
+                          clippedWeights(p::high_band_hz), clippedWeights(p::alpha_high_hz),
+                          clippedWeights(p::alpha_low_hz)};
     };
     const auto wa = weights(a.bandTopHz), wb = weights(b.bandTopHz);
     const auto ratios = [](const Bands& frame, const std::array<Bands, 5>& w) {
@@ -535,12 +589,20 @@ PhraseMeasures comparePhrase(const PhraseTake& a, const PhraseTake& b, const Phr
         return std::array{levels[0] - levels[1], levels[2] - levels[1], levels[3] - levels[4]};
     };
     std::array<std::vector<double>, 4> deltas;
+    std::vector<double> pitchesA, pitchesB;
+    const bool hasPitch = a.f0Semitones.size() == a.voiced.size() && b.f0Semitones.size() == b.voiced.size();
     for (const auto& [i, j] : alignment.path)
     {
         if (i >= a.levelDb.size() || j >= b.levelDb.size())
             return {};
-        if (!cleanVoiced(a, i) || !cleanVoiced(b, j))
+        if (!cleanActive(a, i) || !cleanActive(b, j))
             continue;
+        if (hasPitch && a.voiced[i] && b.voiced[j] && std::isfinite(a.f0Semitones[i]) &&
+            std::isfinite(b.f0Semitones[j]))
+        {
+            pitchesA.push_back(a.f0Semitones[i]);
+            pitchesB.push_back(b.f0Semitones[j]);
+        }
         const double level = difference(a.levelDb[i], b.levelDb[j]);
         if (std::isfinite(level))
             deltas[0].push_back(level);
@@ -557,7 +619,7 @@ PhraseMeasures comparePhrase(const PhraseTake& a, const PhraseTake& b, const Phr
     out.highDb = median(std::move(deltas[2]));
     out.alphaDb = median(std::move(deltas[3]));
     out.silenceDb = difference(a.silenceLevelDb, b.silenceLevelDb);
-    out.f0Semitones = difference(a.f0MedianSemitones, b.f0MedianSemitones);
+    out.f0Semitones = difference(median(std::move(pitchesA)), median(std::move(pitchesB)));
     out.roomDb = roomDelta(a, b, alignment.path);
 
     const auto [i, j] = alignment.path.front();
@@ -574,12 +636,12 @@ PhraseMeasures comparePhrase(const PhraseTake& a, const PhraseTake& b, const Phr
 PhraseCheck checkPhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTake& take)
 {
     PhraseCheck out;
-    if (!enoughVoice(a) || !enoughVoice(b) || !enoughVoice(take))
+    if (!enoughActivity(a) || !enoughActivity(b) || !enoughActivity(take))
         return out;
 
     const auto ab = alignPhrase(a, b), ax = alignPhrase(a, take), bx = alignPhrase(b, take);
     for (const auto* fit : {&ab, &ax, &bx})
-        if (fit->path.empty() || fit->cost > p::dtw_cost_max_db)
+        if (fit->match == PhraseMatch::Mismatch)
         {
             out.state = PhraseState::Rejected;
             return out;
@@ -611,8 +673,9 @@ PhraseCheck checkPhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTa
     const auto& t = out.limit;
     if (out.state == PhraseState::Different)
     {
-        if (std::abs(d.silenceDb) > t.silenceDb && std::abs(d.levelDb - d.silenceDb) <= p::gain_agreement_db &&
-            std::abs(d.lowDb) <= t.lowDb && std::abs(d.highDb) <= t.highDb && std::abs(d.alphaDb) <= t.alphaDb)
+        if (d.levelDb * d.silenceDb > 0.0 && std::abs(d.silenceDb) > t.silenceDb &&
+            std::abs(d.levelDb - d.silenceDb) <= p::gain_agreement_db &&
+            !(std::abs(d.lowDb) > t.lowDb || std::abs(d.highDb) > t.highDb || std::abs(d.alphaDb) > t.alphaDb))
         {
             out.hint = PhraseHint::GainChanged;
             out.gainDb = d.silenceDb;

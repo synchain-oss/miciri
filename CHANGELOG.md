@@ -12,7 +12,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
-- 参考句对照核心，可与两遍参考朗读对齐，报告各项差值与一致性，并在条件满足时提示增益变化或距离方向。阈值待实录标定。
+- Reference-phrase analysis aligns a reading with two references and reports consistency and measured differences.
+  It can suggest a gain change or indicate the direction of a distance change. Thresholds await calibration on recordings.
 - Recording-chain high-frequency cutoff check. The noise-floor step gives the result, and reading in the distance step can
   add a warning. The bridge snapshot includes the result, and the plugin saves it with the project.
 - Analysis core (no JUCE dependency, double precision): peak, true peak and clipping; noise floor; mains hum; channel check on

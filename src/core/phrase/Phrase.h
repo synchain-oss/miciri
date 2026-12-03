@@ -24,20 +24,35 @@ struct PhraseTake
     std::vector<std::uint8_t> clipped;
     double f0MedianSemitones = std::numeric_limits<double>::quiet_NaN();
     double silenceLevelDb = std::numeric_limits<double>::quiet_NaN();
-    std::array<double, kPhraseBands> silenceBandDb{};
+    std::array<double, kPhraseBands> silenceBandDb = [] {
+        std::array<double, kPhraseBands> values{};
+        values.fill(std::numeric_limits<double>::quiet_NaN());
+        return values;
+    }();
     double bandTopHz = thr::phrase::band_max_hz;
     // 键是裁剪后的最后活跃帧，下标可用于对齐。值是词尾后与词尾前的 K 能量比（dB）。
     std::vector<std::pair<std::size_t, double>> wordTails;
+    std::vector<std::uint8_t> active; // 分析时确定，涵盖无基频的活跃帧。
+    std::vector<double> f0Semitones; // 逐帧基频，缺测为 NaN。
 };
 
 PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vector<double>& speech, double sampleRate);
+
+enum class PhraseMatch
+{
+    InsufficientPoints,
+    Mismatch,
+    Match
+};
 
 struct PhraseAlignment
 {
     std::vector<std::pair<std::size_t, std::size_t>> path;
     double cost = std::numeric_limits<double>::quiet_NaN();
     std::size_t cleanPoints = 0;
+    // 为 false 时，match 区分点数不足（Unknown）与对齐失败或代价超限（Rejected）。
     bool sameSentence = false;
+    PhraseMatch match = PhraseMatch::InsufficientPoints;
 };
 
 PhraseAlignment alignPhrase(const PhraseTake& reference, const PhraseTake& take);
