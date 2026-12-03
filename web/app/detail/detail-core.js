@@ -14,7 +14,7 @@
 //   cta     底部的按钮 {key, step, steps, prep, first}：有结果的卡是重测（见 report-core 的 cardRetest），
 //           没测过的卡是“去测”（first 为真，开准备页，走照常的流程）
 
-import { fixed, integer, withUnit } from "../../shared/numfmt.js";
+import { fixed, integer, kHz, withUnit } from "../../shared/numfmt.js";
 import { fmtDb } from "../meter/meter-core.js";
 import {
     CLICK_HIGHPASS_HZ,
@@ -22,7 +22,6 @@ import {
     SIB_BANDS_HZ,
     UNGRADED_WORD,
     hzRange,
-    kHz,
     laneOf,
     lineDb,
     plosiveOverHeavy,

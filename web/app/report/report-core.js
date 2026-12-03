@@ -16,10 +16,10 @@
 // 位置有几项较差，动作是那几张卡的提示，主按钮重测位置。
 // 结果是工程里存的上次结果时（快照的 restored），页顶多一行说明测于何时（restoredModel）。
 
+import { kHz } from "../../shared/numfmt.js";
 import {
     cardExtras,
     distanceReading,
-    kHz,
     recDistance,
     resultCards,
     signed,

@@ -563,7 +563,10 @@ function start(shell) {
         (e) => {
             if (!idle() || e.ctrlKey) return;
             const scroll = e.target.closest?.(".stk__cur");
-            if (scroll && scroll.scrollHeight > scroll.clientHeight + 1) return;
+            if (scroll && scroll.scrollHeight > scroll.clientHeight + 1) {
+                const { overflowY } = getComputedStyle(scroll);
+                if (overflowY === "auto" || overflowY === "scroll") return;
+            }
             const now = performance.now();
             if (now < lockUntil) {
                 acc = 0;

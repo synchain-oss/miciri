@@ -32,7 +32,7 @@ run.eq(num.withUnit("5.0", "dB"), "5.0 dB", "默认：数字与单位之间是�
 for (const lang of ["zh", "en"]) {
     num.setNumberLocale(lang);
     run.eq(
-        [meter.fmtDb(-9), flow.signed(2.5), flow.kHz(44100), meter.rateText(48000), flow.hzRange([3000, 6000])],
+        [meter.fmtDb(-9), flow.signed(2.5), num.kHz(44100), meter.rateText(48000), flow.hzRange([3000, 6000])],
         ["−9.0", "+2.5", "44.1", "48 kHz", "3–6 kHz"],
         `${lang}：公共数字函数保持点号与普通空格`,
     );
@@ -59,8 +59,8 @@ run.eq(meter.fmtDb(-0.04), "0,0", "fr：舍入后为零不带负号");
 run.eq(flow.signed(2.5), "+2,5", "fr：signed 带正负号，小数逗号");
 run.eq(flow.signed(-0.04), "+0,0", "fr：signed 舍入后为零不带负号");
 run.eq(flow.signed(-3, 0), "−3", "fr：signed 零位小数");
-run.eq(flow.kHz(44100), "44,1", "fr：kHz 数字");
-run.eq(flow.kHz(48000), "48", "fr：整 kHz 不写小数");
+run.eq(num.kHz(44100), "44,1", "fr：kHz 数字");
+run.eq(num.kHz(48000), "48", "fr：整 kHz 不写小数");
 run.eq(meter.rateText(44100), `44,1${NBSP}kHz`, "fr：采样率带单位");
 run.eq(flow.hzRange([3000, 6000]), `3–6${NBSP}kHz`, "fr：频段范围");
 run.eq(ev.zoomText({ z: 1.25 }), "1,25", "fr：证据画布缩放读数");

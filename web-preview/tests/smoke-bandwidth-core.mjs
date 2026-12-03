@@ -12,7 +12,11 @@ for (const state of ["ok", "unknown", "cutoff"]) {
     run.eq(!!report.bandwidthNotice?.(snap), state === "cutoff", `报告：${state}`);
 }
 const speech = withSection(SCENES.ready(), "bandwidth", { state: "cutoff", source: "speech", cutoffHz: 11000 });
-run.eq(resultModel(speech, "quiet").bandwidth?.state, "unknown", "朗读谱不画在底噪页");
+run.eq(resultModel(speech, "quiet").bandwidth?.state, "fromSpeech", "底噪页说明由朗读判断，不画朗读谱");
+for (const count of [0, 25, 27]) {
+    const partial = withSection(SCENES.bandwidthCutoff(), "bandwidth", { levelDb: Array(count).fill(-60) });
+    run.eq(resultModel(partial, "quiet").bandwidth?.state, "unknown", `频带数为 ${count} 时显示测不出`);
+}
 run.eq(report.bandwidthNotice?.(speech)?.key, "flow.bw.reportSpeech", "报告标明朗读补报");
 run.eq(report.bandwidthNotice?.(staled(speech, "gain")), null, "过期结果不显示报告提醒");
 speech.results.deviceProcessing = { detected: true, longestZeroMs: 120 };

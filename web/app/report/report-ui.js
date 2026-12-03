@@ -231,7 +231,8 @@ function retestIcon(card, r, ctx) {
 function cardSlot(card, extra, ctx, state) {
     const { t } = ctx;
     const face = resultCard(card, false, true, ctx);
-    if (extra) face.querySelector(".rc__nums").replaceWith(extra);
+    const nums = extra && face.querySelector(".rc__nums");
+    nums?.replaceWith(extra);
     const retest = cardRetest(card.id, state);
     // 首次测量：写在可信度的上面，和“上次 → 现在”同一个位置、同一个样式
     if (card.first) {
@@ -251,6 +252,7 @@ function cardSlot(card, extra, ctx, state) {
             data: { part: "card-open", card: card.id },
             on: { click: () => ctx.openDetail(card.id) },
         }),
+        nums ? null : extra,
         retest ? retestIcon(card, retest, ctx) : null,
     );
 }

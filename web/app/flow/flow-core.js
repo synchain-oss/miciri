@@ -6,7 +6,7 @@
 // 步骤表（STEPS、POSITION_PHASES）是流程的唯一编排数据：增减一个子步骤只改这里，组件不动。
 // 位置步的“轻拍 3 次”就是 POSITION_PHASES 里独立的一行，删掉那一行，准备页、测试中视图和部分计数都跟着变。
 
-import { decimal, fixed, withUnit } from "../../shared/numfmt.js";
+import { decimal, fixed, kHz, withUnit } from "../../shared/numfmt.js";
 import { fmtDb, rateText } from "../meter/meter-core.js";
 
 /**
@@ -858,7 +858,6 @@ export const SIB_BANDS_HZ = [
     [3000, 6000],
     [6000, 12000],
 ];
-export const kHz = (v) => decimal(`${+(v / 1000).toFixed(1)}`);
 export const hzRange = (b) => withUnit(`${kHz(b[0])}–${kHz(b[1])}`, "kHz");
 /** 口水音检测前的高通频率（Hz），与 thresholds.json 的 click.highpass_hz 同值（冒烟核对）；“最响一次”是它之后的峰值。 */
 export const CLICK_HIGHPASS_HZ = 2000;
@@ -1241,6 +1240,22 @@ export function distanceReading(d) {
     return { kind, shown, n };
 }
 
+// Result 契约的底噪频谱固定为 26 带，从 1 kHz 起每倍频程 6 带。
+const BANDWIDTH_BAND_COUNT = 26;
+
+function quietBandwidth(bw) {
+    if (!bw) return null;
+    if (bw.source === "speech") return { state: "fromSpeech" };
+    if (
+        bw.state === "unknown" ||
+        !Array.isArray(bw.levelDb) ||
+        bw.levelDb.length !== BANDWIDTH_BAND_COUNT ||
+        !bw.levelDb.every(Number.isFinite)
+    )
+        return { state: "unknown" };
+    return bw;
+}
+
 /**
  * 一页结果的数据。没有对应结果时返回 null（调用方回退到准备页）。
  * 缺 bands（旧的原生端）时结果页照常画读数，只是没有区间条和依赖档位边界的建议，不退回准备页。
@@ -1334,7 +1349,7 @@ export function resultModel(state, id) {
             expl,
             acts,
             viz: bands ? snrViz(bands, nz.snrDb) : null,
-            bandwidth: r.bandwidth?.source === "speech" ? { state: "unknown" } : r.bandwidth,
+            bandwidth: quietBandwidth(r.bandwidth),
             ctas: [{ ...goNext, primary: true }, retest()],
         };
     }

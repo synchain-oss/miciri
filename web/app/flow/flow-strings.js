@@ -10,6 +10,7 @@ export default {
             "高频在约 {khz} kHz 处被截断。可能选错了输入设备、用了蓝牙或电话通路，或者设备的采样率设得太低。检查一下设备设置。",
         "flow.bw.ok": "没有发现高频截断。",
         "flow.bw.unknown": "底噪太低，看不出高频上限（不影响其他结果）。",
+        "flow.bw.fromSpeech": "这次的高频上限是朗读时判断的，见报告。",
         "flow.bw.caption": "示意：安静时的底噪频谱形状，不是话筒的频响",
         "flow.bw.approx": "约 {khz} kHz",
         "flow.bw.pill": "高频被截断（约 {khz} kHz）",
@@ -425,6 +426,7 @@ export default {
         "flow.bw.cutoff":
             "High frequencies are cut off at about {khz} kHz. The wrong input device may be selected, a Bluetooth or phone audio path may be in use, or the device sample rate may be too low. Check your device settings.",
         "flow.bw.ok": "No high-frequency cutoff detected.",
+        "flow.bw.fromSpeech": "The high-frequency limit was determined from speech. See the report.",
         "flow.bw.unknown":
             "The noise floor is too low to determine the high-frequency limit. Other results are unaffected.",
         "flow.bw.caption": "Illustration of the quiet noise spectrum, not the mic’s frequency response",
@@ -888,6 +890,8 @@ export default {
         "flow.bw.cutoff":
             "Les hautes fréquences sont coupées vers {khz}\u00a0kHz. Il se peut que le mauvais périphérique d’entrée soit sélectionné, que le son passe par Bluetooth ou par un canal téléphonique, ou que la fréquence d’échantillonnage soit trop basse. Vérifiez les réglages du périphérique.",
         "flow.bw.ok": "Aucune coupure des hautes fréquences détectée.",
+        "flow.bw.fromSpeech":
+            "La limite des hautes fréquences a été déterminée pendant la lecture. Consultez le rapport.",
         "flow.bw.unknown":
             "Le bruit de fond est trop faible pour déterminer la limite des hautes fréquences, sans incidence sur les autres résultats.",
         "flow.bw.caption":

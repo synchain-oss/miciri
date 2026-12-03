@@ -23,9 +23,21 @@ try {
                 && n.scrollHeight <= n.clientHeight + 1 && n.scrollWidth <= n.clientWidth + 1;
         })()`);
     for (const [lang, words] of Object.entries({
-        zh: ["没有发现高频截断", "底噪太低", "约 8 kHz", "由朗读判断"],
-        en: ["No high-frequency cutoff detected", "The noise floor is too low", "about 8 kHz", "detected from speech"],
-        fr: ["Aucune coupure", "Le bruit de fond est trop faible", "environ 8 kHz", "détectée à partir de la lecture"],
+        zh: ["没有发现高频截断", "底噪太低", "约 8 kHz", "由朗读判断", "这次的高频上限是朗读时判断的，见报告。"],
+        en: [
+            "No high-frequency cutoff detected",
+            "The noise floor is too low",
+            "about 8 kHz",
+            "detected from speech",
+            "The high-frequency limit was determined from speech. See the report.",
+        ],
+        fr: [
+            "Aucune coupure",
+            "Le bruit de fond est trop faible",
+            "environ 8 kHz",
+            "détectée à partir de la lecture",
+            "La limite des hautes fréquences a été déterminée pendant la lecture. Consultez le rapport.",
+        ],
     })) {
         for (const [state, scene] of Object.entries({
             ok: "bandwidthOk",
@@ -46,7 +58,7 @@ try {
             const section = '[data-part="bandwidth"]';
             const cutoff = state === "cutoff" || state === "speech";
             const curve = state === "ok" || state === "cutoff";
-            const messageIndex = { ok: 0, unknown: 1, cutoff: 2, speech: 1 }[state];
+            const messageIndex = { ok: 0, unknown: 1, cutoff: 2, speech: 4 }[state];
             run.check(
                 (await read(section))?.toLowerCase().includes(words[messageIndex].toLowerCase()),
                 `${lang} ${state}：底噪文案`,

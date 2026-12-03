@@ -10,9 +10,8 @@
 // 全程只用 DOM API，文字走词条。
 
 import { el } from "../../shared/dom.js";
-import { withUnit } from "../../shared/numfmt.js";
+import { kHz, withUnit } from "../../shared/numfmt.js";
 import { installMenu } from "../../shared/menu.js";
-import { kHz } from "../flow/flow-core.js";
 import {
     advance,
     analysedLane,

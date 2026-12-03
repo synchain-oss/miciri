@@ -7,14 +7,13 @@
 // ctx：{ t, go(view), start(step), retest(step), recheck(), dismiss(), animate }
 
 import { el, svg } from "../../shared/dom.js";
-import { withUnit } from "../../shared/numfmt.js";
+import { kHz, withUnit } from "../../shared/numfmt.js";
 import { fmtDb, rateText } from "../meter/meter-core.js";
 import {
     bannersFor,
     cardMode,
     connectModel,
     DIR_NAMES,
-    kHz,
     neighbour,
     peekSegments,
     prepModel,
@@ -626,19 +625,28 @@ export function radar(v, ctx) {
     ];
 }
 
+// 核心的频带下缘从 1 kHz 起，每倍频程 6 带，共 26 带。各点画在对应频带中心。
+const BANDWIDTH_FIRST_KHZ = 1;
+const BANDWIDTH_BANDS_PER_OCTAVE = 6;
+// 横轴的显示上限和纵轴的最小显示范围，只影响绘图。
+const BANDWIDTH_MAX_KHZ = 20;
+const BANDWIDTH_MIN_RANGE_DB = 30;
+
 function bandwidthChart(bw, t) {
     const left = 12;
     const right = 248;
     const top = 19;
     const bottom = 76;
-    const x = (khz) => left + ((right - left) * Math.log(khz)) / Math.log(20);
+    const x = (khz) =>
+        left +
+        ((right - left) * Math.log(khz / BANDWIDTH_FIRST_KHZ)) / Math.log(BANDWIDTH_MAX_KHZ / BANDWIDTH_FIRST_KHZ);
     const levels = bw.levelDb;
     const peak = Math.max(...levels);
     // 至少留出 30 dB 的绘图范围，避免把细小起伏画成断崖。
-    const range = Math.max(30, peak - Math.min(...levels));
+    const range = Math.max(BANDWIDTH_MIN_RANGE_DB, peak - Math.min(...levels));
     const points = levels.map((db, i) => {
-        const hz = 2 ** ((i + 0.5) / 6);
-        return `${x(hz).toFixed(2)},${(top + ((bottom - top) * (peak - db)) / range).toFixed(2)}`;
+        const khz = BANDWIDTH_FIRST_KHZ * 2 ** ((i + 0.5) / BANDWIDTH_BANDS_PER_OCTAVE);
+        return `${x(khz).toFixed(2)},${(top + ((bottom - top) * (peak - db)) / range).toFixed(2)}`;
     });
     const cutoff = bw.state === "cutoff" ? clamp(x(bw.cutoffHz / 1000), left, right) : null;
     const offset = cutoff === null ? null : (cutoff - left) / (right - left);
@@ -656,7 +664,7 @@ function bandwidthChart(bw, t) {
         cutoff === null
             ? null
             : svg("rect", { class: "bw__shade", x: cutoff, y: top, width: right - cutoff, height: bottom - top }),
-        [1, 2, 5, 10, 20].map((khz) => [
+        [BANDWIDTH_FIRST_KHZ, 2, 5, 10, BANDWIDTH_MAX_KHZ].map((khz) => [
             svg("line", { class: "bw__grid", x1: x(khz), x2: x(khz), y1: top, y2: bottom }),
             svg("text", { x: x(khz), y: 91, "text-anchor": "middle", text: `${khz}k` }),
         ]),
@@ -681,7 +689,7 @@ function bandwidthChart(bw, t) {
 }
 
 function bandwidthBlock(bw, t) {
-    const chart = bw.state !== "unknown" && bw.levelDb?.length && bw.levelDb.every(Number.isFinite);
+    const chart = bw.state === "ok" || bw.state === "cutoff";
     return el(
         "section",
         {

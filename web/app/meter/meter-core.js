@@ -7,7 +7,7 @@
 // 峰值线保持一段时间后慢速回落；淡色的内层是同一段里的均方根，同样快起慢落，只在左栏的管上画。
 // 音频线程只发电平，弹道在界面里算，空闲（电平停在底、没有新事件）时不需要任何定时器。
 
-import { decimal, withUnit } from "../../shared/numfmt.js";
+import { decimal, kHz, withUnit } from "../../shared/numfmt.js";
 
 /** 刻度地板（dBFS）：左栏电平管线性刻度的最低点；远距离全宽条是另一套（−60..0）。 */
 export const FLOOR = -80;
@@ -66,7 +66,7 @@ export function fmtDb(v, digits = 1) {
 }
 
 /** 采样率的显示文字（44.1 kHz；法语 44,1 kHz）。 */
-export const rateText = (hz) => withUnit(decimal(`${+(hz / 1000).toFixed(1)}`), "kHz");
+export const rateText = (hz) => withUnit(kHz(hz), "kHz");
 
 /** 目标区在刻度上的位置，取自 bands（tpQuietDbfs 到 tpLoudDbfs）。没有 bands 时返回 null，不画。 */
 export function targetZone(bands) {
