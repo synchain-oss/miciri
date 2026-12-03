@@ -508,8 +508,21 @@ TEST_CASE("session phrase lifecycle: cancel rolls back real take, loop updates e
     }));
     const auto firstLoop = s.view().phrase.loopSeq;
     CHECK(firstLoop >= 1);
-    // 运行期间报告的改动：取消后恢复的旧结果照样过期
+    const auto phraseSection = static_cast<std::size_t>(session::Section::Phrase);
+    CHECK_FALSE(s.view().stale[phraseSection]);
+    // 第 2 遍朗读期间报改动，第 3 遍不受影响。
+    const auto silence = quietAudio(fs, 3.0);
+    const auto speech = sentenceAudio(fs, false, 1.0, 0.2, 1.25);
+    pump(s.tap(), silence, 1, fs, 1.3);
+    REQUIRE(waitFor([&] { return s.view().live.phase == StepPhase::PhraseSpeech; }, 1.0));
     s.reportChange(ChangeKind::Room);
+    pump(s.tap(), speech, 1, fs, 1.3);
+    REQUIRE(waitFor([&] { return s.view().phrase.takeIndex == 2; }));
+    CHECK(s.view().stale[phraseSection]);
+    pump(s.tap(), oneTake, 1, fs, 1.3);
+    REQUIRE(waitFor([&] { return s.view().phrase.takeIndex == 3; }));
+    CHECK_FALSE(s.view().stale[phraseSection]);
+    // 即使第 3 遍已经是当前结果，取消后恢复的旧结果仍过期。
     s.cancelStep();
     REQUIRE(s.view().results.phrase.has_value());
     CHECK(s.view().results.phrase->measures.takeIndex == 9);
@@ -520,22 +533,25 @@ TEST_CASE("session phrase lifecycle: cancel rolls back real take, loop updates e
 
     // 连续两遍对照：每遍发布、takeIndex 递增，stopPhraseLoop 保留最后一遍结果
     REQUIRE(waitFor([&] { return s.startPhraseCheck() == session::Session::Start::Ok; }, 5.0));
-    const auto take2 =
-        concat({scaled(quietAudio(fs, 3.0), 6.0), scaled(sentenceAudio(fs, false, 1.0, 0.2, 1.25), 6.0)});
-    const auto twoTakes = concat({oneTake, take2});
-    std::thread audio([&] { pump(s.tap(), twoTakes, 1, fs, 1.3); });
+    pump(s.tap(), oneTake, 1, fs, 1.3);
     REQUIRE(waitFor([&] {
         const auto v = s.view();
         return v.results.phrase && v.results.phrase->measures.takeIndex == 1 && v.phrase.takeIndex == 1;
     }));
     // 新一轮的第 1 遍和上一轮的第 1 遍序号不同
     CHECK(s.view().phrase.loopSeq > firstLoop);
+    const auto louderSilence = scaled(silence, 6.0);
+    const auto louderSpeech = scaled(speech, 6.0);
+    pump(s.tap(), louderSilence, 1, fs, 1.3);
+    REQUIRE(waitFor([&] { return s.view().live.phase == StepPhase::PhraseSpeech; }, 1.0));
+    s.reportChange(ChangeKind::Gain);
+    pump(s.tap(), louderSpeech, 1, fs, 1.3);
     REQUIRE(waitFor([&] {
         const auto v = s.view();
         return v.results.phrase && v.results.phrase->measures.takeIndex == 2 && v.phrase.takeIndex == 2 &&
                v.results.phrase->verdict.hint == PhraseHint::GainChanged;
     }));
-    audio.join();
+    CHECK(s.view().stale[phraseSection]);
     CHECK(s.stopPhraseLoop() == session::Session::Phase::Ok);
     REQUIRE(waitFor([&] { return !s.running(); }, 5.0));
     CHECK(s.view().phrase.mode == PhraseMode::None);
@@ -628,6 +644,25 @@ TEST_CASE("session building reference succeeds and clears previous phrase compar
     CHECK(v.phrase.takeIndex == 0);
     CHECK_FALSE(v.results.phrase.has_value());
     CHECK_FALSE(v.stale[static_cast<std::size_t>(session::Section::Phrase)]);
+}
+
+TEST_CASE("session building reference refuses to save after a reported change")
+{
+    constexpr double fs = 16000.0;
+    session::Session s;
+    s.prepare(fs, 1);
+    REQUIRE(s.startPhraseRef() == session::Session::Start::Ok);
+    const auto silence = quietAudio(fs, 3.0);
+    const auto speech = sentenceAudio(fs, false, 1.0, 0.2, 1.25);
+    pump(s.tap(), silence, 1, fs, 1.3);
+    REQUIRE(waitFor([&] { return s.view().live.phase == StepPhase::PhraseSpeech; }, 1.0));
+    s.reportChange(ChangeKind::Position);
+    pump(s.tap(), concat({speech, silence, speech}), 1, fs, 1.3);
+    REQUIRE(waitFor([&] { return !s.running(); }, 10.0));
+    const auto v = s.view();
+    CHECK_FALSE(v.phrase.hasReference);
+    CHECK(v.phrase.status == StepStatus::Invalid);
+    CHECK(v.phrase.refError == PhraseRefError::ChangedDuring);
 }
 
 TEST_CASE("PHRF and RSLT phrase round-trip matches checkPhrase within 0.05 dB and keeps NaN")

@@ -218,8 +218,19 @@ export function bandwidthLevels(cutoffHz = Infinity) {
  * 带宽跟噪声一起过期，换房间全部过期。
  */
 export const STALE_SECTIONS = {
-    gain: ["gain", "noise", "hum", "sibilance", "bandwidth"],
-    position: ["gain", "noise", "directRatio", "plosive", "sibilance", "click", "direction", "distance", "bandwidth"],
+    gain: ["gain", "noise", "hum", "sibilance", "bandwidth", "phrase"],
+    position: [
+        "gain",
+        "noise",
+        "directRatio",
+        "plosive",
+        "sibilance",
+        "click",
+        "direction",
+        "distance",
+        "bandwidth",
+        "phrase",
+    ],
     room: [
         "gain",
         "noise",

@@ -171,6 +171,7 @@ export function createMockBackend(o = {}) {
         },
         reportChange(kind) {
             if (!ENUM_CHANGE_KIND.includes(kind)) return fail("bad-arg");
+            sim.reportChange();
             // 过期按区段标；一步里有任何一个区段过期，这一步就是 stale（契约）
             for (const name of STALE_SECTIONS[kind]) if (snap.results[name]) snap.results[name].stale = true;
             for (const id of Object.keys(STEP_SECTIONS)) markStale(snap, id);

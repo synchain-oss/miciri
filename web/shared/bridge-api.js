@@ -408,4 +408,4 @@ export const ENUM_PHRASE_STATE = ["unknown", "rejected", "consistent", "differen
 export const ENUM_PHRASE_HINT = ["none", "gain-changed", "closer", "farther"];
 export const ENUM_PHRASE_UNKNOWN_REASON = ["none", "insufficient-points", "missing-measures"];
 export const ENUM_PHRASE_MODE = ["none", "reference", "compare"];
-export const ENUM_PHRASE_REF_ERROR = ["none", "mismatch", "insufficient-points"];
+export const ENUM_PHRASE_REF_ERROR = ["none", "mismatch", "insufficient-points", "changed-during"];

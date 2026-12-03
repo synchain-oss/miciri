@@ -43,7 +43,7 @@ status: frozen
 | `redoPhase` | 无 | 版本 4。收完停住时（`live.held`）丢掉最后一段，回到它的待开始；没有停住回 `no-phase` |
 | `finishPhase` | 无 | 版本 4。收完停住时完成这一阶段：做这一阶段的分析，往下走或收完这一步；没有停住回 `no-phase` |
 | `setNav` | 对象 `{page, retest, queue, armed}`（`SNAPSHOT_NAV`） | 追加。页面每次换了页、或“从报告发起的重测”的去处变了，就把现在的位置报给处理器，窗口关了也留着。只记下，不推快照；不认识的页面、超长的字符串、类型不符、字段互相矛盾回 `bad-arg`，不改已记着的。见下文“重开窗口回到上次的页面” |
-| `startPhraseRef` | 无 | 追加。开始参考句建参考（两遍“安静 + 朗读”，两遍互比对齐后保存特征并清掉旧的对照结果）；正忙回 `busy`，此刻不能测试回 `disabled` |
+| `startPhraseRef` | 无 | 追加。开始参考句建参考（两遍“安静 + 朗读”，两遍互比对齐且期间未报改动才保存特征并清掉旧的对照结果）；正忙回 `busy`，此刻不能测试回 `disabled` |
 | `startPhraseCheck` | 无 | 追加。开始参考句循环对照（每遍“安静 + 朗读”，出一次 `results.phrase` 后继续下一遍）；正忙回 `busy`，此刻不能测试回 `disabled`，没有参考回 `no-reference` |
 | `stopPhraseLoop` | 无 | 追加。结束参考句循环对照并保留最近一遍已出的对照结果；没有循环对照在跑回 `no-phase` |
 | `deletePhraseRef` | 无 | 追加。删除已存的参考句特征（同时清掉对照结果）；参考句运行中回 `busy` |
@@ -282,7 +282,7 @@ status: frozen
   - `hasReference`（布尔）：是否已有保存的两遍参考特征。
   - `refCreatedAtMs`（整数，Unix 毫秒）：有参考时为建立时刻，无参考为 0。
   - `refSampleRate`（数字，Hz）：有参考时为建立参考时的采样率，无参考为 0。
-  - `refError`（`ENUM_PHRASE_REF_ERROR`）：`none`、`mismatch`（两遍不是同一句）、`insufficient-points`（干净活跃点不够）；建参考失败时填，原参考不被覆盖。
+  - `refError`（`ENUM_PHRASE_REF_ERROR`）：`none`、`mismatch`（两遍不是同一句）、`insufficient-points`（干净活跃点不够）、`changed-during`（本次建参考期间报过任何改动）；建参考失败时填，原参考不被覆盖。
   - `takeIndex`（整数）：最近一遍完成的对照编号（从 1 起，无对照结果时为 0）。
   - `loopSeq`（整数）：当前 `results.phrase` 所属对照循环的序号（会话内单调递增，无对照结果时为 0）；与 `takeIndex` 一起区分新一轮循环的第 1 遍和旧循环的第 1 遍。
 - 每遍分两段：`phrase-silence`（固定 3 s，丢掉开头 0.3 s；不可手动提前结束）和 `phrase-speech`（最长 15 s、最短有效时长 1 s；手动 `endPhase` 需在丢掉结尾点击保护 `session.click_guard_s` 后仍满 1 s 才允许结束，或在连续朗读达到 `phrase.speech_vad_min_voice_s` 后检测到约 1 s 连续安静时自动结束）。

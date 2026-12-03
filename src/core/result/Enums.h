@@ -275,7 +275,7 @@ MICIRI_DEFINE_ENUM(PhraseUnknownReason, MICIRI_ENUM_PhraseUnknownReason)
 #define MICIRI_ENUM_PhraseMode(X) X(None, "none") X(Reference, "reference") X(Compare, "compare")
 MICIRI_DEFINE_ENUM(PhraseMode, MICIRI_ENUM_PhraseMode)
 #define MICIRI_ENUM_PhraseRefError(X) \
-    X(None, "none") X(Mismatch, "mismatch") X(InsufficientPoints, "insufficient-points")
+    X(None, "none") X(Mismatch, "mismatch") X(InsufficientPoints, "insufficient-points") X(ChangedDuring, "changed-during")
 MICIRI_DEFINE_ENUM(PhraseRefError, MICIRI_ENUM_PhraseRefError)
 // clang-format on
 } // namespace miciri::core

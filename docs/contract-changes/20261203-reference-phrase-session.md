@@ -18,6 +18,7 @@
 | `ENUM_NAV_PAGE` | `phrase`（不允许 `retest: true`） |
 | `ENUM_STEP_PHASE` | `phrase-silence`、`phrase-speech` |
 | 新枚举表 | `ENUM_PHRASE_STATE`、`ENUM_PHRASE_HINT`、`ENUM_PHRASE_UNKNOWN_REASON`、`ENUM_PHRASE_MODE`、`ENUM_PHRASE_REF_ERROR` |
+| `ENUM_PHRASE_REF_ERROR` | `changed-during`（本次建参考期间报过改动，保留原有参考） |
 
 ## 工程状态变更（`abi` 保持 1）
 
@@ -32,4 +33,5 @@
 
 - `ENUM_STEP_ID` 保持 6 步不变，步骤条、报告“全部测完”和 `restored` 标志不受参考句对照影响。
 - 旧版本打开包含 `PHRF` 与 `RSLT` 区段 14 的工程时，按未知块/未知区段原样保留写回；打开停在 `phrase` 页的工程时，页面回退到接通页。
-- 隐私说明（`docs/PRIVACY.md`、`docs/PRIVACY.zh-CN.md`）同步写明工程内会保存参考句特征：不能还原成原来的录音，但能看出大致的频谱随时间的变化；删除参考或删除工程即清除。
+- 调增益、挪位置或换房间会让对照结果过期。循环中每遍发布后重新累计改动，取消时按整个运行期间报过的改动标记恢复的旧结果。
+- 隐私说明（`docs/PRIVACY.md`、`docs/PRIVACY.zh-CN.md`）同步更新。参考句特征不是音频，不能原样还原录音；但它按每 10 毫秒记下了大致的频谱和音高，用专门的工具有可能合成出听感相近的声音。删除参考或删除工程即清除。

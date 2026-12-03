@@ -138,11 +138,11 @@ SectionSet staleOnChange(core::ChangeKind kind)
     switch (kind)
     {
     case core::ChangeKind::Gain: // 齿音给的是固定增益下的绝对电平，增益一变 A/B 比较就失效；距离要用 SNR 与齿音
-        return setOf(
-            {Section::Gain, Section::Noise, Section::Hum, Section::Sibilance, Section::Distance, Section::Bandwidth});
+        return setOf({Section::Gain, Section::Noise, Section::Hum, Section::Sibilance, Section::Distance,
+                      Section::Bandwidth, Section::Phrase});
     case core::ChangeKind::Position:
         return setOf({Section::Gain, Section::Noise, Section::DirectRatio, Section::Plosive, Section::Sibilance,
-                      Section::Click, Section::Direction, Section::Distance, Section::Bandwidth});
+                      Section::Click, Section::Direction, Section::Distance, Section::Bandwidth, Section::Phrase});
     case core::ChangeKind::Room:
         break;
     }
@@ -498,6 +498,7 @@ Session::Start Session::startPhrase(core::PhraseMode mode, bool hostOffline)
         if (mode == core::PhraseMode::Compare)
             ++phraseLoopCounter_;
         changedDuring_ = SectionSet{};
+        phraseChangedInRun_ = false;
         offlineRender_ = false;
         live_ = worker->script->live();
         runningPlannedSec_ = worker->script->plannedSec();
@@ -647,7 +648,7 @@ void Session::cancelLocked()
         results_.phrase = std::move(phraseResultBefore_);
         // 运行期间报告过的改动不能因为取消而消失：恢复的旧结果照样算过期
         const std::size_t ps = index(Section::Phrase);
-        stale_[ps] = results_.phrase.has_value() && (phraseStaleBefore_ || stale_[ps] || changedDuring_[ps]);
+        stale_[ps] = results_.phrase.has_value() && (phraseStaleBefore_ || phraseChangedInRun_);
         currentPhrase_ = core::PhraseMode::None;
         live_ = Live{};
         bump();
@@ -664,6 +665,8 @@ void Session::cancelLocked()
 void Session::reportChange(core::ChangeKind kind)
 {
     std::unique_lock<std::mutex> lock(state_);
+    if (currentPhrase_ != core::PhraseMode::None)
+        phraseChangedInRun_ = true;
     const SectionSet hit = staleOnChange(kind);
     for (std::size_t i = 0; i < kSectionCount; ++i)
     {
@@ -984,7 +987,9 @@ void Session::publishPhraseResult(core::PhraseResult&& res)
     if (currentPhrase_ != core::PhraseMode::Compare)
         return;
     results_.phrase = std::move(res);
-    stale_[index(Section::Phrase)] = changedDuring_[index(Section::Phrase)];
+    const auto ps = index(Section::Phrase);
+    stale_[ps] = changedDuring_[ps];
+    changedDuring_[ps] = false;
     phrase_.takeIndex = results_.phrase->measures.takeIndex;
     phrase_.loopSeq = phraseLoopCounter_;
     bump();
@@ -1032,6 +1037,11 @@ void Session::completePhrase(core::PhraseMode mode, StepOutput&& out)
     bool changed = false;
     if (mode == core::PhraseMode::Reference)
     {
+        if (phraseChangedInRun_)
+        {
+            out.phraseRef.reset();
+            out.phraseRefError = core::PhraseRefError::ChangedDuring;
+        }
         if (out.phraseRef)
         {
             phraseRef_ = std::move(out.phraseRef);

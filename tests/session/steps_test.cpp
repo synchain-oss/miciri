@@ -471,12 +471,12 @@ TEST_CASE("expiry rules follow the contract")
         return out;
     };
     CHECK(hit(core::ChangeKind::Gain) == std::vector<Section>{Section::Gain, Section::Noise, Section::Hum,
-                                                              Section::Sibilance, Section::Distance,
-                                                              Section::Bandwidth});
+                                                              Section::Sibilance, Section::Distance, Section::Bandwidth,
+                                                              Section::Phrase});
     CHECK(hit(core::ChangeKind::Position) == std::vector<Section>{Section::Gain, Section::Noise, Section::DirectRatio,
                                                                   Section::Plosive, Section::Sibilance, Section::Click,
                                                                   Section::Direction, Section::Distance,
-                                                                  Section::Bandwidth});
+                                                                  Section::Bandwidth, Section::Phrase});
     CHECK(hit(core::ChangeKind::Room).size() == session::kSectionCount);
     const auto layout = session::staleOnLayoutChange();
     CHECK(layout[static_cast<std::size_t>(Section::Gain)]);

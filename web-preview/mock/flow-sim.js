@@ -120,6 +120,8 @@ export function createFlowSim(snap, io, o = {}) {
     let phraseMode = null;
     let phraseBefore = null;
     let phraseResultBefore = undefined;
+    let phraseChangedInRun = false;
+    let phraseChangedInTake = false;
     let phraseRound = 0;
     let phrasePhase = "none";
     let phraseInSeg = 0;
@@ -163,6 +165,14 @@ export function createFlowSim(snap, io, o = {}) {
                 showPhraseLive();
                 return;
             }
+            if (phraseChangedInRun) {
+                snap.phrase.mode = "none";
+                snap.phrase.status = "invalid";
+                snap.phrase.refError = "changed-during";
+                snap.live = idleLive();
+                phraseMode = null;
+                return;
+            }
             snap.phrase = idlePhrase({
                 status: "done",
                 hasReference: true,
@@ -175,7 +185,8 @@ export function createFlowSim(snap, io, o = {}) {
             return;
         }
         phraseTakeIndex += 1;
-        snap.results.phrase = withResult("phrase", { takeIndex: phraseTakeIndex });
+        snap.results.phrase = withResult("phrase", { takeIndex: phraseTakeIndex, stale: phraseChangedInTake });
+        phraseChangedInTake = false;
         snap.phrase.takeIndex = phraseTakeIndex;
         snap.phrase.loopSeq = currentPhraseLoopSeq;
         phraseRound = phraseTakeIndex + 1;
@@ -384,12 +395,11 @@ export function createFlowSim(snap, io, o = {}) {
         },
         cancel() {
             if (phraseMode) {
-                const wasStale = Boolean(snap.results.phrase && snap.results.phrase.stale);
                 snap.phrase = structuredClone(phraseBefore || idlePhrase());
                 if (phraseResultBefore === undefined) delete snap.results.phrase;
                 else {
                     snap.results.phrase = structuredClone(phraseResultBefore);
-                    if (wasStale) snap.results.phrase.stale = true;
+                    if (phraseChangedInRun) snap.results.phrase.stale = true;
                 }
                 snap.live = idleLive();
                 phraseMode = null;
@@ -417,12 +427,19 @@ export function createFlowSim(snap, io, o = {}) {
             }
             io.push();
         },
+        reportChange() {
+            if (!phraseMode) return;
+            phraseChangedInRun = true;
+            phraseChangedInTake = true;
+        },
         startPhrase(mode) {
             if (running || phraseMode) return "busy";
             if (mode === "compare" && !snap.phrase.hasReference) return "no-reference";
             phraseBefore = structuredClone(snap.phrase);
             phraseResultBefore = snap.results.phrase ? structuredClone(snap.results.phrase) : undefined;
             phraseMode = mode;
+            phraseChangedInRun = false;
+            phraseChangedInTake = false;
             phraseRound = 1;
             phrasePhase = "phrase-silence";
             phraseInSeg = 0;

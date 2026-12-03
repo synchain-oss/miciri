@@ -304,7 +304,8 @@ private:
     std::array<std::int64_t, kStepCount> doneAtMs_{};
     bool restored_ = false;
     SectionSet stale_{};
-    SectionSet changedDuring_{}; // 当前这一步进行中，用户上报的改动让哪几项过期；这一步的这几项产出照样过期
+    SectionSet changedDuring_{}; // 当前步骤或对照这一遍期间，用户上报的改动让哪些产出过期
+    bool phraseChangedInRun_ = false; // 参考句运行期间是否报过改动，供取消回滚和建参考收尾使用
     Live live_;
     double runningPlannedSec_ = 0.0; // 进行中那一步此刻的计划时长（方向步追加确认后会变长）
     StepContext context_;

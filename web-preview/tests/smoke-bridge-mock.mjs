@@ -311,11 +311,13 @@ run.check(msg.includes("mock"), "既没有真宿主也没有 mock 时应抛错�
     for (let i = 1; i <= 3; i += 1) {
         pm.sim.advance(3);
         pm.sim.advance(1.5);
+        if (i === 2) await pm.reportChange("gain");
         run.eq(await pm.endPhase(), { ok: true }, `循环第 ${i} 遍结束成功`);
         const cur = await pm.requestInitialState();
         run.eq(cur.phrase.takeIndex, i, `循环第 ${i} 遍更新 takeIndex`);
         run.eq(cur.phrase.loopSeq, 1, "同一轮循环 loopSeq 保持 1");
         run.eq(cur.results.phrase.takeIndex, i, `循环第 ${i} 遍更新 results.phrase.takeIndex`);
+        run.eq(cur.results.phrase.stale, i === 2, `只有报过改动的第 2 遍过期（当前第 ${i} 遍）`);
     }
     run.eq(await pm.stopPhraseLoop(), { ok: true }, "结束循环成功");
     const stopped = await pm.requestInitialState();
@@ -336,6 +338,17 @@ run.check(msg.includes("mock"), "既没有真宿主也没有 mock 时应抛错�
     const cleared = await pm.requestInitialState();
     run.eq(cleared.phrase.hasReference, false, "删除参考后 hasReference 为 false");
     run.eq(cleared.results.phrase, undefined, "删除参考后清掉 results.phrase");
+
+    await pm.startPhraseRef();
+    for (let i = 1; i <= 2; i += 1) {
+        pm.sim.advance(3);
+        pm.sim.advance(1.5);
+        if (i === 1) await pm.reportChange("position");
+        await pm.endPhase();
+    }
+    const changed = await pm.requestInitialState();
+    run.eq(changed.phrase.hasReference, false, "建参考期间改动不保存参考");
+    run.eq(changed.phrase.refError, "changed-during", "建参考失败快照给出改动原因");
 
     const requiredScenes = [
         "noRef",
