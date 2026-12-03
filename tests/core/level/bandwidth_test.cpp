@@ -141,3 +141,49 @@ TEST_CASE("朗读只能补报截止")
     quantize(x);
     CHECK(analyseSpeechBandwidth(x, fs).verdict.state == BandwidthState::Unknown);
 }
+
+TEST_CASE("数字静音保留朗读帧的时间间隔", "[bandwidth-pauses]")
+{
+    auto reading = [](double duration, bool filtered) {
+        constexpr double fs = 48000.0;
+        constexpr std::size_t block = 12000;
+        constexpr double onset = 0.05;
+        constexpr std::ptrdiff_t filterTail = 144;
+        std::vector<double> burst(block);
+        addNoiseBurst(burst, fs, onset, duration, 0.03, 84);
+        if (filtered)
+            burst = lowpass(burst, fs, 11025.0);
+        quantize(burst);
+        std::vector<double> x(block);
+        quantize(x); // 保留少量非零的安静帧，供停顿谱估计
+        for (int i = 0; i < 12; ++i)
+        {
+            x.insert(x.end(), burst.begin() + static_cast<std::ptrdiff_t>(onset * fs) - filterTail,
+                     burst.begin() + static_cast<std::ptrdiff_t>((onset + duration) * fs) + filterTail);
+            x.resize(x.size() + block); // 噪声门后的停顿是精确数字零
+        }
+        return analyseSpeechBandwidth(x, fs);
+    };
+    const auto cut = reading(0.15, true);
+    CHECK(cut.verdict.state == BandwidthState::Cutoff);
+    CHECK(cut.measures.cutoffHz == within(11025.0, 0.05 * 11025.0));
+    CHECK(reading(0.15, false).verdict.state == BandwidthState::Unknown);
+    // 单个短擦音不够长，隔着数字静音的几段也不能拼成一个齿音。
+    CHECK(reading(0.018, true).verdict.state == BandwidthState::Unknown);
+}
+
+TEST_CASE("安静步支持 22.05 与 192 kHz")
+{
+    for (const auto fs : {22050.0, 192000.0})
+    {
+        CAPTURE(fs);
+        auto x = whiteNoise(static_cast<std::size_t>(fs), 0.001, 42);
+        auto cut = lowpass(x, fs, 8000.0);
+        quantize(cut);
+        const auto r = analyseNoiseBandwidth(cut, fs);
+        CHECK(r.verdict.state == BandwidthState::Cutoff);
+        CHECK(r.measures.cutoffHz == within(8000.0, 400.0));
+        quantize(x);
+        CHECK(analyseNoiseBandwidth(x, fs).verdict.state == BandwidthState::Ok);
+    }
+}

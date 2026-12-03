@@ -17,8 +17,7 @@ namespace b = thr::bandwidth;
 using Spectrum = std::vector<double>;
 using voice::Spectrogram;
 
-constexpr double kCurveFromHz = 1000.0;
-constexpr double kCurveBandsPerOctave = 6.0;
+using FrameIndices = std::vector<std::size_t>;
 
 Spectrogram spectra(const std::vector<double>& samples, double rate, double fft, double hop)
 {
@@ -26,11 +25,20 @@ Spectrogram spectra(const std::vector<double>& samples, double rate, double fft,
         return {};
     double originalRate = 0.0;
     const auto x = voice::prepare(samples, rate, rate, originalRate);
-    auto spec =
-        voice::spectrogramSamples(x, originalRate, static_cast<std::size_t>(fft), static_cast<std::size_t>(hop));
-    const auto zero = [](const auto& p) { return std::none_of(p.begin(), p.end(), [](double v) { return v > 0.0; }); };
-    spec.power.erase(std::remove_if(spec.power.begin(), spec.power.end(), zero), spec.power.end());
-    return spec;
+    return voice::spectrogramSamples(x, originalRate, static_cast<std::size_t>(fft), static_cast<std::size_t>(hop));
+}
+
+// 统计时忽略全零帧，齿音分段仍使用原来的时间轴。
+FrameIndices nonzeroFrames(const Spectrogram& spec)
+{
+    FrameIndices frames;
+    for (std::size_t f = 0; f < spec.power.size(); ++f)
+    {
+        const auto& p = spec.power[f];
+        if (std::any_of(p.begin(), p.end(), [](double v) { return v > 0.0; }))
+            frames.push_back(f);
+    }
+    return frames;
 }
 
 double edge(double from, std::size_t i, double perOctave)
@@ -86,12 +94,12 @@ double quietMean(Spectrum& powers)
     return std::accumulate(powers.begin(), end, 0.0) / static_cast<double>(n);
 }
 
-double robustBand(const Spectrogram& spec, double lo, double hi)
+double robustBand(const Spectrogram& spec, const FrameIndices& frames, double lo, double hi)
 {
     Spectrum powers;
-    powers.reserve(spec.power.size());
-    for (const auto& p : spec.power)
-        powers.push_back(bandPower(p, spec, lo, hi));
+    powers.reserve(frames.size());
+    for (auto f : frames)
+        powers.push_back(bandPower(spec.power[f], spec, lo, hi));
     return quietMean(powers);
 }
 
@@ -108,8 +116,8 @@ void fillCurve(BandwidthMeasures& m, double nyquist, Power power)
 {
     for (std::size_t i = 0; i < m.levelDb.size(); ++i)
     {
-        const double lo = edge(kCurveFromHz, i, kCurveBandsPerOctave);
-        const double hi = std::min(nyquist, edge(kCurveFromHz, i + 1, kCurveBandsPerOctave));
+        const double lo = edge(kBandwidthCurveFromHz, i, kBandwidthCurveBandsPerOctave);
+        const double hi = std::min(nyquist, edge(kBandwidthCurveFromHz, i + 1, kBandwidthCurveBandsPerOctave));
         m.levelDb[i] = dsp::powerToDb(lo < hi ? power(lo, hi) : 0.0);
     }
 }
@@ -147,9 +155,11 @@ double findCliff(const Grid& grid, const Spectrum& db, double stepDb, const Spec
         auto j = i + 1 - guard - window;
         while (j + 1 < db.size() && db[j] > target)
             ++j;
+        if (db[j] > target)
+            return 0.0;
         if (j == 0 || db[j - 1] == db[j])
             return grid.centers[j];
-        const double weight = (db[j - 1] - target) / (db[j - 1] - db[j]);
+        const double weight = std::clamp((db[j - 1] - target) / (db[j - 1] - db[j]), 0.0, 1.0);
         return std::exp((1.0 - weight) * std::log(grid.centers[j - 1]) + weight * std::log(grid.centers[j]));
     }
     return 0.0;
@@ -170,16 +180,16 @@ std::optional<double> medianInBand(const Grid& grid, const std::array<double, 2>
 }
 
 template<class Keep>
-Spectrum meanSpectrum(const Spectrogram& spec, Keep keep)
+Spectrum meanSpectrum(const Spectrogram& spec, const FrameIndices& frames, Keep keep)
 {
     Spectrum mean(spec.power.front().size());
     std::size_t n = 0;
-    for (std::size_t f = 0; f < spec.power.size(); ++f)
+    for (std::size_t i = 0; i < frames.size(); ++i)
     {
-        if (!keep(f))
+        if (!keep(i))
             continue;
         for (std::size_t k = 0; k < mean.size(); ++k)
-            mean[k] += spec.power[f][k];
+            mean[k] += spec.power[frames[i]][k];
         ++n;
     }
     for (double& p : mean)
@@ -200,14 +210,15 @@ BandwidthResult analyseNoiseBandwidth(const std::vector<double>& samples, double
 {
     auto r = unmeasured(BandwidthSource::Noise);
     const auto spec = spectra(samples, sampleRate, b::noise_fft_samples, b::noise_fft_samples * b::noise_hop_frac);
-    if (spec.power.size() < static_cast<std::size_t>(b::noise_min_frames))
+    const auto frames = nonzeroFrames(spec);
+    if (frames.size() < static_cast<std::size_t>(b::noise_min_frames))
         return r;
     const double nyquist = sampleRate / 2.0;
     const auto grid = detectionGrid(b::noise_from_hz, nyquist);
     Spectrum levels;
     for (std::size_t i = 0; i < grid.centers.size(); ++i)
-        levels.push_back(dsp::powerToDb(robustBand(spec, grid.edges[i], grid.edges[i + 1])));
-    fillCurve(r.measures, nyquist, [&](double lo, double hi) { return robustBand(spec, lo, hi); });
+        levels.push_back(dsp::powerToDb(robustBand(spec, frames, grid.edges[i], grid.edges[i + 1])));
+    fillCurve(r.measures, nyquist, [&](double lo, double hi) { return robustBand(spec, frames, lo, hi); });
 
     // TPDF 抖动连同舍入的方差为一个量化步长的平方除以 4。
     const double variance = std::exp2(-2.0 * b::dither_bits);
@@ -230,29 +241,27 @@ BandwidthResult analyseSpeechBandwidth(const std::vector<double>& samples, doubl
 {
     auto r = unmeasured(BandwidthSource::Speech);
     const auto spec = spectra(samples, sampleRate, b::speech_fft_samples, b::speech_hop_samples);
-    if (spec.power.size() < static_cast<std::size_t>(b::speech_min_frames))
+    const auto frames = nonzeroFrames(spec);
+    if (frames.size() < static_cast<std::size_t>(b::speech_min_frames))
         return r;
     const double nyquist = sampleRate / 2.0;
     const auto grid = detectionGrid(b::speech_from_hz, nyquist);
     Spectrum wideDb;
     const auto& wide = thr::sibilance::wideband_hz;
-    for (const auto& p : spec.power)
-        wideDb.push_back(dsp::powerToDb(voice::bandSum(p, spec.binHz, wide[0], wide[1])));
+    for (auto f : frames)
+        wideDb.push_back(dsp::powerToDb(voice::bandSum(spec.power[f], spec.binHz, wide[0], wide[1])));
     const double quietDb = dsp::percentile(wideDb, b::speech_quiet_pct);
     const double activeDb = dsp::percentile(wideDb, b::speech_active_pct) - b::speech_active_within_db;
-    const auto quiet = meanSpectrum(spec, [&](std::size_t f) { return wideDb[f] <= quietDb; });
-    const auto active = meanSpectrum(spec, [&](std::size_t f) { return wideDb[f] >= activeDb; });
+    const auto quiet = meanSpectrum(spec, frames, [&](std::size_t i) { return wideDb[i] <= quietDb; });
+    const auto active = meanSpectrum(spec, frames, [&](std::size_t i) { return wideDb[i] >= activeDb; });
     fillCurve(r.measures, nyquist, [&](double lo, double hi) { return bandPower(active, spec, lo, hi); });
 
-    const auto frames = voice::sibilantFrames(spec, quiet);
+    const auto sibilants = voice::sibilantFrames(spec, quiet);
     std::vector<bool> keep(spec.power.size(), false);
-    std::size_t count = 0;
-    for (const auto& [first, last] : frames.spans)
-    {
+    for (const auto& [first, last] : sibilants.spans)
         for (auto f = first; f <= last; ++f)
             keep[f] = true;
-        count += last - first + 1;
-    }
+    const auto count = std::count_if(frames.begin(), frames.end(), [&](std::size_t f) { return keep[f]; });
     const auto quietLevels = bandLevels(quiet, spec, grid);
     auto snrOf = [&](const Spectrum& levels) {
         return medianInBand(grid, b::speech_snr_band_hz, nyquist,
@@ -261,10 +270,10 @@ BandwidthResult analyseSpeechBandwidth(const std::vector<double>& samples, doubl
     const auto activeLevels = bandLevels(active, spec, grid);
     const auto activeSnr = snrOf(activeLevels);
     r.measures.marginDb = activeSnr.value_or(0.0);
-    if (count < static_cast<std::size_t>(b::speech_min_sibilant_frames))
+    if (static_cast<double>(count) < b::speech_min_sibilant_frames)
         return r;
 
-    const auto sibilant = meanSpectrum(spec, [&](std::size_t f) { return keep[f]; });
+    const auto sibilant = meanSpectrum(spec, frames, [&](std::size_t i) { return keep[frames[i]]; });
     const auto sibilantLevels = bandLevels(sibilant, spec, grid);
     const auto sibilantSnr = snrOf(sibilantLevels);
     auto cutoff = [&](const Spectrum& levels, std::optional<double> snr) {

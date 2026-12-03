@@ -204,7 +204,7 @@ export const STEP_SECTIONS = {
     gain: ["gain"],
     quiet: ["noise", "hum", "bandwidth"],
     room: ["reverb"],
-    position: ["directRatio", "plosive", "sibilance", "click", "distance"],
+    position: ["directRatio", "plosive", "sibilance", "click", "distance", "bandwidth"],
     direction: ["direction"],
 };
 

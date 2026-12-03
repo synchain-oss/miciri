@@ -333,7 +333,6 @@ void fields(A& a, core::DistanceResult& r)
     a(nonNegative(m.closeEvidence), nonNegative(m.farEvidence), m.drDeltaDb, m.plosiveDeltaDb, m.sibilanceDeltaDb,
       m.empiricalLimitM, v.kind, v.drSign, v.plosiveSign, v.sibilanceSign);
 }
-// 一项结果：置信度在前，再是这一项的字段（证据标记不存）
 template<class A>
 void fields(A& a, core::BandwidthResult& r)
 {
@@ -349,6 +348,7 @@ void fields(A& a, core::BandwidthResult& r)
     }
 }
 
+// 一项结果：置信度在前，再是这一项的字段（证据标记不存）
 template<class A, class R>
 void record(A& a, R& r)
 {

@@ -414,6 +414,60 @@ TEST_CASE("带宽结果按安静步优先，朗读补报与安静读数能随工
     CHECK(reopened.view().results.bandwidth->verdict.state == BandwidthState::Cutoff);
 }
 
+TEST_CASE("朗读重测按底噪的状态和来源更新带宽", "[bandwidth-merge]")
+{
+    using core::BandwidthSource;
+    using core::BandwidthState;
+    auto output = [](BandwidthSource source, BandwidthState state, double hz) {
+        session::StepOutput out;
+        auto& r = out.results.bandwidth.emplace();
+        r.verdict = {state, source};
+        r.measures.cutoffHz = hz;
+        return out;
+    };
+    session::Session s;
+    constexpr auto bandwidth = static_cast<std::size_t>(session::Section::Bandwidth);
+    auto source = BandwidthSource::Noise;
+    auto firstStep = StepId::Quiet;
+    auto speechState = BandwidthState::Unknown;
+    bool stale = false;
+    SECTION("有效的底噪截止优先于朗读截止")
+    {
+        speechState = BandwidthState::Cutoff;
+    }
+    SECTION("没有朗读截止时保留过期的底噪结果")
+    {
+        stale = true;
+    }
+    SECTION("没有底噪备用读数时用最新的朗读结论")
+    {
+        source = BandwidthSource::Speech;
+        firstStep = StepId::Position;
+    }
+    SessionTestAccess::complete(s, firstStep, output(source, BandwidthState::Cutoff, 8000.0));
+    if (stale)
+        s.reportChange(core::ChangeKind::Gain);
+    SessionTestAccess::complete(
+        s, StepId::Position,
+        output(BandwidthSource::Speech, speechState, speechState == BandwidthState::Cutoff ? 11025.0 : 0.0));
+    const auto view = s.view();
+    REQUIRE(view.results.bandwidth);
+    const auto& r = *view.results.bandwidth;
+    CHECK(r.verdict.source == source);
+    CHECK(view.stale[bandwidth] == stale);
+    if (source == BandwidthSource::Noise)
+    {
+        CHECK(r.verdict.state == BandwidthState::Cutoff);
+        CHECK(r.measures.cutoffHz == 8000.0);
+    }
+    else
+    {
+        CHECK(r.verdict.state == BandwidthState::Unknown);
+        CHECK(r.measures.cutoffHz == 0.0);
+        CHECK_FALSE(r.quietFallback);
+    }
+}
+
 TEST_CASE("读回旧工程的底噪结果时带宽区段为空")
 {
     session::SavedState old;

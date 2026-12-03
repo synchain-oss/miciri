@@ -483,7 +483,6 @@ TEST_CASE("expiry rules follow the contract")
     CHECK(layout[static_cast<std::size_t>(Section::Hum)]);
     CHECK(layout[static_cast<std::size_t>(Section::Distance)]); // 距离的弱提示用 SNR
     CHECK(layout[static_cast<std::size_t>(Section::Bandwidth)]);
-    CHECK(layout[static_cast<std::size_t>(Section::Bandwidth)]);
     CHECK_FALSE(layout[static_cast<std::size_t>(Section::Reverb)]);
 }
 

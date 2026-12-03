@@ -10,6 +10,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <type_traits>
@@ -324,11 +325,14 @@ struct DistanceVerdict
 using DistanceResult = Result<DistanceMeasures, DistanceVerdict>;
 
 // 桥与工程格式固定为从 1 kHz 起的 26 个 1/6 倍频程带。
+inline constexpr double kBandwidthCurveFromHz = 1000.0;
+inline constexpr double kBandwidthCurveBandsPerOctave = 6.0;
+inline constexpr std::size_t kBandwidthCurveBands = 26;
 struct BandwidthMeasures
 {
     double cutoffHz = 0.0;
     double marginDb = 0.0;
-    std::array<double, 26> levelDb{};
+    std::array<double, kBandwidthCurveBands> levelDb{};
 };
 struct BandwidthVerdict
 {
