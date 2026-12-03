@@ -103,9 +103,23 @@ if (routesOk && !process.argv.includes("--routes-only")) {
             await page.eval(`${mock}.mutate(s => { s.results.phrase.alphaDeltaDb = 10; })`);
             const resultText = await page.eval(`${part("phrase-result")}.textContent`);
             run.check(
-                resultText.includes(words["phrase.outside.silence"]) &&
+                !resultText.includes(words["phrase.outside.silence"]) &&
                     resultText.includes(words["phrase.outside.alpha"]),
-                `${lang}：显示超容差的安静段和高低频平衡`,
+                `${lang}：增益提示时只列高低频平衡，不单列安静段`,
+            );
+            await page.eval(`${mock}.mutate(s => { s.results.phrase.hint = "none"; })`);
+            await page.waitFor(
+                `${part("phrase-result")}.textContent.includes(${JSON.stringify(words["phrase.outside.silence"])})`,
+                {
+                    label: `${lang}：没有提示时列出超容差的安静段`,
+                },
+            );
+            await page.eval(`${mock}.mutate(s => { s.results.phrase.hint = "gain-changed"; })`);
+            await page.waitFor(
+                `!${part("phrase-result")}.textContent.includes(${JSON.stringify(words["phrase.outside.silence"])})`,
+                {
+                    label: `${lang}：恢复增益提示`,
+                },
             );
             run.check(resultText.includes(lang === "fr" ? "+4,2\u00a0dB" : "+4.2 dB"), `${lang}：增益提示带本地化读数`);
             run.check(
