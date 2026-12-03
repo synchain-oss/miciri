@@ -5,9 +5,12 @@ const ACTION = { "gain-changed": "gain", closer: "closer", farther: "farther" };
 const beyond = (delta, limit) => Number.isFinite(delta) && Number.isFinite(limit) && Math.abs(delta) > limit;
 
 // 每条标尺横跨正负两倍容差，绿区是正负一倍；出界时指针停在端点，读数仍显示实际差值。
+// 这两个是标尺布局常量（百分比），不是判据阈值：中点在 50%，一倍容差占 25%（与 phrase.css 里绿区的 inset 一致）。
+const SCALE_CENTER_PCT = 50;
+const SCALE_PCT_PER_LIMIT = 25;
 export function pointerPosition(delta, limit) {
     if (!Number.isFinite(delta) || !Number.isFinite(limit) || limit <= 0) return null;
-    return Math.max(0, Math.min(100, 50 + 25 * (delta / limit)));
+    return Math.max(0, Math.min(100, SCALE_CENTER_PCT + SCALE_PCT_PER_LIMIT * (delta / limit)));
 }
 
 export function phraseResult(result) {
