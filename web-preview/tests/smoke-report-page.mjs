@@ -31,10 +31,12 @@ import { createRun, repoRoot } from "./lib/harness.mjs";
 import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
 import { checkLegibility } from "./lib/legibility.mjs";
+import { pageLayoutProblems } from "./lib/layout.mjs";
 
 const ROOT = repoRoot();
 const run = createRun("报告页（页面）");
 if (!findBrowser()) run.skip(NO_BROWSER_HINT);
+const { default: STRINGS } = await import(pathToFileURL(path.join(ROOT, "web/app/report/report-strings.js")).href);
 const { SCENES, restoredFrom } = await import(
     pathToFileURL(path.join(ROOT, "web-preview/mock/report-fixtures.js")).href
 );
@@ -138,7 +140,7 @@ try {
     run.eq(await text('.rp .rc[data-card="sib"] .rc__word'), "优秀", "齿音卡的词是三档的词“优秀”，不是“正常”");
     run.eq(await page.eval(`${q('.rp .rc[data-card="dir"]')}.dataset.st`), "none", "方向没测：灰色未测卡");
     run.check((await text('.rp .rc[data-card="dir"]')).includes("未测试"), "未测卡写“未测试”，不写“可信”");
-    run.eq(await page.eval(`${qa(".ev")}.length`), 0, "第一次测位置：没有前后对比，不列三项读数");
+    run.eq(await page.eval(`${qa(".dist__list .ev")}.length`), 3, "第一次测位置也列三项读数");
 
     // ---- ③ 报告动作 ----
     await click(".chg .sc-btn:nth-of-type(1)");
@@ -854,8 +856,8 @@ try {
                 await exists('[data-part="compare"]'),
                 await exists(".ev"),
             ],
-            [true, false, false],
-            `${lang}：第一次：只有“可能离远了”，没有前后标尺和三项读数`,
+            [true, true, true],
+            `${lang}：弱提示和空的对比标尺、读数同时显示`,
         );
         run.check(
             (await text('[data-part="distance"] [data-part="hint"]')).includes(en ? "Maybe too far" : "可能距离太远"),
@@ -913,6 +915,70 @@ try {
         run.eq(await exists(".dist__mk"), false, `${lang}：过期的距离卡不画标记`);
         await load(qs, "voiceMixedHeadset");
         run.eq(await exists('.dist [data-part="rec-dist"]'), false, `${lang}：耳机麦：距离卡不写推荐距离`);
+    }
+
+    const distanceCases = [
+        ["noDistance", "none", "unknown"],
+        ["ready", "fresh", "unknown"],
+        ["maybeTooFar", "fresh", "maybe-too-far"],
+        ["stalePosition", "stale", "unknown"],
+        ["lowDistance", "low", "closer"],
+        ["closer", "fresh", "closer", true],
+        ["farther", "fresh", "farther", true],
+        ["noChange", "fresh", "no-change", true],
+        ["conflicting", "fresh", "conflicting", true],
+        // 第五项：没对比时读数里写出的原因（其余写占位“—”），有原因时不再提示“挪动后重测”
+        ["distanceGainChanged", "fresh", "unknown", false, ["—", "—", "gain-changed"]],
+        ["distanceRoomChanged", "fresh", "unknown", false, ["room-changed", "room-changed", "room-changed"]],
+    ];
+    for (const scale of [1, 0.8]) {
+        const win = { width: 1120 * scale, height: 700 * scale };
+        let height;
+        for (const lang of ["zh", "en", "fr"]) {
+            await load(`?lang=${lang}&scale=${scale}`, "ready");
+            let positions;
+            run.eq(
+                await page.eval(`[${FD}.defaultView.innerWidth, ${FD}.defaultView.innerHeight]`),
+                [win.width, win.height],
+                `${lang} ${scale}：预览窗口大小`,
+            );
+            for (const [scene, state, kind, compared = false, why = null] of distanceCases) {
+                await show(scene, lang);
+                await page.eval(`${FD}.fonts.ready.then(() => 1)`);
+                const label = `${lang} ${scale} ${scene}`;
+                const card = q(".dist");
+                run.eq(await page.eval(`[${card}.dataset.st, ${card}.dataset.kind]`), [state, kind], label);
+                run.eq(await exists(".dist__cmp .dist__track"), true, `${label}：轨道常驻`);
+                run.eq(
+                    await page.eval(`[...${qa(".dist__list .ev")}].map((e) => e.dataset.k)`),
+                    ["dr", "plosive", "sib"],
+                    `${label}：三项读数常驻`,
+                );
+                run.eq(await exists(".dist__ghost"), compared, `${label}：有对比才画上次的位置`);
+                run.eq(await exists(".dist__mk"), compared && kind !== "conflicting", `${label}：现在的位置`);
+                run.eq(await exists('[data-part="compare-hint"]'), !compared && !why, `${label}：空状态说明`);
+                if (!compared) {
+                    const T = STRINGS[lang];
+                    run.eq(
+                        await page.eval(
+                            `[...${qa(".dist__list .ev__sign")}].map((e) => (e.querySelector("[aria-hidden]") || e).textContent)`,
+                        ),
+                        (why || ["—", "—", "—"]).map((k) => (k === "—" ? k : T[`report.sign.${k}`])),
+                        why ? `${label}：比不了的原因写在读数里` : `${label}：空状态三项都是占位`,
+                    );
+                }
+                const h = await page.eval(`${card}.offsetHeight`);
+                height ??= h;
+                run.eq(h, height, `${label}：卡高一致`);
+                const offsets = await page.eval(`[...${card}.querySelectorAll(".dist__cmp, .dist__list")].map(
+                    (el) => Math.round(el.getBoundingClientRect().top - ${card}.getBoundingClientRect().top)
+                )`);
+                positions ??= offsets;
+                run.eq(offsets, positions, `${label}：标尺和读数的位置一致`);
+                run.eq(await fitReport(), [], `${label}：报告卡片都在主区内、内容不溢出`);
+                run.eq(await pageLayoutProblems(page, FD, win), [], `${label}：不裁字、不压住别的字`);
+            }
+        }
     }
 
     // ---- ⑬ 单项重测：卡角的重测图标与详情里的重测按钮 ----

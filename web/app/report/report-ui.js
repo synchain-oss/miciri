@@ -90,7 +90,7 @@ function fixCard(m, state, ctx) {
 }
 
 /** 前后对比的一项读数：更近、更远、没有明显变化，没比的写原因；比得出来时带上“现在减上次”的 dB。 */
-function signChip(ctx, c) {
+function signChip(ctx, c, compared) {
     const { t } = ctx;
     const on = c.sign === "closer" || c.sign === "farther";
     return el(
@@ -102,7 +102,15 @@ function signChip(ctx, c) {
             el("i", { class: "sc-dot" }),
             el("span", { text: t(c.label || `report.ev.${c.key}`) }),
         ),
-        el("b", { class: "ev__sign", text: t(`report.sign.${c.sign}`) }),
+        compared || c.sign !== "not-compared"
+            ? el("b", { class: "ev__sign", text: t(`report.sign.${c.sign}`) })
+            : // 没有可比的前后：屏幕上是与语言无关的占位“—”，读屏软件读到的是“无法比较”
+              el(
+                  "b",
+                  { class: "ev__sign" },
+                  el("span", { text: "—", aria: { hidden: "true" } }),
+                  el("span", { class: "sr-only", text: t("report.sign.not-compared") }),
+              ),
         c.delta ? el("i", { class: "ev__d sc-num", text: t("report.sign.db", { v: c.delta }) }) : null,
     );
 }
@@ -113,14 +121,13 @@ function signChip(ctx, c) {
  */
 function distanceCard(m, ctx) {
     const { t } = ctx;
-    const fresh = m.st === "fresh";
     return el(
         "div",
         {
             class: "dist sc-glass",
             role: "group",
-            aria: { label: t("report.dist.aria") },
-            data: { part: "distance", st: m.st, kind: m.kind, tone: fresh && m.hint ? "amber" : "gray" },
+            aria: { label: t(m.compared ? "report.dist.aria" : "report.dist.t") },
+            data: { part: "distance", st: m.st, kind: m.kind, tone: m.hint ? "amber" : "gray" },
         },
         el(
             "div",
@@ -138,33 +145,46 @@ function distanceCard(m, ctx) {
                 ? el("span", { class: "rc__stale", text: t(m.st === "stale" ? "flow.cf.stale" : "flow.cf.retry") })
                 : null,
         ),
-        el("p", { class: "dist__read", data: { part: "read" }, text: say(t, m.read) }),
-        m.ghost !== null
-            ? el(
-                  "div",
-                  { class: "dist__cmp", data: { part: "compare" } },
-                  el(
-                      "div",
-                      { class: "dist__ax" },
-                      el("span", { text: t("report.dist.near") }),
-                      el("span", { text: t("report.dist.legend") }),
-                      el("span", { text: t("report.dist.far") }),
-                  ),
-                  el(
-                      "div",
-                      { class: "dist__track", data: { decor: "1" } },
-                      el("i", { class: "dist__ghost", style: { "--p": String(m.ghost) } }),
-                      m.pos !== null ? el("i", { class: "dist__mk", style: { "--p": String(m.pos) } }) : null,
-                  ),
-              )
-            : null,
-        m.signs.length
-            ? el(
-                  "div",
-                  { class: "dist__list", role: "list" },
-                  m.signs.map((c) => signChip(ctx, c)),
-              )
-            : null,
+        el(
+            "div",
+            { class: "dist__summary" },
+            m.compared || m.explained || m.st === "none" || m.hint
+                ? el("p", {
+                      class: "dist__read",
+                      data: { part: "read" },
+                      text: m.hint ? t("report.dist.hint-read") : say(t, m.read),
+                  })
+                : null,
+            m.compared || m.explained
+                ? null
+                : el("p", {
+                      class: "dist__compare-hint",
+                      data: { part: "compare-hint" },
+                      text: t("report.dist.compare-hint"),
+                  }),
+        ),
+        el(
+            "div",
+            { class: "dist__cmp", data: { part: "compare" } },
+            el(
+                "div",
+                { class: "dist__ax" },
+                el("span", { text: t("report.dist.near") }),
+                m.compared ? el("span", { text: t("report.dist.legend") }) : null,
+                el("span", { text: t("report.dist.far") }),
+            ),
+            el(
+                "div",
+                { class: "dist__track", data: { decor: "1" } },
+                m.ghost !== null ? el("i", { class: "dist__ghost", style: { "--p": String(m.ghost) } }) : null,
+                m.pos !== null ? el("i", { class: "dist__mk", style: { "--p": String(m.pos) } }) : null,
+            ),
+        ),
+        el(
+            "div",
+            { class: "dist__list", role: "list" },
+            m.signs.map((c) => signChip(ctx, c, m.compared)),
+        ),
         recDistLine(m.rec, ctx),
     );
 }

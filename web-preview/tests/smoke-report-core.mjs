@@ -674,8 +674,8 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     const first = m("maybeTooFar");
     run.eq(
         [first.st, first.kind, first.hint, first.ghost, first.pos, first.signs.length],
-        ["fresh", "maybe-too-far", true, null, null, 0],
-        "第一次：只有“可能离远了”的弱提示，没有标尺、没有三项读数",
+        ["fresh", "maybe-too-far", true, null, null, 3],
+        "第一次：有“可能离远了”的弱提示，三项读数占位，标尺上没有标记",
     );
     const near = m("closer");
     run.eq(
@@ -734,8 +734,8 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     );
     run.eq(
         [m("ready").signs.length, m("ready").kind, m("ready").hint],
-        [0, "unknown", false],
-        "没比过：不列三项读数，也没有弱提示",
+        [3, "unknown", false],
+        "没比过：三项读数占位，没有弱提示",
     );
     const noEv = core.distanceModel(withSection(SCENES.closer(), "distance", { closeEvidence: 0 }));
     run.eq(
@@ -748,7 +748,11 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     const retest = core.distanceModel(
         withSection(SCENES.closer(), "distance", { reliability: "retest", retestReason: "ambiguous" }),
     );
-    run.eq([retest.st, retest.pos, retest.signs.length], ["low", null, 0], "原生要再测：灰，没有标记");
+    run.eq(
+        [retest.st, retest.pos, retest.signs.map((x) => [x.sign, x.delta])],
+        ["low", null, Array.from({ length: 3 }, () => ["not-compared", null])],
+        "原生要再测：灰，没有标记，三项读数都是占位",
+    );
     const none = core.distanceModel(buildSnapshot());
     run.eq([none.st, none.read.key], ["none", "report.dist.none"], "没测位置：写“还没测”");
     const old = core.distanceModel(withSection(SCENES.closer(), "distance", { kind: "too-close" }));
