@@ -43,6 +43,7 @@ MEASURES_ARE_PLAIN(SibilanceMeasures);
 MEASURES_ARE_PLAIN(ClickMeasures);
 MEASURES_ARE_PLAIN(DirectionMeasures);
 MEASURES_ARE_PLAIN(DistanceMeasures);
+MEASURES_ARE_PLAIN(PhraseResultMeasures);
 static_assert(!isMeasures<Evidence>, "evidence is variable length and must not be mistaken for measures");
 
 // 工程状态与“回到上次页面”存的是步骤的枚举值与名字，流程的先后（界面里的步骤条）另有一张表：
@@ -88,6 +89,11 @@ TEST_CASE("result contract: names, plain measures and tone mapping")
     checkNames(kClickAdviceNames);
     checkNames(kMicTypeNames);
     checkNames(kChangeKindNames);
+    checkNames(kPhraseStateNames);
+    checkNames(kPhraseHintNames);
+    checkNames(kPhraseUnknownReasonNames);
+    checkNames(kPhraseModeNames);
+    checkNames(kPhraseRefErrorNames);
 
     CHECK(toString(SignalState::AllZeroAfterSignal) == "all-zero-after-signal");
     CHECK(toString(ChannelPrompt::OneSilentHost) == "one-silent-host");
@@ -172,6 +178,13 @@ TEST_CASE("result contract: names, plain measures and tone mapping")
     CHECK(toneOf(DirectionVerdict{DirectionCase::SmallDifference}) == Tone::Green);
     CHECK(toneOf(DirectionVerdict{DirectionCase::MaybeReversed}) == Tone::Red);
     CHECK(toneOf(DirectionVerdict{DirectionCase::Uncertain}) == Tone::None);
+    CHECK(toneOf(PhraseResultVerdict{PhraseState::Consistent, PhraseUnknownReason::None, PhraseHint::None}) ==
+          Tone::Green);
+    CHECK(toneOf(PhraseResultVerdict{PhraseState::Different, PhraseUnknownReason::None, PhraseHint::GainChanged}) ==
+          Tone::Amber);
+    CHECK(toneOf(PhraseResultVerdict{PhraseState::Rejected, PhraseUnknownReason::None, PhraseHint::None}) == Tone::Red);
+    CHECK(toneOf(PhraseResultVerdict{PhraseState::Unknown, PhraseUnknownReason::InsufficientPoints,
+                                     PhraseHint::None}) == Tone::None);
 
     CHECK(worse(Tone::None, Tone::Green) == Tone::Green);
     CHECK(worse(Tone::Red, Tone::Amber) == Tone::Red);

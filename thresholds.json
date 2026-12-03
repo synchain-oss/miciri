@@ -1818,6 +1818,55 @@
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
       "note": "样本绝对幅度达到该值记削波，值为线性幅度"
+    },
+    "silence_drop_s": {
+      "value": 0.3,
+      "state": "pending",
+      "source": "规格起始值",
+      "date": null,
+      "note": "安静段丢掉开头的时长，避开开始点击声"
+    },
+    "speech_min_s": {
+      "value": 1.0,
+      "state": "pending",
+      "source": "规格起始值",
+      "date": null,
+      "note": "朗读段最短有效时长；手动结束按丢掉 session.click_guard_s 后计，自动结束按整段时长计"
+    },
+    "speech_max_s": {
+      "value": 15.0,
+      "state": "pending",
+      "source": "规格起始值",
+      "date": null,
+      "note": "朗读段最长时长，到上限自动结束"
+    },
+    "speech_end_silence_s": {
+      "value": 1.0,
+      "state": "pending",
+      "source": "规格起始值",
+      "date": null,
+      "note": "检测到朗读后持续安静这么久时自动结束朗读段"
+    },
+    "speech_vad_min_voice_s": {
+      "value": 0.6,
+      "state": "pending",
+      "source": "规格起始值",
+      "date": null,
+      "note": "允许安静自动结束之前最少连续有声时长，防止短暂杂音提前结束"
+    },
+    "speech_vad_floor_dbfs": {
+      "value": -65.0,
+      "state": "pending",
+      "source": "规格起始值",
+      "date": null,
+      "note": "朗读段有声帧判定的绝对电平下限（安静段接近数字零时托底）"
+    },
+    "reference_rounds": {
+      "value": 2,
+      "state": "pending",
+      "source": "规格起始值",
+      "date": null,
+      "note": "建立参考句需要读的遍数"
     }
   }
 }

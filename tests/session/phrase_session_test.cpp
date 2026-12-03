@@ -1,0 +1,998 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// 参考句对照会话、脚本、快照与工程保存（PHRF + RSLT）测试。
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <functional>
+#include <limits>
+#include <thread>
+#include <vector>
+
+#include "config/Thresholds.h"
+#include "core/phrase/Phrase.h"
+#include "core/voice/VoiceSynth.h"
+#include "level/Dsp.h"
+#include "plugin/BridgeApi.h"
+#include "session/MiniJson.h"
+#include "session/ProjectState.h"
+#include "session/Session.h"
+#include "session/Steps.h"
+
+namespace
+{
+using namespace miciri;
+using namespace miciri::core;
+using namespace miciri::testing;
+using Clock = std::chrono::steady_clock;
+
+constexpr double kFs = 48000.0;
+
+std::vector<double> scaled(std::vector<double> x, double db)
+{
+    for (double& s : x)
+        s *= fromDb(db);
+    return x;
+}
+
+std::vector<double> quietAudio(double fs, double seconds = 3.0)
+{
+    return whiteNoise(static_cast<std::size_t>(std::llround(seconds * fs)), 0.00004, 12);
+}
+
+std::vector<double> sentenceAudio(double fs, bool other = false, double rate = 1.0, double lead = 0.2,
+                                  double tail = 1.2)
+{
+    constexpr std::array<double, 4> pitch{120, 160, 140, 180};
+    constexpr std::array<double, 4> formant{480, 1920, 840, 2880};
+    const auto n = static_cast<std::size_t>(std::llround((lead + 3.30 / rate + tail) * fs));
+    auto x = whiteNoise(n, 0.00004, 91);
+    for (std::size_t i = 0; i < pitch.size(); ++i)
+    {
+        const auto phoneme = other ? pitch.size() - 1 - i : i;
+        const double start = lead + 0.87 * static_cast<double>(i) / rate;
+        const double hz = other && i == 1 ? 210.0 : pitch[phoneme];
+        const double length = 0.62 / rate;
+        addVowel(x, fs, start, length, hz, 0.12);
+        addSineBand(x, fs, formant[phoneme], formant[phoneme] + 3 * hz, hz, 0.42, start, start + length, 53);
+        addSineBand(x, fs, 40 * hz + 1900, 40 * hz + 2500, hz, 0.28, start, start + length, 64);
+        addHiss(x, fs, start + length, 0.07 / rate, 0.017, 31 + phoneme);
+    }
+    return x;
+}
+
+std::vector<double> highShelf(std::vector<double> x, double fs, double db, double hz = 4000.0)
+{
+    const double a = std::pow(10.0, db / 40.0);
+    const double w = 2.0 * dsp::kPi * hz / fs;
+    const double c = std::cos(w), s = std::sin(w) * std::sqrt(2.0 * a);
+    const double plus = a + 1.0, minus = a - 1.0;
+    const double d = plus - minus * c + s;
+    dsp::BiquadCascade filter(
+        {{a * (plus + minus * c + s) / d, -2.0 * a * (minus + plus * c) / d, a * (plus + minus * c - s) / d,
+          2.0 * (minus - plus * c) / d, (plus - minus * c - s) / d}});
+    for (double& sample : x)
+        sample = filter.process(sample);
+    return x;
+}
+
+std::vector<double> concat(std::initializer_list<std::vector<double>> parts)
+{
+    std::vector<double> out;
+    for (const auto& p : parts)
+        out.insert(out.end(), p.begin(), p.end());
+    return out;
+}
+
+void feedBlocks(session::StepScript& script, const std::vector<double>& x, std::size_t block = 512)
+{
+    for (std::size_t i = 0; i < x.size() && !script.done(); i += block)
+        script.feed(x.data() + i, nullptr, std::min(block, x.size() - i));
+}
+
+void pump(session::AudioTap& tap, const std::vector<double>& x, int channels, double fs, double speed, int block = 512)
+{
+    const auto start = Clock::now();
+    std::vector<const double*> ptrs(static_cast<std::size_t>(channels));
+    for (std::size_t i = 0; i < x.size(); i += static_cast<std::size_t>(block))
+    {
+        const int n = static_cast<int>(std::min<std::size_t>(static_cast<std::size_t>(block), x.size() - i));
+        for (auto& p : ptrs)
+            p = x.data() + i;
+        tap.process(ptrs.data(), channels, n, false);
+        if (speed > 0.0)
+            std::this_thread::sleep_until(
+                start +
+                std::chrono::duration<double>(static_cast<double>(i + static_cast<std::size_t>(n)) / (fs * speed)));
+    }
+}
+
+bool waitFor(const std::function<bool()>& ok, double seconds = 20.0)
+{
+    const auto until = Clock::now() + std::chrono::duration<double>(seconds);
+    while (Clock::now() < until)
+    {
+        if (ok())
+            return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return ok();
+}
+
+void putU32(std::vector<std::uint8_t>& out, std::uint32_t v)
+{
+    for (int i = 0; i < 4; ++i)
+        out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+}
+
+void putU16(std::vector<std::uint8_t>& out, std::uint16_t v)
+{
+    out.push_back(static_cast<std::uint8_t>(v & 0xFFu));
+    out.push_back(static_cast<std::uint8_t>((v >> 8) & 0xFFu));
+}
+
+void putI64(std::vector<std::uint8_t>& out, std::int64_t v)
+{
+    const auto u = static_cast<std::uint64_t>(v);
+    for (int i = 0; i < 8; ++i)
+        out.push_back(static_cast<std::uint8_t>(u >> (8 * i)));
+}
+
+void putF64(std::vector<std::uint8_t>& out, double v)
+{
+    std::uint64_t bits = 0;
+    std::memcpy(&bits, &v, sizeof bits);
+    for (int i = 0; i < 8; ++i)
+        out.push_back(static_cast<std::uint8_t>(bits >> (8 * i)));
+}
+
+std::vector<std::uint8_t> extractChunk(const std::vector<std::uint8_t>& encoded, const char (&fourcc)[5],
+                                       std::function<bool(const std::uint8_t*, std::size_t)> match = nullptr)
+{
+    REQUIRE(encoded.size() >= 16);
+    std::size_t at = 16;
+    while (at + 8 <= encoded.size())
+    {
+        const std::uint32_t len =
+            static_cast<std::uint32_t>(encoded[at + 4]) | (static_cast<std::uint32_t>(encoded[at + 5]) << 8) |
+            (static_cast<std::uint32_t>(encoded[at + 6]) << 16) | (static_cast<std::uint32_t>(encoded[at + 7]) << 24);
+        REQUIRE(at + 8 + len <= encoded.size());
+        if (std::memcmp(encoded.data() + at, fourcc, 4) == 0 && (!match || match(encoded.data() + at + 8, len)))
+            return {encoded.begin() + static_cast<std::ptrdiff_t>(at + 8),
+                    encoded.begin() + static_cast<std::ptrdiff_t>(at + 8 + len)};
+        at += 8 + len;
+    }
+    FAIL("chunk not found");
+    return {};
+}
+
+std::vector<std::uint8_t> appendChunk(const std::vector<std::uint8_t>& encoded, const char (&fourcc)[5],
+                                      const std::vector<std::uint8_t>& payload)
+{
+    REQUIRE(encoded.size() >= 16);
+    std::vector<std::uint8_t> body(encoded.begin() + 16, encoded.end());
+    body.insert(body.end(), fourcc, fourcc + 4);
+    putU32(body, static_cast<std::uint32_t>(payload.size()));
+    body.insert(body.end(), payload.begin(), payload.end());
+    std::vector<std::uint8_t> out(encoded.begin(), encoded.begin() + 12);
+    putU32(out, static_cast<std::uint32_t>(body.size()));
+    out.insert(out.end(), body.begin(), body.end());
+    return out;
+}
+
+std::vector<std::uint8_t> replaceChunkMatching(const std::vector<std::uint8_t>& encoded, const char (&fourcc)[5],
+                                               std::function<bool(const std::uint8_t*, std::size_t)> match,
+                                               const std::vector<std::uint8_t>& replacement)
+{
+    REQUIRE(encoded.size() >= 16);
+    std::vector<std::uint8_t> body;
+    std::size_t at = 16;
+    bool replaced = false;
+    while (at + 8 <= encoded.size())
+    {
+        const std::uint32_t len =
+            static_cast<std::uint32_t>(encoded[at + 4]) | (static_cast<std::uint32_t>(encoded[at + 5]) << 8) |
+            (static_cast<std::uint32_t>(encoded[at + 6]) << 16) | (static_cast<std::uint32_t>(encoded[at + 7]) << 24);
+        REQUIRE(at + 8 + len <= encoded.size());
+        if (!replaced && std::memcmp(encoded.data() + at, fourcc, 4) == 0 && match(encoded.data() + at + 8, len))
+        {
+            body.insert(body.end(), fourcc, fourcc + 4);
+            putU32(body, static_cast<std::uint32_t>(replacement.size()));
+            body.insert(body.end(), replacement.begin(), replacement.end());
+            replaced = true;
+        }
+        else
+        {
+            body.insert(body.end(), encoded.begin() + static_cast<std::ptrdiff_t>(at),
+                        encoded.begin() + static_cast<std::ptrdiff_t>(at + 8 + len));
+        }
+        at += 8 + len;
+    }
+    REQUIRE(replaced);
+    std::vector<std::uint8_t> out(encoded.begin(), encoded.begin() + 12);
+    putU32(out, static_cast<std::uint32_t>(body.size()));
+    out.insert(out.end(), body.begin(), body.end());
+    return out;
+}
+
+std::vector<std::uint8_t> replaceChunk(const std::vector<std::uint8_t>& encoded, const char (&fourcc)[5],
+                                       const std::vector<std::uint8_t>& replacement)
+{
+    REQUIRE(encoded.size() >= 16);
+    std::vector<std::uint8_t> body;
+    std::size_t at = 16;
+    bool replaced = false;
+    while (at + 8 <= encoded.size())
+    {
+        const std::uint32_t len =
+            static_cast<std::uint32_t>(encoded[at + 4]) | (static_cast<std::uint32_t>(encoded[at + 5]) << 8) |
+            (static_cast<std::uint32_t>(encoded[at + 6]) << 16) | (static_cast<std::uint32_t>(encoded[at + 7]) << 24);
+        REQUIRE(at + 8 + len <= encoded.size());
+        if (std::memcmp(encoded.data() + at, fourcc, 4) == 0)
+        {
+            body.insert(body.end(), fourcc, fourcc + 4);
+            putU32(body, static_cast<std::uint32_t>(replacement.size()));
+            body.insert(body.end(), replacement.begin(), replacement.end());
+            replaced = true;
+        }
+        else
+        {
+            body.insert(body.end(), encoded.begin() + static_cast<std::ptrdiff_t>(at),
+                        encoded.begin() + static_cast<std::ptrdiff_t>(at + 8 + len));
+        }
+        at += 8 + len;
+    }
+    REQUIRE(replaced);
+    std::vector<std::uint8_t> out(encoded.begin(), encoded.begin() + 12);
+    putU32(out, static_cast<std::uint32_t>(body.size()));
+    out.insert(out.end(), body.begin(), body.end());
+    return out;
+}
+
+template<std::size_t N>
+std::vector<std::string> names(const std::array<std::string_view, N>& t)
+{
+    return {t.begin(), t.end()};
+}
+
+template<std::size_t N>
+std::vector<std::string> withCommon(const std::array<std::string_view, N>& t)
+{
+    auto v = names(t);
+    for (auto c : bridge::kResultCommon)
+        v.emplace_back(c);
+    return v;
+}
+} // namespace
+
+TEST_CASE("phrase reference script builds reference in two rounds with trailing-silence auto-end")
+{
+    session::StepContext ctx;
+    ctx.sampleRate = kFs;
+    auto script = session::makePhraseReferenceScript(ctx, nullptr);
+    const auto take1 = concat({quietAudio(kFs, 3.0), sentenceAudio(kFs, false, 1.0, 0.2, 1.3)});
+    const auto take2 = concat({quietAudio(kFs, 3.0), sentenceAudio(kFs, false, 1.03, 0.2, 1.3)});
+
+    // 第 1 遍：安静 3 s + 朗读自动在尾部 1 s 安静后结束（远早于 15 s 上限）
+    feedBlocks(*script, take1);
+    CHECK_FALSE(script->done());
+    CHECK(script->live().round == 2);
+    CHECK(script->live().rounds == 2);
+    CHECK(script->live().phase == StepPhase::PhraseSilence);
+    CHECK(script->progressSec() < 8.0);
+
+    // 第 2 遍
+    feedBlocks(*script, take2);
+    REQUIRE(script->done());
+
+    const auto out = script->finish();
+    REQUIRE(out.phraseRef.has_value());
+    CHECK(out.phraseRefError == PhraseRefError::None);
+    CHECK(out.phraseRef->sampleRate == Catch::Approx(kFs));
+    CHECK(out.phraseRef->createdAtMs > 0);
+}
+
+TEST_CASE("phrase reference script rejects mismatched second take and insufficient clean points")
+{
+    session::StepContext ctx;
+    ctx.sampleRate = kFs;
+
+    SECTION("different second sentence is not saved and reports mismatch")
+    {
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        feedBlocks(*script, concat({quietAudio(kFs, 3.0), sentenceAudio(kFs, false, 1.0, 0.2, 1.3)}));
+        feedBlocks(*script, concat({quietAudio(kFs, 3.0), sentenceAudio(kFs, true, 1.0, 0.2, 1.3)}));
+        REQUIRE(script->done());
+        const auto out = script->finish();
+        CHECK_FALSE(out.phraseRef.has_value());
+        CHECK(out.phraseRefError == PhraseRefError::Mismatch);
+    }
+
+    SECTION("quiet speech without enough clean points reports insufficient-points")
+    {
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        feedBlocks(*script, concat({quietAudio(kFs, 3.0), quietAudio(kFs, 15.0)}));
+        feedBlocks(*script, concat({quietAudio(kFs, 3.0), quietAudio(kFs, 15.0)}));
+        REQUIRE(script->done());
+        const auto out = script->finish();
+        CHECK_FALSE(out.phraseRef.has_value());
+        CHECK(out.phraseRefError == PhraseRefError::InsufficientPoints);
+    }
+}
+
+TEST_CASE("phrase speech allows manual end after minimum 1 s past click guard and blocks early end during silence")
+{
+    session::StepContext ctx;
+    ctx.sampleRate = kFs;
+    auto script = session::makePhraseReferenceScript(ctx, nullptr);
+
+    // 安静段不可手动结束
+    feedBlocks(*script, quietAudio(kFs, 1.5));
+    CHECK(script->live().phase == StepPhase::PhraseSilence);
+    CHECK_FALSE(script->live().canEnd);
+    CHECK_FALSE(script->end());
+
+    // 进朗读段，不足 1 s + click_guard_s (1.3 s) 时不可手动结束
+    feedBlocks(*script, quietAudio(kFs, 1.5));
+    CHECK(script->live().phase == StepPhase::PhraseSpeech);
+    const auto speech = sentenceAudio(kFs, false, 1.0, 0.1, 0.4);
+    const std::size_t oneSec = static_cast<std::size_t>(std::llround(thr::phrase::speech_min_s * kFs));
+    const std::size_t justBefore =
+        static_cast<std::size_t>(std::llround((thr::phrase::speech_min_s + thr::session::click_guard_s - 0.05) * kFs));
+    const std::size_t atThreshold =
+        static_cast<std::size_t>(std::llround((thr::phrase::speech_min_s + thr::session::click_guard_s) * kFs));
+    script->feed(speech.data(), nullptr, oneSec);
+    CHECK_FALSE(script->live().canEnd);
+    CHECK_FALSE(script->end());
+    script->feed(speech.data() + oneSec, nullptr, justBefore - oneSec);
+    CHECK_FALSE(script->live().canEnd);
+    CHECK_FALSE(script->end());
+
+    // 丢掉 click_guard_s 后满 1 s，允许手动结束并进入第 2 遍安静段
+    script->feed(speech.data() + justBefore, nullptr, atThreshold - justBefore);
+    CHECK(script->live().canEnd);
+    CHECK(script->end());
+    CHECK(script->live().round == 2);
+    CHECK(script->live().phase == StepPhase::PhraseSilence);
+}
+
+TEST_CASE("phrase auto-end requires continuous voice and full 1 s trailing silence")
+{
+    session::StepContext ctx;
+    ctx.sampleRate = kFs;
+
+    SECTION("short noise bursts plus silence do not trigger auto-end")
+    {
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        feedBlocks(*script, quietAudio(kFs, 3.0));
+        REQUIRE(script->live().phase == StepPhase::PhraseSpeech);
+
+        // 两段各 0.35 s 的短促噪声（累计 0.7 s > 0.6 s，但均不连续），每段后跟 1.2 s 安静：不应提前结束
+        auto burst = quietAudio(kFs, 0.35);
+        addVowel(burst, kFs, 0.0, 0.35, 160.0, 0.15);
+        feedBlocks(*script, concat({burst, quietAudio(kFs, 1.2), burst, quietAudio(kFs, 1.2)}));
+        CHECK(script->live().round == 1);
+        CHECK(script->live().phase == StepPhase::PhraseSpeech);
+    }
+
+    SECTION("pause shorter than 1 s after continuous speech does not end; 1 s trailing silence ends")
+    {
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        feedBlocks(*script, quietAudio(kFs, 3.0));
+        REQUIRE(script->live().phase == StepPhase::PhraseSpeech);
+
+        auto spoken = quietAudio(kFs, 0.75);
+        addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.15);
+        auto tailWord = quietAudio(kFs, 0.3);
+        addVowel(tailWord, kFs, 0.0, 0.3, 150.0, 0.15);
+
+        // 0.75 s 连续有声 + 0.75 s 停顿（不到 1 s）：不结束
+        feedBlocks(*script, concat({spoken, quietAudio(kFs, 0.75)}));
+        CHECK(script->live().round == 1);
+        CHECK(script->live().phase == StepPhase::PhraseSpeech);
+
+        // 续说 0.3 s 清零静默计数，再停顿 0.75 s（仍不到 1 s）：仍不结束
+        feedBlocks(*script, concat({tailWord, quietAudio(kFs, 0.75)}));
+        CHECK(script->live().round == 1);
+        CHECK(script->live().phase == StepPhase::PhraseSpeech);
+
+        // 补足到满 1 s 连续安静：自动结束进入第 2 遍
+        feedBlocks(*script, quietAudio(kFs, 0.35));
+        CHECK(script->live().round == 2);
+        CHECK(script->live().phase == StepPhase::PhraseSilence);
+    }
+}
+
+TEST_CASE("phrase compare script loops continuously across three takes and emits each take")
+{
+    const auto sil = quietAudio(kFs, 2.7);
+    const auto sp = sentenceAudio(kFs, false, 1.0, 0.2, 0.3);
+    session::PhraseReference ref;
+    ref.takeA = analysePhraseTake(sil, sp, kFs);
+    ref.takeB = analysePhraseTake(sil, sentenceAudio(kFs, false, 1.02, 0.2, 0.3), kFs);
+    ref.createdAtMs = 1796284800000;
+    ref.sampleRate = kFs;
+
+    session::StepContext ctx;
+    ctx.sampleRate = kFs;
+    auto script = session::makePhraseCompareScript(ctx, ref, nullptr);
+
+    const std::array<std::vector<double>, 3> rounds{
+        concat({quietAudio(kFs, 3.0), sentenceAudio(kFs, false, 1.0, 0.2, 1.3)}),
+        concat({scaled(quietAudio(kFs, 3.0), 6.0), scaled(sentenceAudio(kFs, false, 1.0, 0.2, 1.3), 6.0)}),
+        concat({quietAudio(kFs, 3.0), sentenceAudio(kFs, true, 1.0, 0.2, 1.3)}),
+    };
+    std::vector<PhraseResult> results;
+    for (std::size_t i = 0; i < rounds.size(); ++i)
+    {
+        feedBlocks(*script, rounds[i]);
+        auto res = script->takeIntermediatePhraseResult();
+        REQUIRE(res.has_value());
+        CHECK(res->measures.takeIndex == static_cast<std::int64_t>(i + 1));
+        CHECK_FALSE(script->done());
+        CHECK(script->live().round == static_cast<int>(i + 2));
+        CHECK(script->live().rounds == 0);
+        results.push_back(*res);
+    }
+    CHECK(results[0].verdict.state == PhraseState::Consistent);
+    CHECK(results[1].verdict.state == PhraseState::Different);
+    CHECK(results[1].verdict.hint == PhraseHint::GainChanged);
+    CHECK(results[2].verdict.state == PhraseState::Rejected);
+}
+
+TEST_CASE("session phrase lifecycle: cancel rolls back real take, loop updates each take, stop keeps last, prepare voids, mutual exclusion")
+{
+    constexpr double fs = 16000.0;
+    session::Session s;
+    s.prepare(fs, 1);
+    CHECK(s.startPhraseCheck() == session::Session::Start::NoReference);
+    CHECK(s.stopPhraseLoop() == session::Session::Phase::NoPhase);
+
+    // 建参考中途取消恢复原状态
+    REQUIRE(s.startPhraseRef() == session::Session::Start::Ok);
+    CHECK(s.running());
+    CHECK(s.view().phrase.mode == PhraseMode::Reference);
+    CHECK(s.view().phrase.status == StepStatus::Running);
+    CHECK(s.deletePhraseRef() == session::Session::Start::Busy);
+    // 参考句与常规步骤互斥
+    CHECK(s.startStep(StepId::Gain) == session::Session::Start::Busy);
+    CHECK(s.startPhraseRef() == session::Session::Start::Busy);
+    s.cancelStep();
+    CHECK_FALSE(s.running());
+    CHECK(s.view().phrase.mode == PhraseMode::None);
+    CHECK(s.view().phrase.status == StepStatus::Idle);
+    CHECK_FALSE(s.view().phrase.hasReference);
+
+    // 常规步骤运行中时，参考句命令回 Busy
+    REQUIRE(waitFor([&] { return s.startStep(StepId::Gain) == session::Session::Start::Ok; }, 5.0));
+    CHECK(s.startPhraseRef() == session::Session::Start::Busy);
+    CHECK(s.startPhraseCheck() == session::Session::Start::Busy);
+    s.cancelStep();
+
+    // 放入参考与旧对照结果
+    const auto sil = quietAudio(fs, 2.7);
+    const auto sp = sentenceAudio(fs, false, 1.0, 0.2, 0.3);
+    session::SavedState seed;
+    seed.sampleRate = fs;
+    seed.channels = 1;
+    seed.phraseRef = session::PhraseReference{
+        analysePhraseTake(sil, sp, fs),
+        analysePhraseTake(sil, sentenceAudio(fs, false, 1.02, 0.2, 0.3), fs),
+        1796284800000,
+        fs,
+    };
+    PhraseResult oldRes;
+    oldRes.verdict.state = PhraseState::Rejected;
+    oldRes.measures.takeIndex = 9;
+    seed.results.phrase = oldRes;
+    s.restore(seed);
+    REQUIRE(s.view().phrase.hasReference);
+    REQUIRE(s.view().results.phrase.has_value());
+    CHECK(s.view().results.phrase->measures.takeIndex == 9);
+
+    // 开始对照，经 tap 真正送音频发布第 1 遍结果（覆盖旧结果），再取消：必须回滚回旧结果
+    REQUIRE(waitFor([&] { return s.startPhraseCheck() == session::Session::Start::Ok; }, 5.0));
+    CHECK(s.startStep(StepId::Gain) == session::Session::Start::Busy);
+    const auto oneTake = concat({quietAudio(fs, 3.0), sentenceAudio(fs, false, 1.0, 0.2, 1.25)});
+    pump(s.tap(), oneTake, 1, fs, 1.3);
+    REQUIRE(waitFor([&] {
+        const auto v = s.view();
+        return v.results.phrase && v.results.phrase->measures.takeIndex == 1 &&
+               v.results.phrase->verdict.state == PhraseState::Consistent;
+    }));
+    const auto firstLoop = s.view().phrase.loopSeq;
+    CHECK(firstLoop >= 1);
+    // 运行期间报告的改动：取消后恢复的旧结果照样过期
+    s.reportChange(ChangeKind::Room);
+    s.cancelStep();
+    REQUIRE(s.view().results.phrase.has_value());
+    CHECK(s.view().results.phrase->measures.takeIndex == 9);
+    CHECK(s.view().results.phrase->verdict.state == PhraseState::Rejected);
+    CHECK(s.view().phrase.status == StepStatus::Done);
+    CHECK(s.view().stale[static_cast<std::size_t>(session::Section::Phrase)]);
+    CHECK(s.view().phrase.loopSeq == 0);
+
+    // 连续两遍对照：每遍发布、takeIndex 递增，stopPhraseLoop 保留最后一遍结果
+    REQUIRE(waitFor([&] { return s.startPhraseCheck() == session::Session::Start::Ok; }, 5.0));
+    const auto take2 = concat({scaled(quietAudio(fs, 3.0), 6.0), scaled(sentenceAudio(fs, false, 1.0, 0.2, 1.25), 6.0)});
+    const auto twoTakes = concat({oneTake, take2});
+    std::thread audio([&] { pump(s.tap(), twoTakes, 1, fs, 1.3); });
+    REQUIRE(waitFor([&] {
+        const auto v = s.view();
+        return v.results.phrase && v.results.phrase->measures.takeIndex == 1 && v.phrase.takeIndex == 1;
+    }));
+    // 新一轮的第 1 遍和上一轮的第 1 遍序号不同
+    CHECK(s.view().phrase.loopSeq > firstLoop);
+    REQUIRE(waitFor([&] {
+        const auto v = s.view();
+        return v.results.phrase && v.results.phrase->measures.takeIndex == 2 && v.phrase.takeIndex == 2 &&
+               v.results.phrase->verdict.hint == PhraseHint::GainChanged;
+    }));
+    audio.join();
+    CHECK(s.stopPhraseLoop() == session::Session::Phase::Ok);
+    REQUIRE(waitFor([&] { return !s.running(); }, 5.0));
+    CHECK(s.view().phrase.mode == PhraseMode::None);
+    CHECK(s.view().phrase.status == StepStatus::Done);
+    CHECK(s.view().live.notice == FlowNotice::Success);
+    REQUIRE(s.view().results.phrase.has_value());
+    CHECK(s.view().results.phrase->measures.takeIndex == 2);
+    CHECK(s.view().results.phrase->verdict.hint == PhraseHint::GainChanged);
+
+    // prepare() 改变采样率或声道布局时，进行中的对照循环作废
+    REQUIRE(waitFor([&] { return s.startPhraseCheck() == session::Session::Start::Ok; }, 5.0));
+    s.prepare(fs * 2.0, 1);
+    CHECK_FALSE(s.running());
+    CHECK(s.view().phrase.mode == PhraseMode::None);
+    CHECK(s.view().phrase.status == StepStatus::Invalid);
+    CHECK(s.view().phrase.invalidReason == RetestReason::RateChanged);
+
+    REQUIRE(waitFor([&] { return s.startPhraseCheck() == session::Session::Start::Ok; }, 5.0));
+    s.prepare(fs * 2.0, 2);
+    CHECK_FALSE(s.running());
+    CHECK(s.view().phrase.status == StepStatus::Invalid);
+    CHECK(s.view().phrase.invalidReason == RetestReason::LayoutChanged);
+
+    // 删除参考：清掉参考和对照结果
+    CHECK(s.deletePhraseRef() == session::Session::Start::Ok);
+    CHECK_FALSE(s.view().phrase.hasReference);
+    CHECK_FALSE(s.view().results.phrase.has_value());
+    // 已取消的线程可能还在退出，等它释放旧的采集环后再试。
+    auto start = session::Session::Start::Busy;
+    REQUIRE(waitFor(
+        [&] {
+            start = s.startPhraseCheck();
+            return start != session::Session::Start::Busy;
+        },
+        5.0));
+    CHECK(start == session::Session::Start::NoReference);
+}
+
+TEST_CASE("session restore without a reference drops an orphan phrase result")
+{
+    session::Session s;
+    s.prepare(16000.0, 1);
+    session::SavedState seed;
+    seed.sampleRate = 16000.0;
+    seed.channels = 1;
+    seed.results.phrase = PhraseResult{};
+    seed.results.phrase->measures.takeIndex = 3;
+    seed.stale[static_cast<std::size_t>(session::Section::Phrase)] = true;
+    s.restore(seed);
+    const auto v = s.view();
+    CHECK_FALSE(v.phrase.hasReference);
+    CHECK_FALSE(v.results.phrase.has_value());
+    CHECK_FALSE(v.stale[static_cast<std::size_t>(session::Section::Phrase)]);
+    CHECK(v.phrase.status == StepStatus::Idle);
+}
+
+TEST_CASE("session phrase refuses sample rates the analysis cannot handle")
+{
+    session::Session s;
+    s.prepare(thr::phrase::sample_rate_hz[1] * 2.0, 1);
+    CHECK(s.startPhraseRef() == session::Session::Start::Disabled);
+}
+
+TEST_CASE("session building reference succeeds and clears previous phrase compare result")
+{
+    constexpr double fs = 16000.0;
+    session::Session s;
+    s.prepare(fs, 1);
+    const auto sil = quietAudio(fs, 2.7);
+    const auto sp = sentenceAudio(fs, false, 1.0, 0.2, 0.3);
+    session::SavedState seed;
+    seed.sampleRate = fs;
+    seed.channels = 1;
+    seed.phraseRef = session::PhraseReference{analysePhraseTake(sil, sp, fs), analysePhraseTake(sil, sp, fs), 1000, fs};
+    seed.results.phrase = PhraseResult{};
+    seed.results.phrase->measures.takeIndex = 4;
+    seed.stale[static_cast<std::size_t>(session::Section::Phrase)] = true;
+    s.restore(seed);
+    REQUIRE(s.view().results.phrase.has_value());
+
+    REQUIRE(s.startPhraseRef() == session::Session::Start::Ok);
+    const auto bothTakes = concat({quietAudio(fs, 3.0), sentenceAudio(fs, false, 1.0, 0.2, 1.25), quietAudio(fs, 3.0),
+                                   sentenceAudio(fs, false, 1.02, 0.2, 1.25)});
+    pump(s.tap(), bothTakes, 1, fs, 1.3);
+    REQUIRE(waitFor([&] { return !s.running(); }, 10.0));
+    const auto v = s.view();
+    CHECK(v.phrase.hasReference);
+    CHECK(v.phrase.status == StepStatus::Done);
+    CHECK(v.phrase.refError == PhraseRefError::None);
+    CHECK(v.phrase.takeIndex == 0);
+    CHECK_FALSE(v.results.phrase.has_value());
+    CHECK_FALSE(v.stale[static_cast<std::size_t>(session::Section::Phrase)]);
+}
+
+TEST_CASE("PHRF and RSLT phrase round-trip matches checkPhrase within 0.05 dB and keeps NaN")
+{
+    const auto sil = quietAudio(kFs, 2.7);
+    const auto spA = sentenceAudio(kFs, false, 1.0, 0.2, 0.3);
+    const auto spB = sentenceAudio(kFs, false, 1.02, 0.2, 0.3);
+    const auto takeA = analysePhraseTake(sil, spA, kFs);
+    const auto takeB = analysePhraseTake(sil, spB, kFs);
+
+    session::SavedState in;
+    in.sampleRate = kFs;
+    in.channels = 1;
+    in.results.gain = GainResult{};
+    in.phraseRef = session::PhraseReference{takeA, takeB, 1796284800123, kFs};
+    PhraseResult pr;
+    pr.verdict.state = PhraseState::Different;
+    pr.verdict.unknownReason = PhraseUnknownReason::None;
+    pr.verdict.hint = PhraseHint::GainChanged;
+    pr.measures.gainDb = 6.0;
+    pr.measures.levelDeltaDb = 5.9;
+    pr.measures.silenceDeltaDb = 6.0;
+    pr.measures.lowDeltaDb = 0.1;
+    pr.measures.highDeltaDb = -0.1;
+    pr.measures.alphaDeltaDb = 0.05;
+    // 故意留 f0DeltaSemitones 与 roomDeltaDb 为 NaN 验证缺测往返
+    pr.measures.rate = 1.0;
+    pr.measures.levelLimitDb = 2.5;
+    pr.measures.silenceLimitDb = 2.5;
+    pr.measures.lowLimitDb = 2.5;
+    pr.measures.highLimitDb = 2.5;
+    pr.measures.alphaLimitDb = 3.0;
+    pr.measures.silenceReliable = true;
+    pr.measures.takeIndex = 3;
+    in.results.phrase = pr;
+
+    const auto bytes = session::state::encode(in);
+    session::SavedState out;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), out) == session::state::Read::Loaded);
+    REQUIRE(out.phraseRef.has_value());
+    CHECK(out.phraseRef->createdAtMs == 1796284800123);
+    CHECK(out.phraseRef->sampleRate == Catch::Approx(kFs));
+
+    REQUIRE(out.results.phrase.has_value());
+    CHECK(out.results.phrase->verdict.state == PhraseState::Different);
+    CHECK(out.results.phrase->verdict.hint == PhraseHint::GainChanged);
+    CHECK(out.results.phrase->measures.gainDb == Catch::Approx(6.0));
+    CHECK(out.results.phrase->measures.takeIndex == 3);
+    CHECK(out.results.phrase->measures.silenceReliable);
+    CHECK(std::isnan(out.results.phrase->measures.f0DeltaSemitones));
+    CHECK(std::isnan(out.results.phrase->measures.roomDeltaDb));
+
+    // 对多种对照场景，量化后 checkPhrase 结果与量化前一致且差值在 0.05 dB 内
+    const std::vector<PhraseTake> probes{
+        analysePhraseTake(sil, spA, kFs),
+        analysePhraseTake(scaled(sil, 6.0), scaled(spA, 6.0), kFs),
+        analysePhraseTake(sil, scaled(highShelf(spA, kFs, -2.0, 350.0), 8.0), kFs),
+        analysePhraseTake(sil, scaled(highShelf(spA, kFs, 2.0, 350.0), -8.0), kFs),
+        analysePhraseTake(sil, sentenceAudio(kFs, true, 1.0, 0.2, 0.3), kFs),
+    };
+    auto nearOrBothNaN = [](double a, double b, double tol) {
+        if (std::isnan(a) && std::isnan(b))
+            return true;
+        return std::isfinite(a) && std::isfinite(b) && std::abs(a - b) <= tol;
+    };
+    for (const auto& probe : probes)
+    {
+        const auto orig = checkPhrase(takeA, takeB, probe);
+        const auto rt = checkPhrase(out.phraseRef->takeA, out.phraseRef->takeB, probe);
+        CHECK(rt.state == orig.state);
+        CHECK(rt.hint == orig.hint);
+        CHECK(rt.unknownReason == orig.unknownReason);
+        CHECK(rt.delta.silenceReliable == orig.delta.silenceReliable);
+        CHECK(nearOrBothNaN(rt.gainDb, orig.gainDb, 0.05));
+        CHECK(nearOrBothNaN(rt.delta.levelDb, orig.delta.levelDb, 0.05));
+        CHECK(nearOrBothNaN(rt.delta.silenceDb, orig.delta.silenceDb, 0.05));
+        CHECK(nearOrBothNaN(rt.delta.lowDb, orig.delta.lowDb, 0.05));
+        CHECK(nearOrBothNaN(rt.delta.highDb, orig.delta.highDb, 0.05));
+        CHECK(nearOrBothNaN(rt.delta.alphaDb, orig.delta.alphaDb, 0.05));
+        CHECK(nearOrBothNaN(rt.delta.f0Semitones, orig.delta.f0Semitones, 0.05));
+        CHECK(nearOrBothNaN(rt.delta.roomDb, orig.delta.roomDb, 0.05));
+        CHECK(nearOrBothNaN(rt.limit.levelDb, orig.limit.levelDb, 0.05));
+        CHECK(nearOrBothNaN(rt.limit.silenceDb, orig.limit.silenceDb, 0.05));
+        CHECK(nearOrBothNaN(rt.limit.lowDb, orig.limit.lowDb, 0.05));
+        CHECK(nearOrBothNaN(rt.limit.highDb, orig.limit.highDb, 0.05));
+        CHECK(nearOrBothNaN(rt.limit.alphaDb, orig.limit.alphaDb, 0.05));
+    }
+}
+
+TEST_CASE("PHRF bad data, version handling, duplicates, and RSLT-14 mask validation")
+{
+    const auto sil = quietAudio(kFs, 2.7);
+    const auto sp = sentenceAudio(kFs, false, 1.0, 0.2, 0.3);
+    session::SavedState in;
+    in.sampleRate = kFs;
+    in.channels = 1;
+    in.results.gain = GainResult{};
+    in.phraseRef =
+        session::PhraseReference{analysePhraseTake(sil, sp, kFs), analysePhraseTake(sil, sp, kFs), 1796284800000, kFs};
+    PhraseResult pr;
+    pr.verdict.state = PhraseState::Consistent;
+    pr.measures.takeIndex = 1;
+    in.results.phrase = pr;
+    const auto base = session::state::encode(in);
+    const auto validPhrf = extractChunk(base, "PHRF");
+
+    auto checkIgnored = [&](const std::vector<std::uint8_t>& badPhrf) {
+        const auto mutated = replaceChunk(base, "PHRF", badPhrf);
+        session::SavedState out;
+        CHECK(session::state::decode(mutated.data(), mutated.size(), out) == session::state::Read::Loaded);
+        CHECK_FALSE(out.phraseRef.has_value());
+        CHECK(out.unknown.empty());
+        CHECK(out.results.gain.has_value());
+    };
+
+    SECTION("truncated chunk")
+    {
+        checkIgnored({1, 0, 0});
+    }
+    SECTION("wrong version 0 with full valid payload length")
+    {
+        auto b = validPhrf;
+        b[0] = 0;
+        checkIgnored(b);
+    }
+    SECTION("higher version PHRF preserved verbatim as unknown chunk on round-trip")
+    {
+        auto b = validPhrf;
+        b[0] = 2;
+        const auto mutated = replaceChunk(base, "PHRF", b);
+        session::SavedState out;
+        REQUIRE(session::state::decode(mutated.data(), mutated.size(), out) == session::state::Read::Loaded);
+        CHECK_FALSE(out.phraseRef.has_value());
+        REQUIRE(out.unknown.size() == 1);
+        CHECK(std::memcmp(out.unknown[0].id.data(), "PHRF", 4) == 0);
+        CHECK(out.unknown[0].data == b);
+        const auto reencoded = session::state::encode(out);
+        CHECK(extractChunk(reencoded, "PHRF") == b);
+    }
+    SECTION("duplicate PHRF does not overwrite the first and is preserved as unknown")
+    {
+        session::SavedState second = in;
+        second.phraseRef->createdAtMs = 1796284999999;
+        const auto secondPhrf = extractChunk(session::state::encode(second), "PHRF");
+        const auto withDup = appendChunk(base, "PHRF", secondPhrf);
+        session::SavedState out;
+        REQUIRE(session::state::decode(withDup.data(), withDup.size(), out) == session::state::Read::Loaded);
+        REQUIRE(out.phraseRef.has_value());
+        CHECK(out.phraseRef->createdAtMs == 1796284800000);
+        REQUIRE(out.unknown.size() == 1);
+        CHECK(std::memcmp(out.unknown[0].id.data(), "PHRF", 4) == 0);
+        CHECK(out.unknown[0].data == secondPhrf);
+    }
+    SECTION("mask > 7 in take header refused")
+    {
+        auto b = validPhrf;
+        // PHRF header = 17 bytes, then hopSec (8) + bandTopHz (8) -> mask at offset 33
+        REQUIRE(b.size() > 33);
+        b[33] = 8;
+        checkIgnored(b);
+    }
+    SECTION("flags > 7 in frame data refused")
+    {
+        auto b = validPhrf;
+        // First take header ends at 17 + 55 = 72; first frame flags is at 72 + 2*kPhraseBands + 4
+        const std::size_t flagsAt = 17 + 55 + 2 * kPhraseBands + 4;
+        REQUIRE(b.size() > flagsAt);
+        b[flagsAt] = 8;
+        checkIgnored(b);
+    }
+    SECTION("tails > 256 refused even with full payload bytes")
+    {
+        // Build takeA with 2 minimal frames and 257 tails
+        std::vector<std::uint8_t> b;
+        b.push_back(1);
+        putI64(b, 1796284800000);
+        putF64(b, kFs);
+        auto pushTake = [&](std::uint32_t tailCount, std::uint32_t tailPoint) {
+            putF64(b, 0.01);
+            putF64(b, 8000.0);
+            b.push_back(0);
+            putF64(b, 0.0);
+            putF64(b, 0.0);
+            putF64(b, 2.7);
+            putF64(b, 0.0);
+            putU16(b, static_cast<std::uint16_t>(kPhraseBands));
+            putU32(b, 2u);
+            b.resize(b.size() + 2 * (2 * kPhraseBands + 5));
+            putU32(b, tailCount);
+            for (std::uint32_t i = 0; i < tailCount; ++i)
+            {
+                putU32(b, tailPoint);
+                putU16(b, 100u);
+            }
+        };
+        pushTake(session::state::kMaxPhraseTails + 1u, 0u);
+        pushTake(0u, 0u);
+        checkIgnored(b);
+    }
+    SECTION("tail frame index >= frames refused")
+    {
+        std::vector<std::uint8_t> b;
+        b.push_back(1);
+        putI64(b, 1796284800000);
+        putF64(b, kFs);
+        auto pushTake = [&](std::uint32_t tailCount, std::uint32_t tailPoint) {
+            putF64(b, 0.01);
+            putF64(b, 8000.0);
+            b.push_back(0);
+            putF64(b, 0.0);
+            putF64(b, 0.0);
+            putF64(b, 2.7);
+            putF64(b, 0.0);
+            putU16(b, static_cast<std::uint16_t>(kPhraseBands));
+            putU32(b, 2u);
+            b.resize(b.size() + 2 * (2 * kPhraseBands + 5));
+            putU32(b, tailCount);
+            for (std::uint32_t i = 0; i < tailCount; ++i)
+            {
+                putU32(b, tailPoint);
+                putU16(b, 100u);
+            }
+        };
+        pushTake(1u, 2u); // point == frames (2)
+        pushTake(0u, 0u);
+        checkIgnored(b);
+    }
+    SECTION("oversized frameCount refused before allocation")
+    {
+        std::vector<std::uint8_t> b;
+        b.push_back(1);
+        putI64(b, 1796284800000);
+        putF64(b, kFs);
+        putF64(b, 0.01); // hopSec
+        putF64(b, 8000.0); // bandTopHz
+        b.push_back(0); // scalarMask
+        putF64(b, 0.0);
+        putF64(b, 0.0);
+        putF64(b, 2.7);
+        putF64(b, 0.0);
+        putU16(b, static_cast<std::uint16_t>(kPhraseBands));
+        const auto frames = session::state::kMaxPhraseFrames + 1u;
+        putU32(b, frames);
+        // 帧数据齐全，验证拒绝依据是帧数上限。
+        constexpr std::size_t frameBytes = 2 * kPhraseBands + 5;
+        b.resize(b.size() + frames * frameBytes + sizeof(std::uint32_t));
+        constexpr std::size_t refHeaderBytes = 17;
+        const std::vector<std::uint8_t> secondTake(b.begin() + refHeaderBytes, b.end());
+        b.insert(b.end(), secondTake.begin(), secondTake.end());
+        checkIgnored(b);
+    }
+    SECTION("oversized bandCount refused before allocation")
+    {
+        std::vector<std::uint8_t> b;
+        b.push_back(1);
+        putI64(b, 1796284800000);
+        putF64(b, kFs);
+        putF64(b, 0.01);
+        putF64(b, 8000.0);
+        b.push_back(0);
+        putF64(b, 0.0);
+        putF64(b, 0.0);
+        putF64(b, 2.7);
+        putF64(b, 0.0);
+        putU16(b, static_cast<std::uint16_t>(session::state::kMaxPhraseBands + 1u));
+        putU32(b, 10u);
+        checkIgnored(b);
+    }
+    SECTION("encode refuses takes exceeding frame or tail limits")
+    {
+        session::SavedState overFrames = in;
+        const std::size_t tooMany = session::state::kMaxPhraseFrames + 1u;
+        overFrames.phraseRef->takeA.bandDb.resize(tooMany);
+        overFrames.phraseRef->takeA.levelDb.resize(tooMany);
+        overFrames.phraseRef->takeA.f0Semitones.resize(tooMany);
+        overFrames.phraseRef->takeA.active.resize(tooMany);
+        overFrames.phraseRef->takeA.voiced.resize(tooMany);
+        overFrames.phraseRef->takeA.clipped.resize(tooMany);
+        CHECK_FALSE(session::state::phraseTakeFits(overFrames.phraseRef->takeA));
+        const auto encodedFrames = session::state::encode(overFrames);
+        session::SavedState decodedFrames;
+        REQUIRE(session::state::decode(encodedFrames.data(), encodedFrames.size(), decodedFrames) ==
+                session::state::Read::Loaded);
+        CHECK_FALSE(decodedFrames.phraseRef.has_value());
+
+        session::SavedState overTails = in;
+        overTails.phraseRef->takeA.wordTails.assign(session::state::kMaxPhraseTails + 1u, {0u, -10.0});
+        CHECK_FALSE(session::state::phraseTakeFits(overTails.phraseRef->takeA));
+        const auto encodedTails = session::state::encode(overTails);
+        session::SavedState decodedTails;
+        REQUIRE(session::state::decode(encodedTails.data(), encodedTails.size(), decodedTails) ==
+                session::state::Read::Loaded);
+        CHECK_FALSE(decodedTails.phraseRef.has_value());
+    }
+    SECTION("RSLT-14 rejects finite mask with high bits set")
+    {
+        auto isPhraseRslt = [](const std::uint8_t* data, std::size_t len) {
+            return len >= 2 && data[0] == 0 && data[1] == static_cast<std::uint8_t>(session::Section::Phrase);
+        };
+        auto rslt = extractChunk(base, "RSLT", isPhraseRslt);
+        // slot(1) + section(1) + stale(1) + level(1) + reason(1) + state(1) + unknownReason(1) + hint(1) +
+        // silenceReliable(1) + takeIndex(8) = 17 bytes before u16 mask
+        REQUIRE(rslt.size() >= 19);
+        rslt[18] |= 0x40u; // bit 14 set (only bits 0..13 are valid)
+        const auto mutated = replaceChunkMatching(base, "RSLT", isPhraseRslt, rslt);
+        session::SavedState out;
+        CHECK(session::state::decode(mutated.data(), mutated.size(), out) == session::state::Read::Blank);
+    }
+}
+
+TEST_CASE("phrase reference, compare loop, and PHRF round-trip work at 44.1 kHz")
+{
+    constexpr double fs = 44100.0;
+    session::StepContext ctx;
+    ctx.sampleRate = fs;
+    auto refScript = session::makePhraseReferenceScript(ctx, nullptr);
+    feedBlocks(*refScript, concat({quietAudio(fs, 3.0), sentenceAudio(fs, false, 1.0, 0.2, 1.3)}));
+    feedBlocks(*refScript, concat({quietAudio(fs, 3.0), sentenceAudio(fs, false, 1.02, 0.2, 1.3)}));
+    REQUIRE(refScript->done());
+    const auto out = refScript->finish();
+    REQUIRE(out.phraseRef.has_value());
+    CHECK(out.phraseRef->sampleRate == Catch::Approx(fs));
+
+    session::SavedState saved;
+    saved.sampleRate = fs;
+    saved.channels = 1;
+    saved.phraseRef = *out.phraseRef;
+    const auto bytes = session::state::encode(saved);
+    session::SavedState restored;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), restored) == session::state::Read::Loaded);
+    REQUIRE(restored.phraseRef.has_value());
+
+    auto cmpScript = session::makePhraseCompareScript(ctx, *restored.phraseRef, nullptr);
+    feedBlocks(*cmpScript, concat({quietAudio(fs, 3.0), sentenceAudio(fs, false, 1.0, 0.2, 1.3)}));
+    const auto r1 = cmpScript->takeIntermediatePhraseResult();
+    REQUIRE(r1.has_value());
+    CHECK(r1->verdict.state == PhraseState::Consistent);
+    CHECK(r1->measures.takeIndex == 1);
+
+    feedBlocks(*cmpScript,
+               concat({scaled(quietAudio(fs, 3.0), 6.0), scaled(sentenceAudio(fs, false, 1.0, 0.2, 1.3), 6.0)}));
+    const auto r2 = cmpScript->takeIntermediatePhraseResult();
+    REQUIRE(r2.has_value());
+    CHECK(r2->verdict.state == PhraseState::Different);
+    CHECK(r2->verdict.hint == PhraseHint::GainChanged);
+    CHECK(r2->measures.takeIndex == 2);
+}
+
+TEST_CASE("snapshot JSON encodes phrase root and results.phrase keys in contract order with NaN as null")
+{
+    session::SessionView v;
+    v.phrase.hasReference = true;
+    v.phrase.refCreatedAtMs = 1796284800000;
+    v.phrase.refSampleRate = kFs;
+    v.phrase.takeIndex = 2;
+    v.phrase.loopSeq = 3;
+    v.results.phrase = PhraseResult{};
+    v.results.phrase->measures.takeIndex = 2;
+
+    const JsonNode root = JsonReader(session::snapshotJson(v)).parse();
+    CHECK(root["phrase"].keys() == names(bridge::kSnapshotPhrase));
+    CHECK(root["phrase"]["hasReference"].flag);
+    CHECK(root["phrase"]["refCreatedAtMs"].number == Catch::Approx(1796284800000.0));
+    CHECK(root["phrase"]["refSampleRate"].number == Catch::Approx(kFs));
+    CHECK(root["phrase"]["loopSeq"].number == Catch::Approx(3.0));
+    CHECK(root["results"]["phrase"].keys() == withCommon(bridge::kResultPhrase));
+    CHECK(root["results"]["phrase"]["gainDb"].kind == JsonNode::Kind::Null);
+    CHECK(root["results"]["phrase"]["levelDeltaDb"].kind == JsonNode::Kind::Null);
+    CHECK(root["results"]["phrase"]["takeIndex"].number == Catch::Approx(2.0));
+}

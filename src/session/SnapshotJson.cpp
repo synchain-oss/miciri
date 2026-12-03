@@ -306,6 +306,22 @@ void put(Json& j, const BandwidthResult& r, bool stale)
     j.close();
 }
 
+void put(Json& j, const PhraseResult& r, bool stale)
+{
+    const auto& m = r.measures;
+    const auto& v = r.verdict;
+    j.open();
+    j.key("state").wire(v.state).key("unknownReason").wire(v.unknownReason).key("hint").wire(v.hint);
+    j.key("gainDb").num(m.gainDb).key("levelDeltaDb").num(m.levelDeltaDb).key("silenceDeltaDb").num(m.silenceDeltaDb);
+    j.key("lowDeltaDb").num(m.lowDeltaDb).key("highDeltaDb").num(m.highDeltaDb).key("alphaDeltaDb").num(m.alphaDeltaDb);
+    j.key("f0DeltaSemitones").num(m.f0DeltaSemitones).key("roomDeltaDb").num(m.roomDeltaDb).key("rate").num(m.rate);
+    j.key("levelLimitDb").num(m.levelLimitDb).key("silenceLimitDb").num(m.silenceLimitDb);
+    j.key("lowLimitDb").num(m.lowLimitDb).key("highLimitDb").num(m.highLimitDb).key("alphaLimitDb").num(m.alphaLimitDb);
+    j.key("silenceReliable").boolean(m.silenceReliable).key("takeIndex").integer(static_cast<long long>(m.takeIndex));
+    common(j, r, toneOf(v), stale);
+    j.close();
+}
+
 template<class R>
 void section(Json& j, const char* name, const std::optional<R>& r, const SectionSet& stale, Section s)
 {
@@ -320,8 +336,11 @@ StepStatus shownStatus(const SessionView& v, std::size_t step)
     if (s != StepStatus::Done)
         return s;
     for (std::size_t i = 0; i < kSectionCount; ++i)
-        if (v.stale[i] && static_cast<std::size_t>(producerOf(static_cast<Section>(i))) == step)
+    {
+        const auto p = producerOf(static_cast<Section>(i));
+        if (v.stale[i] && p && static_cast<std::size_t>(*p) == step)
             return StepStatus::Stale;
+    }
     return s;
 }
 
@@ -458,6 +477,20 @@ void putResults(Json& j, const core::AllResults& r, const SectionSet& stale, con
         put(j.key("direction"), *r.direction, stale[static_cast<std::size_t>(Section::Direction)], direction);
     section(j, "distance", r.distance, stale, Section::Distance);
     section(j, "bandwidth", r.bandwidth, stale, Section::Bandwidth);
+    section(j, "phrase", r.phrase, stale, Section::Phrase);
+    j.close();
+}
+
+void putPhrase(Json& j, const SessionView& v)
+{
+    const auto& p = v.phrase;
+    j.open();
+    j.key("mode").wire(p.mode).key("status").wire(p.status).key("invalidReason").wire(p.invalidReason);
+    j.key("hasReference").boolean(p.hasReference);
+    j.key("refCreatedAtMs").integer(static_cast<long long>(p.refCreatedAtMs));
+    j.key("refSampleRate").num(p.refSampleRate);
+    j.key("refError").wire(p.refError).key("takeIndex").integer(static_cast<long long>(p.takeIndex));
+    j.key("loopSeq").integer(static_cast<long long>(p.loopSeq));
     j.close();
 }
 
@@ -512,6 +545,7 @@ std::string snapshotJson(const SessionView& v, core::MicType mic)
     else
         j.key("recommendedDistance").null();
     j.key("restored").boolean(v.restored);
+    putPhrase(j.key("phrase"), v);
     j.close();
     return j.str();
 }

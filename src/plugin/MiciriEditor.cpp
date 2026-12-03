@@ -35,10 +35,29 @@ constexpr const char* kDisabled = "disabled";
 constexpr const char* kNoEvidence = "no-evidence";
 constexpr const char* kNoPhase = "no-phase";
 constexpr const char* kNotEnough = "not-enough";
+constexpr const char* kNoReference = "no-reference";
 static_assert(bridge::listed(bridge::kReasons, kBadStep) && bridge::listed(bridge::kReasons, kBusy) &&
                   bridge::listed(bridge::kReasons, kDisabled) && bridge::listed(bridge::kReasons, kNoEvidence) &&
-                  bridge::listed(bridge::kReasons, kNoPhase) && bridge::listed(bridge::kReasons, kNotEnough),
+                  bridge::listed(bridge::kReasons, kNoPhase) && bridge::listed(bridge::kReasons, kNotEnough) &&
+                  bridge::listed(bridge::kReasons, kNoReference),
               "错误原因必须出现在 BridgeApi.h 的 kReasons 里");
+
+juce::var startResponse(session::Session::Start outcome)
+{
+    switch (outcome)
+    {
+    case session::Session::Start::Ok:
+        return bridge::okResponse();
+    case session::Session::Start::Busy:
+        return bridge::failResponse(kBusy);
+    case session::Session::Start::NoReference:
+        return bridge::failResponse(kNoReference);
+    case session::Session::Start::Disabled:
+    case session::Session::Start::Failed:
+        break;
+    }
+    return bridge::failResponse(kDisabled);
+}
 
 juce::var phaseResponse(session::Session::Phase outcome)
 {
@@ -83,9 +102,12 @@ MiciriEditor::MiciriEditor(MiciriProcessor& processor, Config config)
 
 MiciriEditor::~MiciriEditor()
 {
-    // 接通只是页面停在接通页时的被动观察：窗口关了就停，不在关窗之后再跑完一轮分析。别的步骤关窗照旧继续。
+    // 接通只是页面停在接通页时的被动观察：窗口关了就停，不在关窗之后再跑完一轮分析。
+    // 参考句循环对照会一直连续采集并每遍标工程已修改：窗口关了就停掉循环，保留最后一次对照结果。
+    // 建参考与别的常规步骤关窗照旧继续。
     // 会话不记是谁开的接通：测试构建的探针脚本开的接通，关窗时也一并取消（见 docs/HOST_PROBE.md）
     processor_.session().cancelIfRunning(core::StepId::Connect);
+    processor_.session().stopPhraseLoop();
     processor_.editorClosed();
 #ifdef MICIRI_HOST_PROBE
     probe::counters().noteEditorClosed();
@@ -211,12 +233,28 @@ void MiciriEditor::handleBridgeCall(const juce::String& name, const juce::Array<
         }
         const auto outcome =
             processor_.session().startStep(static_cast<core::StepId>(index), processor_.offlineRendering());
-        if (outcome == session::Session::Start::Busy)
-            complete(bridge::failResponse(kBusy));
-        else if (outcome == session::Session::Start::Disabled || outcome == session::Session::Start::Failed)
-            complete(bridge::failResponse(kDisabled));
-        else
-            complete(bridge::okResponse());
+        complete(startResponse(outcome));
+        emitState();
+        return;
+    }
+    if (name == "startPhraseRef" || name == "startPhraseCheck")
+    {
+        const auto outcome = name == "startPhraseRef"
+                                 ? processor_.session().startPhraseRef(processor_.offlineRendering())
+                                 : processor_.session().startPhraseCheck(processor_.offlineRendering());
+        complete(startResponse(outcome));
+        emitState();
+        return;
+    }
+    if (name == "stopPhraseLoop")
+    {
+        complete(phaseResponse(processor_.session().stopPhraseLoop()));
+        emitState();
+        return;
+    }
+    if (name == "deletePhraseRef")
+    {
+        complete(startResponse(processor_.session().deletePhraseRef()));
         emitState();
         return;
     }

@@ -23,7 +23,7 @@
 
 namespace miciri::nav
 {
-// 页面 id：与 BridgeApi.h 的 kNavPageNames 同序，前六项就是 core::StepId 的顺序
+// 页面 id：与 BridgeApi.h 的 kNavPageNames 同序，前六项就是 core::StepId 的顺序，后接报告与参考句对照
 enum class Page : std::uint8_t
 {
     Connect,
@@ -32,7 +32,8 @@ enum class Page : std::uint8_t
     Room,
     Position,
     Direction,
-    Report
+    Report,
+    Phrase
 };
 
 inline constexpr std::size_t kPageCount = bridge::kNavPageNames.size();
@@ -42,14 +43,16 @@ inline constexpr std::size_t kMaxNameChars = 16;
 
 constexpr bool pageNamesMatchSteps()
 {
-    if (kPageCount != kStepCount + 1 || bridge::kNavPageNames[kStepCount] != "report")
+    if (kPageCount != kStepCount + 2 || bridge::kNavPageNames[kStepCount] != "report" ||
+        bridge::kNavPageNames[kStepCount + 1] != "phrase")
         return false;
     for (std::size_t i = 0; i < kStepCount; ++i)
         if (bridge::kNavPageNames[i] != core::kStepIdNames[i])
             return false;
-    return static_cast<std::size_t>(Page::Report) == kStepCount;
+    return static_cast<std::size_t>(Page::Report) == kStepCount &&
+           static_cast<std::size_t>(Page::Phrase) == kStepCount + 1;
 }
-static_assert(pageNamesMatchSteps(), "导航页面表必须是步骤表加报告");
+static_assert(pageNamesMatchSteps(), "导航页面表必须是步骤表加报告与参考句对照");
 
 struct State
 {
@@ -86,7 +89,7 @@ inline bool valid(const State& s)
         return false;
     if (!s.retest)
         return !s.armed && s.queue.empty();
-    if (s.page == Page::Report || !detail::queueSizeOk(s.queue.size()))
+    if (s.page == Page::Report || s.page == Page::Phrase || !detail::queueSizeOk(s.queue.size()))
         return false;
     for (std::size_t i = 0; i < s.queue.size(); ++i)
     {

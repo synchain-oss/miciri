@@ -18,6 +18,7 @@ const { createMockBackend } = await at("web-preview/mock/backend.js");
 const { buildSnapshot, fields } = await at("web-preview/mock/snapshot.js");
 const { createBridge } = await at("web/shared/bridge.js");
 const { EVIDENCE_LIMITS } = await at("web-preview/mock/evidence.js");
+const { PHRASE_SCENES } = await at("web-preview/mock/phrase-fixtures.js");
 
 // ---- 快照形状 ----
 const snap = buildSnapshot({ lang: "en", uiScale: 0.8, layout: "stereo" });
@@ -105,6 +106,8 @@ run.check(
     run.eq(Object.keys(first.nav), api.SNAPSHOT_NAV, "nav 的字段与顺序应与 SNAPSHOT_NAV 一致");
     run.eq(await nav.setNav({ page: "report" }), { ok: true }, "setNav 收下合法的页面");
     run.eq((await nav.requestInitialState()).nav.page, "report", "下一份快照带着页面上报的位置");
+    run.eq(await nav.setNav({ page: "phrase" }), { ok: true }, "setNav 收下参考句页面");
+    run.eq((await nav.requestInitialState()).nav.page, "phrase", "下一份快照带着参考句页面");
     run.eq(pushedNav.length, 0, "setNav 不推快照：页面是写的一方");
     run.eq(
         await nav.setNav({ page: "gain", retest: true, queue: ["quiet", "room"], armed: false }),
@@ -142,6 +145,7 @@ run.check(
             queue: ["quiet", "room", "position", "direction", "quiet", "room"],
         },
         重测不能停在报告: { page: "report", retest: true },
+        重测不能停在参考句: { page: "phrase", retest: true },
         没有重测却有队列: { page: "gain", queue: ["quiet"] },
         没有重测却是准备页等开始: { page: "gain", armed: true },
     };
@@ -278,6 +282,79 @@ run.check(msg.includes("mock"), "既没有真宿主也没有 mock 时应抛错�
     } finally {
         delete globalThis.window;
         console.warn = warn;
+    }
+}
+
+// ---- 参考句对照假桥与场景夹具 ----
+{
+    const pm = createMockBackend({});
+    run.eq(await pm.startPhraseCheck(), { ok: false, reason: "no-reference" }, "无参考时开始对照回 no-reference");
+    run.eq(await pm.stopPhraseLoop(), { ok: false, reason: "no-phase" }, "未在循环中时结束循环回 no-phase");
+    run.eq(await pm.startPhraseRef(), { ok: true }, "开始建参考成功");
+    run.eq(await pm.startPhraseRef(), { ok: false, reason: "busy" }, "建参考中再开回 busy");
+    run.eq(await pm.deletePhraseRef(), { ok: false, reason: "busy" }, "建参考中删参考回 busy");
+    pm.sim.advance(3);
+    pm.sim.advance(1.1);
+    run.eq(await pm.endPhase(), { ok: false, reason: "not-enough" }, "丢掉 click_guard_s 后不足 1 s 时 endPhase 回 not-enough");
+    pm.sim.advance(0.4);
+    run.eq(await pm.endPhase(), { ok: true }, "丢掉 click_guard_s 后满 1 s 时 endPhase 结束第 1 遍");
+    pm.sim.advance(3);
+    pm.sim.advance(2);
+    run.eq(await pm.endPhase(), { ok: true }, "第 2 遍结束后完成建参考");
+    const built = await pm.requestInitialState();
+    run.eq(built.phrase.hasReference, true, "建参考两遍后 hasReference 为 true");
+    run.eq(await pm.startPhraseCheck(), { ok: true }, "有参考后开始循环对照成功");
+    for (let i = 1; i <= 3; i += 1) {
+        pm.sim.advance(3);
+        pm.sim.advance(1.5);
+        run.eq(await pm.endPhase(), { ok: true }, `循环第 ${i} 遍结束成功`);
+        const cur = await pm.requestInitialState();
+        run.eq(cur.phrase.takeIndex, i, `循环第 ${i} 遍更新 takeIndex`);
+        run.eq(cur.phrase.loopSeq, 1, "同一轮循环 loopSeq 保持 1");
+        run.eq(cur.results.phrase.takeIndex, i, `循环第 ${i} 遍更新 results.phrase.takeIndex`);
+    }
+    run.eq(await pm.stopPhraseLoop(), { ok: true }, "结束循环成功");
+    const stopped = await pm.requestInitialState();
+    run.eq(stopped.phrase.mode, "none", "结束循环后 mode 回到 none");
+    run.eq(stopped.results.phrase.takeIndex, 3, "结束循环保留第 3 遍对照结果");
+    // 新一轮循环的第 1 遍与旧循环的第 1 遍通过 loopSeq 区分；关窗停掉循环并保留结果
+    run.eq(await pm.startPhraseCheck(), { ok: true }, "开启新一轮循环对照成功");
+    pm.sim.advance(3);
+    pm.sim.advance(1.5);
+    run.eq(await pm.endPhase(), { ok: true }, "新一轮循环第 1 遍结束成功");
+    const loop2 = await pm.requestInitialState();
+    run.eq([loop2.phrase.loopSeq, loop2.phrase.takeIndex], [2, 1], "新一轮循环第 1 遍 loopSeq 递增为 2");
+    pm.closeEditor();
+    const afterClose = await pm.requestInitialState();
+    run.eq(afterClose.phrase.mode, "none", "关窗停掉进行中的对照循环");
+    run.eq(afterClose.results.phrase.takeIndex, 1, "关窗后保留最近一遍对照结果");
+    run.eq(await pm.deletePhraseRef(), { ok: true }, "删除参考成功");
+    const cleared = await pm.requestInitialState();
+    run.eq(cleared.phrase.hasReference, false, "删除参考后 hasReference 为 false");
+    run.eq(cleared.results.phrase, undefined, "删除参考后清掉 results.phrase");
+
+    const requiredScenes = [
+        "noRef",
+        "buildingRefRound1",
+        "refReady",
+        "consistent",
+        "gainChanged",
+        "closer",
+        "farther",
+        "rejected",
+        "unknownInsufficientPoints",
+        "loopTake3",
+    ];
+    for (const name of requiredScenes) {
+        const sc = PHRASE_SCENES[name]();
+        run.eq(Object.keys(sc.phrase), api.SNAPSHOT_PHRASE, `场景 ${name} 的 phrase 字段符合 SNAPSHOT_PHRASE`);
+        if (sc.results.phrase) {
+            run.eq(
+                Object.keys(sc.results.phrase),
+                [...api.RESULT_PHRASE, ...api.RESULT_COMMON],
+                `场景 ${name} 的 results.phrase 字段符合契约`,
+            );
+        }
     }
 }
 

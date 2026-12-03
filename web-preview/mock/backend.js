@@ -118,6 +118,24 @@ export function createMockBackend(o = {}) {
             if (startRefused) return fail("disabled");
             return sim.begin(id) ? OK : fail("busy");
         },
+        startPhraseRef() {
+            if (startRefused) return fail("disabled");
+            const r = sim.startPhrase("reference");
+            return r === "ok" ? OK : fail(r);
+        },
+        startPhraseCheck() {
+            if (startRefused) return fail("disabled");
+            const r = sim.startPhrase("compare");
+            return r === "ok" ? OK : fail(r);
+        },
+        stopPhraseLoop() {
+            const r = sim.stopPhraseLoop();
+            return r === "ok" ? OK : fail(r);
+        },
+        deletePhraseRef() {
+            const r = sim.deletePhraseRef();
+            return r === "ok" ? OK : fail(r);
+        },
         cancelStep() {
             sim.cancel();
             return OK;
@@ -223,6 +241,7 @@ export function createMockBackend(o = {}) {
          */
         closeEditor() {
             if (sim.runningStep() === "connect") sim.cancel();
+            if (snap.phrase.mode === "compare") sim.stopPhraseLoop();
             listeners.clear();
         },
         calls,

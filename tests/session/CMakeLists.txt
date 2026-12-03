@@ -7,3 +7,4 @@ miciri_add_test(NAME session_threads SOURCES session_test.cpp LINK miciri_sessio
 miciri_add_test(NAME session_evidence SOURCES evidence_test.cpp LINK miciri_session)
 miciri_add_test(NAME session_manual_phases SOURCES manual_phases_test.cpp LINK miciri_session)
 miciri_add_test(NAME session_state SOURCES state_test.cpp LINK miciri_session)
+miciri_add_test(NAME session_phrase SOURCES phrase_session_test.cpp LINK miciri_session)

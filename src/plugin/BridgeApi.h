@@ -29,14 +29,16 @@ constexpr std::array<std::string_view, sizeof...(S)> names(S... s)
 inline constexpr auto kFunctions =
     names("requestInitialState", "setLang", "setUiScale", "commitUiScale", "setGuideSeen", "setMicType", "startStep",
           "cancelStep", "reportChange", "dismissChannelPrompt", "openExternal", "showLicense", "clearClipLatch",
-          "getEvidence", "startPhase", "endPhase", "backPhase", "redoPhase", "finishPhase", "setNav");
+          "getEvidence", "startPhase", "endPhase", "backPhase", "redoPhase", "finishPhase", "setNav", "startPhraseRef",
+          "startPhraseCheck", "stopPhraseLoop", "deletePhraseRef");
 inline constexpr auto kEvents = names("miciri.state", "miciri.meters", "miciri.error");
-inline constexpr auto kReasons = names("bad-lang", "bad-scale", "bad-step", "bad-arg", "no-pending", "scale-locked",
-                                       "not-ready", "busy", "disabled", "no-evidence", "no-phase", "not-enough");
+inline constexpr auto kReasons =
+    names("bad-lang", "bad-scale", "bad-step", "bad-arg", "no-pending", "scale-locked", "not-ready", "busy", "disabled",
+          "no-evidence", "no-phase", "not-enough", "no-reference");
 
 inline constexpr auto kSnapshotRoot =
     names("apiVersion", "lang", "uiScale", "guideSeen", "micType", "device", "connect", "steps", "results", "bands",
-          "live", "fixes", "advice", "previous", "recommendedDistance", "nav", "restored");
+          "live", "fixes", "advice", "previous", "recommendedDistance", "nav", "restored", "phrase");
 inline constexpr auto kSnapshotDevice = names("sampleRate", "bufferSize", "layout", "hostName", "offlineRender");
 inline constexpr auto kSnapshotConnect =
     names("signalState", "callbackAgeSec", "allZero", "noiseDbfs", "channelStatusL", "channelStatusR", "channelPrompt",
@@ -46,7 +48,7 @@ inline constexpr auto kSnapshotStep =
 
 inline constexpr auto kResultSections =
     names("noSignal", "channels", "gain", "noise", "hum", "deviceProcessing", "reverb", "directRatio", "plosive",
-          "sibilance", "click", "direction", "distance", "bandwidth");
+          "sibilance", "click", "direction", "distance", "bandwidth", "phrase");
 inline constexpr auto kResultCommon = names("tone", "reliability", "retestReason", "stale");
 inline constexpr auto kResultNoSignal = names("zeroSeconds", "maxFrameDbfs", "p10FrameDbfs", "riseDb", "state");
 inline constexpr auto kResultChannels =
@@ -76,6 +78,10 @@ inline constexpr auto kResultDistance =
     names("closeEvidence", "farEvidence", "drDeltaDb", "plosiveDeltaDb", "sibilanceDeltaDb", "empiricalLimitM", "kind",
           "drSign", "plosiveSign", "sibilanceSign");
 inline constexpr auto kResultBandwidth = names("state", "cutoffHz", "source", "marginDb", "levelDb");
+inline constexpr auto kResultPhrase =
+    names("state", "unknownReason", "hint", "gainDb", "levelDeltaDb", "silenceDeltaDb", "lowDeltaDb", "highDeltaDb",
+          "alphaDeltaDb", "f0DeltaSemitones", "roomDeltaDb", "rate", "levelLimitDb", "silenceLimitDb", "lowLimitDb",
+          "highLimitDb", "alphaLimitDb", "silenceReliable", "takeIndex");
 
 inline constexpr auto kMeterFields =
     names("levelDbfsL", "levelDbfsR", "peakDbfsL", "peakDbfsR", "clipLatchL", "clipLatchR");
@@ -99,7 +105,12 @@ inline constexpr auto kSnapshotRecommendedDistance = names("aroundLowCm", "aroun
 // 追加（重开窗口回到上次的页面）：根上的 nav 是页面经 setNav 上报、留在处理器里的位置。
 // 页面 id 是步骤条上的六页加报告，前六项与步骤同名同序（NavState.h 钉住）。含义见 docs/contracts/BRIDGE.md
 inline constexpr auto kSnapshotNav = names("page", "retest", "queue", "armed");
-inline constexpr auto kNavPageNames = names("connect", "gain", "quiet", "room", "position", "direction", "report");
+inline constexpr auto kNavPageNames =
+    names("connect", "gain", "quiet", "room", "position", "direction", "report", "phrase");
+// 追加（参考句对照）：根上的 phrase 承载独立页面的运行状态与参考句元数据
+inline constexpr auto kSnapshotPhrase =
+    names("mode", "status", "invalidReason", "hasReference", "refCreatedAtMs", "refSampleRate", "refError",
+          "takeIndex", "loopSeq");
 // 追加（证据波形）：getEvidence 的回执载荷与事件种类，含义见 docs/contracts/BRIDGE.md
 inline constexpr auto kEvidencePack = names("stepId", "rev", "durationSec", "envelope", "events");
 inline constexpr auto kEvidenceEnvelope = names("hopSec", "min", "max");
@@ -196,6 +207,13 @@ inline std::vector<Table> contractTables()
         table("RESULT_BANDWIDTH", kResultBandwidth),
         table("ENUM_BANDWIDTH_STATE", c::kBandwidthStateNames),
         table("ENUM_BANDWIDTH_SOURCE", c::kBandwidthSourceNames),
+        table("SNAPSHOT_PHRASE", kSnapshotPhrase),
+        table("RESULT_PHRASE", kResultPhrase),
+        table("ENUM_PHRASE_STATE", c::kPhraseStateNames),
+        table("ENUM_PHRASE_HINT", c::kPhraseHintNames),
+        table("ENUM_PHRASE_UNKNOWN_REASON", c::kPhraseUnknownReasonNames),
+        table("ENUM_PHRASE_MODE", c::kPhraseModeNames),
+        table("ENUM_PHRASE_REF_ERROR", c::kPhraseRefErrorNames),
     };
 }
 } // namespace miciri::bridge

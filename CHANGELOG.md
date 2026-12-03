@@ -12,6 +12,11 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
+- Reference-phrase session, bridge, and project-state support: standalone two-take reference capture (3 s silence minus leading
+  click guard, followed by 1–15 s speech with manual stop or ~1 s trailing-silence auto-end, saved only when both takes align)
+  and continuous comparison loop updating `results.phrase` after every take without affecting the main workflow steps or report
+  completion. Reference features are stored quantized in a new `PHRF` project-state chunk alongside the latest `RSLT` phrase
+  section, with preview mock scenarios for UI development.
 - The noise-floor results show the high-frequency limit and an illustration of the noise spectrum. When a cutoff is detected,
   the input card and report prompt users to check the input device and sample rate.
 - Reference-phrase analysis aligns a reading with two references and reports consistency and measured differences.

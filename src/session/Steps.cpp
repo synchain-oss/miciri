@@ -3,7 +3,9 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
+#include <deque>
 #include <utility>
 
 #include "channels/Channels.h"
@@ -15,6 +17,7 @@
 #include "noise/Bandwidth.h"
 #include "noise/Noise.h"
 #include "room/Room.h"
+#include "session/ProjectState.h"
 #include "voice/Voice.h"
 
 namespace miciri::session
@@ -24,7 +27,8 @@ using core::StepPhase;
 
 // ---- 编排 ----
 
-StepScript::StepScript(const StepContext& ctx, AnalysisHook hook) : ctx_(ctx), hook_(hook), envelope_(ctx.sampleRate)
+StepScript::StepScript(const StepContext& ctx, AnalysisHook hook, bool recordEvidence)
+    : ctx_(ctx), hook_(hook), recordEvidence_(recordEvidence), envelope_(ctx.sampleRate)
 {
     if (manual())
     {
@@ -46,6 +50,17 @@ void StepScript::addPhase(StepPhase phase, int rounds, double seconds)
     for (int r = 1; r <= rounds; ++r)
         plan_.push_back({phase, r, rounds, std::max<std::size_t>(1, framesFor(seconds))});
     updateLive();
+}
+
+void StepScript::addSegment(StepPhase phase, int round, int rounds, double seconds)
+{
+    plan_.push_back({phase, round, rounds, std::max<std::size_t>(1, framesFor(seconds))});
+    updateLive();
+}
+
+void StepScript::disableInputGuard()
+{
+    guardFrames_ = guardLeft_ = 0;
 }
 
 void StepScript::addPasses(StepPhase phase, int passes, double secondsEach)
@@ -122,12 +137,12 @@ void StepScript::feed(const double* left, const double* right, std::size_t frame
             continue;
         }
         const Segment seg = plan_[segment_];
-        const std::size_t k = std::min(frames, seg.frames - inSegment_);
+        const std::size_t k = std::min({frames, seg.frames - inSegment_, segmentFeedLimit()});
         delay(seg, left, right, k);
         inSegment_ += k;
         skip(k);
         const bool early = finishedEarly();
-        if (inSegment_ == seg.frames || early || (manual() && segmentFilled(seg)))
+        if (inSegment_ == seg.frames || early || segmentFilled(seg))
             closeSegment(seg, true, early);
         updateLive();
     }
@@ -265,7 +280,8 @@ void StepScript::forward(const Segment& seg, const double* left, const double* r
 {
     if (frames == 0)
         return;
-    envelope_.push(pick(left, right), frames);
+    if (recordEvidence_)
+        envelope_.push(pick(left, right), frames);
     take(seg, left, right, frames);
     consumed_ += frames;
     segmentForwarded_ += frames;
@@ -279,6 +295,7 @@ void StepScript::closeSegment(const Segment& seg, bool keep, bool early)
     delayL_.clear();
     delayR_.clear();
     delayHead_ = 0;
+    segmentClosed(seg, !keep);
     const bool phaseEnds = early || segment_ + 1 == plan_.size() || plan_[segment_ + 1].phase != seg.phase;
     if (phaseEnds && !early && manual() && holdsAtEnd(seg.phase))
     {
@@ -313,10 +330,16 @@ void StepScript::advance(const Segment& seg, bool phaseEnds, bool early)
         envelope_.mark(); // 新阶段从这里开始：这一阶段重来时证据波形与进度退回这里
         phaseStart_ = consumed_;
     }
+    // 循环只保留当前遍的计划。已完成的段不再返回，也不收集证据包络。
+    if (plan_[segment_].rounds == 0)
+    {
+        plan_.erase(plan_.begin(), plan_.begin() + static_cast<std::ptrdiff_t>(segment_));
+        segment_ = 0;
+    }
     live_.again = core::TakeAgain::None;
     markSegment();
     segmentBegins(plan_[segment_]);
-    waiting_ = manual();
+    waiting_ = waitsBeforeSegment(plan_[segment_]);
 }
 
 // 回到这一阶段的第一遍，进度与证据波形也退回去。Auto：先倒数 notice_s
@@ -777,7 +800,7 @@ private:
 
     bool segmentFilled(const Segment& seg) const override
     {
-        return seg.phase == StepPhase::SoftClap && cleanClaps_ >= thr::session::soft_claps;
+        return manual() && seg.phase == StepPhase::SoftClap && cleanClaps_ >= thr::session::soft_claps;
     }
 
     // 轻拍：只报尾巴已经收完的几下，削波的、量不出直达声的不算数；报过的几下不收回、不改判定（和房间步一样）
@@ -1005,7 +1028,214 @@ private:
     core::DirectionAnalysis analysis_;
     core::SpeechLevelAnalyser voice_; // 当前这一段的有声秒数（Manual）
 };
+namespace phrase = thr::phrase;
+
+StepContext phraseContext(StepContext ctx)
+{
+    ctx.control = PhaseControl::Manual;
+    return ctx;
+}
+
+class PhraseStep final : public StepScript
+{
+public:
+    PhraseStep(const StepContext& ctx, AnalysisHook hook, const PhraseReference* reference)
+        : StepScript(phraseContext(ctx), hook, false),
+          reference_(reference != nullptr ? *reference : PhraseReference{}), compare_(reference != nullptr),
+          vadFrames_(std::max<std::size_t>(1, framesFor(phrase::frame_ms / 1000.0)))
+    {
+        disableInputGuard();
+        const auto silenceFrames = std::max<std::size_t>(1, framesFor(phrase::silence_s));
+        const auto silenceDrop = framesFor(phrase::silence_drop_s);
+        silence_.reserve(silenceFrames > silenceDrop ? silenceFrames - silenceDrop : 0);
+        speech_.reserve(std::max<std::size_t>(1, framesFor(phrase::speech_max_s)));
+        addRound(1);
+        if (!compare_)
+            addRound(kReferenceRounds);
+    }
+
+    std::optional<core::PhraseResult> takeIntermediatePhraseResult() override
+    {
+        if (results_.empty())
+            return std::nullopt;
+        auto result = std::move(results_.front());
+        results_.pop_front();
+        return result;
+    }
+
+    StepOutput finish() override
+    {
+        StepOutput out;
+        if (compare_)
+            return out;
+        analysed();
+        const auto match = core::alignPhrase(reference_.takeA, reference_.takeB).match;
+        if (match == core::PhraseMatch::Match)
+        {
+            if (state::phraseRateFits(ctx_.sampleRate) && state::phraseTakeFits(reference_.takeA) &&
+                state::phraseTakeFits(reference_.takeB))
+            {
+                reference_.sampleRate = ctx_.sampleRate;
+                reference_.createdAtMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                             std::chrono::system_clock::now().time_since_epoch())
+                                             .count();
+                out.phraseRef = std::move(reference_);
+            }
+            else
+                out.phraseRefError = core::PhraseRefError::InsufficientPoints;
+        }
+        else
+            out.phraseRefError = match == core::PhraseMatch::Mismatch ? core::PhraseRefError::Mismatch
+                                                                      : core::PhraseRefError::InsufficientPoints;
+        return out;
+    }
+
+private:
+    static constexpr int kReferenceRounds = static_cast<int>(phrase::reference_rounds);
+    static_assert(kReferenceRounds == 2);
+
+    void addRound(int round)
+    {
+        const int rounds = compare_ ? 0 : kReferenceRounds;
+        addSegment(StepPhase::PhraseSilence, round, rounds, phrase::silence_s);
+        addSegment(StepPhase::PhraseSpeech, round, rounds, phrase::speech_max_s);
+    }
+
+    bool waitsBeforeSegment(const Segment&) const override { return false; }
+
+    Need need(const Segment& seg) const override
+    {
+        const double elapsed = segmentSeconds();
+        if (seg.phase == StepPhase::PhraseSilence)
+            return {core::PhaseNeed::None, phrase::silence_s - elapsed, elapsed};
+        // 手动结束会丢掉结尾点击保护，最低有效时长按丢掉之后剩下的算
+        const auto drop = framesFor(thr::session::click_guard_s);
+        const auto kept = speech_.size() > drop ? speech_.size() - drop : 0;
+        const double usable = static_cast<double>(kept) / ctx_.sampleRate;
+        return {core::PhaseNeed::Seconds, phrase::speech_min_s - usable, usable};
+    }
+
+    std::size_t segmentFeedLimit() const override
+    {
+        return live_.phase == StepPhase::PhraseSpeech ? vadFrames_ - vadUsed_ : StepScript::segmentFeedLimit();
+    }
+
+    static double samplePower(double sample)
+    {
+        const double x = std::clamp(core::dsp::finiteOrZero(sample), -1.0, 1.0);
+        return x * x;
+    }
+
+    void take(const Segment& seg, const double* left, const double* right, std::size_t frames) override
+    {
+        const double* samples = pick(left, right);
+        if (seg.phase == StepPhase::PhraseSilence)
+        {
+            const auto elapsed = framesFor(segmentSeconds());
+            const auto drop = framesFor(phrase::silence_drop_s);
+            const auto skip = elapsed < drop ? std::min(frames, drop - elapsed) : 0;
+            append(silence_, samples + skip, frames - skip);
+            return;
+        }
+        append(speech_, samples, frames);
+        for (std::size_t i = 0; i < frames; ++i)
+            vadPower_ += samplePower(samples[i]);
+        vadUsed_ += frames;
+        if (vadUsed_ == vadFrames_)
+        {
+            const bool active = core::dsp::powerToDb(vadPower_ / static_cast<double>(vadUsed_)) >= vadGateDb_;
+            if (active)
+            {
+                voicedRunFrames_ += vadUsed_;
+                if (voicedRunFrames_ >= framesFor(phrase::speech_vad_min_voice_s))
+                    hasSpoken_ = true;
+                quietFrames_ = 0;
+            }
+            else
+            {
+                voicedRunFrames_ = 0;
+                quietFrames_ += vadUsed_;
+            }
+            vadPower_ = 0.0;
+            vadUsed_ = 0;
+        }
+    }
+
+    bool segmentFilled(const Segment& seg) const override
+    {
+        return seg.phase == StepPhase::PhraseSpeech && segmentSeconds() >= phrase::speech_min_s && hasSpoken_ &&
+               quietFrames_ >= framesFor(phrase::speech_end_silence_s);
+    }
+
+    void segmentClosed(const Segment& seg, bool manualEnd) override
+    {
+        if (seg.phase == StepPhase::PhraseSilence)
+        {
+            double power = 0.0;
+            for (const double x : silence_)
+                power += samplePower(x);
+            const double floorDb = silence_.empty()
+                                       ? phrase::speech_vad_floor_dbfs
+                                       : core::dsp::powerToDb(power / static_cast<double>(silence_.size()));
+            vadGateDb_ = std::max(phrase::speech_vad_floor_dbfs, floorDb + phrase::activity_over_silence_db);
+            return;
+        }
+        if (manualEnd)
+        {
+            const auto drop = framesFor(thr::session::click_guard_s);
+            speech_.resize(speech_.size() - std::min(speech_.size(), drop));
+        }
+        analysed();
+        auto take = core::analysePhraseTake(silence_, speech_, ctx_.sampleRate);
+        silence_.clear();
+        speech_.clear();
+        vadPower_ = 0.0;
+        vadUsed_ = voicedRunFrames_ = quietFrames_ = 0;
+        hasSpoken_ = false;
+
+        if (compare_)
+        {
+            const auto check = core::checkPhrase(reference_.takeA, reference_.takeB, take);
+            const auto& d = check.delta;
+            const auto& l = check.limit;
+            core::PhraseResult result;
+            result.verdict = {check.state, check.unknownReason, check.hint};
+            result.measures = {
+                check.gainDb, d.levelDb, d.silenceDb, d.lowDb, d.highDb, d.alphaDb, d.f0Semitones,     d.roomDb,
+                d.rate,       l.levelDb, l.silenceDb, l.lowDb, l.highDb, l.alphaDb, d.silenceReliable, seg.round};
+            results_.push_back(std::move(result));
+            addRound(seg.round < std::numeric_limits<int>::max() ? seg.round + 1 : seg.round);
+        }
+        else if (seg.round == 1)
+            reference_.takeA = std::move(take);
+        else
+            reference_.takeB = std::move(take);
+    }
+
+    PhraseReference reference_;
+    bool compare_;
+    std::size_t vadFrames_;
+    std::vector<double> silence_, speech_;
+    std::deque<core::PhraseResult> results_;
+    double vadGateDb_ = phrase::speech_vad_floor_dbfs;
+    double vadPower_ = 0.0;
+    std::size_t vadUsed_ = 0;
+    std::size_t voicedRunFrames_ = 0;
+    std::size_t quietFrames_ = 0;
+    bool hasSpoken_ = false;
+};
 } // namespace
+
+std::unique_ptr<StepScript> makePhraseReferenceScript(const StepContext& ctx, AnalysisHook hook)
+{
+    return std::make_unique<PhraseStep>(ctx, hook, nullptr);
+}
+
+std::unique_ptr<StepScript> makePhraseCompareScript(const StepContext& ctx, const PhraseReference& ref,
+                                                    AnalysisHook hook)
+{
+    return std::make_unique<PhraseStep>(ctx, hook, &ref);
+}
 
 std::unique_ptr<StepScript> makeScript(core::StepId id, const StepContext& ctx, AnalysisHook hook)
 {

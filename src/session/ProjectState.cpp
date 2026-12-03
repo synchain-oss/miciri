@@ -16,6 +16,8 @@
 #include <type_traits>
 #include <utility>
 
+#include "config/Thresholds.h"
+
 namespace miciri::session
 {
 namespace
@@ -43,10 +45,26 @@ constexpr int kDirections = static_cast<int>(std::tuple_size<decltype(core::Dire
 static_assert(std::tuple_size<decltype(core::DirectionMeasures::brightnessDb)>::value ==
               static_cast<std::size_t>(kDirections));
 // 这一版自己写的块至多这么多（SESS、PAGE、每步的 STEP 与 EVID、每项结果的两个 RSLT、DIRA 与它的 RSLT），
-// 总长也远在上限以内（证据包按上限算，其余的块加起来不到 64 KiB）：读的上限只会被不认识的块撑破
-constexpr std::size_t kOwnChunksMax = 2 + 2 * kStepCount + 2 * kSectionCount + 2;
+// 总长按证据包和参考句特征的上限计；读的上限只会被不认识的块撑破
+constexpr std::size_t kOwnChunksMax =
+    2 + 2 * kStepCount + 2 * kSectionCount + 2; // 参考句只有最新结果，省下的一块给 PHRF
 constexpr std::size_t kEvidenceMaxBytes = 8 + 33 + std::size_t{kMaxCells} * 4 + std::size_t{kMaxEvents} * kEventBytes;
-static_assert(kOwnChunksMax < kMaxChunks && kStepCount * kEvidenceMaxBytes + (1 << 16) < state::kMaxBytes);
+constexpr std::size_t kPhraseTakeHeaderBytes = 55;
+constexpr std::size_t kPhraseFrameBytes = 2 * core::kPhraseBands + 5;
+constexpr std::size_t kPhraseTailBytes = 6;
+constexpr std::size_t kPhraseRefMaxBytes =
+    8 + 17 +
+    2 * (kPhraseTakeHeaderBytes + state::kMaxPhraseFrames * kPhraseFrameBytes + 4 +
+         state::kMaxPhraseTails * kPhraseTailBytes);
+static_assert(core::kPhraseBands <= state::kMaxPhraseBands);
+static_assert(static_cast<std::uint8_t>(Section::Phrase) == 14);
+// 单遍朗读最多产生 speech_max_s / hop_ms 帧；上限同时盖住朗读与安静段之和并留余量，正常建出的参考不会在保存时超限
+static_assert(state::kMaxPhraseFrames >=
+              static_cast<std::uint32_t>((thr::phrase::speech_max_s + thr::phrase::silence_s) * 1000.0 /
+                                         thr::phrase::hop_ms) +
+                  128u);
+static_assert(kOwnChunksMax < kMaxChunks &&
+              kStepCount * kEvidenceMaxBytes + kPhraseRefMaxBytes + (1 << 16) < state::kMaxBytes);
 
 constexpr std::array<char, 4> fourcc(const char (&s)[5])
 {
@@ -57,6 +75,7 @@ constexpr auto kStep = fourcc("STEP"); // 每步一块：状态、做完过几�
 constexpr auto kRslt = fourcc("RSLT"); // 每项结果一块，过期标志跟着它（以后加的区段，标志也跟着它自己的块原样带回）
 constexpr auto kDira = fourcc("DIRA"); // 方向分析
 constexpr auto kEvid = fourcc("EVID"); // 每步的证据包
+constexpr auto kPhrf = fourcc("PHRF"); // 两遍参考句的量化特征
 constexpr auto kPage = fourcc("PAGE"); // 界面停在哪一页：长度加名字（存名字不存下标，见 pageFits）
 
 // RSLT 的第一个字节：这一项在哪
@@ -114,6 +133,7 @@ private:
     }
     void put(std::uint8_t v) { raw(v, 1); }
     void put(bool v) { raw(v ? 1 : 0, 1); }
+    void put(std::uint16_t v) { raw(v, 2); }
     void put(std::int16_t v) { raw(static_cast<std::uint16_t>(v), 2); }
     void put(std::uint32_t v) { raw(v, 4); }
     void put(int v) { raw(static_cast<std::uint32_t>(v), 4); }
@@ -348,6 +368,152 @@ void fields(A& a, core::BandwidthResult& r)
     }
 }
 
+template<class Mask, std::size_t N>
+void finiteFields(Out& out, const std::array<double*, N>& values)
+{
+    Mask mask = 0;
+    for (std::size_t i = 0; i < N; ++i)
+        if (std::isfinite(*values[i]))
+            mask |= static_cast<Mask>(1u << i);
+    out(mask);
+    for (const auto* v : values)
+        out(*v); // Out 把非有限数写成 0
+}
+
+template<class Mask, std::size_t N>
+void finiteFields(In& in, const std::array<double*, N>& values)
+{
+    Mask mask = 0;
+    if (in.left() < sizeof mask + N * sizeof(double))
+    {
+        in.bad = true;
+        return;
+    }
+    in(mask);
+    in.bad = in.bad || (mask >> N) != 0;
+    for (std::size_t i = 0; i < N; ++i)
+    {
+        in(*values[i]);
+        if ((mask & (1u << i)) == 0)
+            *values[i] = std::numeric_limits<double>::quiet_NaN();
+    }
+}
+
+template<class A>
+void fields(A& a, core::PhraseResult& r)
+{
+    auto& m = r.measures;
+    a(r.verdict.state, r.verdict.unknownReason, r.verdict.hint, m.silenceReliable, m.takeIndex);
+    finiteFields<std::uint16_t>(a, std::array{&m.gainDb, &m.levelDeltaDb, &m.silenceDeltaDb, &m.lowDeltaDb,
+                                              &m.highDeltaDb, &m.alphaDeltaDb, &m.f0DeltaSemitones, &m.roomDeltaDb,
+                                              &m.rate, &m.levelLimitDb, &m.silenceLimitDb, &m.lowLimitDb,
+                                              &m.highLimitDb, &m.alphaLimitDb});
+}
+
+constexpr auto kPhraseMissing = std::numeric_limits<std::int16_t>::min();
+
+std::int16_t quantisePhrase(double v)
+{
+    if (!std::isfinite(v))
+        return kPhraseMissing;
+    constexpr double limit = std::numeric_limits<std::int16_t>::max();
+    return static_cast<std::int16_t>(std::lround(std::clamp(v * 100.0, -limit, limit)));
+}
+
+double dequantisePhrase(std::int16_t v)
+{
+    return v == kPhraseMissing ? std::numeric_limits<double>::quiet_NaN() : static_cast<double>(v) / 100.0;
+}
+
+bool phraseHopFits(double hop)
+{
+    // 至少一个采样，防止用 1 / hop 换算词尾帧数时溢出。
+    return std::isfinite(hop) && hop >= 1.0 / kMaxRate;
+}
+
+void writePhraseTake(Out& out, const core::PhraseTake& t)
+{
+    const auto mask = static_cast<std::uint8_t>((std::isfinite(t.f0MedianSemitones) ? 1u : 0u) |
+                                                (std::isfinite(t.silenceLevelDb) ? 2u : 0u) |
+                                                (std::isfinite(t.silenceIqrDb) ? 4u : 0u));
+    out(t.hopSec, t.bandTopHz, mask, t.f0MedianSemitones, t.silenceLevelDb, t.silenceEffectiveSec, t.silenceIqrDb,
+        static_cast<std::uint16_t>(core::kPhraseBands), static_cast<std::uint32_t>(t.bandDb.size()));
+    for (std::size_t i = 0; i < t.bandDb.size(); ++i)
+    {
+        for (double band : t.bandDb[i])
+            out(quantisePhrase(band));
+        const auto flags =
+            static_cast<std::uint8_t>((t.active[i] ? 1u : 0u) | (t.voiced[i] ? 2u : 0u) | (t.clipped[i] ? 4u : 0u));
+        out(quantisePhrase(t.levelDb[i]), quantisePhrase(t.f0Semitones[i]), flags);
+    }
+    out(static_cast<std::uint32_t>(t.wordTails.size()));
+    for (const auto& tail : t.wordTails)
+        out(static_cast<std::uint32_t>(tail.first), quantisePhrase(tail.second));
+}
+
+bool readPhraseTake(In& in, core::PhraseTake& t)
+{
+    if (in.left() < kPhraseTakeHeaderBytes)
+        return false;
+    std::uint8_t mask = 0;
+    std::uint16_t bands = 0;
+    std::uint32_t frames = 0;
+    in(t.hopSec, t.bandTopHz, mask, t.f0MedianSemitones, t.silenceLevelDb, t.silenceEffectiveSec, t.silenceIqrDb, bands,
+       frames);
+    if (in.bad || mask > 7 || !phraseHopFits(t.hopSec) || t.bandTopHz <= 0.0 || t.silenceEffectiveSec < 0.0 ||
+        bands > state::kMaxPhraseBands || bands != core::kPhraseBands || frames < 2 ||
+        frames > state::kMaxPhraseFrames || in.left() < frames * kPhraseFrameBytes + sizeof(std::uint32_t))
+        return false;
+
+    constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+    if ((mask & 1u) == 0)
+        t.f0MedianSemitones = nan;
+    if ((mask & 2u) == 0)
+        t.silenceLevelDb = nan;
+    if ((mask & 4u) == 0)
+        t.silenceIqrDb = nan;
+    t.bandDb.resize(frames);
+    t.levelDb.resize(frames);
+    t.f0Semitones.resize(frames);
+    t.active.resize(frames);
+    t.voiced.resize(frames);
+    t.clipped.resize(frames);
+    for (std::size_t i = 0; i < frames; ++i)
+    {
+        std::int16_t q = 0;
+        for (double& band : t.bandDb[i])
+        {
+            in(q);
+            band = dequantisePhrase(q);
+        }
+        std::int16_t f0 = 0;
+        std::uint8_t flags = 0;
+        in(q, f0, flags);
+        if (flags > 7)
+            return false;
+        t.levelDb[i] = dequantisePhrase(q);
+        t.f0Semitones[i] = dequantisePhrase(f0);
+        t.active[i] = flags & 1u;
+        t.voiced[i] = (flags >> 1) & 1u;
+        t.clipped[i] = (flags >> 2) & 1u;
+    }
+    std::uint32_t tails = 0;
+    in(tails);
+    if (tails > state::kMaxPhraseTails || in.left() < tails * kPhraseTailBytes)
+        return false;
+    t.wordTails.reserve(tails);
+    for (std::uint32_t i = 0; i < tails; ++i)
+    {
+        std::uint32_t point = 0;
+        std::int16_t q = 0;
+        in(point, q);
+        if (point >= frames || q == kPhraseMissing)
+            return false;
+        t.wordTails.emplace_back(point, dequantisePhrase(q));
+    }
+    return true;
+}
+
 // 一项结果：置信度在前，再是这一项的字段（证据标记不存）
 template<class A, class R>
 void record(A& a, R& r)
@@ -412,6 +578,8 @@ void withSection(core::AllResults& r, Section s, F&& f)
         return f(r.direction);
     case Section::Bandwidth:
         return f(r.bandwidth);
+    case Section::Phrase:
+        return f(r.phrase);
     case Section::Distance:
     case Section::Count:
         break;
@@ -474,7 +642,7 @@ Bytes encodeChunks(SavedState s)
     for (const Slot slot : {Slot::Results, Slot::Previous})
         for (std::size_t i = 0; i < kSectionCount; ++i)
             withSection(slot == Slot::Results ? s.results : s.previous, static_cast<Section>(i), [&](auto& r) {
-                if (r)
+                if (r && (slot == Slot::Results || i != static_cast<std::size_t>(Section::Phrase)))
                     result(slot, static_cast<Section>(i), slot == Slot::Results && s.stale[i], *r);
             });
     if (s.direction)
@@ -505,6 +673,15 @@ Bytes encodeChunks(SavedState s)
             eventFields(o, p.events[k]);
         chunk(kEvid, o.bytes);
     }
+    if (s.phraseRef && state::phraseRateFits(s.phraseRef->sampleRate) && state::phraseTakeFits(s.phraseRef->takeA) &&
+        state::phraseTakeFits(s.phraseRef->takeB))
+    {
+        Out o;
+        o(std::uint8_t{1}, s.phraseRef->createdAtMs, s.phraseRef->sampleRate);
+        writePhraseTake(o, s.phraseRef->takeA);
+        writePhraseTake(o, s.phraseRef->takeB);
+        chunk(kPhrf, o.bytes);
+    }
     // 不认识的块接在后面，但不写出自己读不回的：块数、总长到读的上限为止，后面放不下的丢掉（保留前面的，次序不变）
     for (const auto& c : s.unknown)
     {
@@ -524,6 +701,28 @@ enum class Use : std::uint8_t
     Newer, // 有新版本追加的枚举取值：整份不读，原样写回
     Bad,
 };
+
+// PHRF：版本号高于 1 或重复出现的块按未知块原样保留（不覆盖前一个）；版本为 0 或坏数据当作没有参考、不影响其余块
+Use readPhraseChunk(In& in, SavedState& s)
+{
+    if (s.phraseRef.has_value())
+        return Use::Unknown;
+    if (in.left() < 1)
+        return Use::Used;
+    std::uint8_t version = 0;
+    in(version);
+    if (version > 1)
+        return Use::Unknown;
+    if (version != 1 || in.left() < 16)
+        return Use::Used;
+    PhraseReference ref;
+    in(ref.createdAtMs, ref.sampleRate);
+    if (in.bad || !state::phraseRateFits(ref.sampleRate) || !readPhraseTake(in, ref.takeA) ||
+        !readPhraseTake(in, ref.takeB))
+        return Use::Used;
+    s.phraseRef = std::move(ref);
+    return Use::Used;
+}
 
 // 布尔、非有限数、计数与时刻、方向下标这类毛病新版本也写不出来，是坏数据，先于越界的枚举
 Use done(const In& in)
@@ -550,6 +749,8 @@ Use readResult(In& in, SavedState& s, std::uint8_t slot)
     in(section);
     if (slot >= enumCount(Slot{}) || section >= kSectionCount)
         return Use::Unknown; // 以后加的位置或区段
+    if (section == static_cast<std::uint8_t>(Section::Phrase) && slot != static_cast<std::uint8_t>(Slot::Results))
+        return Use::Unknown;
     bool stale = false;
     in(stale);
     if (static_cast<Slot>(slot) == Slot::Results)
@@ -622,6 +823,8 @@ Use readPage(In& in, SavedState& s)
 
 Use readChunk(const std::array<char, 4>& id, In& in, SavedState& s)
 {
+    if (id == kPhrf)
+        return readPhraseChunk(in, s);
     if (id == kSess)
     {
         std::uint32_t channels = 0;
@@ -689,6 +892,22 @@ state::Read decodeChunks(const std::uint8_t* p, std::size_t n, SavedState& s)
 
 namespace state
 {
+bool phraseRateFits(double rate)
+{
+    return std::isfinite(rate) && rate >= kMinRate && rate <= kMaxRate;
+}
+
+bool phraseTakeFits(const core::PhraseTake& t)
+{
+    const auto n = t.bandDb.size();
+    return n >= 2 && n <= kMaxPhraseFrames && t.levelDb.size() == n && t.f0Semitones.size() == n &&
+           t.active.size() == n && t.voiced.size() == n && t.clipped.size() == n && phraseHopFits(t.hopSec) &&
+           std::isfinite(t.bandTopHz) && t.bandTopHz > 0.0 && std::isfinite(t.silenceEffectiveSec) &&
+           t.silenceEffectiveSec >= 0.0 && t.wordTails.size() <= kMaxPhraseTails &&
+           std::all_of(t.wordTails.begin(), t.wordTails.end(),
+                       [n](const auto& tail) { return tail.first < n && std::isfinite(tail.second); });
+}
+
 std::vector<std::uint8_t> encode(const SavedState& s, Deflate deflate)
 {
     const Bytes body = encodeChunks(s);

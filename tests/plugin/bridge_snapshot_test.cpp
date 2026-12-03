@@ -104,7 +104,8 @@ juce::var referenceSnapshot(MiciriProcessor& processor_, const juce::String& hos
                        {"previous", part("previous")},
                        {"recommendedDistance", parsed.getProperty("recommendedDistance", {})},
                        {"nav", navVar},
-                       {"restored", parsed.getProperty("restored", false)}}); // 追加：结果来自工程状态
+                       {"restored", parsed.getProperty("restored", false)},
+                       {"phrase", part("phrase")}}); // 追加：参考句对照状态与参考元数据
 }
 // ---- 参照到此 ----
 
@@ -186,6 +187,7 @@ TEST_CASE("snapshot keys follow the contract, and without the UI only the three 
     CHECK(keys(editor) == names(bridge::kSnapshotRoot));
     CHECK(keys(editor.getProperty("device", {})) == names(bridge::kSnapshotDevice));
     CHECK(keys(editor.getProperty("connect", {})) == names(bridge::kSnapshotConnect));
+    CHECK(keys(editor.getProperty("phrase", {})) == names(bridge::kSnapshotPhrase));
 
     // 探针那份：不带界面字段、没有回调年龄。拿同样不带回调年龄的编辑器那份比，除三个界面字段外逐项相同
     const auto probe = miciri::buildBridgeSnapshot(p, "Host", nullptr, std::nullopt);

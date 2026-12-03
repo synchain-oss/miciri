@@ -57,6 +57,7 @@ enum class Section : std::uint8_t
     Direction,
     Distance,
     Bandwidth,
+    Phrase,
     Count
 };
 inline constexpr std::size_t kSectionCount = static_cast<std::size_t>(Section::Count);
@@ -66,8 +67,8 @@ using SectionSet = std::array<bool, kSectionCount>;
 SectionSet staleOnChange(core::ChangeKind kind);
 // 声道布局变化时过期的几项
 SectionSet staleOnLayoutChange();
-// 哪一步产出这一项
-core::StepId producerOf(Section s);
+// 哪一步产出这一项；不属于六步流程的区段（参考句对照）为空
+std::optional<core::StepId> producerOf(Section s);
 // 前面几步留给后面几步的量，跟着过期规则一起作废：增益一项过期，说话电平与底噪都是旧链路上量的，
 // 不能再拿来算 SNR 或平顶容差（后面的步拿不到就按再测处理）
 void forgetStale(StepContext& ctx, const SectionSet& stale);
@@ -123,6 +124,20 @@ struct StepState
     double progressSec = 0.0;
 };
 
+// 参考句对照的独立页面状态与参考元数据，对应桥快照的 phrase
+struct PhraseView
+{
+    core::PhraseMode mode = core::PhraseMode::None;
+    core::StepStatus status = core::StepStatus::Idle;
+    core::RetestReason invalidReason = core::RetestReason::None;
+    bool hasReference = false;
+    std::int64_t refCreatedAtMs = 0;
+    double refSampleRate = 0.0;
+    core::PhraseRefError refError = core::PhraseRefError::None;
+    std::int64_t takeIndex = 0;
+    std::uint64_t loopSeq = 0; // 当前 results.phrase 所属对照循环的序号（会话内单调递增，区分新一轮第 1 遍与旧循环第 1 遍）
+};
+
 // 一份一致的读数，给快照用
 struct SessionView
 {
@@ -137,6 +152,7 @@ struct SessionView
     std::optional<core::DirectionAnalysis> direction; // 最近一次方向步的分析：确认的那一对与较小的优势
     SectionSet stale{};
     Live live;
+    PhraseView phrase;
     bool running = false;
     bool offlineRender = false; // 本次或上次测试判出的离线渲染（宿主自己报的由处理器另给）
     bool channelPromptDismissed = false;
@@ -152,6 +168,7 @@ public:
         Busy, // 已有一步在跑
         Disabled, // 验证宿主、离线渲染，或还没 prepare
         Failed, // 分配采集环或起线程失败；状态已回滚
+        NoReference, // 参考句对照时还没有建好的参考
     };
     enum class Phase : std::uint8_t
     {
@@ -173,6 +190,13 @@ public:
     void prepare(double sampleRate, int channels);
     // hostOffline：宿主此刻报离线渲染（处理器从音频线程读到的最近一块）
     Start startStep(core::StepId id, bool hostOffline = false);
+    // 参考句对照：建参考（两遍对齐）与循环对照；与常规步骤共用采集与工作线程、互斥运行
+    Start startPhraseRef(bool hostOffline = false);
+    Start startPhraseCheck(bool hostOffline = false);
+    // 结束参考句循环对照：保留最近一遍已出的对照结果；没有循环对照在跑时回 NoPhase
+    Phase stopPhraseLoop();
+    // 删除已存的参考句特征（同时清掉对照结果）；参考句运行中回 Busy
+    Start deletePhraseRef();
     // 之后开始的步骤按哪种方式分段（见 Steps.h）；进行中的那一步不变
     void setPhaseControl(PhaseControl control);
     Phase startPhase();
@@ -195,6 +219,7 @@ public:
     bool running() const;
     // 后面几步会用到的量（测试与快照用）
     StepContext context() const;
+    std::optional<PhraseReference> phraseRef() const;
     // 这一步最近一次做完时的证据波形，没做完过为空。存下的那份不再改动，调用方可以放开锁慢慢读。
     // 生命周期：只在做完一步时换成新的一份，rev 加 1（每步各自单调，从 1
     // 起）；作废、取消、过期（用户说动过了、换了房间、
@@ -226,10 +251,15 @@ private:
     // 宿主的采样率或声道数和结果测量时不同：按过期规则处理（调用方拿着状态锁，进行中的一步已经作废）
     void hostChanged(bool rateChanged, bool layoutChanged);
     bool reapWorker();
+    Start startPhrase(core::PhraseMode mode, bool hostOffline);
     void run(Worker& w);
     void publishLive(const StepScript& script);
+    void publishPhraseResult(core::PhraseResult&& res);
     void invalidate(core::StepId id, core::RetestReason why);
+    void invalidatePhrase(core::RetestReason why);
     void complete(core::StepId id, StepOutput&& out);
+    void completePhrase(core::PhraseMode mode, StepOutput&& out);
+    void finishPhraseLoop();
     void bump() noexcept { version_.fetch_add(1, std::memory_order_acq_rel); }
     // 调用方不拿着会话的锁；监听者很快返回、不回调会话，所以拿着 editLock_ 调它不会死锁
     void edited() const
@@ -256,6 +286,13 @@ private:
     std::array<StepState, kStepCount> steps_{};
     std::optional<core::StepId> current_;
     StepState before_; // 当前步开始前的状态，取消时恢复
+    core::PhraseMode currentPhrase_ = core::PhraseMode::None;
+    PhraseView phrase_;
+    PhraseView phraseBefore_; // 参考句开始前的状态，取消时恢复
+    std::optional<core::PhraseResult> phraseResultBefore_;
+    bool phraseStaleBefore_ = false;
+    std::uint64_t phraseLoopCounter_ = 0; // 会话内对照循环的计数，只增不减；取消不回退，免得新一轮与旧一轮同号
+    std::optional<PhraseReference> phraseRef_;
     PhaseControl phaseControl_ = PhaseControl::Auto;
     core::AllResults results_;
     core::AllResults previous_;

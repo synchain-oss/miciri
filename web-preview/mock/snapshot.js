@@ -15,6 +15,7 @@ import {
     SNAPSHOT_RECOMMENDED_DISTANCE,
     SNAPSHOT_DEVICE,
     SNAPSHOT_LIVE,
+    SNAPSHOT_PHRASE,
     SNAPSHOT_ROOT,
     SNAPSHOT_STEP,
 } from "../../web/shared/bridge-api.js";
@@ -86,6 +87,25 @@ export function idleLive() {
             again: "none",
         },
         "live",
+    );
+}
+
+export function idlePhrase(patch = {}) {
+    return fields(
+        SNAPSHOT_PHRASE,
+        {
+            mode: "none",
+            status: "idle",
+            invalidReason: "none",
+            hasReference: false,
+            refCreatedAtMs: 0,
+            refSampleRate: 0,
+            refError: "none",
+            takeIndex: 0,
+            loopSeq: 0,
+            ...patch,
+        },
+        "phrase",
     );
 }
 
@@ -179,6 +199,7 @@ export function buildSnapshot(o = {}) {
             // 导航状态归“处理器”（假后端的闭包），出快照时由 backend.js 换成它记着的那一份；这里只是新实例的样子
             nav: defaultNav(),
             restored: false,
+            phrase: idlePhrase(),
         },
         "snapshot",
     );

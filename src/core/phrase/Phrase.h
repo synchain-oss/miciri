@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "config/Thresholds.h"
+#include "result/Enums.h"
 
 namespace miciri::core
 {
@@ -70,27 +71,6 @@ struct PhraseMeasures
 };
 
 PhraseMeasures comparePhrase(const PhraseTake& reference, const PhraseTake& take, const PhraseAlignment& alignment);
-
-enum class PhraseState
-{
-    Unknown,
-    Rejected,
-    Consistent,
-    Different
-};
-enum class PhraseHint
-{
-    None,
-    GainChanged,
-    Closer,
-    Farther
-};
-enum class PhraseUnknownReason
-{
-    None,
-    InsufficientPoints,
-    MissingMeasures
-};
 
 struct PhraseCheck
 {

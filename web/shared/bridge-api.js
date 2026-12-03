@@ -32,6 +32,10 @@ export const BRIDGE_FUNCTIONS = [
     "redoPhase",
     "finishPhase",
     "setNav",
+    "startPhraseRef",
+    "startPhraseCheck",
+    "stopPhraseLoop",
+    "deletePhraseRef",
 ];
 
 // 原生推给界面（纯下行，界面只订阅）
@@ -51,6 +55,7 @@ export const BRIDGE_REASONS = [
     "no-evidence",
     "no-phase",
     "not-enough",
+    "no-reference",
 ];
 
 // 快照（miciri.state 的载荷，requestInitialState 的回执）
@@ -72,6 +77,7 @@ export const SNAPSHOT_ROOT = [
     "recommendedDistance",
     "nav",
     "restored",
+    "phrase",
 ];
 export const SNAPSHOT_DEVICE = ["sampleRate", "bufferSize", "layout", "hostName", "offlineRender"];
 export const SNAPSHOT_CONNECT = [
@@ -112,6 +118,7 @@ export const RESULT_SECTIONS = [
     "direction",
     "distance",
     "bandwidth",
+    "phrase",
 ];
 export const RESULT_COMMON = ["tone", "reliability", "retestReason", "stale"];
 export const RESULT_NO_SIGNAL = ["zeroSeconds", "maxFrameDbfs", "p10FrameDbfs", "riseDb", "state"];
@@ -310,7 +317,17 @@ export const SNAPSHOT_LIVE = [
     "canBack",
     "again",
 ];
-export const ENUM_STEP_PHASE = ["none", "soft-clap", "plosive", "sibilant", "natural", "direction", "confirm"];
+export const ENUM_STEP_PHASE = [
+    "none",
+    "soft-clap",
+    "plosive",
+    "sibilant",
+    "natural",
+    "direction",
+    "confirm",
+    "phrase-silence",
+    "phrase-speech",
+];
 export const ENUM_CLAP_STATE = ["valid", "too-soft", "noisy", "truncated"];
 export const ENUM_FLOW_NOTICE = ["none", "success", "spoiled", "clap-clipped", "too-quiet", "gated", "redo"];
 
@@ -351,7 +368,44 @@ export const ENUM_TAKE_AGAIN = ["none", "back", "redo"];
 // page 取 ENUM_NAV_PAGE（步骤条上的六页加报告）；retest：这一轮重测是从报告发起的，做完回报告；queue：之后还要做的几步（步骤名）；
 // armed：正停在这一页的准备页等用户点开始。setNav 的参数就是这个形状的对象
 export const SNAPSHOT_NAV = ["page", "retest", "queue", "armed"];
-export const ENUM_NAV_PAGE = ["connect", "gain", "quiet", "room", "position", "direction", "report"];
+export const ENUM_NAV_PAGE = ["connect", "gain", "quiet", "room", "position", "direction", "report", "phrase"];
 export const RESULT_BANDWIDTH = ["state", "cutoffHz", "source", "marginDb", "levelDb"];
 export const ENUM_BANDWIDTH_STATE = ["unknown", "ok", "cutoff"];
 export const ENUM_BANDWIDTH_SOURCE = ["noise", "speech"];
+export const SNAPSHOT_PHRASE = [
+    "mode",
+    "status",
+    "invalidReason",
+    "hasReference",
+    "refCreatedAtMs",
+    "refSampleRate",
+    "refError",
+    "takeIndex",
+    "loopSeq",
+];
+export const RESULT_PHRASE = [
+    "state",
+    "unknownReason",
+    "hint",
+    "gainDb",
+    "levelDeltaDb",
+    "silenceDeltaDb",
+    "lowDeltaDb",
+    "highDeltaDb",
+    "alphaDeltaDb",
+    "f0DeltaSemitones",
+    "roomDeltaDb",
+    "rate",
+    "levelLimitDb",
+    "silenceLimitDb",
+    "lowLimitDb",
+    "highLimitDb",
+    "alphaLimitDb",
+    "silenceReliable",
+    "takeIndex",
+];
+export const ENUM_PHRASE_STATE = ["unknown", "rejected", "consistent", "different"];
+export const ENUM_PHRASE_HINT = ["none", "gain-changed", "closer", "farther"];
+export const ENUM_PHRASE_UNKNOWN_REASON = ["none", "insufficient-points", "missing-measures"];
+export const ENUM_PHRASE_MODE = ["none", "reference", "compare"];
+export const ENUM_PHRASE_REF_ERROR = ["none", "mismatch", "insufficient-points"];
