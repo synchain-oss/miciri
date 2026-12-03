@@ -78,6 +78,20 @@ const green = (s) => {
 
 /** 场景：名字对应报告里的情形。 */
 export const SCENES = {
+    noDistance: () => {
+        const s = SCENES.ready();
+        s.steps.position.status = "idle";
+        for (const name of STEP_SECTIONS.position) delete s.results[name];
+        return s;
+    },
+    lowDistance: () => withSection(SCENES.closer(), "distance", { reliability: "retest", retestReason: "ambiguous" }),
+    distanceGainChanged: () => withSection(SCENES.ready(), "distance", { sibilanceSign: "gain-changed" }),
+    distanceRoomChanged: () =>
+        withSection(SCENES.ready(), "distance", {
+            drSign: "room-changed",
+            plosiveSign: "room-changed",
+            sibilanceSign: "room-changed",
+        }),
     /** T20 很混：先换地方并靠近。 */
     veryBoomy: () =>
         measured({ fixes: ["room"], advice: advice("change-room-and-move-closer", "none", "card-button") }),

@@ -43,6 +43,7 @@
 .rp__top {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 332px;
+    grid-template-rows: minmax(0, 1fr);
     gap: var(--sp-10);
     height: 224px;
     flex: none;
@@ -244,8 +245,8 @@
 .dist {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-4);
-    padding: var(--sp-8) var(--sp-12);
+    gap: var(--sp-3);
+    padding: var(--sp-6) var(--sp-12);
     min-width: 0;
     border-radius: var(--r-callout);
 }
@@ -254,13 +255,20 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--sp-6);
-    min-height: 18px;
+    min-height: 22px;
 }
-.dist__read {
-    margin: 0;
+.dist__eb .sc-pill {
+    padding-block: var(--sp-2);
+}
+.dist__summary {
     font-size: var(--fs-110);
     font-weight: var(--fw-ui);
     line-height: 1.35;
+    /* 给会换行的对比结论和弱提示留同样的空间，标尺与读数从同一高度开始。 */
+    min-height: 3lh;
+}
+.dist__read {
+    margin: 0;
     color: var(--txt-1);
 }
 .dist__cmp {
@@ -277,6 +285,7 @@
     font-weight: var(--fw-ui);
     letter-spacing: var(--mono-ls-ui);
     color: var(--txt-ui);
+    white-space: nowrap;
 }
 .dist__track {
     position: relative;
@@ -326,6 +335,10 @@
     display: flex;
     flex-direction: column;
     gap: 1px;
+}
+.dist__compare-hint {
+    margin: 0;
+    color: var(--txt-ui);
 }
 .dist .recd {
     padding: var(--sp-4) var(--sp-8);

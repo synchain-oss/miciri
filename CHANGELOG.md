@@ -70,6 +70,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- Report: the distance ruler and its three readings (D/R, plosives, sibilance) are always shown. Before there is a
+  before/after comparison they show an empty track, a dash for each reading and a short note to move and retest.
 - Step order: Mic direction (optional) now comes right after Connect and before Gain (Connect, Mic direction, Gain, Noise floor,
   Room reverb, Distance, Report), in the step bar, the "Step n of 7" line, the cards above and below, "Next" and the report's cards.
   It compares the level of the four directions with each other, so it is best done before the gain is set, and skipping it
