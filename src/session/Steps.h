@@ -22,10 +22,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <limits>
 #include <optional>
 #include <vector>
 
 #include "direction/Direction.h"
+#include "phrase/Phrase.h"
 #include "result/Results.h"
 #include "room/Room.h"
 #include "session/Evidence.h"
@@ -77,6 +79,15 @@ struct StepContext
     PhaseControl control = PhaseControl::Auto; // 接通步总是 Auto
 };
 
+// 建好的两遍参考句特征与元数据（只含数值特征，不含录音样本）
+struct PhraseReference
+{
+    core::PhraseTake takeA;
+    core::PhraseTake takeB;
+    std::int64_t createdAtMs = 0; // Unix 毫秒
+    double sampleRate = 0.0;
+};
+
 // 一步跑完的产出：只填这一步产生的那几项结果
 struct StepOutput
 {
@@ -85,6 +96,8 @@ struct StepOutput
     std::optional<bool> signalSeen;
     std::optional<core::DirectionAnalysis> direction; // 方向步：含确认的那一对与较小的优势，“最该改”要用
     std::shared_ptr<EvidencePack> evidence; // 证据波形（见 Evidence.h），工作线程在 finish() 之后生成
+    std::optional<PhraseReference> phraseRef; // 参考句建参考成功时的两遍参考特征
+    core::PhraseRefError phraseRefError = core::PhraseRefError::None; // 建参考失败原因
 };
 
 class StepScript
@@ -105,6 +118,8 @@ public:
     bool accept();
     // 收完之后做整段分析，只能调一次
     virtual StepOutput finish() = 0;
+    // 循环对照每完成一遍产出的中间结果；取走后清空
+    virtual std::optional<core::PhraseResult> takeIntermediatePhraseResult() { return std::nullopt; }
     // 证据波形：分析那一路的包络加 results 里的事件；时间轴是这一步分析实际用到的样本（倒数与重来前的不算）
     EvidencePack evidence(const core::AllResults& results) const;
 
@@ -127,13 +142,17 @@ protected:
         double left = 0.0;
         double heard = 0.0;
     };
-    StepScript(const StepContext& ctx, AnalysisHook hook);
+    StepScript(const StepContext& ctx, AnalysisHook hook, bool recordEvidence = true);
 
     // 在计划末尾追加 rounds 遍、每遍 seconds 秒的阶段；每一遍是一段（方向步每个方向一段）
     void addPhase(core::StepPhase phase, int rounds, double seconds);
+    // 在计划末尾追加指定遍号与总遍数的单段（参考句对照循环 rounds 为 0）
+    void addSegment(core::StepPhase phase, int round, int rounds, double seconds);
     // 字表这类“念几遍”的阶段：Auto 下同 addPhase；Manual 下几遍合成一段，上限是总时长
     void addPasses(core::StepPhase phase, int passes, double secondsEach);
     bool manual() const { return ctx_.control == PhaseControl::Manual; }
+    // 关闭 StepScript 公共的点击保护延迟（由子类自己处理安静段丢开头与手动结束丢结尾）
+    void disableInputGuard();
     // Manual 下第一段不随这一步开始，和后面各段一样等用户点“开始”（用户要先摆好话筒）；计划排好之后调。Auto 下不起作用
     void waitForStart();
     // 这一段已送去分析的秒数
@@ -149,8 +168,14 @@ protected:
     virtual core::FlowNotice endOfPhase(core::StepPhase) { return core::FlowNotice::None; }
     virtual void resetPhase(core::StepPhase) {}
     virtual bool finishedEarly() const { return false; }
-    // 这一段不等上限、也不等用户点结束就收尾，进下一段（只在 Manual 下问）。finishedEarly() 是整步收尾，这个只收这一段
+    // 子类需要在每个检测窗结束时判断能否收尾，可以限制这次送入的帧数。
+    virtual std::size_t segmentFeedLimit() const { return std::numeric_limits<std::size_t>::max(); }
+    // 这一段不等上限、也不等用户点结束就收尾，进下一段。finishedEarly() 是整步收尾，这个只收这一段
     virtual bool segmentFilled(const Segment&) const { return false; }
+    // 进到下一段之前是否先等 begin()（默认 Manual 下等待；参考句各段之间连续推进不等待）
+    virtual bool waitsBeforeSegment(const Segment&) const { return manual(); }
+    // 这一段刚收尾时通知子类；manualEnd 为真表示由用户手动 end() 结束
+    virtual void segmentClosed(const Segment&, bool /*manualEnd*/) {}
     // 这一段的最低量（只在 Manual 下问）；一段换成下一段时先调 segmentBegins()，清掉按段记的量
     virtual Need need(const Segment&) const { return {}; }
     virtual void segmentBegins(const Segment&) {}
@@ -178,6 +203,7 @@ private:
     void forward(const Segment& seg, const double* left, const double* right, std::size_t frames);
 
     AnalysisHook hook_;
+    bool recordEvidence_;
     EnvelopeRecorder envelope_; // 与 take() 收到的样本同步：pick() 的那一路，阶段重来时一起退回
     std::vector<Segment> plan_;
     std::size_t segment_ = 0;
@@ -204,6 +230,9 @@ private:
 };
 
 std::unique_ptr<StepScript> makeScript(core::StepId id, const StepContext& ctx, AnalysisHook hook);
+std::unique_ptr<StepScript> makePhraseReferenceScript(const StepContext& ctx, AnalysisHook hook);
+std::unique_ptr<StepScript> makePhraseCompareScript(const StepContext& ctx, const PhraseReference& ref,
+                                                    AnalysisHook hook);
 // 一步的计划时长（准备页写“约 N 秒”）；方向步不含可能追加的确认
 double plannedSeconds(core::StepId id);
 } // namespace miciri::session

@@ -148,6 +148,22 @@ Tone toneOf(const DirectionVerdict& v)
     return Tone::None;
 }
 
+Tone toneOf(const PhraseResultVerdict& v)
+{
+    switch (v.state)
+    {
+    case PhraseState::Consistent:
+        return Tone::Green;
+    case PhraseState::Different:
+        return Tone::Amber;
+    case PhraseState::Rejected:
+        return Tone::Red;
+    case PhraseState::Unknown:
+        return Tone::None;
+    }
+    return Tone::None;
+}
+
 Tone toneOf(Severity s)
 {
     switch (s)

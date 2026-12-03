@@ -35,7 +35,7 @@ export function parseNav(v) {
     }
     // 字段互相一致：不是重测时没有 armed 与队列；重测时当前页是步骤页，队列里是互不相同、不含接通、不含当前页的步骤
     if (!out.retest) return out.armed || out.queue.length ? null : out;
-    if (out.page === "report") return null;
+    if (out.page === "report" || out.page === "phrase") return null;
     const distinct = new Set(out.queue);
     if (distinct.size !== out.queue.length || out.queue.includes("connect") || out.queue.includes(out.page))
         return null;

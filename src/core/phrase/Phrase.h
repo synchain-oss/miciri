@@ -9,12 +9,14 @@
 #include <vector>
 
 #include "config/Thresholds.h"
+#include "result/Enums.h"
 
 namespace miciri::core
 {
 inline constexpr std::size_t kPhraseBands = static_cast<std::size_t>(thr::phrase::band_count);
 
-// 只含数值特征。不能还原成原来的录音，但能看出大致的频谱随时间的变化。
+// 参考句特征不是音频，不能原样还原录音；但它按每 10 毫秒记下了大致的频谱和音高，
+// 用专门的工具有可能合成出听感相近的声音。删除参考或删除工程即清除。
 struct PhraseTake
 {
     double hopSec = 0.0;
@@ -70,27 +72,6 @@ struct PhraseMeasures
 };
 
 PhraseMeasures comparePhrase(const PhraseTake& reference, const PhraseTake& take, const PhraseAlignment& alignment);
-
-enum class PhraseState
-{
-    Unknown,
-    Rejected,
-    Consistent,
-    Different
-};
-enum class PhraseHint
-{
-    None,
-    GainChanged,
-    Closer,
-    Farther
-};
-enum class PhraseUnknownReason
-{
-    None,
-    InsufficientPoints,
-    MissingMeasures
-};
 
 struct PhraseCheck
 {

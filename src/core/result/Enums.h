@@ -165,14 +165,16 @@ MICIRI_DEFINE_ENUM(MicType, MICIRI_ENUM_MicType)
 MICIRI_DEFINE_ENUM(ChangeKind, MICIRI_ENUM_ChangeKind)
 
 // 流程页用（追加）：一步之内的阶段、拍手逐下的判定、测试中的提示
-#define MICIRI_ENUM_StepPhase(X)   \
-    X(None, "none")                \
-    X(SoftClap, "soft-clap")       \
-    X(Plosive, "plosive")          \
-    X(Sibilant, "sibilant")        \
-    X(Natural, "natural")          \
-    X(Direction, "direction")      \
-    X(Confirm, "confirm")
+#define MICIRI_ENUM_StepPhase(X)     \
+    X(None, "none")                  \
+    X(SoftClap, "soft-clap")         \
+    X(Plosive, "plosive")            \
+    X(Sibilant, "sibilant")          \
+    X(Natural, "natural")            \
+    X(Direction, "direction")        \
+    X(Confirm, "confirm")            \
+    X(PhraseSilence, "phrase-silence") \
+    X(PhraseSpeech, "phrase-speech")
 MICIRI_DEFINE_ENUM(StepPhase, MICIRI_ENUM_StepPhase)
 #define MICIRI_ENUM_ClapState(X) X(Valid, "valid") X(TooSoft, "too-soft") X(Noisy, "noisy") X(Truncated, "truncated")
 MICIRI_DEFINE_ENUM(ClapState, MICIRI_ENUM_ClapState)
@@ -260,5 +262,20 @@ MICIRI_DEFINE_ENUM(TakeAgain, MICIRI_ENUM_TakeAgain)
 MICIRI_DEFINE_ENUM(BandwidthState, MICIRI_ENUM_BandwidthState)
 #define MICIRI_ENUM_BandwidthSource(X) X(Noise, "noise") X(Speech, "speech")
 MICIRI_DEFINE_ENUM(BandwidthSource, MICIRI_ENUM_BandwidthSource)
+// 参考句对照：结论、提示、测不出原因、当前模式、建参考失败原因
+#define MICIRI_ENUM_PhraseState(X) \
+    X(Unknown, "unknown") X(Rejected, "rejected") X(Consistent, "consistent") X(Different, "different")
+MICIRI_DEFINE_ENUM(PhraseState, MICIRI_ENUM_PhraseState)
+#define MICIRI_ENUM_PhraseHint(X) \
+    X(None, "none") X(GainChanged, "gain-changed") X(Closer, "closer") X(Farther, "farther")
+MICIRI_DEFINE_ENUM(PhraseHint, MICIRI_ENUM_PhraseHint)
+#define MICIRI_ENUM_PhraseUnknownReason(X) \
+    X(None, "none") X(InsufficientPoints, "insufficient-points") X(MissingMeasures, "missing-measures")
+MICIRI_DEFINE_ENUM(PhraseUnknownReason, MICIRI_ENUM_PhraseUnknownReason)
+#define MICIRI_ENUM_PhraseMode(X) X(None, "none") X(Reference, "reference") X(Compare, "compare")
+MICIRI_DEFINE_ENUM(PhraseMode, MICIRI_ENUM_PhraseMode)
+#define MICIRI_ENUM_PhraseRefError(X) \
+    X(None, "none") X(Mismatch, "mismatch") X(InsufficientPoints, "insufficient-points") X(ChangedDuring, "changed-during")
+MICIRI_DEFINE_ENUM(PhraseRefError, MICIRI_ENUM_PhraseRefError)
 // clang-format on
 } // namespace miciri::core

@@ -4,7 +4,7 @@
 // 取不到就是启动失败，要报 bootError 让宿主切兜底面板；图标、preload 之类与启动无关的链接失败不报。
 // 每个场景在一张新页里单独装一次守卫（它只报第一个错误），用假的 window.__JUCE__ 收集它发给宿主的消息。
 //
-// 用法：node web-preview/tests/smoke-boot-signal.mjs [仓库根]
+// 用法：node web-preview/tests/smoke-boot-signal-page.mjs [仓库根]
 
 import { createRun, repoRoot } from "./lib/harness.mjs";
 import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";

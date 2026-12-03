@@ -80,10 +80,11 @@ std::string replyReason(const juce::var& r)
 }
 } // namespace
 
-TEST_CASE("the page table is the step table plus the report", "[plugin][nav]")
+TEST_CASE("the page table is the step table plus the report and phrase", "[plugin][nav]")
 {
-    CHECK(nav::kPageCount == nav::kStepCount + 1);
-    CHECK(std::string(bridge::kNavPageNames[nav::kPageCount - 1]) == "report");
+    CHECK(nav::kPageCount == nav::kStepCount + 2);
+    CHECK(std::string(bridge::kNavPageNames[nav::kStepCount]) == "report");
+    CHECK(std::string(bridge::kNavPageNames[nav::kStepCount + 1]) == "phrase");
     for (std::size_t i = 0; i < nav::kStepCount; ++i)
         CHECK(bridge::kNavPageNames[i] == core::kStepIdNames[i]);
 }
@@ -143,6 +144,12 @@ TEST_CASE("setNav accepts a good state and hands it over", "[plugin][nav]")
     CHECK(replyOk(c.reply));
     CHECK(c.called);
     CHECK(c.got.page == nav::Page::Report);
+
+    const auto p = callSetNav(object({{"page", "phrase"}}));
+    CHECK(replyOk(p.reply));
+    CHECK(p.called);
+    CHECK(p.got.page == nav::Page::Phrase);
+    CHECK_FALSE(replyOk(callSetNav(object({{"page", "phrase"}, {"retest", true}})).reply));
 
     const auto r = callSetNav(object({{"page", "quiet"}, {"retest", true}, {"queue", names({"room"})}}));
     CHECK(replyOk(r.reply));

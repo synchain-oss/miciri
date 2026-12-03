@@ -471,12 +471,12 @@ TEST_CASE("expiry rules follow the contract")
         return out;
     };
     CHECK(hit(core::ChangeKind::Gain) == std::vector<Section>{Section::Gain, Section::Noise, Section::Hum,
-                                                              Section::Sibilance, Section::Distance,
-                                                              Section::Bandwidth});
+                                                              Section::Sibilance, Section::Distance, Section::Bandwidth,
+                                                              Section::Phrase});
     CHECK(hit(core::ChangeKind::Position) == std::vector<Section>{Section::Gain, Section::Noise, Section::DirectRatio,
                                                                   Section::Plosive, Section::Sibilance, Section::Click,
                                                                   Section::Direction, Section::Distance,
-                                                                  Section::Bandwidth});
+                                                                  Section::Bandwidth, Section::Phrase});
     CHECK(hit(core::ChangeKind::Room).size() == session::kSectionCount);
     const auto layout = session::staleOnLayoutChange();
     CHECK(layout[static_cast<std::size_t>(Section::Gain)]);
@@ -701,6 +701,7 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     v.results.direction = core::DirectionResult{};
     v.results.distance = core::DistanceResult{};
     v.results.bandwidth.emplace().measures.levelDb.fill(-80.5);
+    v.results.phrase.emplace();
     v.live.claps = {core::ClapState::Valid, core::ClapState::Truncated};
     v.live.clapDetails = {core::ReverbClap{}, core::ReverbClap{}};
     v.live.taps = {core::TapState::Valid, core::TapState::Clipped};
@@ -712,7 +713,9 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
 
     const JsonNode root = JsonReader(session::snapshotJson(v)).parse();
     CHECK(root.keys() == std::vector<std::string>{"steps", "results", "bands", "live", "connect", "offlineRender",
-                                                  "fixes", "advice", "previous", "recommendedDistance", "restored"});
+                                                  "fixes", "advice", "previous", "recommendedDistance", "restored",
+                                                  "phrase"});
+    CHECK(root["phrase"].keys() == names(bridge::kSnapshotPhrase));
     CHECK(root["recommendedDistance"].keys() == names(bridge::kSnapshotRecommendedDistance));
     CHECK(root["advice"].keys() == names(bridge::kSnapshotAdvice));
     CHECK(root["previous"].keys() == std::vector<std::string>{"gain"});
@@ -743,6 +746,7 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     CHECK(r["click"].keys() == withCommon(bridge::kResultClick));
     CHECK(r["direction"].keys() == withCommon(bridge::kResultDirection));
     CHECK(r["distance"].keys() == withCommon(bridge::kResultDistance));
+    CHECK(r["phrase"].keys() == withCommon(bridge::kResultPhrase));
     CHECK(r["bandwidth"].keys() == withCommon(bridge::kResultBandwidth));
     CHECK(r["bandwidth"]["state"].text == "unknown");
     CHECK(r["bandwidth"]["source"].text == "noise");

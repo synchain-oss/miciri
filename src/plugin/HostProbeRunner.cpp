@@ -211,6 +211,7 @@ probe::Reply ProbeRunner::execute(const probe::Action& a)
             return {false, kBusy};
         case session::Session::Start::Disabled:
         case session::Session::Start::Failed:
+        case session::Session::Start::NoReference:
             return {false, kDisabled};
         case session::Session::Start::Ok:
             break;

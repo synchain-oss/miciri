@@ -70,11 +70,14 @@ bool present(const core::AllResults& r, Section s)
         return r.direction.has_value();
     case Section::Bandwidth:
         return r.bandwidth.has_value();
+    case Section::Phrase:
+        return r.phrase.has_value();
     case Section::Distance:
+        return r.distance.has_value();
     case Section::Count:
         break;
     }
-    return r.distance.has_value();
+    return false;
 }
 
 template<class T>
@@ -135,11 +138,11 @@ SectionSet staleOnChange(core::ChangeKind kind)
     switch (kind)
     {
     case core::ChangeKind::Gain: // 齿音给的是固定增益下的绝对电平，增益一变 A/B 比较就失效；距离要用 SNR 与齿音
-        return setOf(
-            {Section::Gain, Section::Noise, Section::Hum, Section::Sibilance, Section::Distance, Section::Bandwidth});
+        return setOf({Section::Gain, Section::Noise, Section::Hum, Section::Sibilance, Section::Distance,
+                      Section::Bandwidth, Section::Phrase});
     case core::ChangeKind::Position:
         return setOf({Section::Gain, Section::Noise, Section::DirectRatio, Section::Plosive, Section::Sibilance,
-                      Section::Click, Section::Direction, Section::Distance, Section::Bandwidth});
+                      Section::Click, Section::Direction, Section::Distance, Section::Bandwidth, Section::Phrase});
     case core::ChangeKind::Room:
         break;
     }
@@ -162,7 +165,7 @@ void forgetStale(StepContext& ctx, const SectionSet& stale)
     }
 }
 
-StepId producerOf(Section s)
+std::optional<StepId> producerOf(Section s)
 {
     switch (s)
     {
@@ -180,9 +183,17 @@ StepId producerOf(Section s)
         return StepId::Room;
     case Section::Direction:
         return StepId::Direction;
-    default:
+    case Section::DirectRatio:
+    case Section::Plosive:
+    case Section::Sibilance:
+    case Section::Click:
+    case Section::Distance:
         return StepId::Position;
+    case Section::Phrase:
+    case Section::Count:
+        break;
     }
+    return std::nullopt;
 }
 
 void PositionChangeLog::report(const ChangesBetween& c, bool positionRunning)
@@ -243,10 +254,12 @@ void refreshDistance(core::AllResults& r, core::AllResults& previous, StepId com
 struct Session::Worker
 {
     StepId id = StepId::Connect;
+    core::PhraseMode phraseMode = core::PhraseMode::None;
     std::unique_ptr<StepScript> script;
     double sampleRate = 0.0;
     Clock::time_point armedAt;
     std::atomic<bool> stop{false};
+    std::atomic<bool> stopLoop{false}; // 参考句对照：结束循环并保留最近一遍结果
     std::atomic<bool> exited{false}; // run() 已经返回：之后不再碰采集环与状态，join 不会等
     std::atomic<bool> begin{false}; // 用户要开始在等开始的那一段，工作线程喂下一块之前执行
     std::atomic<bool> end{false}; // 用户要结束正在进行的那一段
@@ -317,9 +330,13 @@ void Session::prepare(double sampleRate, int channels)
             return;
     }
     std::optional<StepId> voided;
+    core::PhraseMode voidedPhrase = core::PhraseMode::None;
     if (worker_ != nullptr)
     {
-        voided = worker_->id;
+        if (worker_->phraseMode != core::PhraseMode::None)
+            voidedPhrase = worker_->phraseMode;
+        else
+            voided = worker_->id;
         signalStop();
     }
     const std::lock_guard<std::mutex> lock(state_);
@@ -329,6 +346,14 @@ void Session::prepare(double sampleRate, int channels)
         s.status = StepStatus::Invalid;
         s.invalidReason = rateChanged ? RetestReason::RateChanged : RetestReason::LayoutChanged;
         current_.reset();
+        live_ = Live{};
+    }
+    if (voidedPhrase != core::PhraseMode::None && currentPhrase_ == voidedPhrase)
+    {
+        phrase_.mode = core::PhraseMode::None;
+        phrase_.status = StepStatus::Invalid;
+        phrase_.invalidReason = rateChanged ? RetestReason::RateChanged : RetestReason::LayoutChanged;
+        currentPhrase_ = core::PhraseMode::None;
         live_ = Live{};
     }
     sampleRate_ = sampleRate;
@@ -371,7 +396,7 @@ Session::Start Session::startStep(StepId id, bool hostOffline)
     int channels = 1;
     {
         const std::lock_guard<std::mutex> lock(state_);
-        if (current_)
+        if (current_ || currentPhrase_ != core::PhraseMode::None)
             return Start::Busy;
         if (traits_.validationHost || hostOffline || !prepared_ || sampleRate_ <= 0.0)
             return Start::Disabled;
@@ -418,6 +443,123 @@ Session::Start Session::startStep(StepId id, bool hostOffline)
     return Start::Ok;
 }
 
+Session::Start Session::startPhraseRef(bool hostOffline)
+{
+    return startPhrase(core::PhraseMode::Reference, hostOffline);
+}
+
+Session::Start Session::startPhraseCheck(bool hostOffline)
+{
+    return startPhrase(core::PhraseMode::Compare, hostOffline);
+}
+
+Session::Start Session::startPhrase(core::PhraseMode mode, bool hostOffline)
+{
+    const std::lock_guard<std::mutex> control(control_);
+    if (!reapWorker())
+        return Start::Busy;
+
+    auto worker = std::make_unique<Worker>();
+    int channels = 1;
+    {
+        const std::lock_guard<std::mutex> lock(state_);
+        if (current_ || currentPhrase_ != core::PhraseMode::None)
+            return Start::Busy;
+        if (traits_.validationHost || hostOffline || !prepared_ || sampleRate_ <= 0.0)
+            return Start::Disabled;
+        // 核心只分析这个范围内的采样率；超出时直接不让开始，免得每遍都“测不出”
+        if (sampleRate_ < thr::phrase::sample_rate_hz[0] || sampleRate_ > thr::phrase::sample_rate_hz[1])
+            return Start::Disabled;
+        if (mode == core::PhraseMode::Compare && !phraseRef_)
+            return Start::NoReference;
+        StepContext ctx = context_;
+        ctx.sampleRate = sampleRate_;
+        ctx.stereo = channels_ >= 2;
+        worker->phraseMode = mode;
+        worker->sampleRate = sampleRate_;
+        try
+        {
+            worker->script = mode == core::PhraseMode::Reference ? makePhraseReferenceScript(ctx, hook_)
+                                                                 : makePhraseCompareScript(ctx, *phraseRef_, hook_);
+        }
+        catch (...)
+        {
+            return Start::Failed; // 按段长预留内存失败：状态还没动过
+        }
+        channels = channels_;
+        phraseBefore_ = phrase_;
+        phraseResultBefore_ = results_.phrase;
+        phraseStaleBefore_ = stale_[index(Section::Phrase)];
+        currentPhrase_ = mode;
+        phrase_.mode = mode;
+        phrase_.status = StepStatus::Running;
+        phrase_.invalidReason = RetestReason::None;
+        phrase_.refError = core::PhraseRefError::None;
+        if (mode == core::PhraseMode::Compare)
+            ++phraseLoopCounter_;
+        changedDuring_ = SectionSet{};
+        phraseChangedInRun_ = false;
+        offlineRender_ = false;
+        live_ = worker->script->live();
+        runningPlannedSec_ = worker->script->plannedSec();
+    }
+    try
+    {
+        tap_.arm(worker->sampleRate, channels, thr::session::capture_buffer_s);
+        worker->armedAt = Clock::now();
+        worker->thread = std::thread([this, w = worker.get()] {
+            run(*w);
+            w->exited.store(true, std::memory_order_release);
+        });
+    }
+    catch (...)
+    {
+        tap_.disarm();
+        const std::lock_guard<std::mutex> lock(state_);
+        phrase_ = phraseBefore_;
+        results_.phrase = phraseResultBefore_;
+        stale_[index(Section::Phrase)] = phraseStaleBefore_;
+        currentPhrase_ = core::PhraseMode::None;
+        live_ = Live{};
+        bump();
+        return Start::Failed;
+    }
+    worker_ = std::move(worker);
+    bump();
+    return Start::Ok;
+}
+
+Session::Phase Session::stopPhraseLoop()
+{
+    const std::lock_guard<std::mutex> control(control_);
+    const std::lock_guard<std::mutex> lock(state_);
+    if (currentPhrase_ != core::PhraseMode::Compare || worker_ == nullptr)
+        return Phase::NoPhase;
+    worker_->stopLoop.store(true, std::memory_order_release);
+    return Phase::Ok;
+}
+
+Session::Start Session::deletePhraseRef()
+{
+    const std::lock_guard<std::mutex> control(control_);
+    bool changed = false;
+    {
+        const std::lock_guard<std::mutex> lock(state_);
+        if (currentPhrase_ != core::PhraseMode::None)
+            return Start::Busy;
+        changed = phraseRef_.has_value() || results_.phrase.has_value();
+        phraseRef_.reset();
+        results_.phrase.reset();
+        previous_.phrase.reset();
+        stale_[index(Section::Phrase)] = false;
+        phrase_ = PhraseView{};
+        bump();
+    }
+    if (changed)
+        edited();
+    return Start::Ok;
+}
+
 void Session::setPhaseControl(PhaseControl control)
 {
     const std::lock_guard<std::mutex> lock(state_);
@@ -429,7 +571,7 @@ Session::Phase Session::startPhase()
 {
     const std::lock_guard<std::mutex> control(control_);
     const std::lock_guard<std::mutex> lock(state_);
-    if (!current_ || worker_ == nullptr || !live_.waiting)
+    if ((!current_ && currentPhrase_ == core::PhraseMode::None) || worker_ == nullptr || !live_.waiting)
         return Phase::NoPhase;
     worker_->begin.store(true, std::memory_order_release);
     return Phase::Ok;
@@ -440,7 +582,8 @@ Session::Phase Session::endPhase()
     const std::lock_guard<std::mutex> control(control_);
     const std::lock_guard<std::mutex> lock(state_);
     // 收完停住时没有在进行的一段：回 no-phase，不是 not-enough
-    if (!current_ || worker_ == nullptr || live_.waiting || live_.held || live_.need == core::PhaseNeed::None)
+    if ((!current_ && currentPhrase_ == core::PhraseMode::None) || worker_ == nullptr || live_.waiting || live_.held ||
+        live_.need == core::PhaseNeed::None)
         return Phase::NoPhase;
     if (!live_.canEnd)
         return Phase::NotEnough;
@@ -499,6 +642,18 @@ void Session::cancelLocked()
 {
     signalStop();
     const std::lock_guard<std::mutex> lock(state_);
+    if (currentPhrase_ != core::PhraseMode::None)
+    {
+        phrase_ = phraseBefore_;
+        results_.phrase = std::move(phraseResultBefore_);
+        // 运行期间报告过的改动不能因为取消而消失：恢复的旧结果照样算过期
+        const std::size_t ps = index(Section::Phrase);
+        stale_[ps] = results_.phrase.has_value() && (phraseStaleBefore_ || phraseChangedInRun_);
+        currentPhrase_ = core::PhraseMode::None;
+        live_ = Live{};
+        bump();
+        return;
+    }
     if (!current_)
         return; // 已经收尾（或被作废）的那一步不再恢复
     steps_[index(*current_)] = before_;
@@ -510,13 +665,15 @@ void Session::cancelLocked()
 void Session::reportChange(core::ChangeKind kind)
 {
     std::unique_lock<std::mutex> lock(state_);
+    if (currentPhrase_ != core::PhraseMode::None)
+        phraseChangedInRun_ = true;
     const SectionSet hit = staleOnChange(kind);
     for (std::size_t i = 0; i < kSectionCount; ++i)
     {
         if (hit[i] && present(results_, static_cast<Section>(i)))
             stale_[i] = true;
         // 正在跑的那一步拿的是开始时的上下文，收到的音频也有一段在改动之前：它这几项的产出一到就是过期的
-        if (hit[i] && current_)
+        if (hit[i] && (current_ || currentPhrase_ != core::PhraseMode::None))
             changedDuring_[i] = true;
     }
     forgetStale(context_, hit);
@@ -542,13 +699,19 @@ void Session::dismissChannelPrompt()
 bool Session::running() const
 {
     const std::lock_guard<std::mutex> lock(state_);
-    return current_.has_value();
+    return current_.has_value() || currentPhrase_ != core::PhraseMode::None;
 }
 
 StepContext Session::context() const
 {
     const std::lock_guard<std::mutex> lock(state_);
     return context_;
+}
+
+std::optional<PhraseReference> Session::phraseRef() const
+{
+    const std::lock_guard<std::mutex> lock(state_);
+    return phraseRef_;
 }
 
 SessionView Session::view() const
@@ -567,7 +730,8 @@ SessionView Session::view() const
     v.direction = direction_;
     v.stale = stale_;
     v.live = live_;
-    v.running = current_.has_value();
+    v.phrase = phrase_;
+    v.running = current_.has_value() || currentPhrase_ != core::PhraseMode::None;
     if (current_)
         v.durationSec[index(*current_)] = std::max(v.durationSec[index(*current_)], runningPlannedSec_);
     v.offlineRender = offlineRender_;
@@ -602,6 +766,7 @@ SavedState Session::save() const
     s.sincePosition = positionChanges_.sinceLast();
     s.betweenPositions = betweenPositions_;
     s.channelPromptDismissed = channelPromptDismissed_;
+    s.phraseRef = phraseRef_;
     return s;
 }
 
@@ -636,6 +801,26 @@ void Session::restore(const SavedState& saved)
     positionChanges_.restore(saved.sincePosition);
     betweenPositions_ = saved.betweenPositions;
     channelPromptDismissed_ = saved.channelPromptDismissed;
+    phraseRef_ = saved.phraseRef;
+    if (!phraseRef_)
+    {
+        // 参考缺失、损坏或版本更新时，对照结果没有可依附的参考，不单独显示
+        results_.phrase.reset();
+        previous_.phrase.reset();
+        stale_[index(Section::Phrase)] = false;
+    }
+    phrase_ = PhraseView{};
+    if (phraseRef_)
+    {
+        phrase_.hasReference = true;
+        phrase_.refCreatedAtMs = phraseRef_->createdAtMs;
+        phrase_.refSampleRate = phraseRef_->sampleRate;
+    }
+    if (results_.phrase)
+    {
+        phrase_.status = StepStatus::Done;
+        phrase_.takeIndex = results_.phrase->measures.takeIndex;
+    }
     changedDuring_ = SectionSet{};
     live_ = Live{};
     offlineRender_ = false;
@@ -671,6 +856,8 @@ void Session::run(Worker& w)
     {
         if (w.stop.load(std::memory_order_acquire))
             break;
+        if (w.phraseMode == core::PhraseMode::Compare && w.stopLoop.load(std::memory_order_acquire))
+            break;
         if (tap_.offline())
             fail = RetestReason::OfflineRender;
         else if (tap_.overflowed()) // 环满：多半是音频来得太快，否则是本线程被拖住了
@@ -697,6 +884,17 @@ void Session::run(Worker& w)
                 w.script->begin();
             if (end)
                 w.script->end();
+            while (auto mid = w.script->takeIntermediatePhraseResult())
+            {
+                if (fasterThanRealtime(Clock::now()))
+                {
+                    fail = RetestReason::OfflineRender;
+                    break;
+                }
+                publishPhraseResult(std::move(*mid));
+            }
+            if (fail)
+                break;
             if (w.script->done())
             {
                 if (fasterThanRealtime(Clock::now()))
@@ -723,18 +921,42 @@ void Session::run(Worker& w)
                 right[i] = interleaved[i * channels + 1];
         }
         w.script->feed(left.data(), channels > 1 ? right.data() : nullptr, n);
+        auto mid = w.script->takeIntermediatePhraseResult();
+        // feed 里可能刚做完一遍参考句分析（耗时）；墙钟要在它之后重取，否则分析期间到达的音频会被算成快于实时
+        const auto fed = Clock::now();
         // 收尾时一定查；中途要等观察窗够长，免得大缓冲的头一块误判
-        if (fasterThanRealtime(now) &&
-            (w.script->done() || secondsSince(w.armedAt, now) >= thr::session::realtime_check_min_s))
+        if (fasterThanRealtime(fed) &&
+            (mid || w.script->done() || secondsSince(w.armedAt, fed) >= thr::session::realtime_check_min_s))
             fail = RetestReason::OfflineRender;
         else if (w.script->done())
             break;
         else
+        {
+            for (; mid; mid = w.script->takeIntermediatePhraseResult())
+                publishPhraseResult(std::move(*mid));
             publishLive(*w.script);
+        }
     }
     tap_.disarm();
     if (w.stop.load(std::memory_order_acquire))
         return; // 取消或重新准备：状态由控制一侧处理
+    if (w.phraseMode != core::PhraseMode::None)
+    {
+        if (fail)
+        {
+            invalidatePhrase(*fail);
+            return;
+        }
+        if (w.phraseMode == core::PhraseMode::Compare && w.stopLoop.load(std::memory_order_acquire))
+        {
+            finishPhraseLoop();
+            return;
+        }
+        StepOutput out = w.script->finish();
+        if (!w.stop.load(std::memory_order_acquire))
+            completePhrase(w.phraseMode, std::move(out));
+        return;
+    }
     if (fail)
     {
         invalidate(w.id, *fail);
@@ -750,12 +972,117 @@ void Session::run(Worker& w)
 void Session::publishLive(const StepScript& script)
 {
     const std::lock_guard<std::mutex> lock(state_);
-    if (!current_)
+    if (!current_ && currentPhrase_ == core::PhraseMode::None)
         return;
     live_ = script.live();
-    steps_[index(*current_)].progressSec = script.progressSec();
+    if (current_)
+        steps_[index(*current_)].progressSec = script.progressSec();
     runningPlannedSec_ = script.plannedSec();
     bump();
+}
+
+void Session::publishPhraseResult(core::PhraseResult&& res)
+{
+    std::unique_lock<std::mutex> lock(state_);
+    if (currentPhrase_ != core::PhraseMode::Compare)
+        return;
+    results_.phrase = std::move(res);
+    const auto ps = index(Section::Phrase);
+    stale_[ps] = changedDuring_[ps];
+    changedDuring_[ps] = false;
+    phrase_.takeIndex = results_.phrase->measures.takeIndex;
+    phrase_.loopSeq = phraseLoopCounter_;
+    bump();
+    lock.unlock();
+    edited();
+}
+
+void Session::invalidatePhrase(RetestReason why)
+{
+    std::unique_lock<std::mutex> lock(state_);
+    if (currentPhrase_ == core::PhraseMode::None)
+        return;
+    phrase_.mode = core::PhraseMode::None;
+    phrase_.status = StepStatus::Invalid;
+    phrase_.invalidReason = why;
+    currentPhrase_ = core::PhraseMode::None;
+    live_ = Live{};
+    if (why == RetestReason::OfflineRender)
+        offlineRender_ = true;
+    bump();
+    lock.unlock();
+    edited();
+}
+
+void Session::finishPhraseLoop()
+{
+    const std::lock_guard<std::mutex> lock(state_);
+    if (currentPhrase_ != core::PhraseMode::Compare)
+        return;
+    phrase_.mode = core::PhraseMode::None;
+    phrase_.status = results_.phrase ? StepStatus::Done : StepStatus::Idle;
+    phrase_.invalidReason = RetestReason::None;
+    currentPhrase_ = core::PhraseMode::None;
+    live_ = Live{};
+    if (results_.phrase)
+        live_.notice = core::FlowNotice::Success;
+    bump();
+}
+
+void Session::completePhrase(core::PhraseMode mode, StepOutput&& out)
+{
+    std::unique_lock<std::mutex> lock(state_);
+    if (currentPhrase_ != mode)
+        return;
+    bool changed = false;
+    if (mode == core::PhraseMode::Reference)
+    {
+        if (phraseChangedInRun_)
+        {
+            out.phraseRef.reset();
+            out.phraseRefError = core::PhraseRefError::ChangedDuring;
+        }
+        if (out.phraseRef)
+        {
+            phraseRef_ = std::move(out.phraseRef);
+            phrase_.hasReference = true;
+            phrase_.refCreatedAtMs = phraseRef_->createdAtMs;
+            phrase_.refSampleRate = phraseRef_->sampleRate;
+            phrase_.refError = core::PhraseRefError::None;
+            phrase_.status = StepStatus::Done;
+            phrase_.invalidReason = RetestReason::None;
+            phrase_.takeIndex = 0;
+            phrase_.loopSeq = 0;
+            results_.phrase.reset();
+            previous_.phrase.reset();
+            stale_[index(Section::Phrase)] = false;
+            live_ = Live{};
+            live_.notice = core::FlowNotice::Success;
+            changed = true;
+        }
+        else
+        {
+            phrase_.refError = out.phraseRefError == core::PhraseRefError::None
+                                   ? core::PhraseRefError::InsufficientPoints
+                                   : out.phraseRefError;
+            phrase_.status = StepStatus::Invalid;
+            phrase_.invalidReason = RetestReason::None;
+            live_ = Live{};
+        }
+    }
+    else
+    {
+        // 对照循环正常不会走到这里（它只由停止或取消收尾）；万一走到，也按“停止循环”收好
+        phrase_.status = results_.phrase ? StepStatus::Done : StepStatus::Idle;
+        phrase_.invalidReason = RetestReason::None;
+        live_ = Live{};
+    }
+    phrase_.mode = core::PhraseMode::None;
+    currentPhrase_ = core::PhraseMode::None;
+    bump();
+    lock.unlock();
+    if (changed)
+        edited();
 }
 
 void Session::invalidate(StepId id, RetestReason why)

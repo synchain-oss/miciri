@@ -118,6 +118,24 @@ export function createMockBackend(o = {}) {
             if (startRefused) return fail("disabled");
             return sim.begin(id) ? OK : fail("busy");
         },
+        startPhraseRef() {
+            if (startRefused) return fail("disabled");
+            const r = sim.startPhrase("reference");
+            return r === "ok" ? OK : fail(r);
+        },
+        startPhraseCheck() {
+            if (startRefused) return fail("disabled");
+            const r = sim.startPhrase("compare");
+            return r === "ok" ? OK : fail(r);
+        },
+        stopPhraseLoop() {
+            const r = sim.stopPhraseLoop();
+            return r === "ok" ? OK : fail(r);
+        },
+        deletePhraseRef() {
+            const r = sim.deletePhraseRef();
+            return r === "ok" ? OK : fail(r);
+        },
         cancelStep() {
             sim.cancel();
             return OK;
@@ -153,6 +171,7 @@ export function createMockBackend(o = {}) {
         },
         reportChange(kind) {
             if (!ENUM_CHANGE_KIND.includes(kind)) return fail("bad-arg");
+            sim.reportChange();
             // 过期按区段标；一步里有任何一个区段过期，这一步就是 stale（契约）
             for (const name of STALE_SECTIONS[kind]) if (snap.results[name]) snap.results[name].stale = true;
             for (const id of Object.keys(STEP_SECTIONS)) markStale(snap, id);
@@ -223,6 +242,7 @@ export function createMockBackend(o = {}) {
          */
         closeEditor() {
             if (sim.runningStep() === "connect") sim.cancel();
+            if (snap.phrase.mode === "compare") sim.stopPhraseLoop();
             listeners.clear();
         },
         calls,

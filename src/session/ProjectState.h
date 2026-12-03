@@ -45,6 +45,7 @@ struct SavedState
     core::AllResults results; // 结果的证据标记（evidence.marks）不存：界面只用证据包
     core::AllResults previous;
     std::optional<core::DirectionAnalysis> direction;
+    std::optional<PhraseReference> phraseRef;
     SectionSet stale{};
     StepContext context; // 只存 channel、signalSeenBefore、speechLevelDbfsA、noiseFloorRms
     ChangesBetween sincePosition; // 上一次位置步做完以来报过的改动
@@ -62,6 +63,12 @@ inline constexpr std::uint32_t kAbi = 1;
 inline constexpr std::size_t kMaxBytes = std::size_t{4} << 20; // 块的总长（解压后）上限
 // 页面名的长度上限：与桥上名字的上限（nav::kMaxNameChars）相同，每个页面名都放得下，MiciriProcessor.cpp 编译期核对
 inline constexpr std::size_t kMaxPageChars = 16;
+inline constexpr std::uint16_t kMaxPhraseBands = 64;
+inline constexpr std::uint32_t kMaxPhraseFrames = 2048;
+inline constexpr std::uint32_t kMaxPhraseTails = 256;
+
+bool phraseRateFits(double rate);
+bool phraseTakeFits(const core::PhraseTake& take);
 
 // 压缩：返回压缩后的字节，失败时返回空（按不压缩存）
 using Deflate = std::vector<std::uint8_t> (*)(const std::uint8_t* data, std::size_t size);

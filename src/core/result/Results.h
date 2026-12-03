@@ -12,6 +12,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <type_traits>
 #include <vector>
@@ -345,6 +346,34 @@ struct BandwidthResult : Result<BandwidthMeasures, BandwidthVerdict>
     std::optional<BandwidthMeasures> quietFallback;
 };
 
+// ---- 参考句对照：不进七步流程，各项缺测保留 NaN（快照写 null）----
+struct PhraseResultMeasures
+{
+    double gainDb = std::numeric_limits<double>::quiet_NaN();
+    double levelDeltaDb = std::numeric_limits<double>::quiet_NaN();
+    double silenceDeltaDb = std::numeric_limits<double>::quiet_NaN();
+    double lowDeltaDb = std::numeric_limits<double>::quiet_NaN();
+    double highDeltaDb = std::numeric_limits<double>::quiet_NaN();
+    double alphaDeltaDb = std::numeric_limits<double>::quiet_NaN();
+    double f0DeltaSemitones = std::numeric_limits<double>::quiet_NaN();
+    double roomDeltaDb = std::numeric_limits<double>::quiet_NaN();
+    double rate = std::numeric_limits<double>::quiet_NaN();
+    double levelLimitDb = std::numeric_limits<double>::quiet_NaN();
+    double silenceLimitDb = std::numeric_limits<double>::quiet_NaN();
+    double lowLimitDb = std::numeric_limits<double>::quiet_NaN();
+    double highLimitDb = std::numeric_limits<double>::quiet_NaN();
+    double alphaLimitDb = std::numeric_limits<double>::quiet_NaN();
+    bool silenceReliable = false;
+    std::int64_t takeIndex = 0; // 这次对照是第几遍（1 起）
+};
+struct PhraseResultVerdict
+{
+    PhraseState state = PhraseState::Unknown;
+    PhraseUnknownReason unknownReason = PhraseUnknownReason::None;
+    PhraseHint hint = PhraseHint::None;
+};
+using PhraseResult = Result<PhraseResultMeasures, PhraseResultVerdict>;
+
 // Session 持有的全部结果：没做过的步骤是空，过期与否由 StepStatus 表达，结果本身不改
 struct AllResults
 {
@@ -362,6 +391,7 @@ struct AllResults
     std::optional<DirectionResult> direction;
     std::optional<DistanceResult> distance;
     std::optional<BandwidthResult> bandwidth;
+    std::optional<PhraseResult> phrase;
 };
 
 // ---- 色调（档位到颜色的固定映射）----
@@ -377,6 +407,7 @@ Tone toneOf(const PlosiveVerdict& v);
 Tone toneOf(const SibilanceVerdict& v);
 Tone toneOf(const ClickVerdict& v);
 Tone toneOf(const DirectionVerdict& v);
+Tone toneOf(const PhraseResultVerdict& v);
 Tone toneOf(Severity s);
 // 卡片的颜色：再测的结果没有结论，一律无色；可信时才按档位映射。toneOf 只看档位、不看置信度，
 // 卡片与桥取颜色用这个。

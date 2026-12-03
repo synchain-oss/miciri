@@ -22,8 +22,14 @@
 // 按区段算的：进行中报了改动（假桥那时只标区段，不动进行中的这一步），取消后恢复出来的 done 要再按区段算一次，是 stale。
 
 import { ENUM_STEP_ID } from "../../web/shared/bridge-api.js";
-import { idleLive } from "./snapshot.js";
-import { markStale, resultsFor } from "./results.js";
+import { idlePhrase, idleLive } from "./snapshot.js";
+import { markStale, resultsFor, withResult } from "./results.js";
+
+const PHRASE_SILENCE_SEC = 3;
+const PHRASE_SPEECH_MAX_SEC = 15;
+const PHRASE_SPEECH_MIN_SEC = 1;
+const PHRASE_CLICK_GUARD_SEC = 0.3;
+const PHRASE_REF_ROUNDS = 2;
 
 /**
  * 位置步的阶段：[阶段名, 遍数, 每遍秒数, 手动开始时的最低量（见 NEED）, 手动开始时的另一种分段]。
@@ -110,6 +116,95 @@ export function createFlowSim(snap, io, o = {}) {
     // 下一轮接通观察会看到的信号状态（ENUM_SIGNAL_STATE 之一），null 时不改快照
     let input = null;
     let tapPattern = TAP_PATTERN;
+    // 参考句对照模拟（与普通步骤互斥）
+    let phraseMode = null;
+    let phraseBefore = null;
+    let phraseResultBefore = undefined;
+    let phraseChangedInRun = false;
+    let phraseChangedInTake = false;
+    let phraseRound = 0;
+    let phrasePhase = "none";
+    let phraseInSeg = 0;
+    let phraseTakeIndex = 0;
+    let phraseLoopSeqCounter = 0;
+    let currentPhraseLoopSeq = 0;
+
+    const showPhraseLive = () => {
+        const isSpeech = phrasePhase === "phrase-speech";
+        const rounds = phraseMode === "reference" ? PHRASE_REF_ROUNDS : 0;
+        const duration = isSpeech ? PHRASE_SPEECH_MAX_SEC : PHRASE_SILENCE_SEC;
+        const usable = Math.max(0, phraseInSeg - PHRASE_CLICK_GUARD_SEC);
+        const reachedSpeech = isSpeech && usable >= PHRASE_SPEECH_MIN_SEC;
+        snap.live = {
+            ...idleLive(),
+            phase: phrasePhase,
+            round: phraseRound,
+            rounds,
+            phaseElapsedSec: phraseInSeg,
+            phaseDurationSec: duration,
+            waiting: false,
+            canEnd: reachedSpeech,
+            need: isSpeech ? "seconds" : "none",
+            needLeft: isSpeech ? Math.max(0, PHRASE_SPEECH_MIN_SEC - usable) : 0,
+            heard: isSpeech ? usable : 0,
+        };
+    };
+
+    const closePhraseSegment = () => {
+        if (phrasePhase === "phrase-silence") {
+            phrasePhase = "phrase-speech";
+            phraseInSeg = 0;
+            showPhraseLive();
+            return;
+        }
+        if (phraseMode === "reference") {
+            if (phraseRound < PHRASE_REF_ROUNDS) {
+                phraseRound += 1;
+                phrasePhase = "phrase-silence";
+                phraseInSeg = 0;
+                showPhraseLive();
+                return;
+            }
+            if (phraseChangedInRun) {
+                snap.phrase.mode = "none";
+                snap.phrase.status = "invalid";
+                snap.phrase.refError = "changed-during";
+                snap.live = idleLive();
+                phraseMode = null;
+                return;
+            }
+            snap.phrase = idlePhrase({
+                status: "done",
+                hasReference: true,
+                refCreatedAtMs: Date.now(),
+                refSampleRate: snap.device.sampleRate,
+            });
+            delete snap.results.phrase;
+            snap.live = { ...idleLive(), notice: "success" };
+            phraseMode = null;
+            return;
+        }
+        phraseTakeIndex += 1;
+        snap.results.phrase = withResult("phrase", { takeIndex: phraseTakeIndex, stale: phraseChangedInTake });
+        phraseChangedInTake = false;
+        snap.phrase.takeIndex = phraseTakeIndex;
+        snap.phrase.loopSeq = currentPhraseLoopSeq;
+        phraseRound = phraseTakeIndex + 1;
+        phrasePhase = "phrase-silence";
+        phraseInSeg = 0;
+        showPhraseLive();
+    };
+
+    const advancePhrase = (sec) => {
+        const duration = phrasePhase === "phrase-speech" ? PHRASE_SPEECH_MAX_SEC : PHRASE_SILENCE_SEC;
+        const step = sec === Infinity ? duration - phraseInSeg : Math.min(sec, duration - phraseInSeg);
+        phraseInSeg += step;
+        if (phraseInSeg >= duration) {
+            closePhraseSegment();
+            return;
+        }
+        showPhraseLive();
+    };
 
     // 做完一步：次数与证据版本各加 1，记下做完的时刻；接通以外的一步做完，结果就不再只是工程里存的上次结果
     // （作废、取消都不算，和真插件一样）
@@ -275,7 +370,7 @@ export function createFlowSim(snap, io, o = {}) {
     return {
         runningStep: () => running,
         begin(id) {
-            if (running) return false;
+            if (running || phraseMode) return false;
             running = id;
             elapsed = 0;
             const st = snap.steps[id];
@@ -299,6 +394,18 @@ export function createFlowSim(snap, io, o = {}) {
             return true;
         },
         cancel() {
+            if (phraseMode) {
+                snap.phrase = structuredClone(phraseBefore || idlePhrase());
+                if (phraseResultBefore === undefined) delete snap.results.phrase;
+                else {
+                    snap.results.phrase = structuredClone(phraseResultBefore);
+                    if (phraseChangedInRun) snap.results.phrase.stale = true;
+                }
+                snap.live = idleLive();
+                phraseMode = null;
+                io.push();
+                return;
+            }
             if (!running) return;
             Object.assign(snap.steps[running], before || { status: "idle", progressSec: 0 });
             markStale(snap, running);
@@ -307,6 +414,11 @@ export function createFlowSim(snap, io, o = {}) {
             io.push();
         },
         advance(sec) {
+            if (phraseMode) {
+                advancePhrase(sec);
+                io.push();
+                return;
+            }
             if (!running) return;
             if (manual && running !== "connect") advanceManual(sec);
             else {
@@ -314,6 +426,52 @@ export function createFlowSim(snap, io, o = {}) {
                 update();
             }
             io.push();
+        },
+        reportChange() {
+            if (!phraseMode) return;
+            phraseChangedInRun = true;
+            phraseChangedInTake = true;
+        },
+        startPhrase(mode) {
+            if (running || phraseMode) return "busy";
+            if (mode === "compare" && !snap.phrase.hasReference) return "no-reference";
+            phraseBefore = structuredClone(snap.phrase);
+            phraseResultBefore = snap.results.phrase ? structuredClone(snap.results.phrase) : undefined;
+            phraseMode = mode;
+            phraseChangedInRun = false;
+            phraseChangedInTake = false;
+            phraseRound = 1;
+            phrasePhase = "phrase-silence";
+            phraseInSeg = 0;
+            phraseTakeIndex = 0;
+            if (mode === "compare") currentPhraseLoopSeq = ++phraseLoopSeqCounter;
+            snap.phrase = idlePhrase({
+                ...snap.phrase,
+                mode,
+                status: "running",
+                invalidReason: "none",
+                refError: "none",
+            });
+            showPhraseLive();
+            io.push();
+            return "ok";
+        },
+        stopPhraseLoop() {
+            if (phraseMode !== "compare") return "no-phase";
+            phraseMode = null;
+            snap.phrase.mode = "none";
+            snap.phrase.status = snap.results.phrase ? "done" : "idle";
+            snap.phrase.invalidReason = "none";
+            snap.live = snap.results.phrase ? { ...idleLive(), notice: "success" } : idleLive();
+            io.push();
+            return "ok";
+        },
+        deletePhraseRef() {
+            if (phraseMode) return "busy";
+            snap.phrase = idlePhrase();
+            delete snap.results.phrase;
+            io.push();
+            return "ok";
         },
         /** 桥的 startPhase：回桥的原因（"ok" 或 BRIDGE_REASONS 之一）。 */
         startPhase() {
@@ -326,6 +484,13 @@ export function createFlowSim(snap, io, o = {}) {
         },
         /** 桥的 endPhase：没收够回 not-enough，没有正在进行、可以结束的一段回 no-phase。 */
         endPhase() {
+            if (phraseMode) {
+                if (phrasePhase !== "phrase-speech") return "no-phase";
+                if (phraseInSeg - PHRASE_CLICK_GUARD_SEC < PHRASE_SPEECH_MIN_SEC) return "not-enough";
+                closePhraseSegment();
+                io.push();
+                return "ok";
+            }
             if (!running || !manual || waiting || running === "connect") return "no-phase";
             if (!reached) return "not-enough";
             closeSegment();

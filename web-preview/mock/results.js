@@ -13,6 +13,7 @@ import {
     RESULT_GAIN,
     RESULT_HUM,
     RESULT_NOISE,
+    RESULT_PHRASE,
     RESULT_PLOSIVE,
     RESULT_REVERB,
     RESULT_SIBILANCE,
@@ -174,6 +175,33 @@ const BUILDERS = {
             { state: "ok", cutoffHz: 0, source: "noise", marginDb: 18, levelDb: bandwidthLevels() },
             "none",
         ),
+    phrase: () =>
+        section(
+            "phrase",
+            RESULT_PHRASE,
+            {
+                state: "consistent",
+                unknownReason: "none",
+                hint: "none",
+                gainDb: null,
+                levelDeltaDb: 0.3,
+                silenceDeltaDb: -0.2,
+                lowDeltaDb: 0.1,
+                highDeltaDb: -0.2,
+                alphaDeltaDb: 0.1,
+                f0DeltaSemitones: 0.05,
+                roomDeltaDb: 0.2,
+                rate: 1.01,
+                levelLimitDb: 2.0,
+                silenceLimitDb: 2.0,
+                lowLimitDb: 1.5,
+                highLimitDb: 1.5,
+                alphaLimitDb: 1.5,
+                silenceReliable: true,
+                takeIndex: 1,
+            },
+            "green",
+        ),
 };
 
 /** 合成频带电平，截止后保留少量起伏。 */
@@ -190,8 +218,19 @@ export function bandwidthLevels(cutoffHz = Infinity) {
  * 带宽跟噪声一起过期，换房间全部过期。
  */
 export const STALE_SECTIONS = {
-    gain: ["gain", "noise", "hum", "sibilance", "bandwidth"],
-    position: ["gain", "noise", "directRatio", "plosive", "sibilance", "click", "direction", "distance", "bandwidth"],
+    gain: ["gain", "noise", "hum", "sibilance", "bandwidth", "phrase"],
+    position: [
+        "gain",
+        "noise",
+        "directRatio",
+        "plosive",
+        "sibilance",
+        "click",
+        "direction",
+        "distance",
+        "bandwidth",
+        "phrase",
+    ],
     room: [
         "gain",
         "noise",
@@ -204,6 +243,7 @@ export const STALE_SECTIONS = {
         "direction",
         "distance",
         "bandwidth",
+        "phrase",
     ],
 };
 

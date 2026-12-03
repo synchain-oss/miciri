@@ -210,7 +210,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 
 <!-- prettier-ignore-start -->
 <!-- thresholds:begin 以下由 scripts/gen-algorithms.mjs 按 thresholds.json 生成，不要手改 -->
-共 392 项，分 19 组：合成验证 108 项、待标定 278 项、实录标定 6 项。
+共 399 项，分 19 组：合成验证 108 项、待标定 285 项、实录标定 6 项。
 
 ### `no_signal`
 
@@ -698,5 +698,12 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 | `distance_low_support_db` | 1 | 待标定 | 工程起始值：合成信号与几条真实话筒链路的验证，待实录标定 | 低频比沿电平变化方向须超过的量 |
 | `distance_high_support_db` | 0.5 | 待标定 | 工程起始值：合成信号与几条真实话筒链路的验证，待实录标定 | 高频比沿电平变化方向须超过的量 |
 | `clip_sample_threshold` | 0.999 | 待标定 | 工程起始值：合成信号与几条真实话筒链路的验证，待实录标定 | 样本绝对幅度达到该值记削波，值为线性幅度 |
+| `silence_drop_s` | 0.3 | 待标定 | 规格起始值 | 安静段丢掉开头的时长，避开开始点击声 |
+| `speech_min_s` | 1 | 待标定 | 规格起始值 | 朗读段最短有效时长；手动结束按丢掉 session.click_guard_s 后计，自动结束按整段时长计 |
+| `speech_max_s` | 15 | 待标定 | 规格起始值 | 朗读段最长时长，到上限自动结束 |
+| `speech_end_silence_s` | 1 | 待标定 | 规格起始值 | 检测到朗读后持续安静这么久时自动结束朗读段 |
+| `speech_vad_min_voice_s` | 0.6 | 待标定 | 规格起始值 | 允许安静自动结束之前最少连续有声时长，防止短暂杂音提前结束 |
+| `speech_vad_floor_dbfs` | -65 | 待标定 | 规格起始值 | 朗读段有声帧判定的绝对电平下限（安静段接近数字零时托底） |
+| `reference_rounds` | 2 | 待标定 | 规格起始值 | 建立参考句需要读的遍数 |
 <!-- thresholds:end -->
 <!-- prettier-ignore-end -->
