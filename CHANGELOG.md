@@ -12,6 +12,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
+- The noise-floor results show the high-frequency limit and an illustration of the noise spectrum. When a cutoff is detected,
+  the input card and report prompt users to check the input device and sample rate.
 - Reference-phrase analysis aligns a reading with two references and reports consistency and measured differences.
   Gain and distance hints require reliable quiet segments, and distance hints also require a supporting spectral change.
   Missing speech level or spectral ratios make the result inconclusive unless another measured difference exceeds its tolerance.
