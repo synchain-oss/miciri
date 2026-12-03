@@ -213,12 +213,12 @@ export function bandwidthLevels(cutoffHz = Infinity) {
 }
 
 /**
- * 过期规则（与 RESULT 契约的过期规则表一致，按区段）：调增益让增益、噪声、电流声、齿音过期；
+ * 过期规则（与原生 staleOnChange 一致，按区段）：调增益让增益、噪声、电流声、齿音、距离过期；
  * 挪位置让增益、噪声、位置相关的（D/R、喷麦、齿音、口水音、方向、距离）过期，电流声与房间保持有效；
- * 带宽跟噪声一起过期，换房间全部过期。
+ * 带宽跟噪声一起过期，换房间全部过期。调增益、挪位置、换房间都让参考句对照过期。
  */
 export const STALE_SECTIONS = {
-    gain: ["gain", "noise", "hum", "sibilance", "bandwidth", "phrase"],
+    gain: ["gain", "noise", "hum", "sibilance", "distance", "bandwidth", "phrase"],
     position: [
         "gain",
         "noise",
@@ -232,9 +232,12 @@ export const STALE_SECTIONS = {
         "phrase",
     ],
     room: [
+        "noSignal",
+        "channels",
         "gain",
         "noise",
         "hum",
+        "deviceProcessing",
         "reverb",
         "directRatio",
         "plosive",

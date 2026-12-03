@@ -13,6 +13,7 @@ import { DESIGN } from "../web/shared/design-box.js";
 import { LANGS } from "../web/shared/i18n.js";
 import { createMockBackend } from "./mock/backend.js";
 import { SCENES } from "./mock/report-fixtures.js";
+import { PHRASE_SCENES } from "./mock/phrase-fixtures.js";
 import { defaultNav } from "./mock/nav.js";
 
 const query = new URLSearchParams(location.search);
@@ -37,8 +38,25 @@ window.__MICIRI_MOCK__ = createMockBackend({
 });
 // scene=bandwidthOk|bandwidthCutoff|bandwidthUnknown|bandwidthSpeech 打开预置的高频上限场景。
 const scene = query.get("scene");
-if (["bandwidthOk", "bandwidthCutoff", "bandwidthUnknown", "bandwidthSpeech"].includes(scene)) {
-    const mock = window.__MICIRI_MOCK__;
+const mock = window.__MICIRI_MOCK__;
+if (Object.hasOwn(PHRASE_SCENES, scene)) {
+    const snapshot = PHRASE_SCENES[scene]();
+    const { mode, status, hasReference, refCreatedAtMs, refSampleRate } = snapshot.phrase;
+    if (status === "running") {
+        // 先把模拟器推进到这段，再换上夹具的结果与读数，让运行中的预览也能操作。
+        mock.mutate((s) => Object.assign(s.phrase, { hasReference, refCreatedAtMs, refSampleRate }));
+        mock.sim.startPhrase(mode);
+        const { phase, round, phaseElapsedSec } = snapshot.live;
+        for (let prior = 1; prior < round; prior++) {
+            mock.sim.advance(Infinity);
+            mock.sim.advance(Infinity);
+        }
+        if (phase === "phrase-speech") mock.sim.advance(Infinity);
+        mock.sim.advance(phaseElapsedSec);
+    }
+    mock.mutate((s) => Object.assign(s, snapshot, { lang, uiScale, guideSeen: s.guideSeen }));
+    mock.setNavRaw(snapshot.nav);
+} else if (["bandwidthOk", "bandwidthCutoff", "bandwidthUnknown", "bandwidthSpeech"].includes(scene)) {
     mock.mutate((s) => Object.assign(s, SCENES[scene](), { lang, uiScale, guideSeen: s.guideSeen }));
     mock.setNavRaw({ ...defaultNav(), page: scene === "bandwidthSpeech" ? "report" : "quiet" });
 }

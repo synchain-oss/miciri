@@ -139,7 +139,11 @@ export const TERM_RULES = {
         { name: "通道（应写声道）", re: /通道/ },
         { name: "真峰值（应写峰值）", re: /真峰值/ },
         { name: "步骤名接通（应写连接）", re: /(?<!已)接通/ },
-        { name: "步骤名安静（应写底噪）", re: /(?<!保持)安静(?!下来|时)/ },
+        {
+            name: "步骤名安静（应写底噪）",
+            re: /(?<!保持)安静(?!下来|时)/,
+            allow: ["phrase.build-help", "phrase.check-help", "phrase.result.insufficient-points", "phrase.quiet-hint"],
+        },
         { name: "唱（不预设用户在唱歌，应写发声或录音）", re: /唱/ },
         { name: "目标区、目标区域（应写目标区间）", re: /目标区(?!间)/ },
         { name: "麦克风（应写话筒）", re: /麦克风/ },
@@ -167,6 +171,7 @@ export const TERM_RULES = {
                 "report.fx.rs2.h",
                 "report.dist.aria",
                 "detail.ev.aria.ev",
+                "phrase.action.try-again",
             ],
         },
         {
@@ -245,7 +250,11 @@ export const TERM_RULES = {
     ],
     fr: [
         PILL_ELLIPSIS,
-        { name: "步骤名 silence（应写 bruit de fond）", re: /\bsilence\b/i },
+        {
+            name: "步骤名 silence（应写 bruit de fond）",
+            re: /\bsilence\b/i,
+            allow: ["phrase.build-help", "phrase.check-help", "phrase.quiet-hint", "phrase.silence"],
+        },
         { name: "voie（应写 canal）", re: /\bvoies?\b/i },
         { name: "chanter（不预设用户在唱歌）", re: /\bchant(?:e|ez|ons|er|ent|ant)?\b/i },
         { name: "zone cible（应写 plage cible）", re: /\bzone cible\b/i },
@@ -261,7 +270,7 @@ export const TERM_RULES = {
             name: "position（步骤与结果应写 distance；人站的地方、实际挪动才写 position）",
             re: /\bposition\b/i,
             strip: /position d’enregistrement|La position a été ajustée|de position|entre les positions|position (?:précédente|actuelle)/g,
-            allow: RESTORED_KEYS,
+            allow: [...RESTORED_KEYS, "phrase.action.try-again"],
         },
         {
             name: "orientation（话筒方向检查的句子写 l’orientation du micro）",
@@ -513,6 +522,7 @@ const DICT_FILES = [
     "web/app/flow/flow-strings.js",
     "web/app/meter/meter-strings.js",
     "web/app/report/report-strings.js",
+    "web/app/phrase/phrase-strings.js",
     "web/app/detail/detail-strings.js",
     "web/app/guide/guide-strings.js",
 ];
@@ -629,6 +639,8 @@ for (const f of [
     "web/app/report/report-ui.js",
     "web/app/report/report-core.js",
     "web/app/report/report-copy.js",
+    "web/app/phrase/phrase-ui.js",
+    "web/app/phrase/phrase-core.js",
     "web/app/detail/detail-ui.js",
     "web/app/detail/detail-core.js",
     "web/app/detail/evidence-canvas.js",

@@ -6,6 +6,7 @@
 // ctx：{ t, go(view), openPrep(step), retestSteps(steps), retestItem(retest), reportChange(kind), copy(text), openDetail(cardId) }
 
 import { el } from "../../shared/dom.js";
+import { phraseEntry } from "../phrase/phrase-ui.js";
 import { ctaBtn, ghostBtn, recDistLine, resultCard } from "../flow/flow-ui.js";
 import { STEP_KEY } from "../flow/flow-core.js";
 import { ic } from "../flow/icons.js";
@@ -85,6 +86,7 @@ function fixCard(m, state, ctx) {
                 { class: "fix__btns" },
                 ctaBtn(ctx, m.cta.key, () => runCta(m.cta, state, ctx)),
                 m.sec ? ghostBtn(ctx, m.sec.key, () => runCta(m.sec, state, ctx), "dir") : null,
+                m.head.key === "report.fx.ok.h" && !state.phrase?.hasReference ? phraseEntry(ctx, false) : null,
             ),
         ),
     );
@@ -199,6 +201,7 @@ function changeCell(ctx, state) {
         el("span", { class: "sc-eyebrow", text: t("report.acts") }),
         CHANGE_KINDS.map((k) => ghostBtn(ctx, label[k], () => ctx.reportChange(k))),
         ghostBtn(ctx, "report.copy", () => ctx.copy(copyText(state, t)), "copy"),
+        state.phrase?.hasReference ? phraseEntry(ctx, true) : null,
     );
 }
 

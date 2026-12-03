@@ -19,6 +19,24 @@ const { buildSnapshot, fields } = await at("web-preview/mock/snapshot.js");
 const { createBridge } = await at("web/shared/bridge.js");
 const { EVIDENCE_LIMITS } = await at("web-preview/mock/evidence.js");
 const { PHRASE_SCENES } = await at("web-preview/mock/phrase-fixtures.js");
+const { STALE_SECTIONS } = await at("web-preview/mock/results.js");
+
+// 对照原生 staleOnChange：增益与位置列出区段，房间使用 all.fill(true)。
+const staleRules = readText(ROOT, "src/session/Session.cpp").split("SectionSet staleOnChange(")[1].split("\n}")[0];
+const sectionNames = (source) =>
+    [...source.matchAll(/Section::(\w+)/g)].map(([, name]) => name[0].toLowerCase() + name.slice(1)).sort();
+for (const [kind, next] of [
+    ["Gain", "Position"],
+    ["Position", "Room"],
+]) {
+    const native = staleRules.split(`case core::ChangeKind::${kind}:`)[1].split(`case core::ChangeKind::${next}:`)[0];
+    run.eq([...STALE_SECTIONS[kind.toLowerCase()]].sort(), sectionNames(native), `${kind} 过期规则与原生一致`);
+}
+run.check(
+    staleRules.includes("all.fill(true)") &&
+        JSON.stringify([...STALE_SECTIONS.room].sort()) === JSON.stringify([...api.RESULT_SECTIONS].sort()),
+    "房间改动让全部结果区段过期",
+);
 
 // ---- 快照形状 ----
 const snap = buildSnapshot({ lang: "en", uiScale: 0.8, layout: "stereo" });
