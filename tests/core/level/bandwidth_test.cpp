@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cmath>
 
 #include "Synth.h"
 #include "core/voice/VoiceSynth.h"
@@ -64,6 +65,17 @@ void quantize(std::vector<double>& x)
         sample = std::round(sample * steps + first - rng.uniform()) / steps;
     }
 }
+
+std::vector<double> speech(double fs)
+{
+    auto x = whiteNoise(static_cast<std::size_t>(3.0 * fs), 1e-5, 17);
+    for (double start : {0.4, 1.2, 2.0})
+    {
+        addNoiseBurst(x, fs, start, 0.24, 0.03, 84);
+        addVowel(x, fs, start + 0.25, 0.25, 130.0, 0.03);
+    }
+    return x;
+}
 } // namespace
 
 TEST_CASE("安静步能估计陡峭的高频截止")
@@ -121,12 +133,7 @@ TEST_CASE("安静步按测量余量给结论")
 TEST_CASE("朗读只能补报截止")
 {
     constexpr double fs = 48000.0;
-    auto x = whiteNoise(3 * 48000, 1e-5, 17);
-    for (double start : {0.4, 1.2, 2.0})
-    {
-        addNoiseBurst(x, fs, start, 0.24, 0.03, 84);
-        addVowel(x, fs, start + 0.25, 0.25, 130.0, 0.03);
-    }
+    auto x = speech(fs);
     auto limited = lowpass(x, fs, 11025.0);
     auto shelf = limited;
     for (std::size_t i = 0; i < x.size(); ++i)
@@ -186,4 +193,38 @@ TEST_CASE("安静步支持 22.05 与 192 kHz")
         quantize(x);
         CHECK(analyseNoiseBandwidth(x, fs).verdict.state == BandwidthState::Ok);
     }
+}
+
+TEST_CASE("192 kHz 朗读可跨频带分摊宽频点的功率", "[speech-rate-high]")
+{
+    constexpr double fs = 192000.0;
+    constexpr double cutoffHz = 11025.0;
+    auto x = speech(fs);
+    auto cut = lowpass(x, fs, cutoffHz);
+    quantize(cut);
+    const auto r = analyseSpeechBandwidth(cut, fs);
+    CAPTURE(r.measures.cutoffHz, r.measures.marginDb);
+    CHECK(r.verdict.state == BandwidthState::Cutoff);
+    CHECK(std::isfinite(r.measures.cutoffHz));
+    // 2.5 kHz 附近的 1/12 倍频程带比 FFT 频点间距窄。本信号的截止误差约 43 Hz，容许一个频点间距。
+    CHECK(r.measures.cutoffHz == within(cutoffHz, 187.5));
+
+    quantize(x);
+    CHECK(analyseSpeechBandwidth(x, fs).verdict.state == BandwidthState::Unknown);
+}
+
+TEST_CASE("22.05 kHz 朗读在缩短的信噪比频带上给出有限结果", "[speech-rate-low]")
+{
+    constexpr double fs = 22050.0;
+    constexpr double cutoffHz = 8000.0;
+    auto cut = lowpass(speech(fs), fs, cutoffHz);
+    quantize(cut);
+    const auto r = analyseSpeechBandwidth(cut, fs);
+    CAPTURE(r.measures.cutoffHz, r.measures.marginDb);
+    // 信噪比统计只到 0.9 × Nyquist（约 9.92 kHz）。这个样本的活跃帧信噪比充足，
+    // 但 8 kHz 低通后的擦音未留下足够的合格齿音帧，因此测不出截止。
+    CHECK(r.measures.marginDb >= 10.0);
+    CHECK(r.verdict.state == BandwidthState::Unknown);
+    CHECK(std::isfinite(r.measures.cutoffHz));
+    CHECK(r.measures.cutoffHz == 0.0);
 }
