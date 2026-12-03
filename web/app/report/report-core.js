@@ -16,6 +16,7 @@
 // 位置有几项较差，动作是那几张卡的提示，主按钮重测位置。
 // 结果是工程里存的上次结果时（快照的 restored），页顶多一行说明测于何时（restoredModel）。
 
+import { kHz } from "../../shared/numfmt.js";
 import {
     cardExtras,
     distanceReading,
@@ -52,6 +53,15 @@ export const CHANGE_KINDS = ["gain", "position", "room"];
 
 const statusOf = (state, id) => (state.steps && state.steps[id] && state.steps[id].status) || "idle";
 const results = (state) => state.results || {};
+
+export function bandwidthNotice(state) {
+    const bw = results(state).bandwidth;
+    if (bw?.state !== "cutoff" || bw.stale) return null;
+    return {
+        key: bw.source === "speech" ? "flow.bw.reportSpeech" : "flow.bw.report",
+        vars: { khz: kHz(bw.cutoffHz) },
+    };
+}
 const inOrder = (steps) => RETEST_STEPS.filter((id) => steps.includes(id));
 
 /** 一张卡。区段缺失时是“未测”的灰卡；上次（previous）也用同一个函数画。 */

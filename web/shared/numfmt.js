@@ -30,6 +30,9 @@ export function fixed(v, digits) {
     return decimal(v.toFixed(digits));
 }
 
+/** 把 Hz 换成 kHz，最多显示一位小数，单位由调用方加。 */
+export const kHz = (hz) => decimal(+(hz / 1000).toFixed(1));
+
 /** 整数的显示版本：四舍五入；法语五位及以上的数每三位用窄不换行空格分组（16 000），四位不分，其余语言不分组。 */
 export function integer(v) {
     const r = Math.round(v);

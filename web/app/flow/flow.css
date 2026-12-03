@@ -34,11 +34,23 @@
     outline: none;
 }
 .stk__banner {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    z-index: 2;
+    display: grid;
+    gap: var(--sp-4);
+    align-content: start;
+    min-height: var(--peek);
+}
+.stk__track[data-banners="1"] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--stk-gap);
+    padding-bottom: calc(var(--peek) + var(--stk-gap));
+}
+.stk__track[data-banners="1"] .stk__cur {
+    position: relative;
+    inset: auto;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
 }
 .stk__peek {
     position: absolute;
@@ -252,6 +264,62 @@
     background: var(--card-bg);
     border: 1px solid var(--card-border);
     box-shadow: var(--card-inset);
+}
+.pn__viz--bw {
+    gap: var(--sp-8);
+}
+.pn__viz--bw .bands {
+    min-height: 128px;
+}
+.bw {
+    display: grid;
+    gap: var(--sp-4);
+    border-top: 1px solid var(--card-border);
+    padding-top: var(--sp-8);
+    font-size: var(--fs-115);
+    font-weight: var(--fw-ui);
+    line-height: 1.4;
+    color: var(--txt-ui);
+}
+.bw h3,
+.bw p {
+    margin: 0;
+}
+.bw small {
+    font-size: var(--fs-100);
+}
+.bw svg {
+    display: block;
+    width: 100%;
+    color: var(--txt-ui);
+}
+.bw svg text {
+    font-size: var(--fs-105);
+    fill: currentColor;
+}
+.bw__grid {
+    stroke: var(--card-border);
+}
+.bw__normal {
+    stop-color: var(--txt-ui);
+}
+.bw__tail {
+    stop-color: var(--tn-ink);
+    stop-opacity: 0.55;
+}
+.bw__shade {
+    fill: rgba(var(--tn), 0.15);
+}
+.bw__line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+.bw__mark {
+    stroke: var(--tn-ink);
+}
+.bw svg .bw__label {
+    fill: var(--tn-ink);
 }
 .pn__ring {
     align-self: center;

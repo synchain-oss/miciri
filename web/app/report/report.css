@@ -25,7 +25,8 @@
 }
 /* 工程里存的上次结果：页顶一行，只在重开工程、还没做完新的一步时有。和顶部一行只隔 4px；
    让出来的高度从结果卡里出，第二行的卡余量多，按比例多让一些（两行最紧的英文场景各余约 7px） */
-.rp__restored {
+.rp__restored,
+.rp__bandwidth {
     display: flex;
     align-items: center;
     gap: var(--sp-6);
@@ -36,9 +37,19 @@
     line-height: 16px;
     color: var(--txt-ui);
 }
-.rp__restored svg {
+.rp__restored svg,
+.rp__bandwidth svg {
     flex: none;
     stroke: var(--txt-3);
+}
+.rp__bandwidth {
+    white-space: nowrap;
+}
+.rp__bandwidth svg {
+    stroke: var(--tn-icon);
+}
+.rp__restored + .rp__bandwidth {
+    margin-top: calc(var(--sp-2) - var(--sp-4));
 }
 .rp__top {
     display: grid;
@@ -159,7 +170,7 @@
     stroke: var(--txt-ui);
 }
 
-/* ---- 方向卡上的小按钮：叠在数字和可信度之间 ---- */
+/* ---- 方向卡上的小按钮：复用未测读数的位置 ---- */
 .rc-slot {
     position: relative;
     display: flex;
@@ -188,10 +199,8 @@
     outline-offset: -2px;
 }
 .rc-slot__go {
-    position: absolute;
-    left: var(--sp-12);
-    right: var(--sp-12);
-    bottom: calc(var(--sp-10) + var(--sp-18) + var(--sp-4));
+    position: relative;
+    flex: none;
     z-index: 2;
 }
 /* 卡右上角的重测：只有图标，叠在“查看详情”按钮之上（同 .rc-slot__go），不占卡里的行，卡的排版不变。

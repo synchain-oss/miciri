@@ -3,7 +3,7 @@
 // 报告页用的快照夹具：四步做完的快照，再按场景改 results、fixes、advice、previous。形状经 fields 核对，数值是占位。
 // fixes 与 advice 是原生侧算出来的，这里按 BRIDGE 契约里写的决策表直接给，不在预览里重算。
 
-import { STALE_SECTIONS, STEP_SECTIONS, markStale, resultsFor, withResult } from "./results.js";
+import { STALE_SECTIONS, STEP_SECTIONS, bandwidthLevels, markStale, resultsFor, withResult } from "./results.js";
 import { buildSnapshot, fields } from "./snapshot.js";
 import { SNAPSHOT_ADVICE } from "../../web/shared/bridge-api.js";
 
@@ -78,6 +78,18 @@ const green = (s) => {
 
 /** 场景：名字对应报告里的情形。 */
 export const SCENES = {
+    bandwidthOk: () => SCENES.ready(),
+    bandwidthCutoff: () =>
+        withSection(SCENES.ready(), "bandwidth", { state: "cutoff", cutoffHz: 8000, levelDb: bandwidthLevels(8000) }),
+    bandwidthUnknown: () =>
+        withSection(SCENES.ready(), "bandwidth", { state: "unknown", marginDb: 0, levelDb: Array(26).fill(-300) }),
+    bandwidthSpeech: () =>
+        withSection(SCENES.ready(), "bandwidth", {
+            state: "cutoff",
+            source: "speech",
+            cutoffHz: 11000,
+            levelDb: bandwidthLevels(11000),
+        }),
     noDistance: () => {
         const s = SCENES.ready();
         s.steps.position.status = "idle";
