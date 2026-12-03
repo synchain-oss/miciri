@@ -104,3 +104,6 @@ double w = miciri::thr::noise::frame_ms;  // 数值一律 double
 `phrase` 的总判使用朗读电平、安静段电平及三个谱比的容差。两遍参考差值的绝对值乘 `variation_factor` 后，与对应下限取较大值。
 保留基频和房间量的下限键，当前只报差值，结果中的对应容差为 NaN。安静段可靠性用 `silence_min_effective_s` 和 `silence_max_iqr_db` 判定。
 增益与距离提示要求三遍安静段均可靠。距离提示另外使用 `distance_low_support_db` 与 `distance_high_support_db` 检查沿电平变化方向的谱比证据。
+
+参考互比缺测时，该项容差为 NaN。总判只用差值与容差均有限的项。任一可测项超限时判为不一致，其余情况若朗读电平或任一谱比缺测，则判为测不出。
+安静段缺测时，其余四项仍可给出判定，安静段标为不可靠。

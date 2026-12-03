@@ -266,9 +266,7 @@ PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vect
     const auto pad = samplesFor(p::pitch_pad_ms, sampleRate);
     out.hopSec = static_cast<double>(hop) / sampleRate;
     out.bandTopHz = std::min(p::band_max_hz, p::band_nyquist_frac * sampleRate / 2.0);
-    MelSpectrum mel(win, sampleRate, out.bandTopHz);
     const auto quiet = frameLevels(silence, sampleRate, win, hop, 0);
-    Bands silencePower{};
     double levelSum = 0.0;
     std::vector<double> silenceLevels;
     silenceLevels.reserve(quiet.power.size());
@@ -276,9 +274,6 @@ PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vect
     {
         if (quiet.clipped[i])
             continue;
-        const auto frame = mel.powers(silence.data() + i * hop);
-        for (std::size_t b = 0; b < kPhraseBands; ++b)
-            silencePower[b] += frame[b];
         levelSum += quiet.power[i];
         silenceLevels.push_back(dsp::powerToDb(quiet.power[i]));
     }
@@ -289,10 +284,10 @@ PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vect
         // 按未削波帧的比例折算，重叠窗不会重复累计时长。
         out.silenceEffectiveSec =
             (static_cast<double>(silence.size()) / sampleRate) * (n / static_cast<double>(quiet.power.size()));
-        const double q25 = dsp::percentile(silenceLevels, 25.0);
-        out.silenceIqrDb = dsp::percentile(std::move(silenceLevels), 75.0) - q25;
-        for (std::size_t b = 0; b < kPhraseBands; ++b)
-            out.silenceBandDb[b] = dsp::powerToDb(silencePower[b] / n);
+        // 四分位距定义为上四分位数减去下四分位数。
+        constexpr double lowerQuartilePct = 25.0, upperQuartilePct = 75.0;
+        const double lowerQuartile = dsp::percentile(silenceLevels, lowerQuartilePct);
+        out.silenceIqrDb = dsp::percentile(std::move(silenceLevels), upperQuartilePct) - lowerQuartile;
     }
 
     const auto frames = frameLevels(speech, sampleRate, win, hop, pad);
@@ -337,6 +332,7 @@ PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vect
     out.clipped.assign(frames.clipped.begin() + beginOffset, frames.clipped.begin() + endOffset);
     out.active.assign(active.begin() + beginOffset, active.begin() + endOffset);
     out.bandDb.reserve(end - first);
+    MelSpectrum mel(win, sampleRate, out.bandTopHz);
     for (auto i = first; i < end; ++i)
     {
         auto powers = mel.powers(speech.data() + i * hop);
@@ -658,6 +654,7 @@ PhraseCheck checkPhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTa
         if (fit->match == PhraseMatch::Mismatch)
         {
             out.state = PhraseState::Rejected;
+            out.unknownReason = PhraseUnknownReason::None;
             return out;
         }
     if (!ab.sameSentence || !ax.sameSentence || !bx.sameSentence)
@@ -670,19 +667,29 @@ PhraseCheck checkPhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTa
     constexpr std::array floors{p::level_limit_min_db, p::silence_limit_min_db, p::low_limit_min_db,
                                 p::high_limit_min_db, p::alpha_limit_min_db};
     const auto average = [](double x, double y) { return x / 2.0 + y / 2.0; };
-    out.state = PhraseState::Consistent;
+    const auto measured = [](double delta, double limit) { return std::isfinite(delta) && std::isfinite(limit); };
+    const auto overLimit = [measured](double delta, double limit) {
+        return measured(delta, limit) && std::abs(delta) > limit;
+    };
+    bool missingRequired = false, different = false;
     for (std::size_t i = 0; i < members.size(); ++i)
     {
         const auto m = members[i];
-        out.limit.*m = std::max(floors[i], p::variation_factor * std::abs(check.*m));
+        const double variation = p::variation_factor * std::abs(check.*m);
+        if (std::isfinite(variation))
+            out.limit.*m = std::max(floors[i], variation);
         out.delta.*m = average(da.*m, db.*m);
-        if (std::abs(out.delta.*m) > out.limit.*m)
-            out.state = PhraseState::Different;
+        missingRequired |= m != &PhraseMeasures::silenceDb && !measured(out.delta.*m, out.limit.*m);
+        different |= overLimit(out.delta.*m, out.limit.*m);
     }
+    out.state = different ? PhraseState::Different : (missingRequired ? PhraseState::Unknown : PhraseState::Consistent);
+    out.unknownReason =
+        out.state == PhraseState::Unknown ? PhraseUnknownReason::MissingMeasures : PhraseUnknownReason::None;
     out.delta.f0Semitones = average(da.f0Semitones, db.f0Semitones);
     out.delta.roomDb = average(da.roomDb, db.roomDb);
     out.delta.rate = average(da.rate, db.rate);
-    out.delta.silenceReliable = da.silenceReliable && db.silenceReliable;
+    out.delta.silenceReliable =
+        da.silenceReliable && db.silenceReliable && measured(out.delta.silenceDb, out.limit.silenceDb);
 
     const auto& d = out.delta;
     const auto& t = out.limit;
@@ -690,7 +697,7 @@ PhraseCheck checkPhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTa
     {
         if (d.levelDb * d.silenceDb > 0.0 && std::abs(d.silenceDb) > t.silenceDb &&
             std::abs(d.levelDb - d.silenceDb) <= p::gain_agreement_db &&
-            !(std::abs(d.lowDb) > t.lowDb || std::abs(d.highDb) > t.highDb || std::abs(d.alphaDb) > t.alphaDb))
+            !(overLimit(d.lowDb, t.lowDb) || overLimit(d.highDb, t.highDb) || overLimit(d.alphaDb, t.alphaDb)))
         {
             out.hint = PhraseHint::GainChanged;
             out.gainDb = d.silenceDb;

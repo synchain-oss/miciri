@@ -202,6 +202,8 @@ TEST_CASE("参考句输出不含无穷，缺词尾时保留缺测")
     CHECK(result.state == PhraseState::Consistent);
     CHECK(std::isnan(result.delta.roomDb));
     CHECK(std::isnan(result.delta.silenceDb));
+    CHECK(std::isnan(result.limit.silenceDb));
+    CHECK_FALSE(result.delta.silenceReliable);
     for (const auto& bands : a.bandDb)
         CHECK(std::all_of(bands.begin(), bands.end(), [](double db) { return std::isfinite(db); }));
     for (double d : values(result.delta))
@@ -267,11 +269,21 @@ TEST_CASE("参考句跨采样率共用频带，超出共同范围时缺测")
     const auto delta = comparePhrase(a, b, fit);
     CHECK(std::isnan(delta.highDb));
     CHECK(delta.levelDb == within(0.0, 0.35));
+    const auto missingHigh = checkPhrase(a, a, a);
+    CHECK(missingHigh.state == PhraseState::Unknown);
+    CHECK(missingHigh.unknownReason == PhraseUnknownReason::MissingMeasures);
+    CHECK(std::isnan(missingHigh.delta.highDb));
+    CHECK(std::isnan(missingHigh.limit.highDb));
     auto gain = a;
     for (double& db : gain.levelDb)
         db += 6.0;
     gain.silenceLevelDb += 6.0;
-    CHECK(checkPhrase(a, a, gain).hint == PhraseHint::GainChanged);
+    const auto changed = checkPhrase(a, a, gain);
+    CHECK(changed.state == PhraseState::Different);
+    CHECK(changed.unknownReason == PhraseUnknownReason::None);
+    CHECK(changed.delta.levelDb == within(6.0, 0.1));
+    CHECK(std::isnan(changed.delta.highDb));
+    CHECK(changed.hint == PhraseHint::GainChanged);
 
     const auto c = sample(16000);
     const auto shared = alignPhrase(c, b);
@@ -297,6 +309,26 @@ TEST_CASE("参考句底噪单动及电平小幅变化不给原因")
     const auto level = checkPhrase(a, a, analysePhraseTake(silence, scaled(speech, 3), fs));
     CHECK(level.state == PhraseState::Different);
     CHECK(level.hint == PhraseHint::None);
+}
+
+TEST_CASE("参考句安静段缺测时保留其他判定")
+{
+    constexpr double fs = 48000;
+    const auto speech = sentence(fs);
+    const auto a = analysePhraseTake(quiet(fs), speech, fs);
+    const auto b = analysePhraseTake({}, speech, fs);
+    const auto same = checkPhrase(a, b, a);
+    CHECK(same.state == PhraseState::Consistent);
+    CHECK(std::isnan(same.delta.silenceDb));
+    CHECK(std::isnan(same.limit.silenceDb));
+    CHECK_FALSE(same.delta.silenceReliable);
+
+    const auto louder = analysePhraseTake({}, scaled(speech, 6.0), fs);
+    const auto changed = checkPhrase(a, a, louder);
+    CHECK(changed.state == PhraseState::Different);
+    CHECK(std::isnan(changed.delta.silenceDb));
+    CHECK_FALSE(changed.delta.silenceReliable);
+    CHECK(changed.hint == PhraseHint::None);
 }
 
 TEST_CASE("参考句电平变化需要同向频带证据")
@@ -385,7 +417,6 @@ TEST_CASE("参考句语音及安静段非有限样本按零处理")
     const auto b = analysePhraseTake(silence, speech, fs);
     CHECK(a.bandDb == b.bandDb);
     CHECK(a.levelDb == b.levelDb);
-    CHECK(a.silenceBandDb == b.silenceBandDb);
     CHECK(a.silenceLevelDb == b.silenceLevelDb);
     CHECK(a.f0MedianSemitones == b.f0MedianSemitones);
 }
@@ -408,7 +439,9 @@ TEST_CASE("参考句大比例削波排除差值并报告点数不足")
     const auto fit = alignPhrase(a, b);
     CHECK_FALSE(fit.sameSentence);
     CHECK(fit.match == PhraseMatch::InsufficientPoints);
-    CHECK(checkPhrase(a, a, b).state == PhraseState::Unknown);
+    const auto result = checkPhrase(a, a, b);
+    CHECK(result.state == PhraseState::Unknown);
+    CHECK(result.unknownReason == PhraseUnknownReason::InsufficientPoints);
 }
 
 TEST_CASE("参考句首尾削波尖峰不延长有效范围")
@@ -435,8 +468,5 @@ TEST_CASE("参考句保存活跃标志并容纳非有限谱值")
     b.bandDb.front()[0] = std::numeric_limits<double>::quiet_NaN();
     b.bandDb.back()[1] = std::numeric_limits<double>::infinity();
     CHECK(std::isfinite(alignPhrase(a, b).cost));
-    const PhraseTake empty;
-    CHECK(
-        std::all_of(empty.silenceBandDb.begin(), empty.silenceBandDb.end(), [](double db) { return std::isnan(db); }));
 }
 } // namespace

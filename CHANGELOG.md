@@ -14,6 +14,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 - Reference-phrase analysis aligns a reading with two references and reports consistency and measured differences.
   Gain and distance hints require reliable quiet segments, and distance hints also require a supporting spectral change.
+  Missing speech level or spectral ratios make the result inconclusive unless another measured difference exceeds its tolerance.
   Pitch and room readings are informational. Thresholds await calibration on recordings.
 - Recording-chain high-frequency cutoff check. The noise-floor step gives the result, and reading in the distance step can
   add a warning. The bridge snapshot includes the result, and the plugin saves it with the project.
