@@ -108,9 +108,8 @@ inline constexpr auto kSnapshotNav = names("page", "retest", "queue", "armed");
 inline constexpr auto kNavPageNames =
     names("connect", "gain", "quiet", "room", "position", "direction", "report", "phrase");
 // 追加（参考句对照）：根上的 phrase 承载独立页面的运行状态与参考句元数据
-inline constexpr auto kSnapshotPhrase =
-    names("mode", "status", "invalidReason", "hasReference", "refCreatedAtMs", "refSampleRate", "refError",
-          "takeIndex", "loopSeq");
+inline constexpr auto kSnapshotPhrase = names("mode", "status", "invalidReason", "hasReference", "refCreatedAtMs",
+                                              "refSampleRate", "refError", "takeIndex", "loopSeq");
 // 追加（证据波形）：getEvidence 的回执载荷与事件种类，含义见 docs/contracts/BRIDGE.md
 inline constexpr auto kEvidencePack = names("stepId", "rev", "durationSec", "envelope", "events");
 inline constexpr auto kEvidenceEnvelope = names("hopSec", "min", "max");

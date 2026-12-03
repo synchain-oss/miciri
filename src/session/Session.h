@@ -135,7 +135,8 @@ struct PhraseView
     double refSampleRate = 0.0;
     core::PhraseRefError refError = core::PhraseRefError::None;
     std::int64_t takeIndex = 0;
-    std::uint64_t loopSeq = 0; // 当前 results.phrase 所属对照循环的序号（会话内单调递增，区分新一轮第 1 遍与旧循环第 1 遍）
+    std::uint64_t loopSeq =
+        0; // 当前 results.phrase 所属对照循环的序号（会话内单调递增，区分新一轮第 1 遍与旧循环第 1 遍）
 };
 
 // 一份一致的读数，给快照用

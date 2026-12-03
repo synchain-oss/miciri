@@ -52,10 +52,9 @@ constexpr std::size_t kEvidenceMaxBytes = 8 + 33 + std::size_t{kMaxCells} * 4 + 
 constexpr std::size_t kPhraseTakeHeaderBytes = 55;
 constexpr std::size_t kPhraseFrameBytes = 2 * core::kPhraseBands + 5;
 constexpr std::size_t kPhraseTailBytes = 6;
-constexpr std::size_t kPhraseRefMaxBytes =
-    8 + 17 +
-    2 * (kPhraseTakeHeaderBytes + state::kMaxPhraseFrames * kPhraseFrameBytes + 4 +
-         state::kMaxPhraseTails * kPhraseTailBytes);
+constexpr std::size_t kPhraseRefMaxBytes = 8 + 17 +
+                                           2 * (kPhraseTakeHeaderBytes + state::kMaxPhraseFrames * kPhraseFrameBytes +
+                                                4 + state::kMaxPhraseTails * kPhraseTailBytes);
 static_assert(core::kPhraseBands <= state::kMaxPhraseBands);
 static_assert(static_cast<std::uint8_t>(Section::Phrase) == 14);
 // 单遍朗读最多产生 speech_max_s / hop_ms 帧；上限同时盖住朗读与安静段之和并留余量，正常建出的参考不会在保存时超限

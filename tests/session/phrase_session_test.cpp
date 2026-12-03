@@ -445,7 +445,8 @@ TEST_CASE("phrase compare script loops continuously across three takes and emits
     CHECK(results[2].verdict.state == PhraseState::Rejected);
 }
 
-TEST_CASE("session phrase lifecycle: cancel rolls back real take, loop updates each take, stop keeps last, prepare voids, mutual exclusion")
+TEST_CASE("session phrase lifecycle: cancel rolls back real take, loop updates each take, stop keeps last, prepare "
+          "voids, mutual exclusion")
 {
     constexpr double fs = 16000.0;
     session::Session s;
@@ -519,7 +520,8 @@ TEST_CASE("session phrase lifecycle: cancel rolls back real take, loop updates e
 
     // 连续两遍对照：每遍发布、takeIndex 递增，stopPhraseLoop 保留最后一遍结果
     REQUIRE(waitFor([&] { return s.startPhraseCheck() == session::Session::Start::Ok; }, 5.0));
-    const auto take2 = concat({scaled(quietAudio(fs, 3.0), 6.0), scaled(sentenceAudio(fs, false, 1.0, 0.2, 1.25), 6.0)});
+    const auto take2 =
+        concat({scaled(quietAudio(fs, 3.0), 6.0), scaled(sentenceAudio(fs, false, 1.0, 0.2, 1.25), 6.0)});
     const auto twoTakes = concat({oneTake, take2});
     std::thread audio([&] { pump(s.tap(), twoTakes, 1, fs, 1.3); });
     REQUIRE(waitFor([&] {

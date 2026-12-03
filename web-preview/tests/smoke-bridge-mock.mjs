@@ -295,7 +295,11 @@ run.check(msg.includes("mock"), "既没有真宿主也没有 mock 时应抛错�
     run.eq(await pm.deletePhraseRef(), { ok: false, reason: "busy" }, "建参考中删参考回 busy");
     pm.sim.advance(3);
     pm.sim.advance(1.1);
-    run.eq(await pm.endPhase(), { ok: false, reason: "not-enough" }, "丢掉 click_guard_s 后不足 1 s 时 endPhase 回 not-enough");
+    run.eq(
+        await pm.endPhase(),
+        { ok: false, reason: "not-enough" },
+        "丢掉 click_guard_s 后不足 1 s 时 endPhase 回 not-enough",
+    );
     pm.sim.advance(0.4);
     run.eq(await pm.endPhase(), { ok: true }, "丢掉 click_guard_s 后满 1 s 时 endPhase 结束第 1 遍");
     pm.sim.advance(3);
