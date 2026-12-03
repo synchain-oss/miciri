@@ -221,10 +221,9 @@ TEST_CASE("22.05 kHz 朗读在缩短的信噪比频带上给出有限结果", "[
     quantize(cut);
     const auto r = analyseSpeechBandwidth(cut, fs);
     CAPTURE(r.measures.cutoffHz, r.measures.marginDb);
-    // 信噪比统计只到 0.9 × Nyquist（约 9.92 kHz）。这个样本的活跃帧信噪比充足，
-    // 但 8 kHz 低通后的擦音未留下足够的合格齿音帧，因此测不出截止。
+    // 信噪比统计只到 0.9 × Nyquist（约 9.92 kHz）。这个样本的信噪比够（≥ 10 dB），
+    // 结论是测不出、截止频率为 0：不报假的截止，也不出现非有限值。
     CHECK(r.measures.marginDb >= 10.0);
     CHECK(r.verdict.state == BandwidthState::Unknown);
-    CHECK(std::isfinite(r.measures.cutoffHz));
     CHECK(r.measures.cutoffHz == 0.0);
 }
