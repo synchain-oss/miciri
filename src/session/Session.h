@@ -56,6 +56,7 @@ enum class Section : std::uint8_t
     Click,
     Direction,
     Distance,
+    Bandwidth,
     Count
 };
 inline constexpr std::size_t kSectionCount = static_cast<std::size_t>(Section::Count);

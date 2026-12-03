@@ -310,6 +310,7 @@ TEST_CASE("a state with every step done reads back into a new session with the s
     REQUIRE(v.previous.plosive);
     REQUIRE(v.results.distance);
     REQUIRE(v.results.channels);
+    REQUIRE(v.results.bandwidth);
     REQUIRE(v.direction);
     REQUIRE(v.stale[static_cast<std::size_t>(session::Section::Gain)]);
     REQUIRE(v.runs[static_cast<std::size_t>(StepId::Position)] == 2);
@@ -360,6 +361,70 @@ TEST_CASE("a state with every step done reads back into a new session with the s
     CHECK(after.betweenPositions.gain);
     CHECK_FALSE(after.sincePosition.gain);
     CHECK_FALSE(b.view().restored);
+}
+
+TEST_CASE("带宽结果按安静步优先，朗读补报与安静读数能随工程读回")
+{
+    using core::BandwidthSource;
+    using core::BandwidthState;
+    auto output = [](BandwidthSource source, BandwidthState state) {
+        session::StepOutput out;
+        auto& r = out.results.bandwidth.emplace();
+        r.verdict = {state, source};
+        r.measures.cutoffHz = state == BandwidthState::Cutoff ? 8000.0 : 0.0;
+        r.measures.marginDb = source == BandwidthSource::Noise ? 4.0 : 20.0;
+        r.measures.levelDb.fill(source == BandwidthSource::Noise ? -100.0 : -70.0);
+        return out;
+    };
+    session::Session s;
+    SessionTestAccess::complete(s, StepId::Quiet, output(BandwidthSource::Noise, BandwidthState::Ok));
+    SessionTestAccess::complete(s, StepId::Position, output(BandwidthSource::Speech, BandwidthState::Cutoff));
+    auto r = s.view().results.bandwidth;
+    REQUIRE(r);
+    CHECK(r->verdict.state == BandwidthState::Ok);
+    CHECK(r->verdict.source == BandwidthSource::Noise);
+
+    SessionTestAccess::complete(s, StepId::Quiet, output(BandwidthSource::Noise, BandwidthState::Unknown));
+    SessionTestAccess::complete(s, StepId::Position, output(BandwidthSource::Speech, BandwidthState::Cutoff));
+    const auto bytes = session::state::encode(s.save());
+    session::SavedState saved;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), saved) == session::state::Read::Loaded);
+    REQUIRE(saved.results.bandwidth);
+    CHECK(saved.results.bandwidth->verdict.state == BandwidthState::Cutoff);
+    CHECK(saved.results.bandwidth->verdict.source == BandwidthSource::Speech);
+    CHECK(saved.results.bandwidth->measures.cutoffHz == 8000.0);
+    CHECK(saved.results.bandwidth->measures.marginDb == 20.0);
+    CHECK(saved.results.bandwidth->measures.levelDb.back() == -70.0);
+
+    session::Session reopened;
+    reopened.restore(saved);
+    SessionTestAccess::complete(reopened, StepId::Position, output(BandwidthSource::Speech, BandwidthState::Unknown));
+    r = reopened.view().results.bandwidth;
+    REQUIRE(r);
+    CHECK(r->verdict.state == BandwidthState::Unknown);
+    CHECK(r->verdict.source == BandwidthSource::Noise);
+    CHECK(r->measures.marginDb == 4.0);
+    CHECK(r->measures.levelDb.back() == -100.0);
+
+    reopened.reportChange(core::ChangeKind::Gain);
+    CHECK(reopened.view().stale[static_cast<std::size_t>(session::Section::Bandwidth)]);
+    SessionTestAccess::complete(reopened, StepId::Position, output(BandwidthSource::Speech, BandwidthState::Cutoff));
+    CHECK_FALSE(reopened.view().stale[static_cast<std::size_t>(session::Section::Bandwidth)]);
+    REQUIRE(reopened.view().results.bandwidth);
+    CHECK(reopened.view().results.bandwidth->verdict.state == BandwidthState::Cutoff);
+}
+
+TEST_CASE("读回旧工程的底噪结果时带宽区段为空")
+{
+    session::SavedState old;
+    old.steps[static_cast<std::size_t>(StepId::Quiet)].status = StepStatus::Done;
+    old.results.noise.emplace().measures.noiseDbfs = -63.0;
+    const auto bytes = session::state::encode(old);
+    session::SavedState saved;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), saved) == session::state::Read::Loaded);
+    REQUIRE(saved.results.noise);
+    CHECK(saved.results.noise->measures.noiseDbfs == -63.0);
+    CHECK_FALSE(saved.results.bandwidth);
 }
 
 TEST_CASE("a restored session still knows the room changed between its last two position steps")

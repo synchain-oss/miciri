@@ -323,6 +323,24 @@ struct DistanceVerdict
 };
 using DistanceResult = Result<DistanceMeasures, DistanceVerdict>;
 
+// 桥与工程格式固定为从 1 kHz 起的 26 个 1/6 倍频程带。
+struct BandwidthMeasures
+{
+    double cutoffHz = 0.0;
+    double marginDb = 0.0;
+    std::array<double, 26> levelDb{};
+};
+struct BandwidthVerdict
+{
+    BandwidthState state = BandwidthState::Unknown;
+    BandwidthSource source = BandwidthSource::Noise;
+};
+struct BandwidthResult : Result<BandwidthMeasures, BandwidthVerdict>
+{
+    // 朗读补报时记住当时的底噪读数，以便重测朗读后恢复底噪结论。
+    std::optional<BandwidthMeasures> quietFallback;
+};
+
 // Session 持有的全部结果：没做过的步骤是空，过期与否由 StepStatus 表达，结果本身不改
 struct AllResults
 {
@@ -339,6 +357,7 @@ struct AllResults
     std::optional<ClickResult> click;
     std::optional<DirectionResult> direction;
     std::optional<DistanceResult> distance;
+    std::optional<BandwidthResult> bandwidth;
 };
 
 // ---- 色调（档位到颜色的固定映射）----

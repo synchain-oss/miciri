@@ -12,6 +12,7 @@
 #include "hum/Hum.h"
 #include "level/Dsp.h"
 #include "level/Level.h"
+#include "noise/Bandwidth.h"
 #include "noise/Noise.h"
 #include "room/Room.h"
 #include "voice/Voice.h"
@@ -507,6 +508,8 @@ public:
             dctx.noiseFloorDbfs = out.results.noise->measures.noiseDbfs;
         out.results.deviceProcessing = core::analyseDeviceProcessing(samples_, ctx_.sampleRate, dctx);
         analysed();
+        out.results.bandwidth = core::analyseNoiseBandwidth(samples_, ctx_.sampleRate);
+        analysed();
         return out;
     }
 
@@ -690,6 +693,8 @@ public:
         speech.insert(speech.end(), sibilant_.begin(), sibilant_.end());
         speech.insert(speech.end(), naturalTake_.begin(), naturalTake_.end());
         out.results.click = core::analyseClicks(speech, ctx_.sampleRate);
+        analysed();
+        out.results.bandwidth = core::analyseSpeechBandwidth(speech, ctx_.sampleRate);
         analysed();
         // 三项分析各自从自己那段音频的开头计时，换算到这一步的时间轴（与证据波形同一条轴）。
         // 口水音分析的是三段拼起来的音频，按标记起点落在哪一段分别换算，不假定三段在轴上首尾相接

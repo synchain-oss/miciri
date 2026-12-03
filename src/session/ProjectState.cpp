@@ -334,6 +334,21 @@ void fields(A& a, core::DistanceResult& r)
       m.empiricalLimitM, v.kind, v.drSign, v.plosiveSign, v.sibilanceSign);
 }
 // 一项结果：置信度在前，再是这一项的字段（证据标记不存）
+template<class A>
+void fields(A& a, core::BandwidthResult& r)
+{
+    auto& m = r.measures;
+    a(m.cutoffHz, m.marginDb, m.levelDb, r.verdict.state, r.verdict.source);
+    bool hasQuiet = r.quietFallback.has_value();
+    a(hasQuiet);
+    if (hasQuiet)
+    {
+        auto quiet = r.quietFallback.value_or(core::BandwidthMeasures{});
+        a(quiet.marginDb, quiet.levelDb);
+        r.quietFallback = quiet;
+    }
+}
+
 template<class A, class R>
 void record(A& a, R& r)
 {
@@ -395,6 +410,8 @@ void withSection(core::AllResults& r, Section s, F&& f)
         return f(r.click);
     case Section::Direction:
         return f(r.direction);
+    case Section::Bandwidth:
+        return f(r.bandwidth);
     case Section::Distance:
     case Section::Count:
         break;

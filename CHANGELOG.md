@@ -12,6 +12,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
+- 录音链路高频截止检测，安静步给出结果，位置步朗读可补报。桥快照带上结果，插件随工程保存。
+
 - Analysis core (no JUCE dependency, double precision): peak, true peak and clipping; noise floor; mains hum; channel check on
   stereo tracks; room reverberation (T20); direct-to-room ratio at the recording position; direction check; plosives,
   sibilance and mouth noise; and the choice of "the one thing worth changing first".

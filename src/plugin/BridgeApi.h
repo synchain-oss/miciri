@@ -46,7 +46,7 @@ inline constexpr auto kSnapshotStep =
 
 inline constexpr auto kResultSections =
     names("noSignal", "channels", "gain", "noise", "hum", "deviceProcessing", "reverb", "directRatio", "plosive",
-          "sibilance", "click", "direction", "distance");
+          "sibilance", "click", "direction", "distance", "bandwidth");
 inline constexpr auto kResultCommon = names("tone", "reliability", "retestReason", "stale");
 inline constexpr auto kResultNoSignal = names("zeroSeconds", "maxFrameDbfs", "p10FrameDbfs", "riseDb", "state");
 inline constexpr auto kResultChannels =
@@ -75,6 +75,7 @@ inline constexpr auto kResultDirection = names("levelDb", "brightnessDb", "curre
 inline constexpr auto kResultDistance =
     names("closeEvidence", "farEvidence", "drDeltaDb", "plosiveDeltaDb", "sibilanceDeltaDb", "empiricalLimitM", "kind",
           "drSign", "plosiveSign", "sibilanceSign");
+inline constexpr auto kResultBandwidth = names("state", "cutoffHz", "source", "marginDb", "levelDb");
 
 inline constexpr auto kMeterFields =
     names("levelDbfsL", "levelDbfsR", "peakDbfsL", "peakDbfsR", "clipLatchL", "clipLatchR");
@@ -192,6 +193,9 @@ inline std::vector<Table> contractTables()
         table("ENUM_TAKE_AGAIN", c::kTakeAgainNames),
         table("SNAPSHOT_NAV", kSnapshotNav),
         table("ENUM_NAV_PAGE", kNavPageNames),
+        table("RESULT_BANDWIDTH", kResultBandwidth),
+        table("ENUM_BANDWIDTH_STATE", c::kBandwidthStateNames),
+        table("ENUM_BANDWIDTH_SOURCE", c::kBandwidthSourceNames),
     };
 }
 } // namespace miciri::bridge

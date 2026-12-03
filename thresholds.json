@@ -1241,5 +1241,224 @@
       "date": null,
       "note": "with manual phases, how often a word list is re-analysed to count its syllables, until there are enough"
     }
+  },
+  "bandwidth": {
+    "noise_fft_samples": {
+      "value": 4096,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "安静步 FFT 点数"
+    },
+    "noise_hop_frac": {
+      "value": 0.5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "安静步跳距占窗长的比例"
+    },
+    "noise_min_frames": {
+      "value": 5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "至少需要的非零安静帧数"
+    },
+    "noise_quiet_frac": {
+      "value": 0.5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "每带取最安静的帧比例"
+    },
+    "noise_from_hz": {
+      "value": 1000,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "安静步搜索起始频带下缘"
+    },
+    "speech_fft_samples": {
+      "value": 1024,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "朗读 FFT 点数"
+    },
+    "speech_hop_samples": {
+      "value": 256,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "朗读 FFT 帧距"
+    },
+    "speech_min_frames": {
+      "value": 20,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "至少需要的非零朗读帧数"
+    },
+    "speech_from_hz": {
+      "value": 2500,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "朗读搜索起始频带下缘"
+    },
+    "speech_min_sibilant_frames": {
+      "value": 8,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "至少需要的齿音帧数"
+    },
+    "speech_quiet_pct": {
+      "value": 20,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "估计本段底噪的宽带电平百分位"
+    },
+    "speech_active_pct": {
+      "value": 95,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "活跃帧门限的宽带电平百分位"
+    },
+    "speech_active_within_db": {
+      "value": 15,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "活跃帧门限低于宽带参考的电平差"
+    },
+    "speech_snr_band_hz": {
+      "value": [4000, 12000],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "判断朗读可测性的频率范围"
+    },
+    "speech_min_snr_db": {
+      "value": 10,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "朗读在可测频带中的最低信噪比"
+    },
+    "speech_floor_tolerance_db": {
+      "value": 8,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "断崖上方可以高于本段底噪的最大电平差"
+    },
+    "bands_per_octave": {
+      "value": 12,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "检测频带每倍频程的带数"
+    },
+    "top_nyquist_frac": {
+      "value": 0.985,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "检测频带网格上限相对奈奎斯特频率"
+    },
+    "cliff_window_bands": {
+      "value": 3,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "断崖两侧求中位数的带数"
+    },
+    "cliff_guard_bands": {
+      "value": 1,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "断崖两侧各自的保护带数"
+    },
+    "noise_min_step_db": {
+      "value": 8,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "安静步的最小断崖步高"
+    },
+    "speech_min_step_db": {
+      "value": 12,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "朗读的最小断崖步高"
+    },
+    "stay_below_db": {
+      "value": 6,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "断崖上方需要保持的下降幅度"
+    },
+    "stay_frac": {
+      "value": 0.9,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "断崖上方需达到下降幅度的频带比例"
+    },
+    "cutoff_drop_db": {
+      "value": 6,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "截止频率插值使用的下降幅度上限"
+    },
+    "report_max_hz": {
+      "value": 17000,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "可报告的最高截止频率"
+    },
+    "search_over_report_frac": {
+      "value": 1.05,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "断崖搜索上限相对报告上限的比例"
+    },
+    "margin_band_hz": {
+      "value": [6000, 18000],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "安静步测量余量的频率范围"
+    },
+    "margin_top_nyquist_frac": {
+      "value": 0.9,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "测量余量与信噪比的频率上限相对奈奎斯特频率"
+    },
+    "dither_bits": {
+      "value": 16,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "估计 TPDF 地板用的量化位数"
+    },
+    "noise_min_margin_db": {
+      "value": 10,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "可判定未发现断崖的最低余量"
+    }
   }
 }

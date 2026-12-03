@@ -111,6 +111,7 @@ export const RESULT_SECTIONS = [
     "click",
     "direction",
     "distance",
+    "bandwidth",
 ];
 export const RESULT_COMMON = ["tone", "reliability", "retestReason", "stale"];
 export const RESULT_NO_SIGNAL = ["zeroSeconds", "maxFrameDbfs", "p10FrameDbfs", "riseDb", "state"];
@@ -351,3 +352,6 @@ export const ENUM_TAKE_AGAIN = ["none", "back", "redo"];
 // armed：正停在这一页的准备页等用户点开始。setNav 的参数就是这个形状的对象
 export const SNAPSHOT_NAV = ["page", "retest", "queue", "armed"];
 export const ENUM_NAV_PAGE = ["connect", "gain", "quiet", "room", "position", "direction", "report"];
+export const RESULT_BANDWIDTH = ["state", "cutoffHz", "source", "marginDb", "levelDb"];
+export const ENUM_BANDWIDTH_STATE = ["unknown", "ok", "cutoff"];
+export const ENUM_BANDWIDTH_SOURCE = ["noise", "speech"];

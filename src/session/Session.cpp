@@ -68,6 +68,8 @@ bool present(const core::AllResults& r, Section s)
         return r.click.has_value();
     case Section::Direction:
         return r.direction.has_value();
+    case Section::Bandwidth:
+        return r.bandwidth.has_value();
     case Section::Distance:
     case Section::Count:
         break;
@@ -133,10 +135,11 @@ SectionSet staleOnChange(core::ChangeKind kind)
     switch (kind)
     {
     case core::ChangeKind::Gain: // 齿音给的是固定增益下的绝对电平，增益一变 A/B 比较就失效；距离要用 SNR 与齿音
-        return setOf({Section::Gain, Section::Noise, Section::Hum, Section::Sibilance, Section::Distance});
+        return setOf(
+            {Section::Gain, Section::Noise, Section::Hum, Section::Sibilance, Section::Distance, Section::Bandwidth});
     case core::ChangeKind::Position:
         return setOf({Section::Gain, Section::Noise, Section::DirectRatio, Section::Plosive, Section::Sibilance,
-                      Section::Click, Section::Direction, Section::Distance});
+                      Section::Click, Section::Direction, Section::Distance, Section::Bandwidth});
     case core::ChangeKind::Room:
         break;
     }
@@ -147,7 +150,7 @@ SectionSet staleOnChange(core::ChangeKind kind)
 
 SectionSet staleOnLayoutChange()
 {
-    return setOf({Section::Gain, Section::Noise, Section::Hum, Section::Distance}); // 距离要用 SNR
+    return setOf({Section::Gain, Section::Noise, Section::Hum, Section::Distance, Section::Bandwidth}); // 距离要用 SNR
 }
 
 void forgetStale(StepContext& ctx, const SectionSet& stale)
@@ -171,6 +174,7 @@ StepId producerOf(Section s)
     case Section::Noise:
     case Section::Hum:
     case Section::DeviceProcessing:
+    case Section::Bandwidth:
         return StepId::Quiet;
     case Section::Reverb:
         return StepId::Room;
@@ -800,6 +804,32 @@ void Session::complete(StepId id, StepOutput&& out)
     take(r.sibilance, o.sibilance, previous_.sibilance, Section::Sibilance);
     take(r.click, o.click, previous_.click, Section::Click);
     take(r.direction, o.direction, previous_.direction, Section::Direction);
+    if (id == StepId::Position && o.bandwidth && r.bandwidth)
+    {
+        using core::BandwidthSource;
+        using core::BandwidthState;
+        const auto& before = *r.bandwidth;
+        const bool fresh = !stale_[index(Section::Bandwidth)];
+        const bool cutoff = o.bandwidth->verdict.state == BandwidthState::Cutoff;
+        if (before.verdict.source == BandwidthSource::Noise)
+        {
+            if (!cutoff || (fresh && before.verdict.state != BandwidthState::Unknown))
+                o.bandwidth.reset();
+            else if (fresh)
+                o.bandwidth->quietFallback = before.measures;
+        }
+        else if (fresh && before.quietFallback)
+        {
+            if (cutoff)
+                o.bandwidth->quietFallback = before.quietFallback;
+            else
+            {
+                o.bandwidth->verdict.source = BandwidthSource::Noise;
+                o.bandwidth->measures = *before.quietFallback;
+            }
+        }
+    }
+    take(r.bandwidth, o.bandwidth, previous_.bandwidth, Section::Bandwidth);
     if (id == StepId::Position)
         betweenPositions_ = positionChanges_.positionDone();
     refreshDistance(r, previous_, id, betweenPositions_, stale_); // 距离每完成一步都重算，规则见 Session.h

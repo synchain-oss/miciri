@@ -296,6 +296,16 @@ void put(Json& j, const DistanceResult& r, bool stale)
     j.close();
 }
 
+void put(Json& j, const BandwidthResult& r, bool stale)
+{
+    const auto& m = r.measures;
+    j.open();
+    j.key("state").wire(r.verdict.state).key("cutoffHz").num(m.cutoffHz).key("source").wire(r.verdict.source);
+    j.key("marginDb").num(m.marginDb).key("levelDb").nums(m.levelDb);
+    common(j, r, Tone::None, stale);
+    j.close();
+}
+
 template<class R>
 void section(Json& j, const char* name, const std::optional<R>& r, const SectionSet& stale, Section s)
 {
@@ -447,6 +457,7 @@ void putResults(Json& j, const core::AllResults& r, const SectionSet& stale, con
     if (r.direction)
         put(j.key("direction"), *r.direction, stale[static_cast<std::size_t>(Section::Direction)], direction);
     section(j, "distance", r.distance, stale, Section::Distance);
+    section(j, "bandwidth", r.bandwidth, stale, Section::Bandwidth);
     j.close();
 }
 
