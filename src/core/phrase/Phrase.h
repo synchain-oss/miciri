@@ -34,6 +34,8 @@ struct PhraseTake
     std::vector<std::pair<std::size_t, double>> wordTails;
     std::vector<std::uint8_t> active; // 分析时确定，涵盖无基频的活跃帧。
     std::vector<double> f0Semitones; // 逐帧基频，缺测为 NaN。
+    double silenceEffectiveSec = 0.0;
+    double silenceIqrDb = std::numeric_limits<double>::quiet_NaN();
 };
 
 PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vector<double>& speech, double sampleRate);
@@ -67,6 +69,8 @@ struct PhraseMeasures
     double f0Semitones = std::numeric_limits<double>::quiet_NaN();
     double roomDb = std::numeric_limits<double>::quiet_NaN();
     double rate = std::numeric_limits<double>::quiet_NaN();
+    // 差值两边的安静段都够长且平稳时为 true。电平差可独立于此标志读出。
+    bool silenceReliable = false;
 };
 
 PhraseMeasures comparePhrase(const PhraseTake& reference, const PhraseTake& take, const PhraseAlignment& alignment);
@@ -90,7 +94,7 @@ struct PhraseCheck
 {
     PhraseState state = PhraseState::Unknown;
     PhraseMeasures delta;
-    PhraseMeasures limit;
+    PhraseMeasures limit; // 基频、房间和语速仅供观察，容差为 NaN。
     PhraseHint hint = PhraseHint::None;
     double gainDb = std::numeric_limits<double>::quiet_NaN();
 };

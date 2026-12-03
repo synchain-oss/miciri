@@ -1715,60 +1715,60 @@
       "note": "对齐后词尾可匹配的最大时间差"
     },
     "variation_factor": {
-      "value": 1,
+      "value": 2,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
       "note": "参考两遍差值转成容差的乘数"
     },
     "level_limit_min_db": {
-      "value": 1.5,
+      "value": 2.5,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
       "note": "K 加权电平容差下限"
     },
     "silence_limit_min_db": {
-      "value": 1.5,
+      "value": 2.5,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
       "note": "安静段电平容差下限"
     },
     "low_limit_min_db": {
-      "value": 1.5,
+      "value": 2.5,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
       "note": "低频比容差下限"
     },
     "high_limit_min_db": {
-      "value": 1.5,
+      "value": 2.5,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
       "note": "高频比容差下限"
     },
     "alpha_limit_min_db": {
-      "value": 1.5,
+      "value": 3,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
       "note": "alpha 比容差下限"
     },
     "f0_limit_min_semitones": {
-      "value": 0.75,
+      "value": 1,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
-      "note": "基频容差下限"
+      "note": "保留的基频容差下限，当前基频只读数"
     },
     "room_limit_min_db": {
       "value": 2,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
-      "note": "词尾能量比容差下限"
+      "note": "保留的词尾能量比容差下限，当前房间量只读数"
     },
     "gain_agreement_db": {
       "value": 3,
@@ -1783,6 +1783,34 @@
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
       "note": "给出距离方向提示的最小绝对电平差"
+    },
+    "silence_min_effective_s": {
+      "value": 2,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "安静段可靠所需的最短有效时长"
+    },
+    "silence_max_iqr_db": {
+      "value": 4,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "安静段可靠所允许的帧电平四分位距上限"
+    },
+    "distance_low_support_db": {
+      "value": 1,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "低频比沿电平变化方向须超过的量"
+    },
+    "distance_high_support_db": {
+      "value": 0.5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "高频比沿电平变化方向须超过的量"
     },
     "clip_sample_threshold": {
       "value": 0.999,

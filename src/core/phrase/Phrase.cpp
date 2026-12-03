@@ -247,6 +247,13 @@ bool enoughActivity(const PhraseTake& x)
             return true;
     return false;
 }
+
+bool reliableSilence(const PhraseTake& x)
+{
+    return std::isfinite(x.silenceLevelDb) && std::isfinite(x.silenceEffectiveSec) &&
+           x.silenceEffectiveSec >= p::silence_min_effective_s && std::isfinite(x.silenceIqrDb) &&
+           x.silenceIqrDb <= p::silence_max_iqr_db;
+}
 } // namespace
 
 PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vector<double>& speech, double sampleRate)
@@ -263,7 +270,8 @@ PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vect
     const auto quiet = frameLevels(silence, sampleRate, win, hop, 0);
     Bands silencePower{};
     double levelSum = 0.0;
-    std::size_t count = 0;
+    std::vector<double> silenceLevels;
+    silenceLevels.reserve(quiet.power.size());
     for (std::size_t i = 0; i < quiet.power.size(); ++i)
     {
         if (quiet.clipped[i])
@@ -272,12 +280,17 @@ PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vect
         for (std::size_t b = 0; b < kPhraseBands; ++b)
             silencePower[b] += frame[b];
         levelSum += quiet.power[i];
-        ++count;
+        silenceLevels.push_back(dsp::powerToDb(quiet.power[i]));
     }
-    if (count != 0)
+    if (!silenceLevels.empty())
     {
-        const double n = static_cast<double>(count);
+        const double n = static_cast<double>(silenceLevels.size());
         out.silenceLevelDb = dsp::powerToDb(levelSum / n);
+        // 按未削波帧的比例折算，重叠窗不会重复累计时长。
+        out.silenceEffectiveSec =
+            (static_cast<double>(silence.size()) / sampleRate) * (n / static_cast<double>(quiet.power.size()));
+        const double q25 = dsp::percentile(silenceLevels, 25.0);
+        out.silenceIqrDb = dsp::percentile(std::move(silenceLevels), 75.0) - q25;
         for (std::size_t b = 0; b < kPhraseBands; ++b)
             out.silenceBandDb[b] = dsp::powerToDb(silencePower[b] / n);
     }
@@ -619,6 +632,7 @@ PhraseMeasures comparePhrase(const PhraseTake& a, const PhraseTake& b, const Phr
     out.highDb = median(std::move(deltas[2]));
     out.alphaDb = median(std::move(deltas[3]));
     out.silenceDb = difference(a.silenceLevelDb, b.silenceLevelDb);
+    out.silenceReliable = reliableSilence(a) && reliableSilence(b);
     out.f0Semitones = difference(median(std::move(pitchesA)), median(std::move(pitchesB)));
     out.roomDb = roomDelta(a, b, alignment.path);
 
@@ -652,11 +666,9 @@ PhraseCheck checkPhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTa
     const auto check = comparePhrase(a, b, ab);
     const auto da = comparePhrase(a, take, ax), db = comparePhrase(b, take, bx);
     constexpr std::array members{&PhraseMeasures::levelDb, &PhraseMeasures::silenceDb, &PhraseMeasures::lowDb,
-                                 &PhraseMeasures::highDb,  &PhraseMeasures::alphaDb,   &PhraseMeasures::f0Semitones,
-                                 &PhraseMeasures::roomDb};
+                                 &PhraseMeasures::highDb, &PhraseMeasures::alphaDb};
     constexpr std::array floors{p::level_limit_min_db, p::silence_limit_min_db, p::low_limit_min_db,
-                                p::high_limit_min_db,  p::alpha_limit_min_db,   p::f0_limit_min_semitones,
-                                p::room_limit_min_db};
+                                p::high_limit_min_db, p::alpha_limit_min_db};
     const auto average = [](double x, double y) { return x / 2.0 + y / 2.0; };
     out.state = PhraseState::Consistent;
     for (std::size_t i = 0; i < members.size(); ++i)
@@ -667,11 +679,14 @@ PhraseCheck checkPhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTa
         if (std::abs(out.delta.*m) > out.limit.*m)
             out.state = PhraseState::Different;
     }
+    out.delta.f0Semitones = average(da.f0Semitones, db.f0Semitones);
+    out.delta.roomDb = average(da.roomDb, db.roomDb);
     out.delta.rate = average(da.rate, db.rate);
+    out.delta.silenceReliable = da.silenceReliable && db.silenceReliable;
 
     const auto& d = out.delta;
     const auto& t = out.limit;
-    if (out.state == PhraseState::Different)
+    if (out.state == PhraseState::Different && d.silenceReliable)
     {
         if (d.levelDb * d.silenceDb > 0.0 && std::abs(d.silenceDb) > t.silenceDb &&
             std::abs(d.levelDb - d.silenceDb) <= p::gain_agreement_db &&
@@ -682,7 +697,12 @@ PhraseCheck checkPhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTa
         }
         else if (std::abs(d.silenceDb) <= t.silenceDb &&
                  std::abs(d.levelDb) >= std::max(t.levelDb, p::distance_level_min_db))
-            out.hint = d.levelDb > 0.0 ? PhraseHint::Closer : PhraseHint::Farther;
+        {
+            const double direction = std::copysign(1.0, d.levelDb);
+            // 低频护栏依赖指向性话筒的近讲效应，全指向话筒需另验。
+            if (direction * d.lowDb > p::distance_low_support_db || direction * d.highDb > p::distance_high_support_db)
+                out.hint = d.levelDb > 0.0 ? PhraseHint::Closer : PhraseHint::Farther;
+        }
     }
     return out;
 }

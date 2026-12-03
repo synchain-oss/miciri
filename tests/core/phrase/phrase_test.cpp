@@ -46,11 +46,11 @@ std::vector<double> sentence(double fs, bool other = false, double rate = 1.0, d
     return x;
 }
 
-std::vector<double> highShelf(std::vector<double> x, double fs, double db)
+std::vector<double> highShelf(std::vector<double> x, double fs, double db, double hz = 4000.0)
 {
-    // 二阶高架，4 kHz 中点，斜率参数 S = 1。
+    // 二阶高架，斜率参数 S = 1。
     const double a = std::pow(10.0, db / 40.0);
-    const double w = 2.0 * kPi * 4000.0 / fs;
+    const double w = 2.0 * kPi * hz / fs;
     const double c = std::cos(w), s = std::sin(w) * std::sqrt(2.0 * a);
     const double plus = a + 1.0, minus = a - 1.0;
     const double d = plus - minus * c + s;
@@ -76,11 +76,14 @@ TEST_CASE("参考句自比与容差下限")
     for (std::size_t i = 0; i < delta.size() - 1; ++i)
         CHECK(delta[i] == within(0.0, 1e-9));
     CHECK(result.delta.rate == within(1.0, 1e-9));
-    const std::array<double, 8> expected{1.5, 1.5, 1.5, 1.5, 1.5, 0.75, 2.0, std::numeric_limits<double>::quiet_NaN()};
+    const std::array<double, 5> expected{2.5, 2.5, 2.5, 2.5, 3.0};
     const auto limits = values(result.limit);
-    for (std::size_t i = 0; i < limits.size() - 1; ++i)
+    for (std::size_t i = 0; i < expected.size(); ++i)
         CHECK(limits[i] == expected[i]);
+    CHECK(std::isnan(result.limit.f0Semitones));
+    CHECK(std::isnan(result.limit.roomDb));
     CHECK(std::isnan(result.limit.rate));
+    CHECK(result.delta.silenceReliable);
     CHECK(result.hint == PhraseHint::None);
     CHECK(std::isnan(result.gainDb));
 }
@@ -100,8 +103,11 @@ TEST_CASE("参考句区分增益与距离，覆盖采样率两端")
             CHECK(gain.state == PhraseState::Different);
             CHECK(gain.hint == PhraseHint::GainChanged);
             CHECK(gain.gainDb == within(db, 0.5));
-            const auto distance = checkPhrase(a, a, analysePhraseTake(silence, scaled(speech, db), fs));
+            const double shelf = std::copysign(2.0, db);
+            const auto changedSpeech = scaled(highShelf(speech, fs, -shelf, 350.0), db + shelf);
+            const auto distance = checkPhrase(a, a, analysePhraseTake(silence, changedSpeech, fs));
             CHECK(distance.state == PhraseState::Different);
+            CHECK(distance.delta.lowDb == within(shelf, 0.5));
             CHECK(distance.hint == (db > 0 ? PhraseHint::Closer : PhraseHint::Farther));
             CHECK(std::isnan(distance.gainDb));
         }
@@ -156,7 +162,7 @@ TEST_CASE("参考两遍有电平差时提高容差并对差值取平均")
     const auto b = analysePhraseTake(silence, scaled(speech, 2.5), fs);
     const auto take = analysePhraseTake(silence, scaled(speech, 3.0), fs);
     const auto result = checkPhrase(a, b, take);
-    CHECK(result.limit.levelDb == within(2.5, 0.05));
+    CHECK(result.limit.levelDb == within(5.0, 0.05));
     CHECK(result.delta.levelDb == within(1.75, 0.05));
     CHECK(result.state == PhraseState::Consistent);
 }
@@ -285,12 +291,82 @@ TEST_CASE("参考句底噪单动及电平小幅变化不给原因")
     const auto silence = quiet(fs);
     const auto speech = sentence(fs);
     const auto a = analysePhraseTake(silence, speech, fs);
-    const auto noise = checkPhrase(a, a, analysePhraseTake(scaled(silence, 2), speech, fs));
+    const auto noise = checkPhrase(a, a, analysePhraseTake(scaled(silence, 2.75), speech, fs));
     CHECK(noise.state == PhraseState::Different);
     CHECK(noise.hint == PhraseHint::None);
     const auto level = checkPhrase(a, a, analysePhraseTake(silence, scaled(speech, 3), fs));
     CHECK(level.state == PhraseState::Different);
     CHECK(level.hint == PhraseHint::None);
+}
+
+TEST_CASE("参考句电平变化需要同向频带证据")
+{
+    constexpr double fs = 48000;
+    const auto silence = quiet(fs);
+    const auto speech = sentence(fs);
+    const auto a = analysePhraseTake(silence, speech, fs);
+    const auto softer = checkPhrase(a, a, analysePhraseTake(silence, scaled(speech, -5.0), fs));
+    CHECK(softer.state == PhraseState::Different);
+    CHECK(softer.delta.levelDb == within(-5.0, 0.1));
+    CHECK(softer.delta.lowDb == within(0.0, 0.1));
+    CHECK(softer.delta.highDb == within(0.0, 0.1));
+    CHECK(softer.hint == PhraseHint::None);
+    const auto brighter = analysePhraseTake(silence, scaled(highShelf(speech, fs, 2.0), 6.0), fs);
+    CHECK(checkPhrase(a, a, brighter).hint == PhraseHint::Closer);
+}
+
+TEST_CASE("安静段过短或不平稳时关闭原因提示")
+{
+    constexpr double fs = 48000;
+    const auto silence = quiet(fs);
+    const auto speech = sentence(fs);
+    auto burst = silence;
+    addNoiseBurst(burst, fs, 0.2, 0.85, 0.001, 81);
+    const std::vector<double> shortSilence(silence.begin(), silence.begin() + static_cast<std::ptrdiff_t>(fs));
+    const auto a = analysePhraseTake(silence, speech, fs);
+    const std::array<const std::vector<double>*, 2> quietParts{&shortSilence, &burst};
+    for (const auto* quietPart : quietParts)
+    {
+        const auto badRef = analysePhraseTake(*quietPart, speech, fs);
+        CHECK(badRef.silenceEffectiveSec == within(static_cast<double>(quietPart->size()) / fs, 0.001));
+        CHECK((badRef.silenceIqrDb > 4.0) == (quietPart == &burst));
+        for (const double gain : {-6.0, 6.0})
+        {
+            const auto test = analysePhraseTake(scaled(*quietPart, gain), scaled(speech, gain), fs);
+            const auto result = checkPhrase(badRef, badRef, test);
+            CHECK(result.state == PhraseState::Different);
+            CHECK(result.hint == PhraseHint::None);
+            CHECK_FALSE(result.delta.silenceReliable);
+            CHECK(result.delta.silenceDb == within(gain, 0.1));
+        }
+    }
+    const auto shortRef = analysePhraseTake(shortSilence, speech, fs);
+    const auto shortGain = analysePhraseTake(scaled(shortSilence, 6), scaled(speech, 6), fs);
+    const auto gainWithShortTake = checkPhrase(a, a, shortGain);
+    CHECK(gainWithShortTake.delta.silenceDb == within(6.0, 0.1));
+    CHECK_FALSE(gainWithShortTake.delta.silenceReliable);
+    CHECK(gainWithShortTake.hint == PhraseHint::None);
+    const auto closer = analysePhraseTake(silence, scaled(highShelf(speech, fs, -2.0, 350.0), 8.0), fs);
+    REQUIRE(checkPhrase(a, a, closer).hint == PhraseHint::Closer);
+    const auto distance = checkPhrase(a, shortRef, closer);
+    CHECK(distance.hint == PhraseHint::None);
+    CHECK_FALSE(distance.delta.silenceReliable);
+    CHECK_FALSE(comparePhrase(a, shortRef, alignPhrase(a, shortRef)).silenceReliable);
+}
+
+TEST_CASE("词尾与基频的变化仅作读数")
+{
+    const auto a = analysePhraseTake(quiet(48000), sentence(48000), 48000);
+    auto b = a;
+    REQUIRE_FALSE(b.wordTails.empty());
+    for (auto& tail : b.wordTails)
+        tail.second += 8.0;
+    for (double& pitch : b.f0Semitones)
+        pitch += 3.0;
+    const auto result = checkPhrase(a, a, b);
+    CHECK(result.state == PhraseState::Consistent);
+    CHECK(result.delta.roomDb == within(8.0, 0.01));
+    CHECK(result.delta.f0Semitones == within(3.0, 0.01));
 }
 
 TEST_CASE("参考句语音及安静段非有限样本按零处理")

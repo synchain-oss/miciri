@@ -13,7 +13,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 ### Added
 
 - Reference-phrase analysis aligns a reading with two references and reports consistency and measured differences.
-  It can suggest a gain change or indicate the direction of a distance change. Thresholds await calibration on recordings.
+  Gain and distance hints require reliable quiet segments, and distance hints also require a supporting spectral change.
+  Pitch and room readings are informational. Thresholds await calibration on recordings.
 - Recording-chain high-frequency cutoff check. The noise-floor step gives the result, and reading in the distance step can
   add a warning. The bridge snapshot includes the result, and the plugin saves it with the project.
 - Analysis core (no JUCE dependency, double precision): peak, true peak and clipping; noise floor; mains hum; channel check on

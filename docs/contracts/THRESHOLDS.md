@@ -100,3 +100,7 @@ double w = miciri::thr::noise::frame_ms;  // 数值一律 double
 见 [算法说明](../ALGORITHMS.md#参考句对照)。
 
 `phrase.min_clean_points` 按两边均活跃且未削波的对齐点计数，基频另用两边均有估计的点。增益提示的频带比容差只检查可测项。
+
+`phrase` 的总判使用朗读电平、安静段电平及三个谱比的容差。两遍参考差值的绝对值乘 `variation_factor` 后，与对应下限取较大值。
+保留基频和房间量的下限键，当前只报差值，结果中的对应容差为 NaN。安静段可靠性用 `silence_min_effective_s` 和 `silence_max_iqr_db` 判定。
+增益与距离提示要求三遍安静段均可靠。距离提示另外使用 `distance_low_support_db` 与 `distance_high_support_db` 检查沿电平变化方向的谱比证据。
