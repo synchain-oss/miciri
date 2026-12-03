@@ -77,14 +77,16 @@ Analysis analyse(const std::vector<double>& samples, double sampleRate)
     return a;
 }
 
-std::vector<SibilantEvent> events(const Analysis& a)
+} // namespace
+
+voice::SibilantFrames voice::sibilantFrames(const Spectrogram& spec, const std::vector<double>& noise)
 {
-    const auto& spec = a.spec;
     const double lo = s::mid_high_band_hz[0];
     const double hi = s::high_band_hz[1];
-    const double noiseHf = voice::bandSum(a.noise, spec.binHz, lo, hi);
+    const double noiseHf = bandSum(noise, spec.binHz, lo, hi);
     std::vector<std::size_t> on;
-    std::vector<double> centroids(spec.power.size()), vowel(spec.power.size());
+    SibilantFrames found;
+    found.centroids.resize(spec.power.size());
     for (std::size_t f = 0; f < spec.power.size(); ++f)
     {
         const auto& p = spec.power[f];
@@ -106,8 +108,7 @@ std::vector<SibilantEvent> events(const Analysis& a)
             }
         }
         const double centroid = weighted / std::max(total, dsp::kPowerFloor);
-        centroids[f] = centroid;
-        vowel[f] = voice::bandSum(p, spec.binHz, s::reference_band_hz[0], s::reference_band_hz[1]);
+        found.centroids[f] = centroid;
         const double flatness = bins > 0 ? std::exp(logSum / bins) / std::max(linSum / bins, dsp::kPowerFloor) : 0.0;
         const double hf = voice::bandSum(p, spec.binHz, lo, hi);
         const double voiced = voice::bandSum(p, spec.binHz, s::unvoiced_band_hz[0], s::unvoiced_band_hz[1]);
@@ -119,8 +120,6 @@ std::vector<SibilantEvent> events(const Analysis& a)
     const double hopMs = spec.hopSeconds * 1000.0;
     const auto maxGap = static_cast<std::size_t>(std::llround(s::gap_max_ms / hopMs));
     const auto minSpan = static_cast<std::size_t>(std::llround(s::event_min_ms / hopMs));
-    const double keepFrac = dsp::dbToPower(s::noise_subtract_floor_db);
-    std::vector<SibilantEvent> out;
     for (std::size_t i = 0; i < on.size();)
     {
         std::size_t j = i;
@@ -128,8 +127,26 @@ std::vector<SibilantEvent> events(const Analysis& a)
             ++j;
         const std::size_t first = on[i], last = on[j];
         i = j + 1;
-        if (last - first + 1 < minSpan)
-            continue;
+        if (last - first + 1 >= minSpan)
+            found.spans.push_back({first, last});
+    }
+    return found;
+}
+
+namespace
+{
+std::vector<SibilantEvent> events(const Analysis& a)
+{
+    const auto& spec = a.spec;
+    const auto found = voice::sibilantFrames(spec, a.noise);
+    std::vector<double> vowel;
+    vowel.reserve(spec.power.size());
+    for (const auto& p : spec.power)
+        vowel.push_back(voice::bandSum(p, spec.binHz, s::reference_band_hz[0], s::reference_band_hz[1]));
+    const double keepFrac = dsp::dbToPower(s::noise_subtract_floor_db);
+    std::vector<SibilantEvent> out;
+    for (const auto& [first, last] : found.spans)
+    {
         // 每帧先减底噪谱、每个 bin 至少留一点底噪，再按帧平均
         double mid = 0.0, high = 0.0;
         for (std::size_t f = first; f <= last; ++f)
@@ -146,7 +163,9 @@ std::vector<SibilantEvent> events(const Analysis& a)
         e.endSec = static_cast<double>(last) * spec.hopSeconds + spec.frameSeconds;
         e.midHighDb = voice::bandLevelDb(mid / frames, spec);
         e.highDb = voice::bandLevelDb(high / frames, spec);
-        if (const double v = vowelPower(vowel, centroids, last, hopMs, spec.frameSeconds * 1000.0); v > 0.0)
+        if (const double v =
+                vowelPower(vowel, found.centroids, last, spec.hopSeconds * 1000.0, spec.frameSeconds * 1000.0);
+            v > 0.0)
         {
             e.hasVowel = true;
             e.highOverVowelDb = e.highDb - voice::bandLevelDb(v, spec);

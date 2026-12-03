@@ -4,6 +4,7 @@
 // 只给 voice 模块内部用。不依赖 JUCE，double 精度，没有全局状态。
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <vector>
 
@@ -38,6 +39,15 @@ struct Spectrogram
     double windowPower = 0.0; // 窗函数的平方和
 };
 Spectrogram spectrogram(const std::vector<double>& x, double rate, double frameMs, double hopMs);
+Spectrogram spectrogramSamples(const std::vector<double>& x, double rate, std::size_t n, std::size_t hop);
+
+// 齿音判定共用的帧区间（含起止帧）与每帧质心。
+struct SibilantFrames
+{
+    std::vector<std::array<std::size_t, 2>> spans;
+    std::vector<double> centroids;
+};
+SibilantFrames sibilantFrames(const Spectrogram& spec, const std::vector<double>& noise);
 // loHz ≤ f < hiHz 的各 bin 之和
 double bandSum(const std::vector<double>& power, double binHz, double loHz, double hiHz);
 double bandLevelDb(double powerSum, const Spectrogram& s);
