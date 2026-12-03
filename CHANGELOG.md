@@ -14,6 +14,10 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 - The noise-floor results show the high-frequency limit and an illustration of the noise spectrum. When a cutoff is detected,
   the input card and report prompt users to check the input device and sample rate.
+- Reference-phrase analysis aligns a reading with two references and reports consistency and measured differences.
+  Gain and distance hints require reliable quiet segments, and distance hints also require a supporting spectral change.
+  Missing speech level or spectral ratios make the result inconclusive unless another measured difference exceeds its tolerance.
+  Pitch and room readings are informational. Thresholds await calibration on recordings.
 - Recording-chain high-frequency cutoff check. The noise-floor step gives the result, and reading in the distance step can
   add a warning. The bridge snapshot includes the result, and the plugin saves it with the project.
 - Analysis core (no JUCE dependency, double precision): peak, true peak and clipping; noise floor; mains hum; channel check on

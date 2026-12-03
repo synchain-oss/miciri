@@ -107,6 +107,7 @@ class Decimator
 public:
     explicit Decimator(int factor);
     int factor() const { return factor_; }
+    std::size_t delaySamples() const { return kernel_.size() / 2; } // 以输入采样计。
     void push(const double* samples, std::size_t count, std::vector<double>& out);
 
 private:
