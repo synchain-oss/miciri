@@ -455,7 +455,7 @@ TEST_CASE("测试句和朗读取最近的人声结论，安静断崖可独立回
     CHECK(s.view().stale[bw]);
 }
 
-TEST_CASE("接通只有带宽状态或原因变化时通知宿主", "[bandwidth-merge]")
+TEST_CASE("接通只有带宽状态、原因或过期标志变化时通知宿主", "[bandwidth-merge]")
 {
     using core::BandwidthSource;
     using core::BandwidthState;
@@ -487,6 +487,17 @@ TEST_CASE("接通只有带宽状态或原因变化时通知宿主", "[bandwidth-
     SessionTestAccess::complete(s, StepId::Connect, unknown);
     CHECK(edits == 2);
     CHECK(s.view().results.bandwidth->verdict.cause == VoiceBandwidthCause::Mic);
+
+    // 挪位置让结论过期，再测出同样的结论：区段重新有效，工程里的过期标志要跟着更新
+    const auto bw = static_cast<std::size_t>(session::Section::Bandwidth);
+    s.reportChange(core::ChangeKind::Position);
+    REQUIRE(s.view().stale[bw]);
+    const int beforeFresh = edits;
+    SessionTestAccess::complete(s, StepId::Connect, sentence);
+    CHECK_FALSE(s.view().stale[bw]);
+    CHECK(edits == beforeFresh + 1);
+    SessionTestAccess::complete(s, StepId::Connect, sentence);
+    CHECK(edits == beforeFresh + 1);
 }
 
 TEST_CASE("旧带宽块只保留底噪断崖", "[bandwidth-merge]")

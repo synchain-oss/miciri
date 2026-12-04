@@ -118,3 +118,19 @@ TEST_CASE("安静步按测量余量给结论")
     CHECK(weak.measures.marginDb < 10.0);
     CHECK(analyseNoiseBandwidth(std::vector<double>(48000), fs).verdict.state == BandwidthState::Unknown);
 }
+
+TEST_CASE("安静步支持 22.05 与 192 kHz")
+{
+    for (const auto fs : {22050.0, 192000.0})
+    {
+        CAPTURE(fs);
+        auto x = whiteNoise(static_cast<std::size_t>(fs), 0.001, 42);
+        auto cut = lowpass(x, fs, 8000.0);
+        quantize(cut);
+        const auto r = analyseNoiseBandwidth(cut, fs);
+        CHECK(r.verdict.state == BandwidthState::Cutoff);
+        CHECK(r.measures.cutoffHz == within(8000.0, 400.0));
+        quantize(x);
+        CHECK(analyseNoiseBandwidth(x, fs).verdict.state == BandwidthState::Ok);
+    }
+}

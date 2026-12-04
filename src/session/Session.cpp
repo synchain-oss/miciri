@@ -1205,6 +1205,7 @@ void Session::complete(StepId id, StepOutput&& out)
          !bandwidth_.sentence.result || bandwidth_.sentence.result->verdict.state == core::BandwidthState::Unknown))
     {
         const auto old = r.bandwidth ? r.bandwidth->verdict : core::BandwidthVerdict{};
+        const bool wasStale = stale_[index(Section::Bandwidth)];
         const auto state = o.bandwidth->verdict.state;
         if (id == StepId::Quiet)
             bandwidth_.noise = {std::move(o.bandwidth), changedDuring_[index(Section::Bandwidth)]};
@@ -1220,8 +1221,10 @@ void Session::complete(StepId id, StepOutput&& out)
         }
         previous_.bandwidth = r.bandwidth;
         mergeBandwidth();
+        // 过期的结论被同样的新结论替换时，区段也变了：工程里存的过期标志要跟着清掉
         bandwidthEdited = state != core::BandwidthState::Unknown &&
-                          (old.state != r.bandwidth->verdict.state || old.cause != r.bandwidth->verdict.cause);
+                          (old.state != r.bandwidth->verdict.state || old.cause != r.bandwidth->verdict.cause ||
+                           (wasStale && !stale_[index(Section::Bandwidth)]));
     }
     if (id == StepId::Position)
         betweenPositions_ = positionChanges_.positionDone();
