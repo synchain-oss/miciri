@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "result/Enums.h"
+#include "voice/VoiceBandwidth.h"
 
 namespace miciri::core
 {
@@ -339,11 +340,12 @@ struct BandwidthVerdict
 {
     BandwidthState state = BandwidthState::Unknown;
     BandwidthSource source = BandwidthSource::Noise;
+    VoiceBandwidthCause cause = VoiceBandwidthCause::Unknown;
+    VoiceBandwidthUnknown unknownReason = VoiceBandwidthUnknown::None;
 };
 struct BandwidthResult : Result<BandwidthMeasures, BandwidthVerdict>
 {
-    // 朗读补报时记住当时的底噪读数，以便重测朗读后恢复底噪结论。
-    std::optional<BandwidthMeasures> quietFallback;
+    std::optional<VoiceBandwidthMeasures> voice;
 };
 
 // ---- 参考句对照：不进七步流程，各项缺测保留 NaN（快照写 null）----

@@ -49,6 +49,7 @@ export const BANDS = {
     sibilanceHeavyAboveDb: 2,
     clickModeratePerMin: 45,
     clickHeavyPerMin: 75,
+    voiceHfRatioLackingDb: -32,
 };
 
 /** 推荐距离的占位值，与 thresholds.json 的 recommended_distance 相等；耳机麦为 null。 */
@@ -174,6 +175,7 @@ export function buildSnapshot(o = {}) {
                     channelPrompt: "none",
                     channelPromptDismissed: false,
                     analysedChannel: "left",
+                    bandwidth: null,
                 },
                 "connect",
             ),
@@ -200,6 +202,7 @@ export function buildSnapshot(o = {}) {
             nav: defaultNav(),
             restored: false,
             phrase: idlePhrase(),
+            quietBandwidth: null,
         },
         "snapshot",
     );

@@ -8,7 +8,7 @@
 // 或 `export const 名字 = 整数;`；字符串只含字母、数字、点、减号；不写表达式、展开、模板串；注释只用整行 // 。
 // 扩展方式：同一版本内只追加（函数、事件、字段、枚举值只加在末尾）；改名、删除、调换顺序要升 BRIDGE_API_VERSION。
 
-export const BRIDGE_API_VERSION = 4;
+export const BRIDGE_API_VERSION = 5;
 
 // 界面调原生
 export const BRIDGE_FUNCTIONS = [
@@ -78,6 +78,7 @@ export const SNAPSHOT_ROOT = [
     "nav",
     "restored",
     "phrase",
+    "quietBandwidth",
 ];
 export const SNAPSHOT_DEVICE = ["sampleRate", "bufferSize", "layout", "hostName", "offlineRender"];
 export const SNAPSHOT_CONNECT = [
@@ -90,6 +91,7 @@ export const SNAPSHOT_CONNECT = [
     "channelPrompt",
     "channelPromptDismissed",
     "analysedChannel",
+    "bandwidth",
 ];
 // steps.<StepId>.<字段>；invalidReason 取 ENUM_RETEST_REASON
 export const SNAPSHOT_STEP = [
@@ -291,6 +293,7 @@ export const SNAPSHOT_BANDS = [
     "sibilanceHeavyAboveDb",
     "clickModeratePerMin",
     "clickHeavyPerMin",
+    "voiceHfRatioLackingDb",
 ];
 // 追加（流程页用）：正在进行的那一步的实时信息，同一时刻只有一步在跑，所以不按步骤分键
 export const SNAPSHOT_LIVE = [
@@ -369,9 +372,23 @@ export const ENUM_TAKE_AGAIN = ["none", "back", "redo"];
 // armed：正停在这一页的准备页等用户点开始。setNav 的参数就是这个形状的对象
 export const SNAPSHOT_NAV = ["page", "retest", "queue", "armed"];
 export const ENUM_NAV_PAGE = ["connect", "gain", "quiet", "room", "position", "direction", "report", "phrase"];
-export const RESULT_BANDWIDTH = ["state", "cutoffHz", "source", "marginDb", "levelDb"];
-export const ENUM_BANDWIDTH_STATE = ["unknown", "ok", "cutoff"];
-export const ENUM_BANDWIDTH_SOURCE = ["noise", "speech"];
+export const RESULT_BANDWIDTH = [
+    "state",
+    "cutoffHz",
+    "source",
+    "marginDb",
+    "levelDb",
+    "cause",
+    "unknownReason",
+    "hfRatioDb",
+    "midOverNoiseDb",
+    "hfOverNoiseDb",
+    "sibilantFrames",
+];
+export const ENUM_BANDWIDTH_STATE = ["unknown", "ok", "cutoff", "lacking"];
+export const ENUM_BANDWIDTH_SOURCE = ["noise", "speech", "sentence"];
+export const ENUM_BANDWIDTH_CAUSE = ["unknown", "path", "mic"];
+export const ENUM_BANDWIDTH_UNKNOWN = ["none", "sample-rate", "too-short", "no-pause", "few-sibilants", "low-level"];
 export const SNAPSHOT_PHRASE = [
     "mode",
     "status",

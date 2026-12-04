@@ -17,7 +17,7 @@ namespace miciri::bridge
 {
 // 版本 4：方向步在手动开始时收完四个方向（确认的两遍）先停住，等 finishPhase 才分析、往下走；追加 backPhase、
 // redoPhase、finishPhase 与 live 的 held、canBack、again
-inline constexpr int kApiVersion = 4;
+inline constexpr int kApiVersion = 5;
 
 template<class... S>
 constexpr std::array<std::string_view, sizeof...(S)> names(S... s)
@@ -38,11 +38,11 @@ inline constexpr auto kReasons =
 
 inline constexpr auto kSnapshotRoot =
     names("apiVersion", "lang", "uiScale", "guideSeen", "micType", "device", "connect", "steps", "results", "bands",
-          "live", "fixes", "advice", "previous", "recommendedDistance", "nav", "restored", "phrase");
+          "live", "fixes", "advice", "previous", "recommendedDistance", "nav", "restored", "phrase", "quietBandwidth");
 inline constexpr auto kSnapshotDevice = names("sampleRate", "bufferSize", "layout", "hostName", "offlineRender");
 inline constexpr auto kSnapshotConnect =
     names("signalState", "callbackAgeSec", "allZero", "noiseDbfs", "channelStatusL", "channelStatusR", "channelPrompt",
-          "channelPromptDismissed", "analysedChannel");
+          "channelPromptDismissed", "analysedChannel", "bandwidth");
 inline constexpr auto kSnapshotStep =
     names("status", "progressSec", "durationSec", "invalidReason", "evidenceRev", "runs", "doneAtMs");
 
@@ -77,7 +77,9 @@ inline constexpr auto kResultDirection = names("levelDb", "brightnessDb", "curre
 inline constexpr auto kResultDistance =
     names("closeEvidence", "farEvidence", "drDeltaDb", "plosiveDeltaDb", "sibilanceDeltaDb", "empiricalLimitM", "kind",
           "drSign", "plosiveSign", "sibilanceSign");
-inline constexpr auto kResultBandwidth = names("state", "cutoffHz", "source", "marginDb", "levelDb");
+inline constexpr auto kResultBandwidth =
+    names("state", "cutoffHz", "source", "marginDb", "levelDb", "cause", "unknownReason", "hfRatioDb", "midOverNoiseDb",
+          "hfOverNoiseDb", "sibilantFrames");
 inline constexpr auto kResultPhrase =
     names("state", "unknownReason", "hint", "gainDb", "levelDeltaDb", "silenceDeltaDb", "lowDeltaDb", "highDeltaDb",
           "alphaDeltaDb", "f0DeltaSemitones", "roomDeltaDb", "rate", "levelLimitDb", "silenceLimitDb", "lowLimitDb",
@@ -92,7 +94,7 @@ inline constexpr auto kSnapshotBands =
           "snrGoodAboveDb", "t20DryBelowS", "t20NormalBelowS", "t20BoomyBelowS", "clipAdviceDropDb", "t20BandsHz",
           "drResolutionDb", "plosiveResolutionDb", "sibilanceResolutionDb", "drModerateBelowDb", "drHeavyBelowDb",
           "plosiveModerateAboveDb", "plosiveHeavyAboveDb", "plosiveHeavyMinEvents", "sibilanceModerateAboveDb",
-          "sibilanceHeavyAboveDb", "clickModeratePerMin", "clickHeavyPerMin");
+          "sibilanceHeavyAboveDb", "clickModeratePerMin", "clickHeavyPerMin", "voiceHfRatioLackingDb");
 inline constexpr auto kSnapshotLive =
     names("phase", "round", "rounds", "phaseElapsedSec", "phaseDurationSec", "claps", "clapsNeeded", "clapsMax",
           "directionIndex", "notice", "noticeSec", "clapDetails", "waiting", "canEnd", "need", "needLeft", "heard",
@@ -206,6 +208,8 @@ inline std::vector<Table> contractTables()
         table("RESULT_BANDWIDTH", kResultBandwidth),
         table("ENUM_BANDWIDTH_STATE", c::kBandwidthStateNames),
         table("ENUM_BANDWIDTH_SOURCE", c::kBandwidthSourceNames),
+        table("ENUM_BANDWIDTH_CAUSE", c::kVoiceBandwidthCauseNames),
+        table("ENUM_BANDWIDTH_UNKNOWN", c::kVoiceBandwidthUnknownNames),
         table("SNAPSHOT_PHRASE", kSnapshotPhrase),
         table("RESULT_PHRASE", kResultPhrase),
         table("ENUM_PHRASE_STATE", c::kPhraseStateNames),

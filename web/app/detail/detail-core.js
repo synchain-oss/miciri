@@ -118,7 +118,7 @@ const BODY = {
                 A("detail.n.dbfs"),
                 A("detail.n.aw"),
                 ...(b ? [A("detail.n.noise", { lo: fmtDb(b.snrBadBelowDb), hi: fmtDb(b.snrGoodAboveDb) })] : []),
-                ...(bw?.state === "cutoff"
+                ...(bw?.state === "cutoff" && bw.cutoffHz > 0
                     ? [
                           A("flow.bw.details", {
                               khz: kHz(bw.cutoffHz),

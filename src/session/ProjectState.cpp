@@ -357,13 +357,12 @@ void fields(A& a, core::BandwidthResult& r)
 {
     auto& m = r.measures;
     a(m.cutoffHz, m.marginDb, m.levelDb, r.verdict.state, r.verdict.source);
-    bool hasQuiet = r.quietFallback.has_value();
-    a(hasQuiet);
-    if (hasQuiet)
+    bool legacyQuiet = false; // 旧朗读断崖的备用底噪；读到就跳过，新块仍保留这个前缀。
+    a(legacyQuiet);
+    if (legacyQuiet)
     {
-        auto quiet = r.quietFallback.value_or(core::BandwidthMeasures{});
-        a(quiet.marginDb, quiet.levelDb);
-        r.quietFallback = quiet;
+        core::BandwidthMeasures ignored;
+        a(ignored.marginDb, ignored.levelDb);
     }
 }
 
@@ -396,6 +395,46 @@ void finiteFields(In& in, const std::array<double*, N>& values)
         if ((mask & (1u << i)) == 0)
             *values[i] = std::numeric_limits<double>::quiet_NaN();
     }
+}
+
+template<class A>
+void bandwidthVoiceFields(A& a, core::BandwidthResult& r)
+{
+    bool hasVoice = r.voice.has_value();
+    a(r.verdict.cause, r.verdict.unknownReason, hasVoice);
+    if (hasVoice)
+    {
+        if (!r.voice)
+            r.voice.emplace();
+        auto& m = *r.voice;
+        finiteFields<std::uint8_t>(
+            a, std::array{&m.hfRatioDb, &m.midOverNoiseDb, &m.hfOverNoiseDb, &m.noiseTiltDb, &m.quietGapDb});
+        a(nonNegative(m.sibilantFrames), nonNegative(m.activeFrames), nonNegative(m.quietFrames));
+    }
+}
+
+template<class A>
+void bandwidthInputs(A& a, BandwidthInputs& reads)
+{
+    a(reads.sentenceLatest);
+    auto take = [&a](BandwidthTake& t, core::BandwidthSource source) {
+        bool present = t.result.has_value();
+        a(present);
+        if (!present)
+            return;
+        if (!t.result)
+            t.result.emplace();
+        auto& r = *t.result;
+        r.verdict.source = source;
+        a(t.stale, r.verdict.state);
+        if (source == core::BandwidthSource::Noise)
+            a(r.measures.cutoffHz, r.measures.marginDb, r.measures.levelDb);
+        else
+            bandwidthVoiceFields(a, r);
+    };
+    take(reads.sentence, core::BandwidthSource::Sentence);
+    take(reads.speech, core::BandwidthSource::Speech);
+    take(reads.noise, core::BandwidthSource::Noise);
 }
 
 template<class A>
@@ -632,10 +671,16 @@ Bytes encodeChunks(SavedState s)
         chunk(kStep, o.bytes);
     }
     // 过期标志只对现在的结果有意义，其余位置写 0
-    auto result = [&chunk](Slot slot, Section section, bool stale, auto& r) {
+    auto result = [&chunk, &s](Slot slot, Section section, bool stale, auto& r) {
         Out o;
         o(slot, section, stale);
         record(o, r);
+        if constexpr (std::is_same_v<std::decay_t<decltype(r)>, core::BandwidthResult>)
+        {
+            bandwidthVoiceFields(o, r);
+            if (slot == Slot::Results)
+                bandwidthInputs(o, s.bandwidth);
+        }
         chunk(kRslt, o.bytes);
     };
     for (const Slot slot : {Slot::Results, Slot::Previous})
@@ -754,9 +799,37 @@ Use readResult(In& in, SavedState& s, std::uint8_t slot)
     in(stale);
     if (static_cast<Slot>(slot) == Slot::Results)
         s.stale[section] = stale;
-    auto read = [&in](auto& opt) {
+    auto read = [&in, &s, slot, stale](auto& opt) {
         typename std::decay_t<decltype(opt)>::value_type r{};
         record(in, r);
+        if constexpr (std::is_same_v<decltype(r), core::BandwidthResult>)
+        {
+            const bool current = slot == static_cast<std::uint8_t>(Slot::Results);
+            if (in.left() > 0)
+            {
+                bandwidthVoiceFields(in, r);
+                if (current)
+                    bandwidthInputs(in, s.bandwidth);
+            }
+            else
+            {
+                // 旧底噪正常和旧朗读判据不能代表人声正常；只有安静时的断崖仍适用。
+                const bool cutoff =
+                    r.verdict.source == core::BandwidthSource::Noise && r.verdict.state == core::BandwidthState::Cutoff;
+                if (current)
+                {
+                    s.bandwidth = {};
+                    if (cutoff)
+                        s.bandwidth.noise = {r, stale};
+                    else
+                        s.stale[static_cast<std::size_t>(Section::Bandwidth)] = false;
+                }
+                if (!cutoff)
+                    r = {};
+                else if (current && stale)
+                    r.measures.cutoffHz = 0.0;
+            }
+        }
         // 越界的取值读成了默认值，置信度看着就可能自相矛盾：有越界的不查
         in.bad = in.bad || (!in.newer && !core::isConsistent(r.confidence));
         opt = std::move(r);

@@ -177,7 +177,6 @@ std::optional<StepId> producerOf(Section s)
     case Section::Noise:
     case Section::Hum:
     case Section::DeviceProcessing:
-    case Section::Bandwidth:
         return StepId::Quiet;
     case Section::Reverb:
         return StepId::Room;
@@ -189,6 +188,7 @@ std::optional<StepId> producerOf(Section s)
     case Section::Click:
     case Section::Distance:
         return StepId::Position;
+    case Section::Bandwidth:
     case Section::Phrase:
     case Section::Count:
         break;
@@ -370,8 +370,10 @@ void Session::hostChanged(bool rateChanged, bool layoutChanged)
     if (rateChanged)
         hit.fill(true);
     for (std::size_t i = 0; i < kSectionCount; ++i)
-        if (hit[i] && present(results_, static_cast<Section>(i)))
+        if (i != index(Section::Bandwidth) && hit[i] && present(results_, static_cast<Section>(i)))
             stale_[i] = true;
+    if (rateChanged || layoutChanged)
+        expireBandwidth(true);
     forgetStale(context_, hit);
     if (layoutChanged) // 声像规则会改变电平：之后的齿音不能和之前的比
         positionChanges_.report(ChangesBetween{true, false}, false); // 进行中的那一步已经作废
@@ -412,6 +414,7 @@ Session::Start Session::startStep(StepId id, bool hostOffline)
         steps_[index(id)] = StepState{StepStatus::Running, RetestReason::None, 0.0};
         current_ = id;
         changedDuring_ = SectionSet{};
+        voiceBandwidthChangedDuring_ = false;
         if (id == StepId::Position)
             positionChanges_.positionStarted();
         offlineRender_ = false;
@@ -498,6 +501,7 @@ Session::Start Session::startPhrase(core::PhraseMode mode, bool hostOffline)
         if (mode == core::PhraseMode::Compare)
             ++phraseLoopCounter_;
         changedDuring_ = SectionSet{};
+        voiceBandwidthChangedDuring_ = false;
         phraseChangedInRun_ = false;
         offlineRender_ = false;
         live_ = worker->script->live();
@@ -670,11 +674,17 @@ void Session::reportChange(core::ChangeKind kind)
     const SectionSet hit = staleOnChange(kind);
     for (std::size_t i = 0; i < kSectionCount; ++i)
     {
-        if (hit[i] && present(results_, static_cast<Section>(i)))
+        if (i != index(Section::Bandwidth) && hit[i] && present(results_, static_cast<Section>(i)))
             stale_[i] = true;
         // 正在跑的那一步拿的是开始时的上下文，收到的音频也有一段在改动之前：它这几项的产出一到就是过期的
         if (hit[i] && (current_ || currentPhrase_ != core::PhraseMode::None))
             changedDuring_[i] = true;
+    }
+    if (hit[index(Section::Bandwidth)])
+    {
+        const bool voice = kind != core::ChangeKind::Gain;
+        expireBandwidth(voice);
+        voiceBandwidthChangedDuring_ |= voice && current_.has_value();
     }
     forgetStale(context_, hit);
     positionChanges_.report(changesOf(kind), current_ == StepId::Position);
@@ -727,6 +737,8 @@ SessionView Session::view() const
     v.restored = restored_;
     v.results = results_;
     v.previous = previous_;
+    v.sentenceBandwidth = sentenceAttempt_;
+    v.quietBandwidth = bandwidth_.noise;
     v.direction = direction_;
     v.stale = stale_;
     v.live = live_;
@@ -760,6 +772,7 @@ SavedState Session::save() const
     s.evidence = evidence_;
     s.results = results_;
     s.previous = previous_;
+    s.bandwidth = bandwidth_;
     s.direction = direction_;
     s.stale = stale_;
     s.context = context_;
@@ -797,6 +810,9 @@ void Session::restore(const SavedState& saved)
     previous_ = saved.previous;
     direction_ = saved.direction;
     stale_ = saved.stale;
+    bandwidth_ = saved.bandwidth;
+    sentenceAttempt_ = bandwidth_.sentence;
+    mergeBandwidth();
     context_ = saved.context;
     positionChanges_.restore(saved.sincePosition);
     betweenPositions_ = saved.betweenPositions;
@@ -822,6 +838,7 @@ void Session::restore(const SavedState& saved)
         phrase_.takeIndex = results_.phrase->measures.takeIndex;
     }
     changedDuring_ = SectionSet{};
+    voiceBandwidthChangedDuring_ = false;
     live_ = Live{};
     offlineRender_ = false;
     restored_ = any; // 只做过接通不算：报告上没有它的卡
@@ -1102,6 +1119,55 @@ void Session::invalidate(StepId id, RetestReason why)
     edited(); // 状态与作废原因跟着工程存
 }
 
+void Session::expireBandwidth(bool voice)
+{
+    auto expire = [](BandwidthTake& take) { take.stale = take.result.has_value(); };
+    expire(bandwidth_.noise);
+    if (voice)
+    {
+        expire(bandwidth_.sentence);
+        expire(bandwidth_.speech);
+        expire(sentenceAttempt_);
+    }
+    mergeBandwidth();
+}
+
+void Session::mergeBandwidth()
+{
+    using core::BandwidthState;
+    auto& combined = results_.bandwidth;
+    if (!combined && !bandwidth_.sentence.result && !bandwidth_.speech.result && !bandwidth_.noise.result)
+        return;
+    const auto& latest = bandwidth_.sentenceLatest ? bandwidth_.sentence : bandwidth_.speech;
+    const auto& earlier = bandwidth_.sentenceLatest ? bandwidth_.speech : bandwidth_.sentence;
+    const auto& noise = bandwidth_.noise;
+    const bool cutoff = noise.result && noise.result->verdict.state == BandwidthState::Cutoff;
+    const BandwidthTake* selected = nullptr;
+    for (bool stale : {false, true})
+    {
+        for (const auto* take : {&latest, &earlier})
+            if (take->stale == stale && take->result &&
+                (take->result->verdict.state == BandwidthState::Ok ||
+                 take->result->verdict.state == BandwidthState::Lacking))
+            {
+                selected = take;
+                break;
+            }
+        if (!selected && cutoff && noise.stale == stale)
+            selected = &noise;
+        if (selected)
+            break;
+    }
+    stale_[index(Section::Bandwidth)] = selected && selected->stale;
+    combined = selected ? *selected->result : core::BandwidthResult{};
+    combined->measures.cutoffHz = cutoff && !noise.stale ? noise.result->measures.cutoffHz : 0.0;
+    if (combined->verdict.state == BandwidthState::Lacking &&
+        combined->verdict.cause == core::VoiceBandwidthCause::Unknown && cutoff && !noise.stale)
+        combined->verdict.cause = core::VoiceBandwidthCause::Path;
+    if (combined->verdict.state == BandwidthState::Unknown && latest.result)
+        combined->verdict.unknownReason = latest.result->verdict.unknownReason;
+}
+
 void Session::complete(StepId id, StepOutput&& out)
 {
     std::unique_lock<std::mutex> lock(state_);
@@ -1131,32 +1197,32 @@ void Session::complete(StepId id, StepOutput&& out)
     take(r.sibilance, o.sibilance, previous_.sibilance, Section::Sibilance);
     take(r.click, o.click, previous_.click, Section::Click);
     take(r.direction, o.direction, previous_.direction, Section::Direction);
-    if (id == StepId::Position && o.bandwidth && r.bandwidth)
+    bool bandwidthEdited = false;
+    if (id == StepId::Connect)
+        sentenceAttempt_ = {o.bandwidth, o.bandwidth.has_value() && voiceBandwidthChangedDuring_};
+    if (o.bandwidth &&
+        (id != StepId::Connect || o.bandwidth->verdict.state != core::BandwidthState::Unknown ||
+         !bandwidth_.sentence.result || bandwidth_.sentence.result->verdict.state == core::BandwidthState::Unknown))
     {
-        using core::BandwidthSource;
-        using core::BandwidthState;
-        const auto& before = *r.bandwidth;
-        const bool fresh = !stale_[index(Section::Bandwidth)];
-        const bool cutoff = o.bandwidth->verdict.state == BandwidthState::Cutoff;
-        if (before.verdict.source == BandwidthSource::Noise)
+        const auto old = r.bandwidth ? r.bandwidth->verdict : core::BandwidthVerdict{};
+        const auto state = o.bandwidth->verdict.state;
+        if (id == StepId::Quiet)
+            bandwidth_.noise = {std::move(o.bandwidth), changedDuring_[index(Section::Bandwidth)]};
+        else if (id == StepId::Position)
         {
-            if (!cutoff || (fresh && before.verdict.state != BandwidthState::Unknown))
-                o.bandwidth.reset();
-            else if (fresh)
-                o.bandwidth->quietFallback = before.measures;
+            bandwidth_.speech = {std::move(o.bandwidth), voiceBandwidthChangedDuring_};
+            bandwidth_.sentenceLatest = false;
         }
-        else if (fresh && before.quietFallback)
+        else
         {
-            if (cutoff)
-                o.bandwidth->quietFallback = before.quietFallback;
-            else
-            {
-                o.bandwidth->verdict.source = BandwidthSource::Noise;
-                o.bandwidth->measures = *before.quietFallback;
-            }
+            bandwidth_.sentence = sentenceAttempt_;
+            bandwidth_.sentenceLatest = true;
         }
+        previous_.bandwidth = r.bandwidth;
+        mergeBandwidth();
+        bandwidthEdited = state != core::BandwidthState::Unknown &&
+                          (old.state != r.bandwidth->verdict.state || old.cause != r.bandwidth->verdict.cause);
     }
-    take(r.bandwidth, o.bandwidth, previous_.bandwidth, Section::Bandwidth);
     if (id == StepId::Position)
         betweenPositions_ = positionChanges_.positionDone();
     refreshDistance(r, previous_, id, betweenPositions_, stale_); // 距离每完成一步都重算，规则见 Session.h
@@ -1211,9 +1277,8 @@ void Session::complete(StepId id, StepOutput&& out)
     live_.notice = core::FlowNotice::Success;
     bump();
     lock.unlock();
-    // 接通观察是界面开窗后自己一轮接一轮开的，不是用户测的：做完不告诉宿主，否则只是打开窗口工程就被标成改过。
-    // 它的结果随下一次真正的改动一起存；没存也无妨，下次开窗会重新观察
-    if (id != StepId::Connect)
+    // 接通由界面自行发起，只有带宽的状态或原因改变才算工程改动。
+    if (id != StepId::Connect || bandwidthEdited)
         edited();
 }
 } // namespace miciri::session

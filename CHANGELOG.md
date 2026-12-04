@@ -87,6 +87,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- 接通与位置步用人声判断高频是否偏少，安静步的底噪断崖用于补报或辅助归因。
+
 - Updated interface copy following the maintainers’ third review, replaced the English and French reference phrases,
   displayed reading speed as a percentage, and revised the privacy wording.
 - Report: the distance ruler and its three readings (D/R, plosives, sibilance) are always shown. Before there is a

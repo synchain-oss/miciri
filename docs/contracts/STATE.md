@@ -72,11 +72,22 @@ status: frozen
 | 口水音 | `perMinute`、`loudestRelDb`、`loudestDbfs`、`analysedSeconds`、`count`、`severity` |
 | 方向 | `levelDb`（×4）、`brightnessDb`（×4）、`currentIndex`、`bestOtherAdvantageDb`、`kind` |
 | 距离 | `closeEvidence`、`farEvidence`、`drDeltaDb`、`plosiveDeltaDb`、`sibilanceDeltaDb`、`empiricalLimitM`、`kind`、`drSign`、`plosiveSign`、`sibilanceSign` |
-| 带宽 | `cutoffHz`、`marginDb`、`levelDb`（×26）、`state`、`source`、`b` 有安静备用读数；有时接备用的 `marginDb` 与 `levelDb`（×26） |
+| 带宽 | `cutoffHz`、`marginDb`、`levelDb`（×26）、`state`、`source`、`b` 有安静备用读数；有时接备用的 `marginDb` 与 `levelDb`（×26）。其后见下文的带宽块尾 |
 | 参考句 | `state`、`unknownReason`、`hint`、`silenceReliable`、`takeIndex`（`i64`）、`u16` 14 项有限数值存在位掩码（其余高位为 0）、14 个 `f64`（依次为 `gainDb`、`levelDeltaDb`、`silenceDeltaDb`、`lowDeltaDb`、`highDeltaDb`、`alphaDeltaDb`、`f0DeltaSemitones`、`roomDeltaDb`、`rate`、`levelLimitDb`、`silenceLimitDb`、`lowLimitDb`、`highLimitDb`、`alphaLimitDb`，缺测位为 0 时写 0、读回还原为 NaN） |
 
-带宽是追加的区段 13。旧工程没有这块时，带宽结果为空。安静备用读数来自被朗读补报覆盖的安静步 `unknown`，
-随该结果一起存，供重开后再次完成位置步时合并。
+带宽是追加的区段 13。旧工程没有这块时，带宽结果为空。旧前缀中的安静备用标志新写入时为 0，
+读取旧块时按标志跳过备用读数。没有新块尾的旧带宽，只保留来源为 `noise` 的 `cutoff` 并恢复为独立底噪测量。
+其余读为 `unknown`，原因与缺测理由取默认值。过期的旧底噪断崖保留原始读数，区段的 `cutoffHz` 按新契约为 0。
+
+带宽块尾先追加 `e cause`、`e unknownReason`、`b` 有人声读数。有人声读数时依次写 `u8` 有限数值位掩码、
+五个 `f64`（`hfRatioDb`、`midOverNoiseDb`、`hfOverNoiseDb`、`noiseTiltDb`、`quietGapDb`，缺测写 0、读回为 NaN）、
+三个非负 `i32`（`sibilantFrames`、`activeFrames`、`quietFrames`）。
+
+位置 0 的块尾接着写 `b`（保留的测试句比朗读新），再依次写测试句、朗读、底噪各自的一份测量。
+每份以 `b` 是否存在开头，存在时接 `b stale` 与 `e state`。人声再接与块尾相同的原因、缺测理由与人声读数。
+底噪再接 `cutoffHz`、`marginDb` 与 `levelDb`（均为 `f64`，最后一项 26 个）。只用于当前页面的接通尝试没有覆盖已保留结论时不另存。
+读回后用独立测量合成区段，三个来源的过期标志分别恢复。只追加字段和枚举，`abi` 仍为 1。
+
 参考句对照结果是追加的区段 14，只保存最近一次对照结果；建参考成功或删除参考时清掉该区段。
 
 ## 读的规则
