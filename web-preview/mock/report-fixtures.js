@@ -76,22 +76,30 @@ const green = (s) => {
     return withSection(o, "distance", { closeEvidence: 0, farEvidence: 0, empiricalLimitM: 0, kind: "unknown" });
 };
 
+function sentenceScene(patch = {}) {
+    const s = SCENES.ready();
+    s.connect.bandwidth = withResult("bandwidth", patch);
+    if (s.connect.bandwidth.state !== "unknown") s.results.bandwidth = { ...s.connect.bandwidth };
+    return s;
+}
+
 /** 场景：名字对应报告里的情形。 */
 export const SCENES = {
-    // 第一阶段保留旧场景给现有页面冒烟，正式场景随界面更新。
-    bandwidthOk: () =>
-        withSection(SCENES.ready(), "bandwidth", {
-            state: "ok",
-            source: "noise",
-            marginDb: 18,
-            levelDb: bandwidthLevels(),
+    bandwidthOk: () => sentenceScene(),
+    bandwidthMic: () => sentenceScene({ state: "lacking", cause: "mic", hfRatioDb: -38, hfOverNoiseDb: 7 }),
+    bandwidthPath: () => sentenceScene({ state: "lacking", cause: "path", hfRatioDb: -42, hfOverNoiseDb: 3 }),
+    bandwidthUnknown: () =>
+        sentenceScene({
+            state: "unknown",
+            unknownReason: "low-level",
             hfRatioDb: null,
             midOverNoiseDb: null,
             hfOverNoiseDb: null,
             sibilantFrames: null,
         }),
-    bandwidthCutoff: () =>
-        withSection(SCENES.ready(), "bandwidth", {
+    bandwidthReport: () => SCENES.bandwidthMic(),
+    bandwidthCutoff: () => {
+        const s = withSection(SCENES.ready(), "bandwidth", {
             state: "cutoff",
             source: "noise",
             cutoffHz: 8000,
@@ -101,30 +109,11 @@ export const SCENES = {
             midOverNoiseDb: null,
             hfOverNoiseDb: null,
             sibilantFrames: null,
-        }),
-    bandwidthUnknown: () =>
-        withSection(SCENES.ready(), "bandwidth", {
-            state: "unknown",
-            source: "noise",
-            marginDb: 0,
-            levelDb: Array(26).fill(-300),
-            hfRatioDb: null,
-            midOverNoiseDb: null,
-            hfOverNoiseDb: null,
-            sibilantFrames: null,
-        }),
-    bandwidthSpeech: () =>
-        withSection(SCENES.ready(), "bandwidth", {
-            state: "cutoff",
-            source: "speech",
-            cutoffHz: 11000,
-            levelDb: bandwidthLevels(11000),
-            marginDb: 18,
-            hfRatioDb: null,
-            midOverNoiseDb: null,
-            hfOverNoiseDb: null,
-            sibilantFrames: null,
-        }),
+        });
+        s.quietBandwidth = s.results.bandwidth;
+        return s;
+    },
+    bandwidthSpeech: () => withSection(SCENES.ready(), "bandwidth", { source: "speech" }),
     noDistance: () => {
         const s = SCENES.ready();
         s.steps.position.status = "idle";

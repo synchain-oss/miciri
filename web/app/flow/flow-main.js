@@ -32,6 +32,7 @@ import {
     runEnd,
     STEP_IDS,
     visibleSteps,
+    voiceBandwidthMessage,
 } from "./flow-core.js";
 import { renderStack, renderSteps } from "./flow-ui.js";
 import flowStrings from "./flow-strings.js";
@@ -219,7 +220,13 @@ function start(shell) {
         data: { part: "phrase-live" },
         aria: { live: "polite", atomic: true },
     });
-    shell.root.append(phraseLive);
+    // 连接页重画时，公告区仍挂在外壳上，让读屏能收到文本更新。
+    const connectLive = el("div", {
+        class: "sr-only",
+        data: { part: "connect-bandwidth-live" },
+        aria: { live: "polite", atomic: true },
+    });
+    shell.root.append(phraseLive, connectLive);
     const phraseBlocked = () =>
         connectModel(state).blocked || STEP_IDS.some((id) => id !== "connect" && stepRunning(id));
     const phraseBlockedReason = (s) => {
@@ -514,7 +521,7 @@ function start(shell) {
     }
 
     // ---- 渲染 ----
-    // 接通观察一轮接一轮地跑：它的进度、次数和每轮的测量值都不上屏，页面只用信号判断（connectModel）。
+    // 接通观察一轮接一轮地跑：进度、次数和原始读数不上屏，连接页只显示信号判断与高频结论。
     // 签名里不放这些，免得每个快照都重画整页、丢掉焦点和滚动位置。“约 N 秒没有回调”的秒数只写在接通页上
     const without = (o, keys) => o && Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
     const signature = () =>
@@ -525,6 +532,7 @@ function start(shell) {
             state.micType,
             state.device,
             { ...connectModel(state), sec: view === "connect" ? connectModel(state).sec : 0 },
+            view === "connect" ? voiceBandwidthMessage(state.connect?.bandwidth)?.key : null,
             without(state.steps, ["connect"]),
             without(state.results, view === PHRASE ? ["noSignal", "channels"] : ["noSignal", "channels", "phrase"]),
             state.bands,
@@ -579,6 +587,8 @@ function start(shell) {
         const phraseScroll = view === PHRASE ? shell.regions.main.querySelector(".phr")?.scrollTop : null;
         renderSteps(shell.regions.steps, state, view, ctx);
         const cur = renderStack(shell.regions.main, state, view, ctx, animFrom);
+        const bandwidth = view === "connect" ? cur.querySelector('[data-part="connect-bandwidth"]').textContent : "";
+        if (connectLive.textContent !== bandwidth) connectLive.textContent = bandwidth;
         const result = view === PHRASE && state.results?.phrase;
         const resultHeading = result && cur.querySelector("[data-part='phrase-result'] h3");
         const announcement = resultHeading

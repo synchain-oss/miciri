@@ -18,6 +18,7 @@
 
 import { kHz } from "../../shared/numfmt.js";
 import {
+    bandwidthCause,
     cardExtras,
     distanceReading,
     recDistance,
@@ -56,11 +57,13 @@ const results = (state) => state.results || {};
 
 export function bandwidthNotice(state) {
     const bw = results(state).bandwidth;
-    if (bw?.state !== "cutoff" || bw.stale) return null;
-    return {
-        key: bw.source === "speech" ? "flow.bw.reportSpeech" : "flow.bw.report",
-        vars: { khz: kHz(bw.cutoffHz) },
-    };
+    if (!bw || bw.stale) return null;
+    if (bw.state === "lacking") {
+        const cause = bandwidthCause(bw);
+        return { key: cause === "unknown" ? "flow.bw.voice.unknown" : `flow.bw.report.${cause}` };
+    }
+    if (bw.state === "cutoff" && bw.cutoffHz > 0) return { key: "flow.bw.report", vars: { khz: kHz(bw.cutoffHz) } };
+    return null;
 }
 const inOrder = (steps) => RETEST_STEPS.filter((id) => steps.includes(id));
 

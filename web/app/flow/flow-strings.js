@@ -8,17 +8,29 @@ export default {
         "flow.bw.title": "高频上限",
         "flow.bw.cutoff":
             "高频在约 {khz} kHz 处被截断。可能选错了输入设备、用了蓝牙或电话模式，或者设备的采样率设得太低。请检查一下设备设置。",
-        "flow.bw.ok": "没有发现高频截断。",
-        "flow.bw.unknown": "底噪太低，无法检测高频上限（不影响其他结果）。",
-        "flow.bw.fromSpeech": "高频上限基于朗读部分判断。",
+        "flow.bw.quietCutoff": "安静时的底噪在约 {khz} kHz 以上突然没有了，可能是通路截断了高频。",
         "flow.bw.caption": "示意：安静时的底噪频谱形状",
         "flow.bw.approx": "约 {khz} kHz",
         "flow.bw.pill": "高频被截断（约 {khz} kHz）",
         "flow.bw.report": "高频在约 {khz} kHz 处被截断，请检查输入设备和采样率。",
-        "flow.bw.reportSpeech": "高频在约 {khz} kHz 处被截断，请检查输入设备和采样率（基于人声素材判断）。",
         "flow.bw.details": "截止频率约 {khz} kHz，来源：{source}，余量 {margin}。",
         "flow.bw.sourceNoise": "底噪",
         "flow.bw.sourceSpeech": "朗读",
+        "flow.bw.voice.ok": "人声里的高频正常。",
+        "flow.bw.voice.path": "人声里的高频明显偏少，像是通路把高频截掉了。请检查输入设备、蓝牙和采样率。",
+        "flow.bw.voice.mic":
+            "人声里的高频明显偏少，底噪的高频却是完整的，多半是话筒本身或朝向的问题。请让话筒正对着嘴再读一遍，或者换一支话筒。",
+        "flow.bw.voice.unknown": "人声里的高频明显偏少。请检查输入设备和采样率，并让话筒正对着嘴。",
+        "flow.bw.unknown.level": "声音偏小，这次没测出高频。调好增益后，朗读那一步会再测。",
+        "flow.bw.unknown.other": "这次没测出高频。请读完整句话，读之前和读完后各停一下。朗读那一步也会再测。",
+        "flow.bw.unknown.rate": "采样率低于 40 kHz，测不了高频。",
+        "flow.bw.pill.lacking": "高频偏少",
+        "flow.bw.report.path": "人声里的高频明显偏少，像是通路截断。请检查输入设备、蓝牙和采样率。",
+        "flow.bw.report.mic": "人声里的高频明显偏少，多半是话筒本身或朝向的问题。让话筒正对着嘴再测，或者换一支话筒。",
+        "flow.bw.reread": "再读测试句",
+        "flow.bw.details.voice":
+            "高频比中频低 {r} dB（低于 {thr} dB 算偏少），中频高出底噪 {gq} dB，擦音 {n} 帧，来源：{source}。",
+        "flow.bw.sourceSentence": "测试句",
         "flow.step.connect": "连接",
         "flow.step.gain": "增益",
         "flow.step.quiet": "底噪",
@@ -55,13 +67,15 @@ export default {
         "flow.ms.mouth": "口水音",
         "flow.ms.dir": "指向",
         "flow.ms.dev": "音频被预处理的迹象",
-        "flow.cn.title.first": "对着话筒说话",
+        "flow.cn.title.first": "对着话筒读这句话",
         "flow.cn.lead.first": "左边的电平表反映进入插件的声音的音量。",
         "flow.cn.phones": "请戴上耳机或调低音箱音量。",
         "flow.cn.mic.hint": "请在左下角选择话筒类型。",
-        "flow.cn.wait": "请出声测试话筒",
-        "flow.cn.blocked": "请出声测试话筒，检查电平表。",
+        "flow.cn.wait": "请读出上面这句话",
+        "flow.cn.blocked": "请读出上面这句话，并看电平表。",
         "flow.cn.cta": "开始增益测试",
+        "flow.cn.sentence": "四十七，七十四，三十四，四十三。",
+        "flow.cn.reread": "再读一遍",
         "flow.cn.title.ok": "已接收信号",
         "flow.cn.lead.ok": "检测到信号，请开始第一项测试。",
         "flow.cn.lead.ok.st": "左右声道都已检测到信号，请开始第一项测试。",
@@ -424,19 +438,36 @@ export default {
         "flow.bw.title": "High-frequency limit",
         "flow.bw.cutoff":
             "High frequencies are cut off at about {khz} kHz. You may have selected the wrong input device, used Bluetooth or phone mode, or set the sample rate too low. Check your device settings.",
-        "flow.bw.ok": "No high-frequency cutoff detected.",
-        "flow.bw.fromSpeech": "The high-frequency limit was determined from the reading.",
-        "flow.bw.unknown":
-            "The noise floor is too low to detect the high-frequency limit (other results are unaffected).",
+        "flow.bw.quietCutoff":
+            "The background noise suddenly stops above about {khz} kHz, so the signal path may be cutting off high frequencies.",
         "flow.bw.caption": "Illustration of the noise floor spectrum during silence",
         "flow.bw.approx": "About {khz} kHz",
         "flow.bw.pill": "High frequencies cut off (about {khz} kHz)",
         "flow.bw.report": "High frequencies are cut off at about {khz} kHz. Check the input device and sample rate.",
-        "flow.bw.reportSpeech":
-            "High frequencies are cut off at about {khz} kHz. Check the input device and sample rate (detected from speech).",
         "flow.bw.details": "Cutoff frequency: about {khz} kHz. Source: {source}. Margin: {margin}.",
         "flow.bw.sourceNoise": "noise floor",
         "flow.bw.sourceSpeech": "speech",
+        "flow.bw.voice.ok": "High frequencies in your voice look normal.",
+        "flow.bw.voice.path":
+            "Your voice is clearly missing high frequencies, as if the signal path cuts them off. Check the input device, Bluetooth and the sample rate.",
+        "flow.bw.voice.mic":
+            "Your voice is clearly missing high frequencies while the background noise is not, so it is most likely the mic itself or the way it faces you. Point the mic straight at your mouth and read again, or try another mic.",
+        "flow.bw.voice.unknown":
+            "Your voice is clearly missing high frequencies. Check the input device and the sample rate, and point the mic straight at your mouth.",
+        "flow.bw.unknown.level":
+            "The level is too low to check high frequencies this time. They will be checked again during the reading, after the gain is set.",
+        "flow.bw.unknown.other":
+            "High frequencies could not be checked this time. Read the whole sentence, with a short pause before and after. They will also be checked during the reading.",
+        "flow.bw.unknown.rate": "The sample rate is below 40 kHz, so high frequencies cannot be checked.",
+        "flow.bw.pill.lacking": "Missing highs",
+        "flow.bw.report.path":
+            "Your voice is clearly missing high frequencies, as if the signal path cuts them off. Check the input device, Bluetooth and the sample rate.",
+        "flow.bw.report.mic":
+            "Your voice is clearly missing high frequencies, most likely because of the mic itself or the way it faces you. Point it straight at your mouth and check again, or try another mic.",
+        "flow.bw.reread": "Read the test sentence again",
+        "flow.bw.details.voice":
+            "High band {r} dB below the mid band (below {thr} dB counts as missing), mid band {gq} dB above the noise, {n} sibilant frames, source: {source}.",
+        "flow.bw.sourceSentence": "test sentence",
         "flow.step.connect": "Connect",
         "flow.step.gain": "Gain",
         "flow.step.quiet": "Noise floor",
@@ -474,13 +505,15 @@ export default {
         "flow.ms.mouth": "Mouth clicks",
         "flow.ms.dir": "Mic direction",
         "flow.ms.dev": "Signs the audio was pre-processed",
-        "flow.cn.title.first": "Speak into the mic",
+        "flow.cn.title.first": "Read this sentence into the mic",
         "flow.cn.lead.first": "The level meter on the left shows how loud the sound entering the plugin is.",
         "flow.cn.phones": "Please wear headphones or turn down the speaker volume.",
         "flow.cn.mic.hint": "Please choose the mic type at the bottom left.",
-        "flow.cn.wait": "Make a sound to test the mic",
-        "flow.cn.blocked": "Please make a sound to test the mic and check the level meter.",
+        "flow.cn.wait": "Read the sentence above",
+        "flow.cn.blocked": "Read the sentence above and watch the level meter.",
         "flow.cn.cta": "Start the gain test",
+        "flow.cn.sentence": "Six spoons of fresh snow peas.",
+        "flow.cn.reread": "Read it again",
         "flow.cn.title.ok": "Signal received",
         "flow.cn.lead.ok": "Signal detected. Start the first test.",
         "flow.cn.lead.ok.st": "Signal detected on both channels. Start the first test.",
@@ -886,21 +919,39 @@ export default {
         "flow.bw.title": "Limite des hautes fréquences",
         "flow.bw.cutoff":
             "Les hautes fréquences sont coupées vers {khz}\u00a0kHz. Le périphérique d’entrée sélectionné peut être le mauvais, le mode Bluetooth ou téléphonique peut être actif, ou la fréquence d’échantillonnage peut être trop basse. Vérifiez les réglages du périphérique.",
-        "flow.bw.ok": "Aucune coupure des hautes fréquences détectée.",
-        "flow.bw.fromSpeech": "La limite des hautes fréquences a été déterminée à partir de la lecture.",
-        "flow.bw.unknown":
-            "Le bruit de fond est trop faible pour détecter la limite des hautes fréquences (sans incidence sur les autres résultats).",
+        "flow.bw.quietCutoff":
+            "Le bruit de fond disparaît brusquement au-dessus d’environ {khz}\u00a0kHz\u202f: le trajet du signal coupe peut-être les hautes fréquences.",
         "flow.bw.caption": "Schéma du spectre du bruit de fond au repos",
         "flow.bw.approx": "Environ {khz}\u00a0kHz",
         "flow.bw.pill": "Hautes fréquences coupées (environ {khz}\u00a0kHz)",
         "flow.bw.report":
             "Les hautes fréquences sont coupées vers {khz}\u00a0kHz. Vérifiez l’entrée audio et la fréquence d’échantillonnage.",
-        "flow.bw.reportSpeech":
-            "Les hautes fréquences sont coupées vers {khz}\u00a0kHz. Vérifiez l’entrée audio et la fréquence d’échantillonnage (coupure détectée à partir de la voix).",
         "flow.bw.details":
             "Fréquence de coupure\u202f: environ {khz}\u00a0kHz. Source\u202f: {source}. Marge\u202f: {margin}.",
         "flow.bw.sourceNoise": "bruit de fond",
         "flow.bw.sourceSpeech": "lecture",
+        "flow.bw.voice.ok": "Les hautes fréquences de votre voix semblent normales.",
+        "flow.bw.voice.path":
+            "Votre voix manque nettement de hautes fréquences, comme si le trajet du signal les coupait. Vérifiez l’appareil d’entrée, le Bluetooth et la fréquence d’échantillonnage.",
+        "flow.bw.voice.mic":
+            "Votre voix manque nettement de hautes fréquences alors que le bruit de fond, lui, les contient\u202f: c’est très probablement le micro lui-même ou son orientation. Orientez le micro face à votre bouche et relisez, ou essayez un autre micro.",
+        "flow.bw.voice.unknown":
+            "Votre voix manque nettement de hautes fréquences. Vérifiez l’appareil d’entrée et la fréquence d’échantillonnage, et orientez le micro face à votre bouche.",
+        "flow.bw.unknown.level":
+            "Le niveau est trop faible pour vérifier les hautes fréquences cette fois. Elles seront vérifiées à nouveau pendant la lecture, une fois le gain réglé.",
+        "flow.bw.unknown.other":
+            "Les hautes fréquences n’ont pas pu être vérifiées cette fois. Lisez toute la phrase, avec une courte pause avant et après. Elles seront aussi vérifiées pendant la lecture.",
+        "flow.bw.unknown.rate":
+            "La fréquence d’échantillonnage est inférieure à 40\u00a0kHz\u202f: impossible de vérifier les hautes fréquences.",
+        "flow.bw.pill.lacking": "Aigus manquants",
+        "flow.bw.report.path":
+            "Votre voix manque nettement de hautes fréquences, comme si le trajet du signal les coupait. Vérifiez l’appareil d’entrée, le Bluetooth et la fréquence d’échantillonnage.",
+        "flow.bw.report.mic":
+            "Votre voix manque nettement de hautes fréquences, très probablement à cause du micro lui-même ou de son orientation. Orientez-le face à votre bouche et vérifiez à nouveau, ou essayez un autre micro.",
+        "flow.bw.reread": "Relire la phrase de test",
+        "flow.bw.details.voice":
+            "Bande haute à {r}\u00a0dB sous la bande médiane (en dessous de {thr}\u00a0dB, elle est jugée manquante), bande médiane à {gq}\u00a0dB au-dessus du bruit, {n} trames sifflantes, source\u202f: {source}.",
+        "flow.bw.sourceSentence": "phrase de test",
         "flow.step.connect": "Connexion",
         "flow.step.gain": "Gain",
         "flow.step.quiet": "Bruit de fond",
@@ -938,13 +989,15 @@ export default {
         "flow.ms.mouth": "Bruits buccaux",
         "flow.ms.dir": "Orientation",
         "flow.ms.dev": "Signes de prétraitement de l’audio",
-        "flow.cn.title.first": "Parlez dans le micro",
+        "flow.cn.title.first": "Lisez cette phrase dans le micro",
         "flow.cn.lead.first": "L’indicateur de niveau à gauche montre le volume du son qui entre dans le plugin.",
         "flow.cn.phones": "Mettez un casque ou baissez le volume des enceintes.",
         "flow.cn.mic.hint": "Choisissez le type de micro en bas à gauche.",
-        "flow.cn.wait": "Testez le micro avec un son",
-        "flow.cn.blocked": "Émettez un son pour tester le micro et vérifier l’indicateur de niveau.",
+        "flow.cn.wait": "Lisez la phrase ci-dessus",
+        "flow.cn.blocked": "Lisez la phrase ci-dessus et regardez l’indicateur de niveau.",
         "flow.cn.cta": "Lancer le test de gain",
+        "flow.cn.sentence": "Ça sent le sucre et le citron.",
+        "flow.cn.reread": "Relire",
         "flow.cn.title.ok": "Signal reçu",
         "flow.cn.lead.ok": "Signal détecté. Lancez le premier test.",
         "flow.cn.lead.ok.st": "Signal détecté sur les deux canaux. Lancez le premier test.",

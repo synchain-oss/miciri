@@ -10,7 +10,7 @@
 //
 // 中文与法语各审一遍（法语的 lang 属性、对话框名字与按钮名字都要过）。每个状态审之前先核对 html 的 lang 属性真是这一遍的语言：
 // 场景快照自带 lang，套上去会把界面盖回中文，所以套快照时要同时写 lang，否则“法语”一遍审的是中文页。
-// 审十一个状态：默认页；远距离模式里还不能结束、可以结束、待开始；方向步的回到上一个、四个方向都念完；
+// 审默认页、连接页带高频结果；远距离模式里还不能结束、可以结束、待开始；方向步的回到上一个、四个方向都念完；
 // 默认页上打开着的应用内指南、报告页、报告页上打开着的详情窗（过期的卡）、打开着带证据画布的详情窗、
 // 页顶有“工程里存的上次结果”那一行的报告页。
 //
@@ -22,6 +22,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { createRun, repoRoot } from "./lib/harness.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
+import { SCENES } from "../mock/report-fixtures.js";
 
 const ROOT = repoRoot();
 const run = createRun("axe 无障碍");
@@ -87,6 +88,16 @@ try {
             );
         };
         await audit("默认页");
+        await page.evaluate((bw) => {
+            const m = window.__MICIRI_MOCK__;
+            m.sim.setInput("ok");
+            m.sim.advance(6);
+            m.mutate((s) => {
+                s.connect.bandwidth = bw;
+            });
+        }, SCENES.bandwidthMic().connect.bandwidth);
+        await frame.waitForFunction(() => document.querySelector('[data-part="connect-bandwidth"]')?.textContent);
+        await audit("连接页（高频结果）");
         // 远距离模式的手动分段：进行中还不能结束（“结束”是 aria-disabled）、可以结束、待开始（大的“开始”）；审完取消
         // 接通页上界面自己开着接通观察：让这一轮听到声音、结束，再开位置步
         await page.evaluate(() => {

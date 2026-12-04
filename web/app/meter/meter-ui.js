@@ -347,11 +347,16 @@ export function createMeterCard(o) {
         if (!next) return;
         state = next;
         const bw = next.results?.bandwidth;
-        bandwidthPill.hidden = bw?.state !== "cutoff" || !bw.cutoffHz;
+        bandwidthPill.hidden = bw?.state !== "lacking" && (bw?.state !== "cutoff" || !bw.cutoffHz);
         if (!bandwidthPill.hidden) {
-            const vars = { khz: kHz(bw.cutoffHz) };
-            bandwidthPill.textContent = t("flow.bw.pill", vars);
-            bandwidthPill.title = t("flow.bw.cutoff", vars);
+            if (bw.state === "lacking") {
+                bandwidthPill.textContent = t("flow.bw.pill.lacking");
+                bandwidthPill.removeAttribute("title");
+            } else {
+                const vars = { khz: kHz(bw.cutoffHz) };
+                bandwidthPill.textContent = t("flow.bw.pill", vars);
+                bandwidthPill.title = t("flow.bw.cutoff", vars);
+            }
             bandwidthPill.dataset.tone = bw.stale ? "gray" : "amber";
         }
         const stereo = !!next.device && next.device.layout === "stereo";

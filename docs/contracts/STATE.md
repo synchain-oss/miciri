@@ -75,7 +75,8 @@ status: frozen
 | 带宽 | `cutoffHz`、`marginDb`、`levelDb`（×26）、`state`、`source`、`b` 有安静备用读数；有时接备用的 `marginDb` 与 `levelDb`（×26）。其后见下文的带宽块尾 |
 | 参考句 | `state`、`unknownReason`、`hint`、`silenceReliable`、`takeIndex`（`i64`）、`u16` 14 项有限数值存在位掩码（其余高位为 0）、14 个 `f64`（依次为 `gainDb`、`levelDeltaDb`、`silenceDeltaDb`、`lowDeltaDb`、`highDeltaDb`、`alphaDeltaDb`、`f0DeltaSemitones`、`roomDeltaDb`、`rate`、`levelLimitDb`、`silenceLimitDb`、`lowLimitDb`、`highLimitDb`、`alphaLimitDb`，缺测位为 0 时写 0、读回还原为 NaN） |
 
-带宽是追加的区段 13。旧工程没有这块时，带宽结果为空。旧前缀中的安静备用标志新写入时为 0，
+带宽是追加的区段 13。工程只存结论、频带电平和其他数值读数。连接页用于显示最近一次尝试的临时快照
+可能含测不出的结果，工程保留的是参与区段合成的三份测量。旧工程没有这块时，带宽结果为空。旧前缀中的安静备用标志新写入时为 0，
 读取旧块时按标志跳过备用读数。没有新块尾的旧带宽，只保留来源为 `noise` 的 `cutoff` 并恢复为独立底噪测量。
 其余读为 `unknown`，原因与缺测理由取默认值。过期的旧底噪断崖保留原始读数，区段的 `cutoffHz` 按新契约为 0。
 

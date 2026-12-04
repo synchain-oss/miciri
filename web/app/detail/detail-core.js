@@ -122,8 +122,22 @@ const BODY = {
                     ? [
                           A("flow.bw.details", {
                               khz: kHz(bw.cutoffHz),
-                              source: { word: bw.source === "speech" ? "flow.bw.sourceSpeech" : "flow.bw.sourceNoise" },
+                              source: { word: "flow.bw.sourceNoise" },
                               margin: withUnit(fmtDb(bw.marginDb), "dB"),
+                          }),
+                      ]
+                    : []),
+                ...((bw?.source === "sentence" || bw?.source === "speech") &&
+                [bw.hfRatioDb, b?.voiceHfRatioLackingDb, bw.midOverNoiseDb, bw.sibilantFrames].every(Number.isFinite)
+                    ? [
+                          A("flow.bw.details.voice", {
+                              r: fmtDb(-bw.hfRatioDb),
+                              thr: fmtDb(b.voiceHfRatioLackingDb),
+                              gq: fmtDb(bw.midOverNoiseDb),
+                              n: integer(bw.sibilantFrames),
+                              source: {
+                                  word: bw.source === "speech" ? "flow.bw.sourceSpeech" : "flow.bw.sourceSentence",
+                              },
                           }),
                       ]
                     : []),

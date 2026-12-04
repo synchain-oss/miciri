@@ -1,36 +1,41 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { bannersFor, resultModel } from "../../web/app/flow/flow-core.js";
-import * as report from "../../web/app/report/report-core.js";
+import { bannersFor, resultModel, voiceBandwidthMessage } from "../../web/app/flow/flow-core.js";
+import { bandwidthNotice } from "../../web/app/report/report-core.js";
 import { createRun } from "./lib/harness.mjs";
-import { SCENES, staled, withSection } from "../mock/report-fixtures.js";
+import { SCENES, staled } from "../mock/report-fixtures.js";
 
-const run = createRun("高频上限（模型）");
-for (const state of ["ok", "unknown", "cutoff"]) {
-    const snap = { ok: SCENES.bandwidthOk, unknown: SCENES.bandwidthUnknown, cutoff: SCENES.bandwidthCutoff }[state]();
-    run.eq(resultModel(snap, "quiet").bandwidth?.state, state, `底噪结果：${state}`);
-    run.eq(!!report.bandwidthNotice?.(snap), state === "cutoff", `报告：${state}`);
+const run = createRun("人声高频（模型）");
+const snap = SCENES.bandwidthCutoff();
+run.eq(resultModel(snap, "quiet").bandwidth?.state, "cutoff", "底噪断崖显示频谱");
+run.eq(bandwidthNotice(snap)?.key, "flow.bw.report", "报告保留底噪断崖提示");
+for (const state of ["ok", "unknown"]) {
+    run.eq(bandwidthNotice({ results: { bandwidth: { state } } }), null, `报告隐藏 ${state}`);
+    snap.quietBandwidth = { ...snap.quietBandwidth, state };
+    run.eq(resultModel(snap, "quiet").bandwidth, null, `安静步隐藏 ${state}`);
 }
-for (const source of ["sentence", "speech"]) {
-    for (const state of ["ok", "lacking"]) {
-        const snap = withSection(SCENES.ready(), "bandwidth", { state, source, cutoffHz: 0 });
-        run.eq(resultModel(snap, "quiet").bandwidth, null, `${source} ${state} 不画底噪谱`);
-        snap.quietBandwidth = SCENES.bandwidthCutoff().results.bandwidth;
-        run.eq(resultModel(snap, "quiet").bandwidth?.state, "cutoff", "安静断崖独立于人声结论");
-    }
+for (const cause of ["path", "mic", "unknown"]) {
+    snap.results.bandwidth = { state: "lacking", source: "speech", cause };
+    run.eq(resultModel(snap, "position").voiceBandwidth?.key, `flow.bw.voice.${cause}`, "朗读结果显示归因");
+    run.eq(
+        bandwidthNotice(snap)?.key,
+        cause === "unknown" ? "flow.bw.voice.unknown" : `flow.bw.report.${cause}`,
+        "报告显示归因",
+    );
+    run.eq(bandwidthNotice(staled(snap, "position")), null, "报告隐藏过期结果");
 }
-const speech = SCENES.bandwidthSpeech();
-run.eq(resultModel(speech, "quiet").bandwidth?.state, "fromSpeech", "底噪页说明由朗读判断，不画朗读谱");
-for (const count of [0, 25, 27]) {
-    const partial = withSection(SCENES.bandwidthCutoff(), "bandwidth", { levelDb: Array(count).fill(-60) });
-    run.eq(resultModel(partial, "quiet").bandwidth?.state, "unknown", `频带数为 ${count} 时显示测不出`);
+snap.quietBandwidth = SCENES.bandwidthCutoff().quietBandwidth;
+run.eq(resultModel(snap, "quiet").bandwidth?.state, "cutoff", "安静断崖独立于合成的人声结论");
+snap.results.bandwidth.source = "sentence";
+run.eq(resultModel(snap, "position").voiceBandwidth, null, "位置页不借用测试句结论");
+for (const [reason, key] of Object.entries({
+    "sample-rate": "rate",
+    "low-level": "level",
+    "no-pause": "other",
+    "invalid-input": "other",
+    future: "other",
+})) {
+    run.eq(voiceBandwidthMessage({ state: "unknown", unknownReason: reason })?.key, `flow.bw.unknown.${key}`, reason);
 }
-run.eq(report.bandwidthNotice?.(speech)?.key, "flow.bw.reportSpeech", "报告标明朗读补报");
-run.eq(report.bandwidthNotice?.(staled(speech, "gain")), null, "过期结果不显示报告提醒");
-speech.results.deviceProcessing = { detected: true, longestZeroMs: 120 };
-run.eq(bannersFor(speech, "report"), [], "报告页不生成横幅");
-run.check(
-    bannersFor(speech, "quiet").some((b) => b.key === "flow.bn.device"),
-    "底噪页仍显示设备处理横幅",
-);
+run.eq(bannersFor(snap, "report"), [], "报告页不生成横幅");
 run.finish();

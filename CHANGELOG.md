@@ -87,8 +87,11 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
-- 接通与位置步用人声判断高频是否偏少，安静步的底噪断崖用于补报或辅助归因。
-
+- High frequencies are now judged from the voice. The connect step asks for a short test sentence (it can be read again),
+  and the reading in the distance step checks again. A noise floor that looks complete no longer counts as normal: the
+  noise-floor cliff reports a path cutoff only when the voice gives no result, and helps tell a path cutoff from the mic.
+  The report and the level card point out clearly missing high frequencies; the detail view lists the readings. Mics that
+  roll off gently (many dynamics, off-axis, something in front of the mic) are not detected.
 - Updated interface copy following the maintainers’ third review, replaced the English and French reference phrases,
   displayed reading speed as a percentage, and revised the privacy wording.
 - Report: the distance ruler and its three readings (D/R, plosives, sibilance) are always shown. Before there is a

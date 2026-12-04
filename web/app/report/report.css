@@ -42,8 +42,11 @@
     flex: none;
     stroke: var(--txt-3);
 }
-.rp__bandwidth {
-    white-space: nowrap;
+.rp__bandwidth > span {
+    color: var(--tn-ink);
+}
+.rp__bandwidth button {
+    flex: none;
 }
 .rp__bandwidth svg {
     stroke: var(--tn-icon);

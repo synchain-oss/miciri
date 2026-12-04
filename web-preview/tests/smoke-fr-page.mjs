@@ -407,8 +407,8 @@ try {
         await showScene(scene);
         await scan(`报告（${scene}）`);
     }
-    await showScene("bandwidthSpeech", true);
-    await scan("报告（朗读补报与测量日期同时显示）");
+    await showScene("bandwidthReport", true);
+    await scan("报告（高频偏少与测量日期同时显示）");
     // 句子里的步骤名小写（“mesurer à nouveau seulement gain, bruit de fond”），导航里的步骤名仍是大写开头
     await showScene("staleGain");
     const staleText = await page.eval(`${FD}.body.innerText`);

@@ -1245,18 +1245,29 @@ export function distanceReading(d) {
 const BANDWIDTH_BAND_COUNT = 26;
 
 function quietBandwidth(bw) {
-    if (!bw || bw.source === "sentence" || bw.state === "lacking" || (bw.state === "cutoff" && !bw.cutoffHz))
-        return null;
-    if (bw.source === "speech") return bw.state === "cutoff" ? { state: "fromSpeech" } : null;
-    if (bw.unknownReason && bw.unknownReason !== "none") return null;
-    if (
-        bw.state === "unknown" ||
-        !Array.isArray(bw.levelDb) ||
-        bw.levelDb.length !== BANDWIDTH_BAND_COUNT ||
-        !bw.levelDb.every(Number.isFinite)
-    )
-        return { state: "unknown" };
-    return bw;
+    if (bw?.state !== "cutoff" || !bw.cutoffHz) return null;
+    return Array.isArray(bw.levelDb) && bw.levelDb.length === BANDWIDTH_BAND_COUNT && bw.levelDb.every(Number.isFinite)
+        ? bw
+        : null;
+}
+
+export function bandwidthCause(bw) {
+    return bw.cause === "path" || bw.cause === "mic" ? bw.cause : "unknown";
+}
+
+export function voiceBandwidthMessage(bw) {
+    if (bw?.state === "ok") return { key: "flow.bw.voice.ok" };
+    if (bw?.state === "lacking") return { key: `flow.bw.voice.${bandwidthCause(bw)}` };
+    if (bw?.state !== "unknown") return null;
+    const reason = bw.unknownReason;
+    return {
+        key:
+            reason === "sample-rate"
+                ? "flow.bw.unknown.rate"
+                : reason === "low-level"
+                  ? "flow.bw.unknown.level"
+                  : "flow.bw.unknown.other",
+    };
 }
 
 /**
@@ -1352,10 +1363,7 @@ export function resultModel(state, id) {
             expl,
             acts,
             viz: bands ? snrViz(bands, nz.snrDb) : null,
-            bandwidth:
-                state.quietBandwidth && state.quietBandwidth.state !== "cutoff"
-                    ? null
-                    : quietBandwidth(state.quietBandwidth ?? r.bandwidth),
+            bandwidth: quietBandwidth(state.quietBandwidth),
             ctas: [{ ...goNext, primary: true }, retest()],
         };
     }
@@ -1427,6 +1435,10 @@ export function resultModel(state, id) {
                     .filter((c) => c.tip && !(closer && c.tip.id === "dr"))
                     .map((c) => act(`flow.tip.s.${c.tip.id}`)),
             ],
+            voiceBandwidth:
+                r.bandwidth?.source === "speech" && !r.bandwidth.stale && ["ok", "lacking"].includes(r.bandwidth.state)
+                    ? voiceBandwidthMessage(r.bandwidth)
+                    : null,
             rec: recDistance(state),
             viz: null,
             ctas: [{ ...goNext, primary: true }, retest()],

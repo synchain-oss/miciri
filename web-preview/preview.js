@@ -36,7 +36,16 @@ window.__MICIRI_MOCK__ = createMockBackend({
     scaleLocked: query.get("locked") === "1",
     phases: query.get("phases") === "auto" ? "auto" : "manual",
 });
-// scene=bandwidthOk|bandwidthCutoff|bandwidthUnknown|bandwidthSpeech 打开预置的高频上限场景。
+// scene=bandwidth… 打开预置的高频检查场景。
+const bandwidthPages = {
+    bandwidthOk: "connect",
+    bandwidthMic: "connect",
+    bandwidthPath: "connect",
+    bandwidthUnknown: "connect",
+    bandwidthCutoff: "quiet",
+    bandwidthReport: "report",
+    bandwidthSpeech: "position",
+};
 const scene = query.get("scene");
 const mock = window.__MICIRI_MOCK__;
 if (Object.hasOwn(PHRASE_SCENES, scene)) {
@@ -56,9 +65,9 @@ if (Object.hasOwn(PHRASE_SCENES, scene)) {
     }
     mock.mutate((s) => Object.assign(s, snapshot, { lang, uiScale, guideSeen: s.guideSeen }));
     mock.setNavRaw(snapshot.nav);
-} else if (["bandwidthOk", "bandwidthCutoff", "bandwidthUnknown", "bandwidthSpeech"].includes(scene)) {
+} else if (Object.hasOwn(bandwidthPages, scene)) {
     mock.mutate((s) => Object.assign(s, SCENES[scene](), { lang, uiScale, guideSeen: s.guideSeen }));
-    mock.setNavRaw({ ...defaultNav(), page: scene === "bandwidthSpeech" ? "report" : "quiet" });
+    mock.setNavRaw({ ...defaultNav(), page: bandwidthPages[scene] });
 }
 frame.src = "../web/app/shell/index.html";
 

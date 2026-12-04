@@ -23,6 +23,7 @@ import {
     STEP_KEY,
     stepState,
     visibleSteps,
+    voiceBandwidthMessage,
 } from "./flow-core.js";
 import { ic, STATE_ICON } from "./icons.js";
 import { phraseEntry } from "../phrase/phrase-ui.js";
@@ -228,10 +229,10 @@ export const ctaBtn = (ctx, key, on, o = {}) =>
         data: { glow: "1", part: "cta" },
         on: { click: on },
     });
-export const ghostBtn = (ctx, key, on, icon, vars) =>
+export const ghostBtn = (ctx, key, on, icon, vars, part) =>
     el(
         "button",
-        { type: "button", class: "sc-btn", data: { glow: "1" }, on: { click: on } },
+        { type: "button", class: "sc-btn", data: { glow: "1", part }, on: { click: on } },
         icon ? ic(icon, 14) : null,
         el("span", { text: ctx.t(key, vars) }),
     );
@@ -254,6 +255,13 @@ function connectPage(state, ctx) {
     const viz = el("div", { class: "pn__viz" });
     const panel = el("div", { class: "panel sc-glass", data: { part: "connect", mode: m.mode } }, col, viz);
     add(col, eyebrow(state, ctx, "connect"));
+    const heard = state.connect?.signalState === "ok";
+    const message = heard ? voiceBandwidthMessage(state.connect.bandwidth) : null;
+    const result = () =>
+        el("p", { class: "pn__bandwidth", data: { part: "connect-bandwidth" }, text: message ? t(message.key) : "" });
+    const sentence = () =>
+        el("p", { class: "pn__sentence", data: { part: "connect-sentence" }, text: t("flow.cn.sentence") });
+    const reread = () => ghostBtn(ctx, "flow.cn.reread", () => ctx.recheck(), "retry", null, "connect-reread");
     const names = {
         ch: t(`flow.ch.${m.lane === "left" ? "left" : "right"}`),
         other: t(`flow.ch.${m.other}`),
@@ -277,11 +285,13 @@ function connectPage(state, ctx) {
                     ? el("span", { class: "sc-chip", text: state.device.hostName })
                     : null,
             ),
+            sentence(),
+            result(),
             el("p", { class: "pn__lead", role: "status", aria: { live: "polite" }, text: t(d.b, names) }),
             el(
                 "div",
                 { class: "pn__cta pn__cta--wrap" },
-                ghostBtn(ctx, "flow.btn.retry", () => ctx.recheck(), "retry"),
+                heard ? reread() : ghostBtn(ctx, "flow.btn.retry", () => ctx.recheck(), "retry"),
                 ctaBtn(ctx, forward.key, forward.on, {
                     disabled: m.blocked,
                     describedby: m.blocked ? "dg-why" : null,
@@ -330,6 +340,8 @@ function connectPage(state, ctx) {
     add(
         col,
         el("h2", { class: "pn__title", text: t(ok ? "flow.cn.title.ok" : "flow.cn.title.first") }),
+        result(),
+        sentence(),
         el("p", {
             class: "pn__lead",
             text: t(ok ? (m.stereo ? "flow.cn.lead.ok.st" : "flow.cn.lead.ok") : "flow.cn.lead.first"),
@@ -345,6 +357,7 @@ function connectPage(state, ctx) {
             "div",
             { class: "pn__cta pn__cta--wrap" },
             ctaBtn(ctx, forward.key, forward.on, { disabled: m.blocked, describedby: m.blocked ? "cn-why" : null }),
+            ok ? reread() : null,
             state.phrase?.hasReference ? phraseEntry(ctx, true) : null,
             m.blocked
                 ? el("p", {
@@ -698,17 +711,16 @@ function bandwidthChart(bw, t) {
 }
 
 function bandwidthBlock(bw, t) {
-    const chart = bw.state === "ok" || bw.state === "cutoff";
     return el(
         "section",
         {
             class: "bw",
-            data: { part: "bandwidth", tone: bw.stale ? "gray" : bw.state === "cutoff" ? "amber" : "gray" },
+            data: { part: "bandwidth", tone: bw.stale ? "gray" : "amber" },
         },
         el("h3", { class: "sc-eyebrow", text: t("flow.bw.title") }),
-        chart ? bandwidthChart(bw, t) : null,
-        chart ? el("small", { text: t("flow.bw.caption") }) : null,
-        el("p", { text: t(`flow.bw.${bw.state}`, bw.state === "cutoff" ? { khz: kHz(bw.cutoffHz) } : undefined) }),
+        bandwidthChart(bw, t),
+        el("small", { text: t("flow.bw.caption") }),
+        el("p", { text: t("flow.bw.quietCutoff", { khz: kHz(bw.cutoffHz) }) }),
     );
 }
 
@@ -801,7 +813,15 @@ function resultPage(state, id, m, ctx) {
                 m.below ? el("div", { class: "res__note", text: tt(t, m.below.key, m.below.vars) }) : null,
             ),
         );
-    add(m.side ? viz : col, lead, acts, recDistLine(m.rec, ctx));
+    add(
+        m.side ? viz : col,
+        lead,
+        acts,
+        m.voiceBandwidth
+            ? el("p", { class: "pn__bandwidth", data: { part: "position-bandwidth" }, text: t(m.voiceBandwidth.key) })
+            : null,
+        recDistLine(m.rec, ctx),
+    );
     add(
         col,
         el(

@@ -308,10 +308,17 @@ export function renderReport(state, ctx) {
         restored ? restoredLine(restored, ctx) : null,
         bandwidth
             ? el(
-                  "p",
+                  "div",
                   { class: "rp__bandwidth", data: { part: "bandwidth-notice", tone: "amber" } },
                   ic("alert", 14),
                   el("span", { text: ctx.t(bandwidth.key, bandwidth.vars) }),
+                  el("button", {
+                      type: "button",
+                      class: "sc-btn sc-btn--text",
+                      data: { part: "bandwidth-reread", glow: "1" },
+                      text: ctx.t("flow.bw.reread"),
+                      on: { click: () => ctx.go("connect") },
+                  }),
               )
             : null,
         el("div", { class: "rp__top" }, fixCard(fix, state, ctx), distanceCard(distanceModel(state), ctx)),

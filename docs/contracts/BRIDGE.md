@@ -113,6 +113,7 @@ status: frozen
 - 根上追加 `phrase`（`SNAPSHOT_PHRASE`，在 `restored` 之后）：参考句对照独立页的运行状态与参考元数据，见下文“参考句对照”。
 - 根上末尾追加 `quietBandwidth`，`connect` 末尾追加 `bandwidth`，形状同 `RESULT_BANDWIDTH` 加公共字段，没有测量为 null。
   前者给最近一次安静测量的原始结论、读数与自己的过期标志，后者给最近一轮接通的人声尝试（即使该轮测不出，也供接通页说明原因）。
+  连接页对无法识别的人声不确定理由使用通用的测不出文案。报告与电平卡读 `results.bandwidth`，安静步的频谱读 `quietBandwidth`。
   `bands` 末尾追加 `voiceHfRatioLackingDb`，为人声高频相对中频的档界。
 
 ## 流程页用的追加字段（`bands`、`live`）
