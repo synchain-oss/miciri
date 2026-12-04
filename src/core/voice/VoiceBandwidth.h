@@ -40,7 +40,7 @@ struct VoiceBandwidthMeasures
     int sibilantFrames = 0;
     int activeFrames = 0;
     int quietFrames = 0;
-    double cutoffHz = 0.0; // 0 表示未检出路径截断
+    double cutoffHz = 0.0; // 0 表示未检出路径或话筒截止
     double lackingFromHz = 0.0; // 图上从哪里起涂淡红；非缺高频/高频异常时为 0
     std::array<double, kVoiceSpectrumBands> spectrumSpeechDb = detail::nanVoiceSpectrum();
     std::array<double, kVoiceSpectrumBands> spectrumNoiseDb = detail::nanVoiceSpectrum();

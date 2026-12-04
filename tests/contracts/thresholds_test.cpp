@@ -47,5 +47,13 @@ TEST_CASE("thresholds keep their bands in order")
     CHECK(thr::voice_bandwidth::spectrum_nominal_hz == miciri::core::kVoiceSpectrumHz);
     CHECK(thr::voice_bandwidth::cutoff_lacking_below_hz < thr::voice_bandwidth::cutoff_detect_max_hz);
     CHECK(thr::voice_bandwidth::cutoff_hinge_max_hz < thr::voice_bandwidth::cutoff_detect_max_hz);
+    CHECK(thr::voice_bandwidth::cutoff_lacking_below_hz < thr::voice_bandwidth::topcut_noise_aa_min_hz);
+    CHECK(thr::voice_bandwidth::cutoff_lacking_below_hz < thr::voice_bandwidth::topcut_speech_hinge_max_hz);
+    CHECK(thr::voice_bandwidth::topcut_speech_hinge_max_hz < thr::voice_bandwidth::topcut_speech_detect_max_hz);
+    CHECK(thr::voice_bandwidth::topcut_speech_left_slope_min_db_oct <
+          thr::voice_bandwidth::topcut_speech_nat_slope_cap_db_oct);
+    CHECK(thr::voice_bandwidth::topcut_speech_nat_slope_cap_db_oct <
+          thr::voice_bandwidth::topcut_speech_left_slope_max_db_oct);
+    CHECK(thr::voice_bandwidth::topcut_speech_att_16k_min_db < thr::voice_bandwidth::topcut_speech_att_bot_min_db);
     CHECK(thr::voice_bandwidth::tone_missing_rel_below_db < thr::voice_bandwidth::tone_ok_rel_min_db);
 }

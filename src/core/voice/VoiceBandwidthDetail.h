@@ -2,11 +2,38 @@
 #pragma once
 
 #include <cstddef>
+#include <limits>
 #include <vector>
+
+#include "voice/VoiceBandwidth.h"
 
 namespace miciri::core::voice
 {
+// 1/12 倍频程上端截止检测的诊断读数，供命令行工具排查步骤 3b 与步骤 6。
+struct TopCutDiagnostics
+{
+    bool aa16Flag = false;
+    bool triggered = false;
+    double noiseCutoffHz = 0.0;
+    double leftSnrDb = std::numeric_limits<double>::quiet_NaN();
+    double headroomDb = std::numeric_limits<double>::quiet_NaN();
+    double slopeDiffDbOct = std::numeric_limits<double>::quiet_NaN();
+    double rightSlopeDbOct = std::numeric_limits<double>::quiet_NaN();
+    double attBotDb = std::numeric_limits<double>::quiet_NaN();
+    double att16kDb = std::numeric_limits<double>::quiet_NaN();
+    double botRelDb = std::numeric_limits<double>::quiet_NaN();
+    double hingeHz = 0.0;
+    double topCutHz = 0.0;
+};
+
+struct BandwidthAnalysis
+{
+    VoiceBandwidth result;
+    TopCutDiagnostics topCut;
+};
+
 // 频带两端按 bin 覆盖比例积分。擦音段按首末真帧之间的长度计数。
 double integrateBand(const std::vector<double>& density, double binHz, double loHz, double hiHz);
 int countSibilantFrames(const std::vector<bool>& on, std::size_t minFrames, std::size_t gapFrames);
+BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& samples, double sampleRate);
 } // namespace miciri::core::voice

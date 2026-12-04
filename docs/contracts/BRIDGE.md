@@ -101,7 +101,7 @@ status: frozen
   `cause`（`ENUM_BANDWIDTH_CAUSE`，`unknown`、`path`、`mic`）、
   `unknownReason`（`ENUM_BANDWIDTH_UNKNOWN`，`none`、`sample-rate`、`too-short`、`no-pause`、`few-sibilants`、`low-level`、`invalid-input`）、
   `hfRatioDb`、`midOverNoiseDb`、`hfOverNoiseDb`、`sibilantFrames`（选中人声的读数，缺测为 null），
-  再追加 `voiceCutoffHz`（人声分析检出的路径截断频率 Hz，未检出为 0）、`lackingFromHz`（缺失高频起点 Hz，无缺失为 0）、
+  再追加 `voiceCutoffHz`（人声分析检出的截止频率 Hz，未检出为 0）、`lackingFromHz`（缺失高频起点 Hz，无缺失为 0）、
   `spectrumSpeechDb`、`spectrumNoiseDb`（30 段 1/3 倍频程人声与底噪频谱 dBFS，超出有效频率范围为 null）与
   `spectrumTone`（30 段色调，`ENUM_SPECTRUM_TONE`：`none`、`ok`、`missing`）；没有人声读数时这五项均为 null。
   安静步频带曲线从 1 kHz 起，每倍频程 6 带。

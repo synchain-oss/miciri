@@ -2211,6 +2211,202 @@
       "source": "合成验证",
       "date": "2026-12-04",
       "note": "Minimum speech level relative to max(200-1000 Hz) (dB) for a spectrum band to be marked ok"
+    },
+    "topcut_fit_min_left_points": {
+      "value": 6,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum number of 1/12-octave bands at or below the hinge in upper-cutoff piecewise-linear fits"
+    },
+    "topcut_noise_trim_step_max_db": {
+      "value": 1.5,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Maximum adjacent-band step (dB) while trimming flat quantization floor on 1/12-octave noise medians"
+    },
+    "topcut_noise_fit_min_right_points": {
+      "value": 2,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum number of 1/12-octave bands above the hinge in noise-cliff piecewise-linear fit"
+    },
+    "topcut_noise_search_hinge_frac": {
+      "value": 0.7,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Lower frequency bound (fraction of hinge frequency) for locating the 1/12-octave noise attenuation crossing"
+    },
+    "topcut_noise_attenuation_db": {
+      "value": 6.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Attenuation below extrapolated noise passband (dB) defining the 1/12-octave noise cutoff frequency"
+    },
+    "topcut_noise_att_top_min_db": {
+      "value": 10.5,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum extrapolated noise attenuation at the top 1/12-octave band (18.8 kHz, dB) to detect a cliff"
+    },
+    "topcut_noise_slope_diff_min_db_oct": {
+      "value": 15.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum slope break (sL - sR, dB/oct) for 1/12-octave noise-cliff detection"
+    },
+    "topcut_noise_right_slope_min_db_oct": {
+      "value": 15.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum stopband roll-off (-sR, dB/oct) for 1/12-octave noise-cliff detection"
+    },
+    "topcut_noise_speech_top_max_db": {
+      "value": -28.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Maximum median speech level in 17.8-18.8 kHz relative to max(200-1000 Hz) (dB) to confirm a noise cliff"
+    },
+    "topcut_noise_aa_min_hz": {
+      "value": 15750.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Noise cliff cutoff at or above this frequency (Hz) marks a >=16 kHz anti-aliasing guard instead of path cutoff"
+    },
+    "topcut_speech_snr_valid_min_db": {
+      "value": 3.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum band SNR (dB) to apply noise subtraction and avoid upper noise-floor trimming on 1/12-octave speech"
+    },
+    "topcut_speech_denoise_floor_frac": {
+      "value": 0.25,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum residual noise-power fraction kept after subtracting noise from valid 1/12-octave speech bands"
+    },
+    "topcut_speech_trim_step_max_db": {
+      "value": 1.2,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Maximum adjacent-band step (dB) while trimming flat tail on denoised 1/12-octave speech spectrum"
+    },
+    "topcut_speech_fit_min_right_points": {
+      "value": 3,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum number of 1/12-octave bands above the hinge in speech upper-cutoff piecewise-linear fit"
+    },
+    "topcut_speech_left_slope_min_db_oct": {
+      "value": -18.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum passband slope sL (dB/oct) allowed in speech upper-cutoff piecewise-linear fit"
+    },
+    "topcut_speech_left_slope_max_db_oct": {
+      "value": 3.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Maximum passband slope sL (dB/oct) allowed in speech upper-cutoff piecewise-linear fit"
+    },
+    "topcut_speech_nat_slope_cap_db_oct": {
+      "value": -10.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Upper cap on natural passband slope (dB/oct) when measuring speech upper-cutoff crossing frequency"
+    },
+    "topcut_speech_search_hinge_frac": {
+      "value": 0.75,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Lower frequency bound (fraction of hinge frequency) for locating the speech upper-cutoff crossing"
+    },
+    "topcut_speech_attenuation_db": {
+      "value": 9.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Attenuation below natural-slope extrapolation (dB) defining the speech upper-cutoff frequency"
+    },
+    "topcut_speech_left_snr_min_db": {
+      "value": 15.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum median SNR over 4-8.9 kHz (dB) required to detect speech upper cutoff"
+    },
+    "topcut_speech_headroom_min_db": {
+      "value": 22.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum margin of median 4-8.9 kHz speech over median 14.1-18.8 kHz noise (dB) for speech upper cutoff"
+    },
+    "topcut_speech_slope_diff_min_db_oct": {
+      "value": 28.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum effective slope break (min(sL, 0) - sR, dB/oct) to detect speech upper cutoff"
+    },
+    "topcut_speech_right_slope_min_db_oct": {
+      "value": 34.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum stopband roll-off (-sR, dB/oct) to detect speech upper cutoff"
+    },
+    "topcut_speech_att_bot_min_db": {
+      "value": 20.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum extrapolated attenuation at the trimmed upper boundary j_bot (dB) to detect speech upper cutoff"
+    },
+    "topcut_speech_att_16k_min_db": {
+      "value": 6.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum extrapolated attenuation at 15.85 kHz (dB) to detect speech upper cutoff"
+    },
+    "topcut_speech_bot_rel_max_db": {
+      "value": -52.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Maximum denoised speech level at j_bot relative to max(200-1000 Hz) (dB) to confirm speech upper cutoff"
+    },
+    "topcut_speech_hinge_max_hz": {
+      "value": 14800.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Maximum fitted hinge frequency (Hz) allowed to detect speech upper cutoff"
+    },
+    "topcut_speech_detect_max_hz": {
+      "value": 16200.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Upper cutoff frequency limit (Hz) below which speech upper cutoff is reported"
     }
   }
 }

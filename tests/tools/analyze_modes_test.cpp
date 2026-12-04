@@ -408,6 +408,7 @@ TEST_CASE("voice-bandwidth reports measures and verdict for the mean of all chan
     CHECK(numberAt(multichannel.out, "hfRatioDb", measures) < 0.0);
     CHECK(
         contains(multichannel.out, "\"verdict\":{\"state\":\"ok\",\"cause\":\"unknown\",\"unknownReason\":\"none\"}"));
+    CHECK(contains(multichannel.out, "\"topCut\":{\"aa16Flag\":false,"));
 
     const auto lowRate = runMono(args, take, 32000.0);
     REQUIRE(lowRate.exitCode == 0);

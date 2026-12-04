@@ -13,6 +13,7 @@
 #include "room/Room.h"
 #include "voice/Voice.h"
 #include "voice/VoiceBandwidth.h"
+#include "voice/VoiceBandwidthDetail.h"
 
 namespace miciri::tools
 {
@@ -179,8 +180,10 @@ std::string_view voiceStateName(VoiceBandwidthState s)
 
 Obj voiceBandwidthJson(const std::vector<double>& x, double sr)
 {
-    const VoiceBandwidth r = analyseVoiceBandwidth(x, sr);
+    const voice::BandwidthAnalysis a = voice::analyseVoiceBandwidthWithDiag(x, sr);
+    const VoiceBandwidth& r = a.result;
     const auto& m = r.measures;
+    const auto& tc = a.topCut;
     std::string tones = "[";
     for (std::size_t i = 0; i < m.spectrumTone.size(); ++i)
         tones += (i ? "," : "") + std::string("\"") + std::string(toString(m.spectrumTone[i])) + "\"";
@@ -204,7 +207,19 @@ Obj voiceBandwidthJson(const std::vector<double>& x, double sr)
         .add("verdict", Obj()
                             .add("state", voiceStateName(r.state))
                             .add("cause", toString(r.cause))
-                            .add("unknownReason", toString(r.unknownReason)));
+                            .add("unknownReason", toString(r.unknownReason)))
+        .add("topCut", Obj()
+                           .add("aa16Flag", tc.aa16Flag)
+                           .add("noiseCutoffHz", tc.noiseCutoffHz)
+                           .add("leftSnrDb", tc.leftSnrDb)
+                           .add("headroomDb", tc.headroomDb)
+                           .add("slopeDiffDbOct", tc.slopeDiffDbOct)
+                           .add("rightSlopeDbOct", tc.rightSlopeDbOct)
+                           .add("attBotDb", tc.attBotDb)
+                           .add("att16kDb", tc.att16kDb)
+                           .add("hingeHz", tc.hingeHz)
+                           .add("topCutHz", tc.topCutHz)
+                           .add("triggered", tc.triggered));
 }
 } // namespace
 

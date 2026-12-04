@@ -206,21 +206,37 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
   第二遍逐帧重算谱并按原帧序累加，宽带电平的强帧用于估计人声谱，最低 20% 用于估计底噪谱。
 - **30 段 1/3 倍频程频谱**：精确中心为 `f_ex[i] = 1000 × 10^(k/10)`（`k = −16..13`，名义中心 25 Hz 至 20 kHz 共 30 段），
   频带边界 `[f_ex / 10^(1/20), min(f_ex × 10^(1/20), fs/2)]`，积分时跳过 DC 频点，中心超过 `0.45 × fs` 的频段输出 NaN。
-  人声曲线 `S[i]` 与底噪曲线 `N[i]` 按说话帧与安静帧平均功率谱转 dB；另对安静帧逐帧计算 1.0–16 kHz（13 段）的带内 dB 中位数 `N_p50`，专供路径截断检测。
-- **路径截断检测**（通过停顿检查且 16 kHz 段有效时运行）：
+  人声曲线 `S[i]` 与底噪曲线 `N[i]` 按说话帧与安静帧平均功率谱转 dB；另对安静帧逐帧计算 1.0–16 kHz（13 段）的带内 dB 中位数 `N_p50`，专供 1/3 倍频程路径截断检测。
+  记参考电平 `S_ref = max(S[200–1000 Hz])`。
+- **28 段 1/12 倍频程高段频谱（4–19 kHz）**：精确中心为 `f_ex12[j] = 1000 × 10^(k/40)`（`k = 24..51`，3981.1–18836.5 Hz 共 28 段），半带宽因子 `10^(1/80)`，沿用同一重叠积分并跳过 DC 频点；顶端上沿 19386 Hz 在 44.1 kHz 及以上均满足 `≤ 0.45 × fs`，与 48 kHz 同栅格（更低采样率跳过 1/12 倍频程检测）。分别算活动平均 `S12`、安静平均 `N12` 与安静帧逐帧 dB 中位数 `N12_p50`，横轴 `x[j] = log2(f_ex12[j] / 1000)`。
+- **1/3 倍频程路径截断检测（`p1_fc`）**（通过停顿检查且 16 kHz 段有效时运行）：
   1. 先过底噪门槛：安静帧宽带平均电平大于 −130 dBFS，且 `N_p50` 在 1.6–3.15 kHz 四段的中位数大于 −125 dBFS；否则返回未检出。
   2. 对 1.0–16 kHz 的内部 11 段做 3 点中值去尖峰得到 `M[0..12]`；若 `max(M[0..11]) − M[12] ≥ 18 dB`，从 16 kHz 往低频裁掉与 16 kHz 差不足 2.5 dB 且相邻步差不足 2.0 dB 的平坦量化底（至少留前 3 段）。
   3. 在 17 个候选拐点（2.24–14.25 kHz，每倍频程 6 步）上，以 `log2(f_ex / 1000)` 为横轴做带约束的 3×3 最小二乘两段折线拟合（左侧至少 2 点、右侧至少 1 点、`|sL| ≤ 6 dB/oct`、`sR < sL`），取残差平方和最小的一组。
-  4. 定义相对通带外推的衰减 `att(j) = a + sL·(x[j] − xc) − M[j]`，在 `f_ex ≥ 0.6 × fc_hinge` 范围内找 `att` 首次由 `< 3 dB` 跨到 `≥ 3 dB` 的对数线性插值频率作 `cutoffHz`（找不到则取 `fc_hinge`）。
-  5. 同时满足 7 项条件才检出：`att(16 kHz) ≥ 12 dB`、`sL − sR ≥ 12 dB/oct`、`−sR ≥ 10 dB/oct`、`a − M[12] ≥ 8 dB`、`fc_hinge ≤ 13.5 kHz`、`cutoffHz < 15 kHz`，以及人声 16 kHz 相对 `max(S[200 Hz..2.5 kHz])` 不高于 −25 dB。
-- **判定顺序**：
-  1. 采样率、完整帧数、非有限样本（`invalid-input`，非有限样本清零后保留读数）与停顿（`no-pause`）仍按原顺序最先检查。
-  2. 检出路径截断且 `cutoffHz < 10 kHz`：直接判 `lacking`（原因 `path`，带 `cutoffHz`），避免低通切掉擦音带后提前落入 `few-sibilants`。
-  3. 检出路径截断且 `10 kHz ≤ cutoffHz < 15 kHz`：记作候选，继续跑原有擦音、中高频谱比与余量判据（4–7 kHz 与 11–14 kHz 扣底噪后至少保留底噪的 5%）。若原判据得到 `lacking`，则把原因改为 `path` 并带 `cutoffHz`；若得到 `ok`、`few-sibilants` 或 `low-level`，则改判 `cutoff`（“高频发现异常”，原因 `path`，带 `cutoffHz`）。
-  4. 未检出路径截断时沿用原有判定：擦音不足判 `few-sibilants`，高频对中频谱比低于档界且中频余量足够判 `lacking`（再按两带底噪谱比区分 `path`、`mic` 或 `unknown`），达到谱比档界且高频明显高出底噪判 `ok`，其余判 `low-level`。
+  4. 定义相对通带外推的衰减 `att(j) = a + sL·(x[j] − xc) − M[j]`，在 `f_ex ≥ 0.6 × fc_hinge` 范围内找 `att` 首次由 `< 3 dB` 跨到 `≥ 3 dB` 的对数线性插值频率作 `p1_fc`（找不到则取 `fc_hinge`）。
+  5. 同时满足 7 项条件才检出：`att(16 kHz) ≥ 12 dB`、`sL − sR ≥ 12 dB/oct`、`−sR ≥ 10 dB/oct`、`a − M[12] ≥ 8 dB`、`fc_hinge ≤ 13.5 kHz`、`p1_fc < 15 kHz`，以及人声 16 kHz 相对 `max(S[200 Hz..2.5 kHz])` 不高于 −25 dB。
+- **1/12 倍频程噪声高段悬崖与 ≥16 kHz 抗混叠屏蔽（`N12_p50`）**（通过停顿检查且 1/12 倍频程栅格有效时运行）：
+  1. 过底噪门槛：安静帧宽带平均电平大于 −130 dBFS，且 `median(N12_p50[0..9]) > −125 dBFS`。
+  2. 对内部 26 段做 3 点中值去尖峰得 `Mn`；若 `max(Mn[0..17]) − Mn[27] ≥ 18 dB`，从 `j = 27` 往低频回退至 `17`，裁去 `Mn[j−1] − Mn[27] < 2.5 dB` 且 `Mn[j−1] − Mn[j] < 1.5 dB` 的平坦量化底，留 `0..j_bot`。
+  3. 遍历 12 个候选拐点 `f_ex12[14..25]`（8.91–16.79 kHz）解同式 3×3 连续折线（左侧 ≥6 点、右侧 ≥2 点、`−6 ≤ sL ≤ 6 dB/oct`、`sR < sL`）。令 `att_n = a + sL·(x − xc) − Mn`，在 `f ≥ 0.7 × fc_hinge` 找首次跨 6 dB 的对数线性插值频率 `fc6`。
+  4. 同时满足 `att_n[27] ≥ 10.5 dB`、`sL − sR ≥ 15 dB/oct`、`−sR ≥ 15 dB/oct`、`a − Mn[27] ≥ 8 dB` 与 `median(S12[26..27]) − S_ref ≤ −28 dB` 即判悬崖：`fc6 ≥ 15.75 kHz` 置 `aa16_flag = true`（屏蔽 ≥16 kHz 抗混叠误报）；`10 kHz ≤ fc6 < 15.75 kHz` 命中步骤 3b（`cutoff / path`，`cutoffHz = fc6`）。
+- **1/12 倍频程说话谱上端截止（`S12` + `N12`）**（若 `aa16_flag` 为真直接跳过）：
+  1. 安全去噪偏置：`snr[j] = S12[j] − N12[j]`，`snr ≥ 3 dB` 时 `P_c = max(10^(S12/10) − 10^(N12/10), 0.25 × 10^(N12/10))`，否则 `P_c = 10^(N12/10)`；转 dB 后内部 26 段做 3 点中值得 `Ms`。
+  2. 底噪裁剪：从 `j = 27` 回退至 `18`（11.2 kHz），`snr[j] < 3` 且 `snr[j−1] < 3` 则 `j_bot = j − 1`（保留首个底噪锚点）；若 `max(Ms[0..17]) − Ms[j_bot] ≥ 18 dB`，再回退至 `18` 裁去 `Ms[j−1] − Ms[j_bot] < 2.5 dB` 且 `Ms[j−1] − Ms[j] < 1.2 dB` 的平坦尾。
+  3. 在 `0..j_bot` 遍历 11 个候选拐点 `f_ex12[14..24]`（8.91–15.85 kHz）解同式 3×3 连续折线（左侧 ≥6 点、右侧 ≥3 点、`−18 ≤ sL ≤ 3 dB/oct`、`sR < sL`）。记 `sL_eff = min(sL, 0)`、`dS = sL_eff − sR`、`att = a + sL_eff·(x − xc) − Ms`；另以自然斜率封顶 `sL_nat = min(sL, −10)` 算 `att_nat = a + sL_nat·(x − xc) − Ms`，在 `f ≥ 0.75 × fc_hinge` 至 `j_bot` 找 `att_nat` 首次跨 9 dB 处为 `topCutHz`。
+  4. 同时满足 9 项条件即触发步骤 6（`cutoff / mic`，`cutoffHz = topCutHz`）：`median(S12[0..14] − N12[0..14]) ≥ 15 dB`、`median(S12[0..14]) − median(N12[22..27]) ≥ 22 dB`、`dS ≥ 28 dB/oct`、`−sR ≥ 34 dB/oct`、`att[j_bot] ≥ 20 dB`、`att[24](15.85 kHz) ≥ 6 dB`、`Ms[j_bot] − S_ref ≤ −52 dB`、`fc_hinge ≤ 14.8 kHz`、`10 kHz ≤ topCutHz < 16.2 kHz`。
+- **完整判定顺序**：
+  1. 采样率、完整帧数与非有限样本（`invalid-input`，非有限样本清零后保留读数）。
+  2. 停顿检查（`no-pause`）。
+  3. **3a 路径截断 `< 10 kHz`**（`p1_fc`）：立即判 `lacking`（原因 `path`，`cutoffHz = p1_fc`）。
+  4. **3b 噪声确认上端截止 `10–15.75 kHz`**（`N12_p50` 命中或 `p1_fc` 落 `10–15 kHz`）：不依赖擦音与电平，立即判 `cutoff`（“高频发现异常”，原因 `path`，`cutoffHz` 取 `fc6`，仅上一轮命中时回退 `p1_fc`）。
+  5. 擦音帧数不足 8 帧判 `few-sibilants`。
+  6. 原缺高频判据（4–7 kHz 与 11–14 kHz 扣底噪后至少保留底噪的 5%，高频对中频谱比 `< −32 dB` 且中频余量足够）：判 `lacking`（再按两带底噪谱比区分 `path`、`mic` 或 `unknown`，`cutoffHz = 0`）。
+  7. 说话谱上端截止（非 `aa16_flag` 且触发）：判 `cutoff`（原因 `mic`，`cutoffHz = topCutHz`），优先于 `ok` 与 `low-level`。
+  8. 达到谱比档界且高频明显高出底噪判 `ok`，其余判 `low-level`。
 - **缺失起点 `lackingFromHz` 与频谱色调 `spectrumTone`**：
-  - 检出路径截断的 `lacking/path` 与 `cutoff` 取 `lackingFromHz = cutoffHz`；其余 `lacking` 从 12.5 kHz 往 4 kHz 回溯连续满足 `S[b] − N[b] < 10 dB` 或 `S[b] − max(S[3.15–6.3 kHz]) < −20 dB` 的最低一段名义中心，都不满足则取 11 kHz；其他结论为 0。
-  - 取 `S_ref = max(S[200–1000 Hz])`。逐段按先后判定：结论为 `lacking` 或 `cutoff` 且 `f_ex[i] ≥ 0.95 × lackingFromHz`，或名义中心在 100 Hz–12.5 kHz 内且 `S[i] − S_ref < −52 dB` 时为 `missing`；否则满足 `S[i] − N[i] ≥ 10 dB` 且 `S[i] − S_ref ≥ −45 dB` 时为 `ok`；其余为 `none`。NaN 段以及在 `no-pause` 或更早返回的录音全部为 `none`。
+  - `cutoff`（不论原因 `path` 或 `mic`）与 3a 的 `lacking/path` 均取 `lackingFromHz = cutoffHz`；步骤 5 的 `lacking` 从 12.5 kHz 往 4 kHz 回溯连续满足 `S[b] − N[b] < 10 dB` 或 `S[b] − max(S[3.15–6.3 kHz]) < −20 dB` 的最低一段名义中心，都不满足则取 11 kHz；其他结论为 0。
+  - 逐段按先后判定：结论为 `lacking` 或 `cutoff` 且 `f_ex[i] ≥ 0.95 × lackingFromHz`（含 16/20 kHz），或名义中心在 100 Hz–12.5 kHz 内且 `S[i] − S_ref < −52 dB` 时为 `missing`；否则满足 `S[i] − N[i] ≥ 10 dB` 且 `S[i] − S_ref ≥ −45 dB` 时为 `ok`；其余为 `none`。NaN 段以及在 `no-pause` 或更早返回的录音全部为 `none`。
 - 阈值在 `voice_bandwidth` 组，新增判据按合成验证定的起始值记录，仍待实录复核。缓慢的高频滚降与人声个体差异重叠，判据针对较陡的高频衰减。
 
 ## 阈值表
@@ -230,7 +246,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 
 <!-- prettier-ignore-start -->
 <!-- thresholds:begin 以下由 scripts/gen-algorithms.mjs 按 thresholds.json 生成，不要手改 -->
-共 450 项，分 20 组：合成验证 164 项、待标定 280 项、实录标定 6 项。
+共 478 项，分 20 组：合成验证 192 项、待标定 280 项、实录标定 6 项。
 
 ### `no_signal`
 
@@ -781,5 +797,33 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 | `tone_missing_rel_below_db` | -52 | 合成验证 2026-12-04 | 合成验证 | Speech level relative to max(200-1000 Hz) (dB) below which bands in tone_missing_band_hz are marked missing |
 | `tone_ok_snr_min_db` | 10 | 合成验证 2026-12-04 | 合成验证 | Minimum speech-over-noise margin (dB) for a spectrum band to be marked ok |
 | `tone_ok_rel_min_db` | -45 | 合成验证 2026-12-04 | 合成验证 | Minimum speech level relative to max(200-1000 Hz) (dB) for a spectrum band to be marked ok |
+| `topcut_fit_min_left_points` | 6 | 合成验证 2026-12-04 | 合成验证 | Minimum number of 1/12-octave bands at or below the hinge in upper-cutoff piecewise-linear fits |
+| `topcut_noise_trim_step_max_db` | 1.5 | 合成验证 2026-12-04 | 合成验证 | Maximum adjacent-band step (dB) while trimming flat quantization floor on 1/12-octave noise medians |
+| `topcut_noise_fit_min_right_points` | 2 | 合成验证 2026-12-04 | 合成验证 | Minimum number of 1/12-octave bands above the hinge in noise-cliff piecewise-linear fit |
+| `topcut_noise_search_hinge_frac` | 0.7 | 合成验证 2026-12-04 | 合成验证 | Lower frequency bound (fraction of hinge frequency) for locating the 1/12-octave noise attenuation crossing |
+| `topcut_noise_attenuation_db` | 6 | 合成验证 2026-12-04 | 合成验证 | Attenuation below extrapolated noise passband (dB) defining the 1/12-octave noise cutoff frequency |
+| `topcut_noise_att_top_min_db` | 10.5 | 合成验证 2026-12-04 | 合成验证 | Minimum extrapolated noise attenuation at the top 1/12-octave band (18.8 kHz, dB) to detect a cliff |
+| `topcut_noise_slope_diff_min_db_oct` | 15 | 合成验证 2026-12-04 | 合成验证 | Minimum slope break (sL - sR, dB/oct) for 1/12-octave noise-cliff detection |
+| `topcut_noise_right_slope_min_db_oct` | 15 | 合成验证 2026-12-04 | 合成验证 | Minimum stopband roll-off (-sR, dB/oct) for 1/12-octave noise-cliff detection |
+| `topcut_noise_speech_top_max_db` | -28 | 合成验证 2026-12-04 | 合成验证 | Maximum median speech level in 17.8-18.8 kHz relative to max(200-1000 Hz) (dB) to confirm a noise cliff |
+| `topcut_noise_aa_min_hz` | 15750 | 合成验证 2026-12-04 | 合成验证 | Noise cliff cutoff at or above this frequency (Hz) marks a >=16 kHz anti-aliasing guard instead of path cutoff |
+| `topcut_speech_snr_valid_min_db` | 3 | 合成验证 2026-12-04 | 合成验证 | Minimum band SNR (dB) to apply noise subtraction and avoid upper noise-floor trimming on 1/12-octave speech |
+| `topcut_speech_denoise_floor_frac` | 0.25 | 合成验证 2026-12-04 | 合成验证 | Minimum residual noise-power fraction kept after subtracting noise from valid 1/12-octave speech bands |
+| `topcut_speech_trim_step_max_db` | 1.2 | 合成验证 2026-12-04 | 合成验证 | Maximum adjacent-band step (dB) while trimming flat tail on denoised 1/12-octave speech spectrum |
+| `topcut_speech_fit_min_right_points` | 3 | 合成验证 2026-12-04 | 合成验证 | Minimum number of 1/12-octave bands above the hinge in speech upper-cutoff piecewise-linear fit |
+| `topcut_speech_left_slope_min_db_oct` | -18 | 合成验证 2026-12-04 | 合成验证 | Minimum passband slope sL (dB/oct) allowed in speech upper-cutoff piecewise-linear fit |
+| `topcut_speech_left_slope_max_db_oct` | 3 | 合成验证 2026-12-04 | 合成验证 | Maximum passband slope sL (dB/oct) allowed in speech upper-cutoff piecewise-linear fit |
+| `topcut_speech_nat_slope_cap_db_oct` | -10 | 合成验证 2026-12-04 | 合成验证 | Upper cap on natural passband slope (dB/oct) when measuring speech upper-cutoff crossing frequency |
+| `topcut_speech_search_hinge_frac` | 0.75 | 合成验证 2026-12-04 | 合成验证 | Lower frequency bound (fraction of hinge frequency) for locating the speech upper-cutoff crossing |
+| `topcut_speech_attenuation_db` | 9 | 合成验证 2026-12-04 | 合成验证 | Attenuation below natural-slope extrapolation (dB) defining the speech upper-cutoff frequency |
+| `topcut_speech_left_snr_min_db` | 15 | 合成验证 2026-12-04 | 合成验证 | Minimum median SNR over 4-8.9 kHz (dB) required to detect speech upper cutoff |
+| `topcut_speech_headroom_min_db` | 22 | 合成验证 2026-12-04 | 合成验证 | Minimum margin of median 4-8.9 kHz speech over median 14.1-18.8 kHz noise (dB) for speech upper cutoff |
+| `topcut_speech_slope_diff_min_db_oct` | 28 | 合成验证 2026-12-04 | 合成验证 | Minimum effective slope break (min(sL, 0) - sR, dB/oct) to detect speech upper cutoff |
+| `topcut_speech_right_slope_min_db_oct` | 34 | 合成验证 2026-12-04 | 合成验证 | Minimum stopband roll-off (-sR, dB/oct) to detect speech upper cutoff |
+| `topcut_speech_att_bot_min_db` | 20 | 合成验证 2026-12-04 | 合成验证 | Minimum extrapolated attenuation at the trimmed upper boundary j_bot (dB) to detect speech upper cutoff |
+| `topcut_speech_att_16k_min_db` | 6 | 合成验证 2026-12-04 | 合成验证 | Minimum extrapolated attenuation at 15.85 kHz (dB) to detect speech upper cutoff |
+| `topcut_speech_bot_rel_max_db` | -52 | 合成验证 2026-12-04 | 合成验证 | Maximum denoised speech level at j_bot relative to max(200-1000 Hz) (dB) to confirm speech upper cutoff |
+| `topcut_speech_hinge_max_hz` | 14800 | 合成验证 2026-12-04 | 合成验证 | Maximum fitted hinge frequency (Hz) allowed to detect speech upper cutoff |
+| `topcut_speech_detect_max_hz` | 16200 | 合成验证 2026-12-04 | 合成验证 | Upper cutoff frequency limit (Hz) below which speech upper cutoff is reported |
 <!-- thresholds:end -->
 <!-- prettier-ignore-end -->

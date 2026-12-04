@@ -342,6 +342,66 @@ TEST_CASE("路径截断检测、高频异常档与 30 段频谱色调")
         CHECK(r.measures.spectrumTone[28] == SpectrumTone::Missing); // 16 kHz
     }
 
+    SECTION("8 阶 13 kHz 话筒低通只作用于人声：判 Cutoff/Mic，cutoffHz 在 12–14.5 kHz")
+    {
+        const auto x = withPink(bandwidthLowpass(fullbandUtterance(fs), 8, 13000.0));
+        const auto r = analyseVoiceBandwidth(x, fs);
+        CHECK(r.state == VoiceBandwidthState::Cutoff);
+        CHECK(r.cause == VoiceBandwidthCause::Mic);
+        CHECK(r.unknownReason == VoiceBandwidthUnknown::None);
+        CHECK(r.measures.cutoffHz >= 12000.0);
+        CHECK(r.measures.cutoffHz <= 14500.0);
+        CHECK(r.measures.lackingFromHz == r.measures.cutoffHz);
+        CHECK(r.measures.spectrumTone[16] == SpectrumTone::Ok); // 1 kHz
+        CHECK(r.measures.spectrumTone[28] == SpectrumTone::Missing); // 16 kHz
+        CHECK(r.measures.spectrumTone[29] == SpectrumTone::Missing); // 20 kHz
+    }
+
+    SECTION("8 阶 13 kHz 低通同时作用于人声与底噪：判 Cutoff/Path")
+    {
+        const auto x = bandwidthLowpass(withPink(fullbandUtterance(fs)), 8, 13000.0);
+        const auto r = analyseVoiceBandwidth(x, fs);
+        CHECK(r.state == VoiceBandwidthState::Cutoff);
+        CHECK(r.cause == VoiceBandwidthCause::Path);
+        CHECK(r.unknownReason == VoiceBandwidthUnknown::None);
+        CHECK(r.measures.cutoffHz >= 10000.0);
+        CHECK(r.measures.cutoffHz < b::topcut_noise_aa_min_hz);
+        CHECK(r.measures.lackingFromHz == r.measures.cutoffHz);
+    }
+
+    SECTION("17 kHz 通路抗混叠截止：触发抗混叠屏蔽，不判 Cutoff")
+    {
+        const auto x = bandwidthLowpass(withPink(fullbandUtterance(fs)), 8, 17000.0);
+        const auto a = voice::analyseVoiceBandwidthWithDiag(x, fs);
+        CHECK(a.topCut.aa16Flag);
+        CHECK(a.result.state != VoiceBandwidthState::Cutoff);
+        CHECK(a.result.state == VoiceBandwidthState::Ok);
+        CHECK(a.result.measures.cutoffHz == 0.0);
+    }
+
+    SECTION("2 阶 12 kHz 缓滚降只作用于人声：不触发上端截止")
+    {
+        const auto x = withPink(bandwidthLowpass(fullbandUtterance(fs), 2, 12000.0));
+        const auto r = analyseVoiceBandwidth(x, fs);
+        CHECK(r.state != VoiceBandwidthState::Cutoff);
+        CHECK(r.state == VoiceBandwidthState::Ok);
+        CHECK(r.measures.cutoffHz == 0.0);
+    }
+
+    SECTION("电平降 30 dB 的 8 阶 13 kHz 话筒滤波：不误判为缺高频或截止")
+    {
+        // 用平坦的 -65 dBFS 白底噪模拟前置放大器高频本底，人声降 30 dB 后应落入测不出而非误判。
+        auto speech = bandwidthLowpass(fullbandUtterance(fs), 8, 13000.0);
+        for (double& v : speech)
+            v *= fromDb(-30.0);
+        mix(speech, whiteNoise(speech.size(), fromDb(-65.0), 404));
+        const auto r = analyseVoiceBandwidth(speech, fs);
+        CHECK(r.state == VoiceBandwidthState::Unknown);
+        CHECK(r.state != VoiceBandwidthState::Lacking);
+        CHECK(r.state != VoiceBandwidthState::Cutoff);
+        CHECK(r.measures.cutoffHz == 0.0);
+    }
+
     SECTION("安静帧全为数字零时不凭空检出截断")
     {
         const auto x = butterworthLowpass3db(fullbandUtterance(fs), 4, 4000.0, fs);
