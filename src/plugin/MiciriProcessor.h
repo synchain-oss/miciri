@@ -108,6 +108,7 @@ public:
     // 编辑器开着几个：编辑器构造、析构时调（消息线程）。宿主给状态时据此决定动不动页面
     void editorOpened() noexcept { editorsOpen_.fetch_add(1, std::memory_order_relaxed); }
     void editorClosed() noexcept { editorsOpen_.fetch_sub(1, std::memory_order_relaxed); }
+    bool editorIsOpen() const noexcept { return editorsOpen_.load(std::memory_order_relaxed) != 0; }
 
     // 测试的状态机与结果。验证宿主下不开始测试；宿主报离线渲染时也不开始（见 offlineRendering）。
     session::Session& session() noexcept { return session_; }

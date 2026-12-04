@@ -14,7 +14,7 @@
 | CMake 选项 `MICIRI_HOST_PROBE` | 默认 `OFF`。`ON` 时探针的源文件编进插件，并给插件目标加编译定义 `MICIRI_HOST_PROBE=1` |
 | 环境变量 `MICIRI_HOST_PROBE_JSON` | 计数 JSON 的输出路径（宿主进程启动前设好）。没设或为空，就不写计数 |
 | 环境变量 `MICIRI_HOST_PROBE_SCRIPT` | 自动操作脚本的路径，见下文“自动操作”。没设或为空，不执行任何动作 |
-| 环境变量 `MICIRI_HOST_PROBE_OUT` | 自动操作的输出目录（要事先存在），见下文“输出文件”。没设或为空，不写 step 与 final 文件 |
+| 环境变量 `MICIRI_HOST_PROBE_OUT` | 自动操作的输出目录（要事先存在），见下文“输出文件”。没设或为空，不写 step、phrase 与 final 文件 |
 
 三个变量都没设时探针什么都不创建，也不起定时器。
 
@@ -105,10 +105,16 @@
 - `at`：**插件已处理的样本秒**，从探针看到的第一个有样本的块起算（样本数除以收到它们时的采样率；宿主中途换采样率重新准备时，
   之前的样本仍按旧采样率算，时钟不跳），不是墙钟。渲染里样本流是确定的，
   墙钟会被宿主启动、打开工程带偏。还没收到有样本的块时时钟没开始，`at` 为 0 的动作也要等第一块。`at` 不得小于前一个动作的 `at`。
-- `do`：只认桥上已有的函数 `setMicType`、`startStep`、`cancelStep`、`reportChange`、`dismissChannelPrompt`、`startPhase`、`endPhase`、`backPhase`、`redoPhase`、`finishPhase`。
-  带参数的三个（`setMicType`、`startStep`、`reportChange`）必须给字符串 `arg`，取值同桥契约的枚举；其余不带 `arg`。
+- `do`：六步流程支持 `setMicType`、`startStep`、`cancelStep`、`reportChange`、`dismissChannelPrompt`、`startPhase`、`endPhase`、`backPhase`、`redoPhase`、`finishPhase`。
+  `setMicType`、`startStep`、`reportChange` 必须给字符串 `arg`，取值同桥契约的枚举；其余不带 `arg`。
+- `setNav` 必须给字符串 `arg`，取值为 `connect`、`gain`、`quiet`、`room`、`position`、`direction`、`report` 或 `phrase`。
+  关窗时记下指定页面，清空重测状态和队列，下次开窗以该页为首屏；窗口已打开时回成功，页面状态保持原样。
+- `startPhraseRef` 开始建参考，读两遍；`startPhraseCheck` 开始循环对照，没参考时回 `no-reference`。
+  两个开始动作都会等上一步结束并交出 step 文件。离线渲染等不能开始的情况回 `disabled`。
+  `stopPhraseLoop` 停循环，保留最近一遍发布的结果；没有对照循环时回 `no-phase`。
+  `deletePhraseRef` 删除参考和对照结果，参考句运行中回 `busy`。这四个动作都不带 `arg`。
 - `phases`（可选）：`"auto"`（缺省）或 `"manual"`，决定之后开始的步骤怎样分段，取值以外的一律判脚本不合规。
-  缺省的自动推进里各段首尾相接、按时长推进，下面“拼时间轴”的表照用，五个分段函数（`startPhase` 到 `finishPhase`）都回 `no-phase`。
+  六步流程缺省为自动推进，各段首尾相接、按时长推进，下面“拼时间轴”的表照用，五个分段函数（`startPhase` 到 `finishPhase`）都回 `no-phase`。
   关编辑器窗口时，正在跑的若是连接就取消，不管是界面开的还是脚本开的；脚本开 `connect` 时不要同时开关插件窗口。
   `manual` 时同界面一样：第一段随 `startStep` 开始（方向步的第一个方向也待开始），之后每一段待开始，等脚本的 `startPhase`；
   收够最低量后 `endPhase` 可以提前结束，
@@ -118,22 +124,47 @@
   这两个只在方向步正在收一段时回 `busy`、每一拍重试，所以可以写在最后一段收完之前，但要写在最后一个 `startPhase` 之后；
   别的步骤在跑、方向步在等开始时当场回 `no-phase`（这时停不住，等下去会把后面的动作一起拖住）。`backPhase` 不重试：
   做不到（第 1 个方向、确认的第 1 遍、停住时）当场回 `no-phase`。规则见桥契约的“回到上一段与收完停住”。
+  参考句的安静和朗读段自动衔接，不受 `phases` 选项影响。
 - 动作按顺序执行。到了 `at` 时若回执是 `busy`（上一步还在跑或还在收尾，比如阶段自动重来拖长了；探针最近一眼还看到有一步在跑时也直接回 `busy`，
   保证上一步的 step 文件先写），这个动作每一拍重试，
-  直到不是 `busy`；它后面的动作都等它。其余回执（`bad-step`、`bad-arg`、`disabled`、`no-phase`、`not-enough`）原样记下，接着往下走。
+  直到不是 `busy`；它后面的动作都等它。其余回执（`bad-step`、`bad-arg`、`disabled`、`no-phase`、`not-enough`、`no-reference`）原样记下，接着往下走。
 - 回执与桥相同（`{ok: true}` 或 `{ok: false, reason}`，原因取 `BRIDGE_REASONS`）。
 - 脚本读不到、不是合法 JSON、`schema` 不是 1、任何一个动作不合规（未知的 `do`、缺参数、`at` 倒退等）：**一个动作也不执行**，
   原因写进 final 文件的 `script.error`。
 - 动作在消息线程的探针定时器上执行。有脚本或输出目录时定时器每 50 ms 一拍，所以动作的实际执行时刻比 `at` 晚不到 50 ms 再加一个块长，
   实际时刻记在日志的 `doneSec` 里；计数 JSON 仍约每 250 ms 写一次。音频线程只多做一次 relaxed 原子加法（每实例的样本计数）。
 
+参考句示例。先在关窗时播放，让 `setNav` 生效。按下文“拼时间轴”的上限，每遍留 18 秒（安静 3 秒、朗读最多 15 秒），建参考两遍留 36 秒。
+下面脚本给切换和分析另留约 1 秒。按 1 秒和 19 秒开始的两遍铺建参考音频，按 38 秒开始的一遍铺对照音频。
+每遍开头 3 秒留安静。要按这个固定时间轴推进，朗读段应接近计划上限，段内安静短于自动收尾所需时长。
+如果素材会触发提前收尾，下一遍的安静段紧接着提前开始，需相应挪动音频和动作的时刻。
+
+```json
+{
+  "schema": 1,
+  "actions": [
+    { "at": 0, "do": "setNav", "arg": "phrase" },
+    { "at": 1, "do": "startPhraseRef" },
+    { "at": 38, "do": "startPhraseCheck" },
+    { "at": 57, "do": "stopPhraseLoop" }
+  ]
+}
+```
+
 ## 输出文件
 
 写进 `MICIRI_HOST_PROBE_OUT`，写法同计数 JSON（先写临时文件再原子改名；写失败不影响音频，留到下一拍再试）。文件名带宿主进程号，
 宿主测试工具在渲染前还有一次“学习”启动也会加载插件，两次的文件不会混在一起。每个宿主进程只放一个插件实例。
 
-- `step-<步骤>-<序号>-pid<进程号>.json`：每一步结束（做完、作废、取消）时写一份。序号是本实例里 step 文件的顺序，从 001 起。
+- `step-<步骤>-<序号>-pid<进程号>.json`：每一步结束（做完、作废、取消）时写一份。step 和 phrase 文件共用本实例的序号，从 001 起。
   这一步自动重来（倒数后重做一个阶段或整步）不算结束。编辑器开着时从界面开始的步骤也照样写。
+- `phrase-<模式>-<序号>-pid<进程号>.json`：建参考用 `ref`，循环对照用 `check`。做完、停止、取消或作废时写一份。
+  循环中探针每看到一遍新发布的结果也写一份，以快照的 `phrase.loopSeq` 和 `phrase.takeIndex` 判定。
+  探针每拍读取会话当前的结果；同一拍之间若发布了多遍，只能读到最后一遍。停循环时照样写收尾文件，可能再次包含最近一遍的结果。
+  `kind` 为 `phrase`，和 step 文件一样带公共字段与动作日志。另有 `seq`、`mode`（`ref` 或 `check`）、
+  `phrase`（桥快照的同名根块）、`results.phrase`（同桥快照，没有就是 `null`）、
+  `doneSec`（发现结束或结果发布时的样本秒，还没收到样本时为 `null`）和
+  `completion`（`left-running` 表示已结束，`take-published` 表示循环中新一遍已发布）。
 - `final-pid<进程号>.json`：`releaseResources` 与实例销毁时各写一次（后写的覆盖先写的）。
 
 | 字段 | step | final | 含义 |
@@ -153,7 +184,7 @@
 | `actions` | ✓ | ✓ | 已执行完的动作日志：`index`、`at`、`do`、`arg`、`firstTriedSec`（第一次尝试时的样本秒）、`doneSec`（拿到非 `busy` 回执时）、`busyReplies`、`reply` |
 
 `snapshot` 与桥的快照（`requestInitialState` 的回执）出自同一个拼装函数（`src/plugin/BridgeSnapshot.h`，编辑器也用它），
-`micType`、`device`、`recommendedDistance`、`nav`（页面上报的位置，探针脚本不动它；没开过窗时是连接页，读了工程的是工程里存的那一页）等非界面字段都在，键序相同。区别只有三处：没有编辑器才有的界面字段
+`micType`、`device`、`recommendedDistance`、`nav`（当前记下的页面位置，可由界面上报、读工程或关窗时的探针 `setNav` 更新）等非界面字段都在，键序相同。区别只有三处：没有编辑器才有的界面字段
 `lang`、`uiScale`、`guideSeen`；`connect.callbackAgeSec` 是会话的占位值（编辑器用墙钟覆盖它）；`fixes` 里没有只有墙钟才看得出的“没有回调”。
 
 音频只存在于内存，探针的输出文件也不写包络的逐格采样：那是由录音派生的波形，测试用的文件用不着它；写出去的只有
@@ -180,11 +211,12 @@
 | `room` | 最多 `session.room_max_s`；凑够 `session.room_claps_needed` 下有效拍手、或拍满 `session.room_claps_max` 下就提前收尾 |
 | `position` | `soft-clap`：`session.soft_claps` 下 × `session.soft_clap_round_s`；`plosive`、`sibilant`：各 `session.word_list_rounds` 遍 × `session.word_list_round_s`；`natural`：一段 `click.analysis_window_s` |
 | `direction` | `direction`：4 个方向 × `session.direction_take_s`；别的方向明显更响时追加 `confirm` 2 遍 × `session.direction_take_s` |
+| `phrase` | 每遍安静 `phrase.silence_s`、朗读最多 `phrase.speech_max_s`；建参考共 `phrase.reference_rounds` 遍，对照重复到停止。检测到连续朗读后再安静 `phrase.speech_end_silence_s` 秒，朗读段可以提前结束 |
 
 自动重来：阶段收满时要求重来（轻拍削波、念得太轻、门限让拍手整组作废等），先丢掉 `session.notice_s` 秒的音频作为倒数，再从这一阶段
 的第一遍重来；一步最多自动重来 `session.restarts_max` 次。时间轴上要给这些留余量，后面的 `startStep` 回 `busy` 时会自己等。
 
-上面两张表说的是缺省的自动推进。`"phases": "manual"` 时字表的几遍合成一段（`rounds` 为 1）；轻拍也是一段，
+六步流程的表格时长按缺省的自动推进给出。`"phases": "manual"` 时字表的几遍合成一段（`rounds` 为 1）；轻拍也是一段，
 凑够 `session.soft_claps` 下有效就自己结束，上限 `session.soft_clap_max_s`，到上限不够时退回待开始重拍；每段开头的 `session.click_guard_s` 秒
 不进分析，待开始时的音频也不算；阶段要重来时不倒数，退回这一阶段的待开始，等下一个 `startPhase`。
 

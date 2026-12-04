@@ -28,6 +28,7 @@ constexpr const char* kBusy = "busy";
 constexpr const char* kDisabled = "disabled";
 constexpr const char* kNoEvidence = "no-evidence";
 constexpr const char* kNoPhase = "no-phase";
+constexpr const char* kNoReference = "no-reference";
 constexpr const char* kNotEnough = "not-enough";
 
 constexpr bool isReason(std::string_view name)
@@ -38,8 +39,25 @@ constexpr bool isReason(std::string_view name)
     return false;
 }
 static_assert(isReason(kBadStep) && isReason(kBadArg) && isReason(kBusy) && isReason(kDisabled) &&
-                  isReason(kNoEvidence) && isReason(kNoPhase) && isReason(kNotEnough),
+                  isReason(kNoEvidence) && isReason(kNoPhase) && isReason(kNoReference) && isReason(kNotEnough),
               "回执与桥相同：原因必须出现在 BridgeApi.h 的 kReasons 里");
+
+probe::Reply startReply(session::Session::Start start)
+{
+    switch (start)
+    {
+    case session::Session::Start::Ok:
+        return {};
+    case session::Session::Start::Busy:
+        return {false, kBusy};
+    case session::Session::Start::NoReference:
+        return {false, kNoReference};
+    case session::Session::Start::Disabled:
+    case session::Session::Start::Failed:
+        return {false, kDisabled};
+    }
+    return {false, kDisabled};
+}
 
 juce::String wire(std::string_view v)
 {
@@ -160,6 +178,7 @@ void ProbeRunner::timerCallback()
     try
     {
         pollStep(); // 先收已经结束的那一步，再执行到期的动作
+        pollPhrase();
         scheduler_.advance(processedSec(), [this](const probe::Action& a) { return execute(a); });
         flushPending();
     }
@@ -220,6 +239,7 @@ probe::Reply ProbeRunner::execute(const probe::Action& a)
         return {};
     }
     case probe::Op::CancelStep:
+        pollPhrase();
         if (watch_)
             watch_->cancelIssued = true;
         s.cancelStep();
@@ -274,6 +294,34 @@ probe::Reply ProbeRunner::execute(const probe::Action& a)
             !view.live.waiting;
         return {false, manualPhases_ && collecting ? kBusy : kNoPhase};
     }
+    case probe::Op::StartPhraseRef:
+    case probe::Op::StartPhraseCheck: {
+        pollStep();
+        pollPhrase();
+        if (watch_ || phraseWatch_)
+            return {false, kBusy};
+        const bool ref = a.op == probe::Op::StartPhraseRef;
+        const auto before = s.view().phrase;
+        const auto reply = startReply(ref ? s.startPhraseRef(processor_.offlineRendering())
+                                          : s.startPhraseCheck(processor_.offlineRendering()));
+        if (reply.ok)
+            phraseWatch_ = PhraseWatch{ref ? core::PhraseMode::Reference : core::PhraseMode::Compare, before.loopSeq,
+                                       before.takeIndex};
+        return reply;
+    }
+    case probe::Op::StopPhraseLoop:
+        return s.stopPhraseLoop() == session::Session::Phase::Ok ? probe::Reply{} : probe::Reply{false, kNoPhase};
+    case probe::Op::DeletePhraseRef:
+        pollPhrase(); // 先写结束时的参考和结果，再让删除动作清掉它们
+        return phraseWatch_ ? probe::Reply{false, kBusy} : startReply(s.deletePhraseRef());
+    case probe::Op::SetNav: {
+        const int index = wireIndex(a.arg, bridge::kNavPageNames);
+        if (index < 0)
+            return {false, kBadArg};
+        if (!processor_.editorIsOpen())
+            processor_.setNavState({static_cast<nav::Page>(index), false, false, {}});
+        return {};
+    }
     }
     return {false, kBadArg};
 }
@@ -300,6 +348,7 @@ void ProbeRunner::finishStep(const session::SessionView& view)
     ++stepFiles_;
     if (!outDir_)
         return;
+    const int seq = ++outputSeq_;
     const auto i = static_cast<std::size_t>(w.id);
     // 做完过的次数涨了就是做完；没涨时，探针发过取消的算取消，否则看状态（作废，或被界面取消）
     const char* outcome = view.runs[i] > w.runsAtStart                        ? "done"
@@ -309,15 +358,60 @@ void ProbeRunner::finishStep(const session::SessionView& view)
     auto content = header("step");
     if (auto* o = content.getDynamicObject())
     {
-        o->setProperty("seq", stepFiles_);
+        o->setProperty("seq", seq);
         o->setProperty("step", wire(core::kStepIdNames[i]));
         o->setProperty("outcome", outcome);
         o->setProperty("snapshot", snapshot());
         o->setProperty("evidence", evidenceReply(w.id));
     }
     enqueue("step-" + wire(core::kStepIdNames[i]).toStdString() + "-" +
-                juce::String(stepFiles_).paddedLeft('0', 3).toStdString() + pidSuffix().toStdString(),
+                juce::String(seq).paddedLeft('0', 3).toStdString() + pidSuffix().toStdString(),
             content);
+}
+
+void ProbeRunner::pollPhrase()
+{
+    const auto view = processor_.session().view();
+    const auto& phrase = view.phrase;
+    const bool running = phrase.status == core::StepStatus::Running;
+    if (phraseWatch_ && (!running || phraseWatch_->mode != phrase.mode))
+    {
+        writePhrase(view, "left-running");
+        phraseWatch_.reset();
+    }
+    if (!running)
+        return;
+    if (!phraseWatch_)
+        phraseWatch_ = PhraseWatch{phrase.mode, phrase.loopSeq, phrase.takeIndex};
+    else if (phrase.mode == core::PhraseMode::Compare &&
+             (phrase.loopSeq != phraseWatch_->loopSeq || phrase.takeIndex != phraseWatch_->takeIndex))
+    {
+        writePhrase(view, "take-published");
+        phraseWatch_->loopSeq = phrase.loopSeq;
+        phraseWatch_->takeIndex = phrase.takeIndex;
+    }
+}
+
+void ProbeRunner::writePhrase(const session::SessionView& view, const char* completion)
+{
+    if (!outDir_)
+        return;
+    // 用判定结束的同一份会话快照，避免工作线程在两次读取之间发布下一遍。
+    const auto state = parseJson(session::snapshotJson(view, static_cast<core::MicType>(processor_.micType())));
+    const auto result = state.getProperty("results", {}).getProperty("phrase", {});
+    const juce::String mode = phraseWatch_->mode == core::PhraseMode::Reference ? "ref" : "check";
+    const int seq = ++outputSeq_;
+    auto content = header("phrase");
+    if (auto* o = content.getDynamicObject())
+    {
+        o->setProperty("seq", seq);
+        o->setProperty("mode", mode);
+        o->setProperty("phrase", state.getProperty("phrase", {}));
+        o->setProperty("results", makeObject({{"phrase", result}}));
+        o->setProperty("doneSec", content.getProperty("processedSec", {}));
+        o->setProperty("completion", completion);
+    }
+    enqueue(("phrase-" + mode + "-" + juce::String(seq).paddedLeft('0', 3) + pidSuffix()).toStdString(), content);
 }
 
 // 快照：与编辑器同一个拼装函数，只是不带界面字段（lang、uiScale、guideSeen）；
@@ -372,6 +466,7 @@ void ProbeRunner::finalReport(const char* reason)
     try
     {
         pollStep(); // 刚结束的那一步先写它自己的文件
+        pollPhrase();
         auto content = header("final");
         if (auto* o = content.getDynamicObject())
         {

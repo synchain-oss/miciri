@@ -234,7 +234,7 @@ void MiciriProcessor::setStateInformation(const void* data, int size)
     micType_.store(static_cast<int>(loaded.mic), std::memory_order_relaxed);
     // 开窗时首屏落在存的那一页；没存、读不出、不认得的回接通页。窗口开着时（撤销、载入预设）页面不跟着跳，
     // 处理器也就不改记着的页面，免得关窗再开时落在一个用户没停过的页面上
-    if (editorsOpen_.load(std::memory_order_relaxed) == 0)
+    if (!editorIsOpen())
         setNavState(nav::fromSavedPage(loaded.page));
 }
 

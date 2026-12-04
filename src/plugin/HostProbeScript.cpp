@@ -3,6 +3,7 @@
 // 自动操作脚本的解析与调度（只在测试构建里编进插件）。只依赖 juce_core。
 #include "HostProbeScript.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <fstream>
@@ -16,9 +17,10 @@ namespace miciri::probe
 {
 namespace
 {
-constexpr std::array<std::string_view, 10> kOpNames{
-    "setMicType", "startStep", "cancelStep", "reportChange", "dismissChannelPrompt",
-    "startPhase", "endPhase",  "backPhase",  "redoPhase",    "finishPhase"};
+constexpr std::array<std::string_view, 15> kOpNames{
+    "setMicType",     "startStep",        "cancelStep",     "reportChange",    "dismissChannelPrompt",
+    "startPhase",     "endPhase",         "backPhase",      "redoPhase",       "finishPhase",
+    "startPhraseRef", "startPhraseCheck", "stopPhraseLoop", "deletePhraseRef", "setNav"};
 
 constexpr bool isBridgeFunction(std::string_view name)
 {
@@ -70,7 +72,7 @@ std::string_view opName(Op op) noexcept
 
 bool opTakesArg(Op op) noexcept
 {
-    return op == Op::SetMicType || op == Op::StartStep || op == Op::ReportChange;
+    return op == Op::SetMicType || op == Op::StartStep || op == Op::ReportChange || op == Op::SetNav;
 }
 
 Script parseScript(const std::string& text)
@@ -125,7 +127,11 @@ Script parseScript(const std::string& text)
             return failed(where(i) + ": " + name.toString() + " needs a string arg");
         if (!opTakesArg(*op) && hasArg)
             return failed(where(i) + ": " + name.toString() + " takes no arg");
-        script.actions.push_back({atSec, *op, hasArg ? arg.toString().toStdString() : std::string()});
+        auto textArg = hasArg ? arg.toString().toStdString() : std::string();
+        const auto& pages = bridge::kNavPageNames;
+        if (*op == Op::SetNav && std::find(pages.begin(), pages.end(), textArg) == pages.end())
+            return failed(where(i) + ": setNav needs a known page name");
+        script.actions.push_back({atSec, *op, std::move(textArg)});
         lastAt = atSec;
     }
     return script;

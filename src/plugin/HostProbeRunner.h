@@ -52,6 +52,13 @@ private:
         bool cancelIssued = false;
     };
 
+    struct PhraseWatch
+    {
+        core::PhraseMode mode;
+        std::uint64_t loopSeq;
+        std::int64_t takeIndex;
+    };
+
     ProbeRunner(MiciriProcessor& processor, const std::atomic<std::uint64_t>& samples,
                 std::unique_ptr<probe::Reporter> reporter, std::optional<std::filesystem::path> scriptPath,
                 std::optional<std::filesystem::path> outDir);
@@ -63,6 +70,8 @@ private:
     probe::Reply execute(const probe::Action& action);
     void pollStep();
     void finishStep(const session::SessionView& view);
+    void pollPhrase();
+    void writePhrase(const session::SessionView& view, const char* completion);
     juce::var snapshot() const;
     juce::var evidenceReply(core::StepId id) const;
     juce::var scriptVar() const;
@@ -83,7 +92,9 @@ private:
     probe::Scheduler scheduler_;
     probe::SampleClock clock_; // 脚本的时钟：按处理器的样本计数与每次 prepare 的采样率折算
     std::optional<Watch> watch_; // 正在进行、结束时要写 step 文件的那一步
-    int stepFiles_ = 0; // step 文件的序号
+    std::optional<PhraseWatch> phraseWatch_;
+    int outputSeq_ = 0; // step 和 phrase 文件共用的序号
+    int stepFiles_ = 0;
     int errors_ = 0; // 定时器与写 final 时吞下的异常次数（探针出错不影响插件，但要在输出里看得见）
     std::string lastError_;
     std::vector<std::pair<std::filesystem::path, std::string>> pending_; // 写失败、下一拍再试的文件
