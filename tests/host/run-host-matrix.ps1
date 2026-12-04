@@ -4,11 +4,15 @@
 # REAPER 宿主矩阵（Windows、VST3），只在本机跑，不进 CI。用法与前提见 tests/host/README.md。
 #   pwsh tests/host/run-host-matrix.ps1 -HarnessDir <reaper-harness 的克隆> -CfgDir <私有 REAPER 配置目录>
 #       [-JucePath <目录>] [-PluginDir <含 Miciri.vst3 的目录，给了就不重建>] [-ResultDir <目录>]
-#       [-SkipMarker <文件>]... [-Only <场景 id 的正则>] [-Repeat <n>]
+#       [-SkipMarker <文件>]... [-Only <场景 id 的正则>] [-Tags <标签,标签>] [-Rerun failed] [-Repeat <n>]
+#       [-Baseline <截图基线目录> [-UpdateBaseline]]
 # 做的事：核对 reaper-harness 的钉版提交 → 构建探针版插件 → 开跑前确认没有 reaper.exe → 在新建的临时目录里
-# 设 USERPROFILE 与 WEBVIEW2_USER_DATA_FOLDER 再跑 reaper-harness → 把插件真实写入的目录跑前跑后各列一次 → 打印每一行的判定与数值（开窗截图只报张数与位置，图留在结果目录里）。
-# 退出码沿用 reaper-harness：0 全 PASS，1 有 FAIL，2 有 INCOMPLETE，3 整套被 SKIPPED，64 被守卫或用法错误拒绝；
-# 其余都通过（0）时，跑完仍有 reaper.exe 在也报 2；已经是 1、2、3、64 时保持原码，残留进程只打印；插件数据目录的前后差异只报告，不当失败。
+# 设 USERPROFILE 与 WEBVIEW2_USER_DATA_FOLDER 再跑 reaper-harness → 把插件真实写入的目录跑前跑后各列一次 → 打印每一行的判定与数值（开窗截图只报张数与位置，图留在结果目录里）
+# → 用工具的 report.ps1 写一份不超过 40 行的短报告（结果目录里的 report-<时间>.md），给了基线就列出和基线相比变了的截图。
+# 结果文件名里的构建标签是本仓 HEAD 的 12 位提交号，结果对应到产生它的源码。
+# 退出码沿用 reaper-harness：0 全 PASS，1 有 FAIL，2 有 INCOMPLETE，3 整套被 SKIPPED（没跑，不算通过），64 被守卫或用法错误拒绝；
+# 其余都通过（0）时，跑完仍有 reaper.exe 在、或短报告没写成也报 2；已经是 1、2、3、64 时保持原码，残留进程只打印；
+# 插件数据目录的前后差异只报告，不当失败；截图变了只列在报告里，不改退出码（要人看过再决定是否接受为新基线）。
 [CmdletBinding()]
 param(
     [string]$HarnessDir = $env:MICIRI_REAPER_HARNESS,
@@ -18,19 +22,27 @@ param(
     [string]$ResultDir = '',
     [string[]]$SkipMarker = @(),
     [string]$Only = '',
-    [int]$Repeat = 1
+    [string]$Tags = '',
+    [ValidateSet('', 'failed')][string]$Rerun = '',
+    [int]$Repeat = 1,
+    [string]$Baseline = '',
+    [switch]$UpdateBaseline
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 # 相对路径按调用者当前所在的目录解析（下面要进仓根）；路径不必已存在
 function Resolve-Abs([string]$Path) { if ($Path) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path) } else { '' } }
-$HarnessDir = Resolve-Abs $HarnessDir; $CfgDir = Resolve-Abs $CfgDir; $JucePath = Resolve-Abs $JucePath; $PluginDir = Resolve-Abs $PluginDir; $ResultDir = Resolve-Abs $ResultDir
+$HarnessDir = Resolve-Abs $HarnessDir; $CfgDir = Resolve-Abs $CfgDir; $JucePath = Resolve-Abs $JucePath; $PluginDir = Resolve-Abs $PluginDir; $ResultDir = Resolve-Abs $ResultDir; $Baseline = Resolve-Abs $Baseline
 $SkipMarker = @($SkipMarker | ForEach-Object { Resolve-Abs $_ })
 Set-Location $Root
 
 if (-not $HarnessDir) { throw '需要 -HarnessDir 或环境变量 MICIRI_REAPER_HARNESS（reaper-harness 的单独克隆，不放进本仓）' }
 if (-not $CfgDir) { throw '需要 -CfgDir 或环境变量 MICIRI_REAPER_CFG（用 reaper-harness 的 doctor.ps1 -Init 建的私有配置目录，不是 REAPER 默认目录）' }
+if ($UpdateBaseline -and -not $Baseline) { throw '-UpdateBaseline 要和 -Baseline 一起给' }
+# 构建标签：本仓 HEAD 的 12 位提交号（工具要求 [0-9A-Za-z._-]{1,40}）
+$label = "$(git -C $Root rev-parse --short=12 HEAD)".Trim()
+if ($label -notmatch '^[0-9a-f]{12}$') { throw "取不到本仓的提交号：$label" }
 
 # 1. 钉版：每次结果都要对应到产生它的工具版本
 $pin = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'reaper-harness.commit') -Raw).Trim()
@@ -83,9 +95,11 @@ $env:USERPROFILE = Join-Path $scratch 'profile'; New-Item -ItemType Directory -P
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $scratch 'webview2'; New-Item -ItemType Directory -Path $env:WEBVIEW2_USER_DATA_FOLDER | Out-Null
 
 $runArgs = @('-NoProfile', '-File', (Join-Path $HarnessDir 'run.ps1'), '-Config', (Join-Path $Root 'reaper-harness.json'),
-    '-CfgDir', $CfgDir, '-PluginDir', $PluginDir, '-ResultDir', $ResultDir, '-BuildLabel', 'host-matrix', '-Repeat', $Repeat)
+    '-CfgDir', $CfgDir, '-PluginDir', $PluginDir, '-ResultDir', $ResultDir, '-BuildLabel', $label, '-Repeat', $Repeat)
 foreach ($m in $SkipMarker) { $runArgs += @('-SkipMarker', $m) }
 if ($Only) { $runArgs += @('-Only', $Only) }
+if ($Tags) { $runArgs += @('-Tags', $Tags) }
+if ($Rerun) { $runArgs += @('-Rerun', $Rerun) }
 $stamp = Get-Date
 try { & pwsh @runArgs; $code = $LASTEXITCODE }
 finally { foreach ($k in $saved.Keys) { Set-Item -Path "env:$k" -Value $saved[$k] } }
@@ -107,7 +121,7 @@ function Get-Prop($Object, [string]$Name) {
     if ($null -ne $Object -and $Object.PSObject.Properties[$Name]) { $Object.PSObject.Properties[$Name].Value }
 }
 $sawShots = $false
-$result = Get-ChildItem -LiteralPath $ResultDir -Filter '*-miciri-host-host-matrix.json' -File | Where-Object { $_.LastWriteTime -ge $stamp } |
+$result = Get-ChildItem -LiteralPath $ResultDir -Filter "*-miciri-host-$label.json" -File | Where-Object { $_.LastWriteTime -ge $stamp } |
     Sort-Object LastWriteTime | Select-Object -Last 1
 if ($result) {
     $r = Get-Content -LiteralPath $result.FullName -Raw | ConvertFrom-Json
@@ -131,6 +145,18 @@ if ($result) {
         }
     }
     if ($sawShots) { Write-Host "截图在 $ResultDir 下面，只留在本机：不提交，不贴到 PR 或评论里" }
+    # 7. 短报告：没通过的场景与（给了基线时）变了的截图，最多 40 行；完整细节仍在结果文件里
+    $report = Join-Path $ResultDir ('report-' + $result.BaseName + '.md')
+    $reportArgs = @('-NoProfile', '-File', (Join-Path $HarnessDir 'report.ps1'), '-Result', $result.FullName, '-Out', $report, '-MaxLines', 40)
+    if ($Baseline) { $reportArgs += @('-Baseline', $Baseline) }
+    if ($UpdateBaseline) { $reportArgs += '-UpdateBaseline' }
+    $null = & pwsh @reportArgs; $reportCode = $LASTEXITCODE
+    if (Test-Path -LiteralPath $report) {
+        Write-Host "---- 短报告 $report（退出码 $reportCode）----"
+        Get-Content -LiteralPath $report | ForEach-Object { Write-Host $_ }
+    } else { $problems += "短报告没写成（report.ps1 退出码 $reportCode）" }
+    # 报告的判定只会和工具的退出码一致或更严（例如场景缺行记 INCOMPLETE）；工具判了 0 而报告不是 0 时以报告为准
+    if ($code -eq 0 -and $reportCode -ne 0) { $code = $reportCode }
 } else { $problems += '没找到这次的结果文件' }
 foreach ($p in $problems) { Write-Host "问题：$p" }
 if ($code -eq 0 -and $problems.Count) { $code = 2 }
