@@ -1144,7 +1144,7 @@ public:
             addRound(kReferenceRounds);
     }
 
-    std::optional<core::PhraseResult> takeIntermediatePhraseResult() override
+    std::optional<IntermediatePhraseResult> takeIntermediatePhraseResult() override
     {
         if (results_.empty())
             return std::nullopt;
@@ -1257,6 +1257,13 @@ private:
                quietFrames_ >= framesFor(phrase::speech_end_silence_s);
     }
 
+    // 新一遍从安静段开始收音：记下起点，这一遍的结果发布时据此判过期（第一遍从 0 开始）
+    void segmentBegins(const Segment& seg) override
+    {
+        if (seg.phase == StepPhase::PhraseSilence)
+            takeStartFrame_ = heardFrames();
+    }
+
     void segmentClosed(const Segment& seg, bool manualEnd) override
     {
         if (seg.phase == StepPhase::PhraseSilence)
@@ -1293,7 +1300,7 @@ private:
             result.measures = {
                 check.gainDb, d.levelDb, d.silenceDb, d.lowDb, d.highDb, d.alphaDb, d.f0Semitones,     d.roomDb,
                 d.rate,       l.levelDb, l.silenceDb, l.lowDb, l.highDb, l.alphaDb, d.silenceReliable, seg.round};
-            results_.push_back(std::move(result));
+            results_.push_back({std::move(result), takeStartFrame_});
             addRound(seg.round < std::numeric_limits<int>::max() ? seg.round + 1 : seg.round);
         }
         else if (seg.round == 1)
@@ -1306,7 +1313,8 @@ private:
     bool compare_;
     std::size_t vadFrames_;
     std::vector<double> silence_, speech_;
-    std::deque<core::PhraseResult> results_;
+    std::deque<IntermediatePhraseResult> results_;
+    std::uint64_t takeStartFrame_ = 0;
     double vadGateDb_ = phrase::speech_vad_floor_dbfs;
     double vadPower_ = 0.0;
     std::size_t vadUsed_ = 0;

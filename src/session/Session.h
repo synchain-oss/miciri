@@ -272,7 +272,7 @@ private:
     Start startPhrase(core::PhraseMode mode, bool hostOffline);
     void run(Worker& w);
     void publishLive(const StepScript& script);
-    void publishPhraseResult(core::PhraseResult&& res);
+    void publishPhraseResult(const Worker& w, IntermediatePhraseResult&& mid);
     void invalidate(core::StepId id, core::RetestReason why);
     void invalidatePhrase(core::RetestReason why);
     void complete(core::StepId id, StepOutput&& out);
@@ -324,7 +324,8 @@ private:
     BandwidthInputs bandwidth_;
     BandwidthTake sentenceAttempt_;
     bool voiceBandwidthChangedDuring_ = false;
-    SectionSet changedDuring_{}; // 当前步骤或对照这一遍期间，用户上报的改动让哪些产出过期
+    SectionSet changedDuring_{}; // 当前常规步骤期间，用户上报的改动让哪些产出过期
+    std::uint64_t phraseFramesAtLastChange_ = 0; // 对照循环最近一次相关改动时，采集环已收到的帧数
     bool phraseChangedInRun_ = false; // 参考句运行期间是否报过改动，供取消回滚和建参考收尾使用
     Live live_;
     double runningPlannedSec_ = 0.0; // 进行中那一步此刻的计划时长（方向步追加确认后会变长）

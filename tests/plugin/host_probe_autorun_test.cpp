@@ -101,10 +101,10 @@ juce::String str(const juce::var& v, std::initializer_list<const char*> path)
     return at(v, path).toString();
 }
 
-// 按接近实时的速度喂合成信号，同时让探针定时器在测试线程照常执行。
 // 喂完一段音频后等分析线程收尾的上限：留足余量，负载高的机器上也不会因为慢一点就判失败
 constexpr int kPhraseWaitMs = 5000;
 
+// 按接近实时的速度喂合成信号，同时让探针定时器在测试线程照常执行。
 void feedPhraseAudio(MiciriProcessor& p, const std::vector<double>& samples)
 {
     juce::AudioBuffer<float> b(2, kBlock);

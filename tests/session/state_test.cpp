@@ -1360,7 +1360,7 @@ TEST_CASE("a bad or unknown page only loses the page, never the results")
     // 写的一侧不写出读了也不用的名字：太长、带空格、空的都不写 PAGE 块
     session::SavedState base;
     REQUIRE(session::state::decode(small.data(), small.size(), base) == session::state::Read::Loaded);
-    for (const std::string page : {std::string(17, 'a'), std::string("ga n"), std::string()})
+    for (const std::string& page : {std::string(17, 'a'), std::string("ga n"), std::string()})
     {
         base.page = page;
         const Bytes bytes = session::state::encode(base);
