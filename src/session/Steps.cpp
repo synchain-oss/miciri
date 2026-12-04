@@ -1144,7 +1144,7 @@ public:
             addRound(kReferenceRounds);
     }
 
-    std::optional<core::PhraseResult> takeIntermediatePhraseResult() override
+    std::optional<IntermediatePhraseResult> takeIntermediatePhraseResult() override
     {
         if (results_.empty())
             return std::nullopt;
@@ -1261,6 +1261,7 @@ private:
     {
         if (seg.phase == StepPhase::PhraseSilence)
         {
+            takeStartFrame_ = heardFrames() - seg.frames;
             double power = 0.0;
             for (const double x : silence_)
                 power += samplePower(x);
@@ -1293,7 +1294,7 @@ private:
             result.measures = {
                 check.gainDb, d.levelDb, d.silenceDb, d.lowDb, d.highDb, d.alphaDb, d.f0Semitones,     d.roomDb,
                 d.rate,       l.levelDb, l.silenceDb, l.lowDb, l.highDb, l.alphaDb, d.silenceReliable, seg.round};
-            results_.push_back(std::move(result));
+            results_.push_back({std::move(result), takeStartFrame_});
             addRound(seg.round < std::numeric_limits<int>::max() ? seg.round + 1 : seg.round);
         }
         else if (seg.round == 1)
@@ -1306,7 +1307,8 @@ private:
     bool compare_;
     std::size_t vadFrames_;
     std::vector<double> silence_, speech_;
-    std::deque<core::PhraseResult> results_;
+    std::deque<IntermediatePhraseResult> results_;
+    std::uint64_t takeStartFrame_ = 0;
     double vadGateDb_ = phrase::speech_vad_floor_dbfs;
     double vadPower_ = 0.0;
     std::size_t vadUsed_ = 0;

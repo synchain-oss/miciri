@@ -433,16 +433,79 @@ TEST_CASE("phrase compare script loops continuously across three takes and emits
         feedBlocks(*script, rounds[i]);
         auto res = script->takeIntermediatePhraseResult();
         REQUIRE(res.has_value());
-        CHECK(res->measures.takeIndex == static_cast<std::int64_t>(i + 1));
+        CHECK(res->result.measures.takeIndex == static_cast<std::int64_t>(i + 1));
         CHECK_FALSE(script->done());
         CHECK(script->live().round == static_cast<int>(i + 2));
         CHECK(script->live().rounds == 0);
-        results.push_back(*res);
+        results.push_back(res->result);
     }
     CHECK(results[0].verdict.state == PhraseState::Consistent);
     CHECK(results[1].verdict.state == PhraseState::Different);
     CHECK(results[1].verdict.hint == PhraseHint::GainChanged);
     CHECK(results[2].verdict.state == PhraseState::Rejected);
+}
+
+TEST_CASE("session phrase change after the next take starts capture expires both overlapping takes")
+{
+    constexpr double fs = 16000.0;
+    const auto silence = quietAudio(fs);
+    const auto speech = sentenceAudio(fs, false, 1.0, 0.2, 1.25);
+    auto audio = concat({silence, speech});
+    // 和 AudioTap 一样把样本转成 float，定位自动收尾所在的帧。
+    for (double& sample : audio)
+        sample = static_cast<float>(sample);
+
+    session::SavedState seed;
+    seed.sampleRate = fs;
+    seed.channels = 1;
+    seed.phraseRef = session::PhraseReference{
+        analysePhraseTake(silence, speech, fs),
+        analysePhraseTake(silence, sentenceAudio(fs, false, 1.02, 0.2, 1.25), fs),
+        1796284800000,
+        fs,
+    };
+    session::StepContext ctx;
+    ctx.sampleRate = fs;
+    auto script = session::makePhraseCompareScript(ctx, *seed.phraseRef, nullptr);
+    feedBlocks(*script, audio);
+    REQUIRE(script->live().round == 2);
+    REQUIRE(script->live().phase == StepPhase::PhraseSilence);
+    const auto nextSilence = static_cast<std::size_t>(std::llround(script->live().phaseElapsedSec * fs));
+    const auto boundary = audio.size() - nextSilence;
+    REQUIRE(boundary > 0);
+
+    static session::Session* reportDuringAnalysis = nullptr;
+    session::Session s([]() noexcept {
+        // 首遍收尾分析时，宿主已送来下一遍开头的安静样本，首遍仍未发布。
+        if (auto* pending = reportDuringAnalysis)
+        {
+            reportDuringAnalysis = nullptr;
+            pending->reportChange(ChangeKind::Room);
+        }
+    });
+    reportDuringAnalysis = &s;
+    s.prepare(fs, 1);
+    s.restore(seed);
+    REQUIRE(s.startPhraseCheck() == session::Session::Start::Ok);
+    constexpr std::size_t overlapFrames = 128;
+    const auto split = static_cast<std::ptrdiff_t>(boundary - 1);
+    pump(s.tap(), {audio.begin(), audio.begin() + split}, 1, fs, 1.3);
+    REQUIRE_FALSE(s.view().results.phrase.has_value());
+    auto crossing = std::vector<double>(overlapFrames + 1, 0.0);
+    crossing.front() = audio[boundary - 1];
+    pump(s.tap(), crossing, 1, fs, 1.3);
+
+    const auto phraseSection = static_cast<std::size_t>(session::Section::Phrase);
+    REQUIRE(waitFor([&] { return s.view().phrase.takeIndex == 1; }));
+    CHECK(s.view().stale[phraseSection]);
+
+    const auto restOfSilence = std::vector<double>(silence.begin() + overlapFrames, silence.end());
+    pump(s.tap(), concat({restOfSilence, speech}), 1, fs, 1.3);
+    REQUIRE(waitFor([&] { return s.view().phrase.takeIndex == 2; }));
+    CHECK(s.view().stale[phraseSection]);
+    pump(s.tap(), audio, 1, fs, 1.3);
+    REQUIRE(waitFor([&] { return s.view().phrase.takeIndex == 3; }));
+    CHECK_FALSE(s.view().stale[phraseSection]);
 }
 
 TEST_CASE("session phrase lifecycle: cancel rolls back real take, loop updates each take, stop keeps last, prepare "
@@ -999,16 +1062,16 @@ TEST_CASE("phrase reference, compare loop, and PHRF round-trip work at 44.1 kHz"
     feedBlocks(*cmpScript, concat({quietAudio(fs, 3.0), sentenceAudio(fs, false, 1.0, 0.2, 1.3)}));
     const auto r1 = cmpScript->takeIntermediatePhraseResult();
     REQUIRE(r1.has_value());
-    CHECK(r1->verdict.state == PhraseState::Consistent);
-    CHECK(r1->measures.takeIndex == 1);
+    CHECK(r1->result.verdict.state == PhraseState::Consistent);
+    CHECK(r1->result.measures.takeIndex == 1);
 
     feedBlocks(*cmpScript,
                concat({scaled(quietAudio(fs, 3.0), 6.0), scaled(sentenceAudio(fs, false, 1.0, 0.2, 1.3), 6.0)}));
     const auto r2 = cmpScript->takeIntermediatePhraseResult();
     REQUIRE(r2.has_value());
-    CHECK(r2->verdict.state == PhraseState::Different);
-    CHECK(r2->verdict.hint == PhraseHint::GainChanged);
-    CHECK(r2->measures.takeIndex == 2);
+    CHECK(r2->result.verdict.state == PhraseState::Different);
+    CHECK(r2->result.verdict.hint == PhraseHint::GainChanged);
+    CHECK(r2->result.measures.takeIndex == 2);
 }
 
 TEST_CASE("snapshot JSON encodes phrase root and results.phrase keys in contract order with NaN as null")

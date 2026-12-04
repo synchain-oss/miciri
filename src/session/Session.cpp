@@ -501,6 +501,7 @@ Session::Start Session::startPhrase(core::PhraseMode mode, bool hostOffline)
         if (mode == core::PhraseMode::Compare)
             ++phraseLoopCounter_;
         changedDuring_ = SectionSet{};
+        phraseFramesAtLastChange_ = 0;
         voiceBandwidthChangedDuring_ = false;
         phraseChangedInRun_ = false;
         offlineRender_ = false;
@@ -672,12 +673,14 @@ void Session::reportChange(core::ChangeKind kind)
     if (currentPhrase_ != core::PhraseMode::None)
         phraseChangedInRun_ = true;
     const SectionSet hit = staleOnChange(kind);
+    if (currentPhrase_ == core::PhraseMode::Compare && hit[index(Section::Phrase)] && tap_.armed())
+        phraseFramesAtLastChange_ = tap_.framesArrived();
     for (std::size_t i = 0; i < kSectionCount; ++i)
     {
         if (i != index(Section::Bandwidth) && hit[i] && present(results_, static_cast<Section>(i)))
             stale_[i] = true;
         // 正在跑的那一步拿的是开始时的上下文，收到的音频也有一段在改动之前：它这几项的产出一到就是过期的
-        if (hit[i] && (current_ || currentPhrase_ != core::PhraseMode::None))
+        if (hit[i] && current_)
             changedDuring_[i] = true;
     }
     if (hit[index(Section::Bandwidth)])
@@ -944,15 +947,15 @@ void Session::run(Worker& w)
         // 收尾时一定查；中途要等观察窗够长，免得大缓冲的头一块误判
         if (fasterThanRealtime(fed) &&
             (mid || w.script->done() || secondsSince(w.armedAt, fed) >= thr::session::realtime_check_min_s))
-            fail = RetestReason::OfflineRender;
-        else if (w.script->done())
-            break;
-        else
         {
-            for (; mid; mid = w.script->takeIntermediatePhraseResult())
-                publishPhraseResult(std::move(*mid));
-            publishLive(*w.script);
+            fail = RetestReason::OfflineRender;
+            break;
         }
+        for (; mid; mid = w.script->takeIntermediatePhraseResult())
+            publishPhraseResult(std::move(*mid));
+        if (w.script->done())
+            break;
+        publishLive(*w.script);
     }
     tap_.disarm();
     if (w.stop.load(std::memory_order_acquire))
@@ -998,15 +1001,14 @@ void Session::publishLive(const StepScript& script)
     bump();
 }
 
-void Session::publishPhraseResult(core::PhraseResult&& res)
+void Session::publishPhraseResult(IntermediatePhraseResult&& mid)
 {
     std::unique_lock<std::mutex> lock(state_);
     if (currentPhrase_ != core::PhraseMode::Compare)
         return;
-    results_.phrase = std::move(res);
-    const auto ps = index(Section::Phrase);
-    stale_[ps] = changedDuring_[ps];
-    changedDuring_[ps] = false;
+    results_.phrase = std::move(mid.result);
+    // 前一遍发布时下一遍的安静段可能已开始收音，同一次改动可让两遍都过期。
+    stale_[index(Section::Phrase)] = phraseFramesAtLastChange_ > mid.startFrame;
     phrase_.takeIndex = results_.phrase->measures.takeIndex;
     phrase_.loopSeq = phraseLoopCounter_;
     bump();

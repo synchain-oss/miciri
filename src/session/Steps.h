@@ -100,6 +100,12 @@ struct StepOutput
     core::PhraseRefError phraseRefError = core::PhraseRefError::None; // 建参考失败原因
 };
 
+struct IntermediatePhraseResult
+{
+    core::PhraseResult result;
+    std::uint64_t startFrame = 0; // 本次采集内第一个安静段样本的位置，从 0 起算（含开头丢掉的样本）
+};
+
 class StepScript
 {
 public:
@@ -119,7 +125,7 @@ public:
     // 收完之后做整段分析，只能调一次
     virtual StepOutput finish() = 0;
     // 循环对照每完成一遍产出的中间结果；取走后清空
-    virtual std::optional<core::PhraseResult> takeIntermediatePhraseResult() { return std::nullopt; }
+    virtual std::optional<IntermediatePhraseResult> takeIntermediatePhraseResult() { return std::nullopt; }
     // 证据波形：分析那一路的包络加 results 里的事件；时间轴是这一步分析实际用到的样本（倒数与重来前的不算）
     EvidencePack evidence(const core::AllResults& results) const;
 
