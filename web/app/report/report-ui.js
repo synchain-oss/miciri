@@ -86,7 +86,7 @@ function fixCard(m, state, ctx) {
                 { class: "fix__btns" },
                 ctaBtn(ctx, m.cta.key, () => runCta(m.cta, state, ctx)),
                 m.sec ? ghostBtn(ctx, m.sec.key, () => runCta(m.sec, state, ctx), "dir") : null,
-                m.head.key === "report.fx.ok.h" && !state.phrase?.hasReference ? phraseEntry(ctx, false) : null,
+                ghostBtn(ctx, "flow.btn.next.phrase", () => ctx.go("phrase"), "arrow-r", null, "report-phrase"),
             ),
         ),
     );
@@ -201,7 +201,7 @@ function changeCell(ctx, state) {
         el("span", { class: "sc-eyebrow", text: t("report.acts") }),
         CHANGE_KINDS.map((k) => ghostBtn(ctx, label[k], () => ctx.reportChange(k))),
         ghostBtn(ctx, "report.copy", () => ctx.copy(copyText(state, t)), "copy"),
-        state.phrase?.hasReference ? phraseEntry(ctx, true) : null,
+        state.phrase?.hasReference ? phraseEntry(ctx) : null,
     );
 }
 

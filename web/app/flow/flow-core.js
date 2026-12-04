@@ -25,6 +25,7 @@ export const STEP_KEY = {
     position: "pos",
     direction: "dir",
     report: "report",
+    phrase: "phrase",
 };
 /** 每步的准备页：图标、会测哪些项（词条键）、怎么做的几条（词条键）。位置步的“怎么做”由 POSITION_PHASES 生成。 */
 export const STEPS = {
@@ -203,7 +204,7 @@ export function restoreNav(state, nav) {
     const sound = !!nav && typeof nav === "object" && !Array.isArray(nav);
     const pageKnown = sound && typeof nav.page === "string" && pages.includes(nav.page);
     const page = pageKnown ? nav.page : "connect";
-    const running = ids.find((id) => id !== "connect" && statusOf(state, id) === "running") || null;
+    const running = ids.find((id) => statusOf(state, id) === "running") || null;
     // 重测的上下文：只在 nav 自己是一致的时才信（页面是步骤页；队列是数组，里面是互不相同、不含接通和当前页的步骤名）。
     // 写坏了的不修补，整个重测的去处作废，只留页面；队列里的步骤此刻不在步骤条上（比如换成了耳机麦、没有方向）则跳过它
     const queueOk = (q) =>
@@ -334,10 +335,10 @@ export const truePeak = (state, g) => g[`truePeakDbfs${laneOf(state)}`];
 export function peekSegments(state, id) {
     if (id === REPORT) return [{ key: "flow.stk.report" }];
     if (id === "connect") {
-        // 接通的摘要跟着信号判断：有诊断写诊断的标题，还没听到声音写“等你出声”，只有正常时写“信号正常”
+        // 连接的摘要跟着信号判断：有诊断写诊断的标题，还没测过写“未测试”，只有正常时写“信号正常”
         const m = connectModel(state);
         if (m.diag && !m.ok) return [{ key: m.diag.t }];
-        if (m.mode === "first") return [{ key: "flow.cn.wait" }];
+        if (m.mode === "first") return [{ key: "flow.w.untested" }];
         const dev = state.device || {};
         return [
             {
@@ -598,8 +599,7 @@ export const manualPhase = (live) => !!live && (live.waiting === true || (!!live
  */
 export function remoteModel(state, o = {}) {
     const ids = visibleSteps(state);
-    // 接通观察不进测试中视图，也不打断别的步骤做完后的成功屏：信号还不正常时它在任何一页都会自己开
-    const running = ids.find((id) => id !== "connect" && statusOf(state, id) === "running");
+    const running = ids.find((id) => statusOf(state, id) === "running") || (o.connectStarting ? "connect" : null);
     if (o.justFinished === "connect") return null;
     // 契约：快照里没有 bands 或 live（旧的原生端）就不进测试中视图，由准备页兜底
     if (!state.bands || !state.live) return null;
@@ -622,12 +622,14 @@ export function remoteModel(state, o = {}) {
     }
     const step = state.steps[running];
     const stepNo = ids.indexOf(running) + 1;
-    const total = live.phaseDurationSec > 0 ? live.phaseDurationSec : step.durationSec;
-    const elapsed = live.phaseDurationSec > 0 ? live.phaseElapsedSec : step.progressSec;
-    const count = Math.max(0, Math.ceil(total - elapsed));
+    // 连接步在点按钮到首份 running 快照之间的过渡态用 durationSec 与 0，避免闪出上一轮结束时的 0 秒
+    const usePhase = running !== "connect" && live.phaseDurationSec > 0;
+    const total = usePhase ? live.phaseDurationSec : step.durationSec > 0 ? step.durationSec : live.phaseDurationSec;
+    const elapsed = usePhase ? live.phaseElapsedSec : statusOf(state, running) === "running" ? step.progressSec : 0;
+    const count = total > 0 ? Math.max(0, Math.ceil(total - elapsed)) : null;
     const m = { step: running, stepNo, count, tone: "violet", bar: true, zone: running === "gain" };
     const manual = manualPhase(live);
-    const notice = live.notice;
+    const notice = statusOf(state, running) === "running" ? live.notice : "none";
     if (notice && notice !== "none" && notice !== "success") {
         m.tone = "red";
         m.count = Math.max(0, Math.round(live.noticeSec || 0));
@@ -656,8 +658,15 @@ export function remoteModel(state, o = {}) {
         if (notice === "gated") m.slots = clapSlots(live);
         return m;
     }
-    m.struct = `${running}:${live.phase}`;
-    if (running === "gain") Object.assign(m, { cmd: { key: "flow.rm.gain.cmd" }, sub: { key: "flow.rm.gain.sub" } });
+    m.struct = `${running}:${running === "connect" ? "none" : live.phase}`;
+    if (running === "connect")
+        Object.assign(m, {
+            cmd: { key: "flow.rm.connect.cmd" },
+            words: "flow.cn.sentence",
+            sub: { key: "flow.rm.connect.sub" },
+        });
+    else if (running === "gain")
+        Object.assign(m, { cmd: { key: "flow.rm.gain.cmd" }, sub: { key: "flow.rm.gain.sub" } });
     else if (running === "quiet")
         Object.assign(m, { cmd: { key: "flow.rm.quiet.cmd" }, sub: { key: "flow.rm.quiet.sub" } });
     else if (running === "room") {

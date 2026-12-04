@@ -5,8 +5,7 @@ import { integer, withUnit } from "../../shared/numfmt.js";
 import { signed } from "../flow/flow-core.js";
 import { phraseFailure, phraseProgress, phraseResult } from "./phrase-core.js";
 
-export const phraseEntry = (ctx, hasReference) =>
-    button(ctx.t, "entry", hasReference ? "phrase.title" : "phrase.set", () => ctx.go("phrase"));
+export const phraseEntry = (ctx) => button(ctx.t, "entry", "phrase.title", () => ctx.go("phrase"));
 export const phraseCountdown = (t, seconds) => t("phrase.silence", { n: integer(seconds) });
 
 function button(t, part, key, click, { primary, disabled, pressed, describedby } = {}) {
@@ -183,6 +182,9 @@ export function renderPhrase(state, ctx) {
                 : null,
         ),
         !running && ui.why ? el("p", { id: "phrase-why", text: t(ui.why) }) : null,
+        !phrase.hasReference && !running && ui.reportHint
+            ? el("p", { class: "phr__intro", data: { part: "phrase-report-hint" }, text: t("phrase.report-hint") })
+            : null,
         failure ? el("p", { class: "phr__notice", role: "status", text: t(`phrase.error.${failure}`) }) : null,
         !building && !running && !failure && !result
             ? el("p", { class: "phr__notice", role: "status", data: { part: "phrase-ready" }, text: t("phrase.ready") })

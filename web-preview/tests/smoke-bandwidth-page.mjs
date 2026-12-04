@@ -62,7 +62,8 @@ try {
         ],
     })) {
         await open(lang);
-        run.eq(await read(part("connect-sentence")), sentence, `${lang}：首屏例句`);
+        // 首屏只有说明和“开始”，点了才出大字例句，免得没点就开始读
+        run.eq(await read(part("connect-sentence")), null, `${lang}：首屏不预先显示例句`);
         for (const [scene, word] of Object.entries({
             bandwidthOk: ok,
             bandwidthMic: mic,
@@ -86,8 +87,17 @@ try {
             "公告容器持续挂载",
         );
         await click(part("connect-reread"));
+        run.eq(
+            await page.eval(`${doc}.getElementById("shell").dataset.remote`),
+            "1",
+            `${lang}：点请再读一遍立刻切进运行视图`,
+        );
         await page.waitFor(`${mock}.sim.runningStep() === "connect"`);
-        run.eq(await page.eval(`${mock}.sim.runningStep()`), "connect", "信号正常时可以再读一遍");
+        run.eq(await read(part("words")), sentence, `${lang}：运行视图显示大字例句`);
+        run.eq(await pageLayoutProblems(page, doc, win), [], `${lang}：连接运行视图不裁字、不压字`);
+        await page.eval(`${mock}.sim.advance(6)`);
+        await page.waitFor(`${doc}.getElementById("shell").dataset.remote === "0"`);
+        run.eq(await page.eval(`${mock}.sim.runningStep()`), null, `${lang}：一轮结束后回到连接页`);
 
         await open(lang, "bandwidthReport");
         run.check((await read(notice))?.includes(mic), `${lang}：报告显示话筒归因`);

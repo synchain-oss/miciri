@@ -45,12 +45,12 @@ const stepName = (t, id) => t(`flow.step.${STEP_KEY[id]}`);
 // ---------------------------------------------------------------------------------------------------------------------
 // 步骤条
 
-/** 页眉中间的步骤条。当前页覆盖成 current；耳机麦时没有方向步。 */
+/** 页眉中间的步骤条。当前页覆盖成 current；耳机麦时没有方向步。报告后面挂“录音”（参考句对照）。 */
 export function renderSteps(host, state, view, ctx) {
     const { t } = ctx;
-    const ids = [...visibleSteps(state), REPORT];
+    const ids = [...visibleSteps(state), REPORT, PHRASE];
     const items = ids.map((id) => {
-        const st = id === view ? "current" : id === REPORT ? "todo" : stepState(state, id);
+        const st = id === view ? "current" : id === REPORT || id === PHRASE ? "todo" : stepState(state, id);
         const [icon, tone] = STATE_ICON[st];
         const name = stepName(t, id);
         return el(
@@ -254,7 +254,6 @@ function connectPage(state, ctx) {
     const col = el("div", { class: "pn__col" });
     const viz = el("div", { class: "pn__viz" });
     const panel = el("div", { class: "panel sc-glass", data: { part: "connect", mode: m.mode } }, col, viz);
-    add(col, eyebrow(state, ctx, "connect"));
     const heard = state.connect?.signalState === "ok";
     const message = heard ? voiceBandwidthMessage(state.connect.bandwidth) : null;
     const result = () =>
@@ -262,6 +261,13 @@ function connectPage(state, ctx) {
     const sentence = () =>
         el("p", { class: "pn__sentence", data: { part: "connect-sentence" }, text: t("flow.cn.sentence") });
     const reread = () => ghostBtn(ctx, "flow.cn.reread", () => ctx.recheck(), "retry", null, "connect-reread");
+    const phones = () =>
+        el(
+            "div",
+            { class: "sc-banner pn__phones", data: { tone: "gray" } },
+            ic("ear", 16),
+            el("span", { class: "sc-banner__text", text: t("flow.cn.phones") }),
+        );
     const names = {
         ch: t(`flow.ch.${m.lane === "left" ? "left" : "right"}`),
         other: t(`flow.ch.${m.other}`),
@@ -276,6 +282,7 @@ function connectPage(state, ctx) {
         const d = m.diag;
         add(
             col,
+            eyebrow(state, ctx, "connect"),
             el("div", { class: "dg__ic", data: { tone: d.tone } }, ic(d.icon, 28)),
             el(
                 "div",
@@ -296,7 +303,7 @@ function connectPage(state, ctx) {
                     disabled: m.blocked,
                     describedby: m.blocked ? "dg-why" : null,
                 }),
-                state.phrase?.hasReference ? phraseEntry(ctx, true) : null,
+                state.phrase?.hasReference ? phraseEntry(ctx) : null,
                 d.dismiss
                     ? el(
                           "button",
@@ -336,76 +343,99 @@ function connectPage(state, ctx) {
         );
         return panel;
     }
-    const ok = m.ok;
+    if (!m.ok) {
+        const sec = Math.round(state.steps?.connect?.durationSec || 0);
+        add(
+            col,
+            el(
+                "div",
+                { class: "pn__head" },
+                eyebrow(state, ctx, "connect"),
+                sec > 0
+                    ? el(
+                          "span",
+                          { class: "sc-chip" },
+                          ic("stale", 12),
+                          el("span", { text: t("flow.pn.dur", { n: sec }) }),
+                      )
+                    : null,
+            ),
+            el("h2", { class: "pn__title", text: t("flow.cn.title.first") }),
+            el("p", { class: "pn__lead", text: t("flow.cn.lead.first") }),
+            phones(),
+            el("p", { class: "pn__sub", text: t("flow.cn.mic.hint") }),
+            el(
+                "div",
+                { class: "pn__cta pn__cta--wrap" },
+                ctaBtn(ctx, "flow.pn.start", () => ctx.recheck(), {
+                    disabled: m.offline,
+                    describedby: m.offline ? "cn-why" : null,
+                }),
+                state.phrase?.hasReference ? phraseEntry(ctx) : null,
+                m.offline ? el("p", { class: "pn__sub pn__why", id: "cn-why", text: t("flow.bn.offline") }) : null,
+            ),
+        );
+        add(
+            viz,
+            ring("mic"),
+            el("span", { class: "sc-eyebrow", text: t("flow.pn.measure") }),
+            el(
+                "div",
+                { class: "pn__list" },
+                ["flow.dg.l.sig", "flow.cn.rate", "flow.bw.title"].map((key) =>
+                    el("div", { class: "pn__row" }, el("span", { text: t(key) })),
+                ),
+            ),
+        );
+        return panel;
+    }
     add(
         col,
-        el("h2", { class: "pn__title", text: t(ok ? "flow.cn.title.ok" : "flow.cn.title.first") }),
+        eyebrow(state, ctx, "connect"),
+        el("h2", { class: "pn__title", text: t("flow.cn.title.ok") }),
         sentence(),
         result(),
-        el("p", {
-            class: "pn__lead",
-            text: t(ok ? (m.stereo ? "flow.cn.lead.ok.st" : "flow.cn.lead.ok") : "flow.cn.lead.first"),
-        }),
-        el(
-            "div",
-            { class: "sc-banner pn__phones", data: { tone: "gray" } },
-            ic("ear", 16),
-            el("span", { class: "sc-banner__text", text: t("flow.cn.phones") }),
-        ),
-        ok ? null : el("p", { class: "pn__sub", text: t("flow.cn.mic.hint") }),
+        el("p", { class: "pn__lead", text: t(m.stereo ? "flow.cn.lead.ok.st" : "flow.cn.lead.ok") }),
+        phones(),
         el(
             "div",
             { class: "pn__cta pn__cta--wrap" },
             ctaBtn(ctx, forward.key, forward.on, { disabled: m.blocked, describedby: m.blocked ? "cn-why" : null }),
-            ok ? reread() : null,
-            state.phrase?.hasReference ? phraseEntry(ctx, true) : null,
-            m.blocked
-                ? el("p", {
-                      class: "pn__sub pn__why",
-                      id: "cn-why",
-                      text: t(m.offline ? "flow.bn.offline" : "flow.cn.blocked"),
-                  })
-                : null,
+            reread(),
+            state.phrase?.hasReference ? phraseEntry(ctx) : null,
+            m.blocked ? el("p", { class: "pn__sub pn__why", id: "cn-why", text: t("flow.bn.offline") }) : null,
         ),
     );
-    if (!ok) {
-        add(
-            viz,
-            ring("mic"),
-            el("div", { class: "pn__wait" }, pill(ctx, "gray", "flow.cn.wait", { lg: true, spin: true })),
-        );
-    } else {
-        const dev = state.device || {};
-        const rows = m.stereo ? [["flow.dg.l.L"], ["flow.dg.l.R"]] : [["flow.dg.l.sig"]];
-        add(
-            viz,
-            ring("mic"),
-            el(
-                "div",
-                { class: "pn__list" },
-                rows.map(([k]) =>
-                    el(
-                        "div",
-                        { class: "pn__row" },
-                        el("span", { class: "k", text: t(k) }),
-                        pill(ctx, "green", "flow.dg.v.sig"),
-                    ),
-                ),
+    const dev = state.device || {};
+    const rows = m.stereo ? [["flow.dg.l.L"], ["flow.dg.l.R"]] : [["flow.dg.l.sig"]];
+    add(
+        viz,
+        ring("mic"),
+        el(
+            "div",
+            { class: "pn__list" },
+            rows.map(([k]) =>
                 el(
                     "div",
                     { class: "pn__row" },
-                    el("span", { class: "k", text: t("flow.cn.rate") }),
-                    el("span", { class: "v sc-num", text: rateText(dev.sampleRate || 0) }),
-                ),
-                el(
-                    "div",
-                    { class: "pn__row" },
-                    el("span", { class: "k", text: t("flow.cn.buf") }),
-                    el("span", { class: "v", text: t("flow.cn.smp", { n: dev.bufferSize || 0 }) }),
+                    el("span", { class: "k", text: t(k) }),
+                    pill(ctx, "green", "flow.dg.v.sig"),
                 ),
             ),
-        );
-    }
+            el(
+                "div",
+                { class: "pn__row" },
+                el("span", { class: "k", text: t("flow.cn.rate") }),
+                el("span", { class: "v sc-num", text: rateText(dev.sampleRate || 0) }),
+            ),
+            el(
+                "div",
+                { class: "pn__row" },
+                el("span", { class: "k", text: t("flow.cn.buf") }),
+                el("span", { class: "v", text: t("flow.cn.smp", { n: dev.bufferSize || 0 }) }),
+            ),
+        ),
+    );
     return panel;
 }
 

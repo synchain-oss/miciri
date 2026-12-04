@@ -8,8 +8,7 @@
 // 其中页面级的两样（停在哪一页、从报告发起的重测去哪）每次变化都经 setNav 报给处理器，窗口关了也留着；
 // 重开窗口时从首份快照的 nav 取回（restoreNav），首屏就是上次停的页面。
 // 测试进行中整窗换成远距离模式，主区不重绘，结束后一次补画。
-// 接通不是测试段：接通页在屏上、还没到“信号正常”时，界面自己一轮接一轮地开接通观察，用户什么都不用做；
-// 离开接通页或开别的步骤时先取消它。它开始、结束都不翻页、不挪焦点。
+// 连接步同样由用户点按钮开始，进行中切到远距离大字朗读视图，结束后直接回到连接页看结果（不插成功屏）。
 //
 // 本文件须排在 shell-main.js 之前加载：外壳就绪的事件只派发一次。
 
@@ -40,6 +39,7 @@ import { createRemote } from "./remote-ui.js";
 import { createCopier } from "../report/report-copy.js";
 import { createDetail } from "../detail/detail-ui.js";
 import detailStrings from "../detail/detail-strings.js";
+import { fixModel } from "../report/report-core.js";
 import { renderReport } from "../report/report-ui.js";
 import reportStrings from "../report/report-strings.js";
 import { createGuide } from "../guide/guide-ui.js";
@@ -57,8 +57,6 @@ const WHEEL_LOCK_MS = 450;
 /** 一步刚叫停、工作线程还在收尾时 startStep 回 busy：隔这么久再试，最多这么多次（约 1 秒）。 */
 const BUSY_RETRY_MS = 50;
 const BUSY_RETRIES = 20;
-/** 接通观察被拒（还没准备好音频、宿主在离线渲染、验证宿主）后隔多久再试：宿主可能先开编辑器、后起音频引擎。 */
-const REFUSED_RETRY_MS = 3000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 document.addEventListener("miciri:shell-ready", (e) => start(e.detail));
@@ -148,13 +146,9 @@ function start(shell) {
         return Number.isInteger(r) ? r : null;
     };
 
-    // 接通观察：界面自动开的那一轮正在路上、用户正在开别的步骤、被拒（回 disabled）之后到什么时候再试；
-    // 正在跑的接通是不是本页开的（自动开的或“再检查一次”开的）。只取消本页开的，别处（宿主测试的探针脚本）开的不动
-    let observePending = false;
-    let starting = false;
-    let refusedUntil = 0;
-    let ownRound = false;
-    let connectWasRunning = false;
+    // 连接步点了开始/再读一遍到首份 running 快照之间的过渡态：让界面立刻切进大字视图，不等异步回执
+    let connectStarting = false;
+    let connectRunsAtStart = null;
     const stepRunning = (id) => !!(state && state.steps && state.steps[id] && state.steps[id].status === "running");
     const phraseRunning = () => state?.phrase?.status === "running";
 
@@ -182,6 +176,10 @@ function start(shell) {
         t,
         getLang: () => shell.getLang(),
         onCancel: () => {
+            if (connectStarting) {
+                connectStarting = false;
+                renderAll();
+            }
             // 记下这一轮是用户取消的：做过的步骤取消后原生恢复成 done，单看状态分不出来（见 flow-core 的 runEnd）
             if (prevRunning) cancelSent = true;
             return Promise.resolve()
@@ -227,8 +225,7 @@ function start(shell) {
         aria: { live: "polite", atomic: true },
     });
     shell.root.append(phraseLive, connectLive);
-    const phraseBlocked = () =>
-        connectModel(state).blocked || STEP_IDS.some((id) => id !== "connect" && stepRunning(id));
+    const phraseBlocked = () => connectModel(state).blocked || STEP_IDS.some((id) => stepRunning(id));
     const phraseBlockedReason = (s) => {
         const { blocked, redBlock, offline } = connectModel(s);
         if (!blocked) return null;
@@ -246,7 +243,7 @@ function start(shell) {
         }
         phrasePending = true;
         renderAll();
-        const r = await phase(() => (start ? startAfterObserving(() => bridge[name]()) : bridge[name]()));
+        const r = await phase(() => (start ? retryBusy(() => bridge[name]()) : bridge[name]()));
         if (r?.ok) {
             if (name === "deletePhraseRef") {
                 phraseConfirm = false;
@@ -311,7 +308,7 @@ function start(shell) {
             // 和按钮同一个口径：没有声音进来（或还没听到、宿主在离线渲染）时不开始，按钮本来就是灰的
             if (state && connectModel(state).blocked) return Promise.resolve(null);
             return Promise.resolve()
-                .then(() => startAfterObserving(() => bridge.startStep(id)))
+                .then(() => retryBusy(() => bridge.startStep(id)))
                 .then(receipt)
                 .catch(bridgeFailed);
         },
@@ -321,14 +318,22 @@ function start(shell) {
             pagePending = true;
             renderAll();
         },
-        // 再检查一次：开一轮接通观察（原生按观察窗给出信号判断），而不是只重读快照；正忙时回 busy，不当作错误
+        // 开始一轮连接检测：立刻切进大字朗读视图，避免点按钮后界面没有反馈；失败时退回并提示
         async recheck() {
-            if (stepRunning("connect")) return; // 这一轮观察还在跑，结果几秒内就到
+            if (stepRunning("connect") || connectStarting || state?.device?.offlineRender) return;
+            connectStarting = true;
+            connectRunsAtStart = runsOf(state, "connect");
+            renderAll();
             try {
-                const r = await bridge.startStep("connect");
-                if (r && r.ok === false && r.reason !== "busy") bridgeFailed();
-                if (r && r.ok !== false) ownRound = true;
+                const r = await retryBusy(() => bridge.startStep("connect"));
+                if (!r || r.ok === false) {
+                    connectStarting = false;
+                    renderAll();
+                    if (r && r.reason !== "busy") bridgeFailed();
+                }
             } catch {
+                connectStarting = false;
+                renderAll();
                 bridgeFailed();
             }
         },
@@ -344,6 +349,7 @@ function start(shell) {
                     stopping: phraseStopping,
                     blocked: phraseBlocked(),
                     why: phraseBlockedReason(s),
+                    reportHint: fixModel(s).head.key !== "report.fx.ok.h",
                     detailsOpen: !!shell.regions.main.querySelector("[data-part='phrase-details'][open]"),
                     command: phraseCommand,
                     toggleLoop() {
@@ -475,54 +481,17 @@ function start(shell) {
     }
     meter.onPillAction(openChannelPrompt);
 
-    // 开一步：接通观察在跑就先取消它（只取消一次：快照可能还没跟上）；刚叫停的那一步还在收尾时回 busy，稍等再试。
-    // 这期间界面不再自动开接通观察
-    async function startAfterObserving(command) {
-        starting = true;
-        try {
-            let r;
-            let cancelled = false;
-            for (let i = 0; ; i++) {
-                if (!cancelled && ownRound && stepRunning("connect")) {
-                    cancelled = true;
-                    await bridge.cancelStep();
-                }
-                r = await command();
-                if (!(r && r.ok === false && r.reason === "busy") || i >= BUSY_RETRIES) return r;
-                await wait(BUSY_RETRY_MS);
-            }
-        } finally {
-            starting = false;
+    // 刚叫停或收尾的那一步还在释放工作线程时回 busy，稍等再试
+    async function retryBusy(command) {
+        for (let i = 0; ; i++) {
+            const r = await command();
+            if (!(r && r.ok === false && r.reason === "busy") || i >= BUSY_RETRIES) return r;
+            await wait(BUSY_RETRY_MS);
         }
     }
 
-    // 接通观察：编辑器开着、没有步骤在跑、信号还不正常、宿主不在离线渲染时开一轮，在哪一页都一样，
-    // 这样左栏的信号状态和接通页不会挂着关窗前的旧结果。开别的步骤之前先取消它（startAfterObserving）
-    function syncObserver() {
-        if (!state || observePending || starting) return;
-        const offline = !!(state.device && state.device.offlineRender);
-        if (Date.now() < refusedUntil || offline || (state.connect && state.connect.signalState === "ok")) return;
-        if (STEP_IDS.some(stepRunning) || phraseRunning()) return;
-        observePending = true;
-        Promise.resolve()
-            .then(() => bridge.startStep("connect"))
-            .catch(() => null)
-            .then((r) => {
-                // busy：别处刚开了一步，等下一个快照再看；其余失败（还没准备好音频、离线渲染、验证宿主）隔一会儿再试，
-                // 不弹提示：宿主可能先开编辑器、后起音频引擎
-                if (!r || (r.ok === false && r.reason !== "busy")) {
-                    refusedUntil = Date.now() + REFUSED_RETRY_MS;
-                    setTimeout(syncObserver, REFUSED_RETRY_MS);
-                } else if (r.ok !== false) ownRound = true;
-                observePending = false;
-                // 这期间快照可能已经到了（那时正在路上，没处理）：稍后再对一次
-                setTimeout(syncObserver, BUSY_RETRY_MS);
-            });
-    }
-
     // ---- 渲染 ----
-    // 接通观察一轮接一轮地跑：进度、次数和原始读数不上屏，连接页只显示信号判断与高频结论。
-    // 签名里不放这些，免得每个快照都重画整页、丢掉焦点和滚动位置。“约 N 秒没有回调”的秒数只写在接通页上
+    // 签名里不放连接步的实时进度（进行中由远距离视图接管），只保留状态与计划时长；“约 N 秒没有回调”的秒数只写在连接页上
     const without = (o, keys) => o && Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
     const signature = () =>
         JSON.stringify([
@@ -532,7 +501,13 @@ function start(shell) {
             state.micType,
             state.device,
             { ...connectModel(state), sec: view === "connect" ? connectModel(state).sec : 0 },
-            view === "connect" ? voiceBandwidthMessage(state.connect?.bandwidth)?.key : null,
+            view === "connect"
+                ? [
+                      voiceBandwidthMessage(state.connect?.bandwidth)?.key,
+                      state.steps?.connect?.status,
+                      state.steps?.connect?.durationSec,
+                  ]
+                : null,
             without(state.steps, ["connect"]),
             without(state.results, view === PHRASE ? ["noSignal", "channels"] : ["noSignal", "channels", "phrase"]),
             state.bands,
@@ -548,6 +523,7 @@ function start(shell) {
                       phraseRebuild,
                       phraseStopping,
                       singleTakeFrom,
+                      fixModel(state).head.key !== "report.fx.ok.h",
                   ]
                 : state.phrase?.hasReference,
         ]);
@@ -561,8 +537,7 @@ function start(shell) {
             view = initialView(state);
         }
         syncNav();
-        syncObserver();
-        const model = remoteModel(state, { justFinished: finished, after });
+        const model = remoteModel(state, { justFinished: finished, after, connectStarting });
         shell.root.setAttribute("data-remote", model ? "1" : "0");
         remote.render(model, state.bands);
         if (model) {
@@ -626,16 +601,18 @@ function start(shell) {
             restoreFromNav(s);
             phraseLoop = s.phrase?.mode === "compare";
         }
-        // 接通从进行中变成不在跑：那一轮（不管谁开的）已经结束
-        const connectRunning = stepRunning("connect");
-        if (connectWasRunning && !connectRunning) ownRound = false;
-        connectWasRunning = connectRunning;
+        // 连接步快照追上后交回快照驱动（正在跑、已跑完一轮或作废都清过渡态）
+        if (
+            connectStarting &&
+            (stepRunning("connect") ||
+                runsOf(s, "connect") !== connectRunsAtStart ||
+                s.steps?.connect?.status === "invalid")
+        )
+            connectStarting = false;
         meter.setState(s);
         detail.update(s);
         const ids = visibleSteps(s);
-        // 接通观察不算测试：它开始、结束都不翻页、不挪焦点
-        const running =
-            ids.find((id) => id !== "connect" && s.steps && s.steps[id] && s.steps[id].status === "running") || null;
+        const running = ids.find((id) => s.steps && s.steps[id] && s.steps[id].status === "running") || null;
         if (running) {
             if (running !== prevRunning) {
                 // 新的一轮：记下开始时的 runs。报告发起的重测停在准备页等开始的，开始的应当就是那一步，别的步骤开始了就不算
@@ -651,6 +628,11 @@ function start(shell) {
             after = null;
             view = running;
             forcePrep.delete(running);
+        } else if (prevRunning === "connect") {
+            // 连接步结束或取消：直接回连接页看结果或诊断，不插成功屏
+            cancelSent = false;
+            view = "connect";
+            focusCur = true;
         } else if (prevRunning) {
             // 刚结束：做完了先显示成功屏，然后落在这一步的结果页（报告发起的重测去队列的下一步或回报告）；
             // 取消的不显示成功屏、重测队列到此为止，报告发起的回报告；作废的落在这一步的页面，那里写着原因
@@ -720,8 +702,9 @@ function start(shell) {
     const guideWanted = (s) =>
         !!s &&
         !s.guideSeen &&
+        !connectStarting &&
         s.phrase?.status !== "running" &&
-        !Object.entries(s.steps || {}).some(([id, x]) => id !== "connect" && x && x.status === "running");
+        !Object.entries(s.steps || {}).some(([, x]) => x && x.status === "running");
     shell.onState((s) => {
         if (guideAuto || !guideWanted(s)) return;
         window.requestAnimationFrame(() => {

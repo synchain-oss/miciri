@@ -24,6 +24,8 @@ import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
 import { checkFontsLoaded } from "./lib/fonts.mjs";
 import { checkLegibility } from "./lib/legibility.mjs";
+import { pageLayoutProblems } from "./lib/layout.mjs";
+import { DESIGN } from "../../web/shared/design-box.js";
 
 const ROOT = repoRoot();
 const run = createRun("流程页（页面）");
@@ -110,44 +112,85 @@ try {
         run.eq(await page.eval(`${FD}.documentElement.dataset.bootError ?? null`), null, "不应有启动错误");
     };
 
-    // ---- ① 接通页 ----
+    // ---- ① 连接页 ----
     await loadPage();
     await checkFontsLoaded(run, page, FD, "流程页");
-    run.eq(await stackStep(), "connect", "没有结果时落在接通页");
-    run.eq(await page.eval(`${q('[data-part="connect"]')}.dataset.mode`), "first", "首次接通页");
-    await checkLegibility(run, page, FD, "接通页（首次）");
-    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没有声音时开始按钮不可用");
-    // 接通观察：接通页一出现界面就自己开一轮，不用点；没到“信号正常”就一轮接一轮，开始、结束都不挪焦点
+    run.eq(await stackStep(), "connect", "没有结果时落在连接页");
+    run.eq(await page.eval(`${q('[data-part="connect"]')}.dataset.mode`), "first", "首次连接页");
+    await checkLegibility(run, page, FD, "连接页（首次）");
     const connectStarts = () =>
         page.eval(`${M}.calls.filter((c) => c.name === "startStep" && c.args[0] === "connect").length`);
-    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "接通页一出现就开一轮接通观察" });
-    run.eq(await connectStarts(), 1, "接通观察是界面自己开的，开了一轮");
-    await page.eval(`${FD}.getElementById("mic-sel").focus()`);
-    await call(`sim.advance(6)`);
-    await page.waitFor(`${M}.calls.filter((c) => c.name === "startStep" && c.args[0] === "connect").length === 2`, {
-        label: "一轮没听到声音：接着开下一轮",
-    });
-    run.eq(await page.eval(`${FD}.activeElement?.id ?? null`), "mic-sel", "一轮结束、再开一轮都不挪焦点");
-    run.eq(await page.eval(`${q('[data-part="connect"]')}.dataset.mode`), "first", "还没听到声音：仍是首次接通页");
+    await sleep(250);
+    run.eq(await page.eval(`${M}.sim.runningStep()`), null, "打开后连接页不自动开始");
+    run.eq(await connectStarts(), 0, "打开后不自动调用 startStep(connect)");
+    run.eq(await text('[data-part="cta"]'), "开始", "首次连接页主按钮是“开始”");
+    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "首次连接页“开始”按钮可点");
+    // 未听过时去其他步骤：开始不可点，原因引导回连接页点“开始”，并提供返回连接按钮
+    await goStep("gain");
+    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没听过时其他步骤的开始不可用");
+    run.check(
+        (await text("#pp-why")).includes("连接") && (await text("#pp-why")).includes("开始"),
+        "没听过时原因引导回连接页点“开始”",
+    );
+    await click(".pn__cta .sc-btn:not(.sc-btn--cta)");
+    await page.waitFor(`${q(".stk")}?.dataset.step === "connect"`, { label: "点返回连接回到连接页" });
+    // 点“开始”立刻切到大字朗读视图，显示“请朗读”、大字例句、倒计时和取消
+    await click('[data-part="cta"]');
+    run.eq(await mode(), "1", "点“开始”后立刻进入运行视图");
+    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "桥收到 startStep(connect)" });
+    run.eq(await page.eval(`${q(".rm")}?.dataset.step`), "connect", "运行视图是连接步");
+    run.eq(await text('[data-part="cmd"]'), "请朗读", "大字指令是“请朗读”");
+    run.eq(await text('[data-part="words"]'), "四十七，七十四，三十四，四十三。", "大字显示例句");
+    run.check((await fontPx(".rm__words")) >= 64, "例句字号 ≥ 64 px");
+    run.eq(await text(".rm__num"), "6", "倒计时按连接步计划时长显示");
+    await call(`sim.advance(2)`);
+    await page.waitFor(`${q(".rm__num")}?.textContent === "4"`, { label: "连接步倒计时随进度减少" });
+    await click('[data-part="cancel"]');
+    await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消连接步回到连接页" });
+    run.eq(await page.eval(`${q('[data-part="connect"]')}.dataset.mode`), "first", "取消后仍停在首次连接页");
+    run.eq(await page.eval(`${M}.sim.runningStep()`), null, "取消后不再自动重启");
+    // 完整跑完一轮：直接回到结果显示，不插成功屏
     await call(`sim.setInput("ok")`);
+    await click('[data-part="cta"]');
+    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "再次点开始" });
     await call(`sim.advance(6)`);
-    await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "ok"`, {
-        label: "听到声音：这一轮结束后接通页换成信号正常",
-    });
-    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号正常：开始增益测试可点");
-    await sleep(200);
-    run.eq(await connectStarts(), 2, "信号正常后不再开新的一轮");
-    run.eq(await page.eval(`${M}.sim.runningStep()`), null, "信号正常后没有在跑的接通观察");
+    await page.waitFor(
+        `${FD}.getElementById("shell").dataset.remote === "0" && ${q('[data-part="connect"]')}?.dataset.mode === "ok"`,
+        { label: "一轮结束后直接显示信号正常结果" },
+    );
+    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号正常：下一步按钮可点");
+    run.eq(await page.eval(`${M}.sim.runningStep()`), null, "信号正常后没有在跑的步骤");
+    // 点“请再读一遍”立刻切到运行视图，取消回到结果页
+    await click('[data-part="connect-reread"]');
+    run.eq(await mode(), "1", "点“请再读一遍”后立刻进入运行视图");
+    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "“请再读一遍”启动连接步" });
+    run.eq(await text('[data-part="words"]'), "四十七，七十四，三十四，四十三。", "再读一遍显示大字例句");
+    await click('[data-part="cancel"]');
+    await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消再读一遍回到结果" });
     await call(`sim.setInput(null)`);
+    await checkLegibility(run, page, FD, "连接页（信号正常）");
+    // zh / en / fr 下连接准备页与运行视图版面检查
+    const winBox = { width: DESIGN.shell.w, height: DESIGN.shell.h };
+    for (const lang of ["zh", "en", "fr"]) {
+        await loadPage(`?lang=${lang}`);
+        run.eq(await pageLayoutProblems(page, FD, winBox), [], `${lang}：连接准备页不裁字、不压字`);
+        await click('[data-part="cta"]');
+        await page.waitFor(`${q(".rm")}?.dataset.step === "connect"`, { label: `${lang}：进入连接运行视图` });
+        run.eq(await pageLayoutProblems(page, FD, winBox), [], `${lang}：连接运行视图不裁字、不压字`);
+        await click('[data-part="cancel"]');
+        await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, {
+            label: `${lang}：退出连接运行视图`,
+        });
+    }
+    await loadPage();
     await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
-    await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "ok"`, { label: "信号正常后接通页应换成 ok" });
-    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号正常后开始按钮可用");
-    await checkLegibility(run, page, FD, "接通页（信号正常）");
+    await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "ok"`, { label: "信号正常后连接页应换成 ok" });
+    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号正常后下一步按钮可用");
     await call(`mutate((s) => { s.connect.signalState = "no-callback"; s.connect.callbackAgeSec = 3; })`);
     await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "nocb"`, { label: "没收到音频的诊断" });
-    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没收到音频：开始按钮不可用");
+    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没收到音频：下一步按钮不可用");
     run.eq(await page.eval(`${q(".dg__ic")}.dataset.tone`), "red", "没收到音频：红色图标");
-    await checkLegibility(run, page, FD, "接通页（没收到音频）");
+    await checkLegibility(run, page, FD, "连接页（没收到音频）");
     run.check((await text(".pn__lead")).includes("3"), "没收到音频：说明里带秒数（来自快照）");
     run.eq(
         await page.eval(`!!${q("#dg-why")} && ${q('[data-part="cta"]')}.getAttribute("aria-describedby") === "dg-why"`),
@@ -158,7 +201,7 @@ try {
         `mutate((s) => { s.connect.signalState = "ok"; s.device.layout = "stereo"; s.connect.channelStatusL = "signal"; s.connect.channelStatusR = "silent"; s.connect.channelPrompt = "one-silent"; })`,
     );
     await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "st1"`, { label: "一路无声的诊断" });
-    await checkLegibility(run, page, FD, "接通页（一路无声）");
+    await checkLegibility(run, page, FD, "连接页（一路无声）");
     run.eq(await page.eval(`${q('[data-part="pill-action"]')}.hidden`), false, "左栏药丸出现可点的声道提示");
     await click('[data-part="pill-action"]');
     run.eq(await exists('[data-part="channel-prompt"]'), true, "点药丸打开声道提示窗");
@@ -180,15 +223,23 @@ try {
     const names = await page.eval(`[...${FD}.querySelectorAll(".step")].map((b) => b.dataset.step)`);
     run.eq(
         names,
-        ["connect", "direction", "gain", "quiet", "room", "position", "report"],
-        "步骤条：6 步加报告，指向（可选）在连接后面",
+        ["connect", "direction", "gain", "quiet", "room", "position", "report", "phrase"],
+        "步骤条：6 步加报告与录音，指向（可选）在连接后面",
     );
     run.eq(
         await page.eval(`${q(".step[data-step='connect']")}.getAttribute("aria-current")`),
         "step",
         "当前步有 aria-current",
     );
-    run.eq(await stepWeightProblems(), [], "步骤条字重不低于 --fw-ui，“进阶”角标跟所在步骤一样重");
+    run.eq(await stepWeightProblems(), [], "步骤条字重不低于 --fw-ui，“可选”角标跟所在步骤一样重");
+    await goStep("phrase");
+    run.eq(await exists('[data-part="phrase-page"]'), true, "点步骤条“录音”进参考句页");
+    run.eq(
+        await page.eval(`${q(".step[data-step='phrase']")}.getAttribute("aria-current")`),
+        "step",
+        "录音页标为当前页",
+    );
+    await goStep("connect");
     await click('.stk__peek[data-pos="down"]');
     await page.waitFor(`${q(".stk")}?.dataset.step === "direction"`, { label: "点下面露出的卡翻到指向（可选）" });
     run.eq(await page.eval(`${q(".stk__peek[data-pos='up']")}?.dataset.step`), "connect", "上面露出上一步");
@@ -216,88 +267,42 @@ try {
     await call(`mutate((s) => { s.micType = "unknown"; })`);
     await page.waitFor(`!!${q(".step[data-step='direction']")}`, { label: "换回别的话筒，方向步回来" });
 
-    // 信号还不正常时接通观察在哪一页都接着跑：离开接通页不取消那一轮，也不把页面拽回接通页；
-    // 不挡按钮的琥珀诊断下在增益的准备页点“开始”：先取消接通观察，再开增益
+    // 信号偏低（琥珀诊断，不挡按钮）：不会自动开连接步，去增益页可以直接点“开始”
     await call(`mutate((s) => { s.connect.signalState = "very-low-noise"; })`);
-    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "信号偏低：开一轮接通观察" });
     await goStep("gain");
-    await sleep(300);
-    run.eq(await page.eval(`${M}.sim.runningStep()`), "connect", "离开接通页：接通观察接着跑");
-    run.eq(await stackStep(), "gain", "接通观察不把页面拽回接通页");
+    await sleep(200);
+    run.eq(await page.eval(`${M}.sim.runningStep()`), null, "离开连接页不自动开连接步");
+    run.eq(await stackStep(), "gain", "停在增益页");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号偏低：准备页的开始可点");
     run.eq(await exists("#pp-why"), false, "信号偏低：准备页不写不能开始的原因");
-    const cancelCalls = () => page.eval(`${M}.calls.filter((c) => c.name === "cancelStep").length`);
-    const cancelsBefore = await cancelCalls();
     await click('[data-part="cta"]');
-    await page.waitFor(`${M}.sim.runningStep() === "gain"`, { label: "准备页：先取消接通观察，再开增益" });
-    run.check(
-        (await page.eval(`${M}.calls.map((c) => c.name)`)).filter(notNav).slice(-2).join(",") ===
-            "cancelStep,startStep",
-        "准备页开增益之前先取消接通观察",
-    );
-    run.eq(await cancelCalls(), cancelsBefore + 1, "只取消了一次");
+    await page.waitFor(`${M}.sim.runningStep() === "gain"`, { label: "准备页直接开始增益" });
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "1"`, { label: "增益进入远距离模式" });
     await click('[data-part="cancel"]');
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消增益" });
-    // 别处（宿主测试的探针脚本）开的接通：界面不取消它，开增益时等它结束再开（回 busy 时隔一会儿再试）
-    await page.eval(`${M}.sim.cancel(), ${M}.startStep("connect")`);
-    await sleep(200);
-    run.eq(await page.eval(`${M}.sim.runningStep()`), "connect", "不是本页开的接通观察，界面不取消");
-    const foreignCancels = await cancelCalls();
-    await click('[data-part="cta"]');
-    await sleep(300);
-    run.eq(await page.eval(`${M}.sim.runningStep()`), "connect", "开增益时也不取消别处开的接通观察");
-    run.eq(await cancelCalls(), foreignCancels, "没有替别处发 cancelStep");
-    await call(`sim.cancel()`);
-    await page.waitFor(`${M}.sim.runningStep() === "gain"`, { label: "别处的那一轮结束后，增益接着开始" });
-    await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "1"`, { label: "增益进入远距离模式（二）" });
-    await click('[data-part="cancel"]');
-    await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消增益（二）" });
     await goStep("connect");
-    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "增益取消后接着观察" });
-    // 有指向步时，接通页的按钮是“下一步：指向（可选）”：翻到指向的准备页，不开始任何测试，接通观察接着跑
+    // 有指向步时，连接页的按钮是“下一步：指向（可选）”：翻到指向的准备页，不开始任何测试
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号偏低：下一步可点");
-    run.eq(await text('[data-part="cta"]'), "下一步：指向（可选）", "接通页的按钮写下一步：指向（可选）");
+    run.eq(await text('[data-part="cta"]'), "下一步：指向（可选）", "连接页的按钮写下一步：指向（可选）");
     await click('[data-part="cta"]');
-    await page.waitFor(`${q(".stk")}?.dataset.step === "direction"`, { label: "接通页的按钮翻到指向" });
-    run.eq(await page.eval(`${M}.sim.runningStep()`), "connect", "只是翻页：没有开始测试，接通观察接着跑");
+    await page.waitFor(`${q(".stk")}?.dataset.step === "direction"`, { label: "连接页的按钮翻到指向" });
+    run.eq(await page.eval(`${M}.sim.runningStep()`), null, "只是翻页，不自动启动测试");
     run.eq(
         await text(".pn__viz .pn__sub"),
         "这一步是可选步骤；请适当控制音量以减少测试误差。",
         "指向的准备页说明可选、声音大小会影响",
     );
-    // 耳机麦没有指向步：接通页的按钮直接开始增益
+    // 耳机麦没有指向步：连接页的按钮直接开始增益
     await call(`mutate((s) => { s.micType = "headset"; })`);
     await goStep("connect");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号偏低：开始增益测试可点");
-    run.eq(await text('[data-part="cta"]'), "开始增益测试", "耳机麦：接通页的按钮是开始增益测试");
+    run.eq(await text('[data-part="cta"]'), "开始增益测试", "耳机麦：连接页的按钮是开始增益测试");
     await click('[data-part="cta"]');
-    await page.waitFor(`${M}.sim.runningStep() === "gain"`, { label: "先取消接通观察，再开增益" });
-    run.check(
-        (await page.eval(`${M}.calls.map((c) => c.name)`)).filter(notNav).slice(-2).join(",") ===
-            "cancelStep,startStep",
-        "开增益之前先取消接通观察",
-    );
+    await page.waitFor(`${M}.sim.runningStep() === "gain"`, { label: "耳机麦直接开始增益" });
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "1"`, { label: "增益进入远距离模式" });
     await click('[data-part="cancel"]');
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消增益" });
-    await call(`mutate((s) => { s.micType = "unknown"; })`);
-    // 被拒（插件还没准备好音频时回 disabled）：不弹提示，隔几秒再试，准备好之后接着观察
-    const refusedBefore = await connectStarts();
-    await call(`setStartRefused(true)`);
-    await call(`mutate((s) => { s.connect.signalState = "waiting"; })`);
-    // 这一轮结束（这里直接停掉模拟里的那一轮），界面接着开下一轮
-    await call(`sim.cancel()`);
-    await page.waitFor(
-        `${M}.calls.filter((c) => c.name === "startStep" && c.args[0] === "connect").length === ${refusedBefore + 1}`,
-        { label: "再开一轮，被拒" },
-    );
-    await sleep(500);
-    run.eq(await connectStarts(), refusedBefore + 1, "被拒之后不马上重试");
-    run.eq(await page.eval(`${M}.sim.runningStep()`), null, "被拒：没有在跑的接通观察");
-    await call(`setStartRefused(false)`);
-    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "隔几秒自己再试，准备好之后接着观察" });
-    await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
+    await call(`mutate((s) => { s.micType = "unknown"; s.connect.signalState = "ok"; })`);
 
     // ---- ③ 测试中：远距离模式 ----
     await goStep("gain");
@@ -667,17 +672,21 @@ try {
         page.eval(`${M}.calls.filter((c) => c.name === "startStep" && c.args[0] !== "connect").length`);
     await loadPage();
     await call(`sim.setInput("all-zero-from-start")`);
-    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "开窗：接通观察开了一轮" });
+    await click('[data-part="cta"]');
+    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "点开始跑一轮连接检测" });
     await call(`sim.advance(6)`);
-    await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "zero"`, { label: "一轮做完：没有检测到信号" });
+    await page.waitFor(
+        `${FD}.getElementById("shell").dataset.remote === "0" && ${q('[data-part="connect"]')}?.dataset.mode === "zero"`,
+        { label: "一轮做完：没有检测到信号" },
+    );
     run.eq(await pillTone(), "red", "全零：左栏药丸是红色");
     await reopen("全零做完一轮后关窗再开");
-    run.eq(await stackStep(), "connect", "全零做完一轮后再开窗：落在接通页，不跳到增益");
+    run.eq(await stackStep(), "connect", "全零做完一轮后再开窗：落在连接页，不跳到增益");
     run.eq(await page.eval(`${q('[data-part="connect"]')}.dataset.mode`), "zero", "再开窗：连接页仍写没有检测到信号");
-    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "再开窗：开始增益测试仍不可用");
-    // 无信号时别的步骤也不能开始：写原因，给回接通页的按钮；步骤条和折叠摘要不说“信号正常”
+    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "再开窗：下一步按钮仍不可用");
+    // 无信号时别的步骤也不能开始：写原因，给回连接页的按钮；步骤条和折叠摘要不说“信号正常”
     await goStep("direction");
-    run.eq(await connectStep(), "fail", "全零：步骤条上的接通是失败，不打勾");
+    run.eq(await connectStep(), "fail", "全零：步骤条上的连接是失败，不打勾");
     run.check((await connectPeek()).includes("没有检测到信号"), "全零：折叠的连接摘要写诊断");
     run.check(!(await connectPeek()).includes("信号正常"), "全零：折叠的连接摘要不写信号正常");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "全零：指向准备页的开始不可用");
@@ -688,22 +697,23 @@ try {
     );
     run.check((await text("#pp-why")).includes("没有声音"), "原因写现在没有声音进来");
     await click(".pn__cta .sc-btn:not(.sc-btn--cta)");
-    await page.waitFor(`${q(".stk")}?.dataset.step === "connect"`, { label: "点“回到接通”翻到接通页" });
-    // 信号恢复：接通观察在别的页上也接着跑，下一轮听到声音，药丸自己转绿，开始也能点了
-    await goStep("direction");
+    await page.waitFor(`${q(".stk")}?.dataset.step === "connect"`, { label: "点“返回连接”翻到连接页" });
+    // 回连接页重新检测：听到声音后药丸转绿，指向页的开始可点
     await call(`sim.setInput("ok")`);
-    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "在增益页上也接着观察" });
+    await click(".pn__cta .sc-btn:not(.sc-btn--cta)");
+    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "点重新检测开始连接步" });
     await call(`sim.advance(6)`);
-    await page.waitFor(`${q('[data-part="signal-pill"]')}?.dataset.tone === "green"`, {
-        label: "信号恢复：左栏药丸转绿",
-    });
-    run.eq(await stackStep(), "direction", "信号恢复不翻页");
-    run.eq(await connectStep(), "done", "信号恢复：步骤条上的接通打勾");
-    run.check((await connectPeek()).includes("信号正常"), "信号恢复：折叠的接通摘要写信号正常");
+    await page.waitFor(
+        `${FD}.getElementById("shell").dataset.remote === "0" && ${q('[data-part="signal-pill"]')}?.dataset.tone === "green"`,
+        { label: "信号恢复：左栏药丸转绿" },
+    );
+    await goStep("direction");
+    run.eq(await connectStep(), "done", "信号恢复：步骤条上的连接打勾");
+    run.check((await connectPeek()).includes("信号正常"), "信号恢复：折叠的连接摘要写信号正常");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号恢复：指向的开始可点");
     run.eq(await exists("#pp-why"), false, "信号恢复：不再写不能开始的原因");
     await sleep(200);
-    run.eq(await page.eval(`${M}.sim.runningStep()`), null, "信号正常后不再开新的一轮");
+    run.eq(await page.eval(`${M}.sim.runningStep()`), null, "信号正常后没有在跑的步骤");
     // 做过增益、信号正常时再开窗：落在关窗前停的那一页（上面翻到了指向），不挑“第一个没做完的步骤”
     await call(`sim.complete(["gain"])`);
     await reopen("信号正常时关窗再开");
@@ -781,22 +791,18 @@ try {
     await reopen("处理器给了未知页面");
     run.eq(await stackStep(), "connect", "未知的页面 id：回到接通页");
 
-    // 停在报告时关窗、再开时没有信号：仍落在报告；接通观察照常在报告页上听，左栏的信号状态跟着变，各步的“开始”照常锁住
+    // 停在报告时关窗、再开时没有信号：仍落在报告，不自动开连接步，各步的“开始”照常锁住
     await loadPage();
     await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
     await call(`sim.complete(["gain"])`);
     await goStep("report");
     await page.waitFor(`${M}.currentNav().page === "report"`, { label: "上报了停在报告" });
     await call(`mutate((s) => { s.connect.signalState = "all-zero-after-signal"; })`);
-    await call(`sim.setInput("all-zero-after-signal")`);
     await reopen("停在报告、再开时没有信号");
-    run.eq(await stackStep(), "report", "再开窗时没有信号：仍落在报告，不被拽去接通页");
-    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "报告页上也在听：开了一轮接通观察" });
-    await call(`sim.advance(6)`);
-    await page.waitFor(`${q('[data-part="signal-pill"]')}?.dataset.tone === "red"`, {
-        label: "报告页上：左栏的信号状态跟着变成红色",
-    });
-    run.eq(await stackStep(), "report", "接通观察做完一轮不翻页");
+    run.eq(await stackStep(), "report", "再开窗时没有信号：仍落在报告，不被拽去连接页");
+    await sleep(200);
+    run.eq(await page.eval(`${M}.sim.runningStep()`), null, "停在报告页不自动开连接步");
+    run.eq(await pillTone(), "red", "左栏信号药丸仍是红色");
     await goStep("quiet");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没有信号：别的步骤的开始照常锁住");
     run.check(await exists("#pp-why"), "没有信号：写着不能开始的原因");

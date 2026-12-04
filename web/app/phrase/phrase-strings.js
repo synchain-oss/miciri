@@ -3,8 +3,8 @@
 export default {
     zh: {
         "phrase.title": "参考句对照",
-        "phrase.set": "设为参考",
         "phrase.back": "返回报告",
+        "phrase.report-hint": "建议先按报告改好再建参考。",
         "phrase.sentence": "她拍拍手，悄悄说：四十只兔子跑上山坡。",
         "phrase.build-help": "请朗读两遍。每遍先安静约 3 秒，再按录音时的方式朗读完整例句。",
         "phrase.check-help": "先安静约 3 秒，再用建参考时的方式朗读完整例句。",
@@ -58,8 +58,8 @@ export default {
     },
     en: {
         "phrase.title": "Reference phrase",
-        "phrase.set": "Set reference",
         "phrase.back": "Back to report",
+        "phrase.report-hint": "It is best to fix the items in the report before building a reference.",
         "phrase.sentence": "She claps her hands and whispers: forty rabbits run up the hill.",
         "phrase.build-help":
             "Read the example twice. Before each take, stay quiet for about 3 seconds, then read the full example as you would when recording.",
@@ -116,8 +116,8 @@ export default {
     },
     fr: {
         "phrase.title": "Phrase de référence",
-        "phrase.set": "Créer une référence",
         "phrase.back": "Retour au rapport",
+        "phrase.report-hint": "Il est conseillé de suivre d’abord le rapport avant de créer la référence.",
         "phrase.sentence": "Elle tape dans ses mains et chuchote\u202f: quarante lapins montent la colline.",
         "phrase.build-help":
             "Lisez l’exemple deux fois. Avant chaque prise, gardez le silence environ 3\u00a0secondes, puis lisez l’exemple en entier comme lors de l’enregistrement.",
