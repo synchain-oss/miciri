@@ -14,6 +14,8 @@
 #include <thread>
 
 #include "HostProbeTestSupport.h"
+#include "config/Thresholds.h"
+#include "core/voice/VoiceSynth.h"
 #include "plugin/HostProbe.h"
 #include "plugin/MiciriProcessor.h"
 
@@ -98,7 +100,121 @@ juce::String str(const juce::var& v, std::initializer_list<const char*> path)
 {
     return at(v, path).toString();
 }
+
+// 按接近实时的速度喂合成信号，同时让探针定时器在测试线程照常执行。
+// 喂完一段音频后等分析线程收尾的上限：留足余量，负载高的机器上也不会因为慢一点就判失败
+constexpr int kPhraseWaitMs = 5000;
+
+void feedPhraseAudio(MiciriProcessor& p, const std::vector<double>& samples)
+{
+    juce::AudioBuffer<float> b(2, kBlock);
+    juce::MidiBuffer midi;
+    const auto start = Clock::now();
+    for (std::size_t i = 0; i < samples.size(); i += kBlock)
+    {
+        const auto n = std::min(samples.size() - i, static_cast<std::size_t>(kBlock));
+        b.setSize(2, static_cast<int>(n), false, false, true);
+        for (int ch = 0; ch < 2; ++ch)
+            for (std::size_t j = 0; j < n; ++j)
+                b.getWritePointer(ch)[j] = static_cast<float>(samples[i + j]);
+        p.processBlock(b, midi);
+        dispatchFor(1);
+        std::this_thread::sleep_until(start +
+                                      std::chrono::duration<double>(static_cast<double>(i + n) / (kRate * 1.2)));
+    }
+}
 } // namespace
+
+TEST_CASE("the probe navigates while closed and records reference and comparison takes", "[plugin][probe][autorun]")
+{
+    using namespace miciri;
+    EnvCleanup cleanup;
+    TempDir scriptDir;
+    TempDir out;
+    const auto script = scriptDir.path() / "script.json";
+    const auto finalFile = out.path() / pidFile("final");
+    const auto refFile = out.path() / pidFile("phrase-ref-002");
+    const auto takeOne = out.path() / pidFile("phrase-check-003");
+    const auto takeTwo = out.path() / pidFile("phrase-check-004");
+    const auto stopFile = out.path() / pidFile("phrase-check-005");
+    writeText(script, R"({"schema":1,"actions":[
+        {"at":0,"do":"setNav","arg":"gain"},
+        {"at":0,"do":"stopPhraseLoop"},
+        {"at":0.02,"do":"setNav","arg":"phrase"},
+        {"at":0.02,"do":"startStep","arg":"connect"},
+        {"at":0.02,"do":"cancelStep"},
+        {"at":0.02,"do":"startPhraseRef"},
+        {"at":0.02,"do":"startPhraseCheck"},
+        {"at":32,"do":"stopPhraseLoop"},
+        {"at":32,"do":"deletePhraseRef"},
+        {"at":32,"do":"startPhraseCheck"}]})");
+    setEnvVar(kScriptEnv, script);
+    setEnvVar(kOutEnv, out.path());
+    juce::ScopedJuceInitialiser_GUI gui;
+    MiciriProcessor p;
+    configure(p);
+
+    const nav::State initial{nav::Page::Room, true, true, {core::StepId::Gain}};
+    p.setNavState(initial);
+    p.editorOpened();
+    feed(p, 1, 0.0);
+    dispatchFor(150);
+    p.editorClosed();
+    CHECK(p.navState() == initial);
+    feed(p, 1, 0.0);
+    REQUIRE(
+        dispatchUntil([&] { return p.session().view().phrase.mode == core::PhraseMode::Reference; }, kPhraseWaitMs));
+    const nav::State phrase{nav::Page::Phrase, false, false, {}};
+    CHECK(p.navState() == phrase);
+    CHECK(fs::exists(out.path() / pidFile("step-connect-001")));
+
+    const double speechAt = thr::phrase::silence_s + 0.2;
+    auto take = testing::whiteNoise(static_cast<std::size_t>((thr::phrase::silence_s + 4.8) * kRate), 0.00004, 12);
+    for (int i = 0; i < 4; ++i)
+    {
+        const double start = speechAt + i * 0.87;
+        const double hz = 120.0 + i * 20.0;
+        testing::addVowel(take, kRate, start, 0.72, hz, 0.12);
+        testing::addSineBand(take, kRate, 6400.0, 7000.0, hz, 0.28, start, start + 0.72, 64);
+    }
+    feedPhraseAudio(p, take);
+    feedPhraseAudio(p, take);
+    REQUIRE(dispatchUntil([&] { return fs::exists(refFile); }, kPhraseWaitMs));
+    const auto ref = parseFile(refFile);
+    CHECK(static_cast<bool>(at(ref, {"phrase", "hasReference"})));
+    CHECK(str(ref, {"phrase", "status"}) == "done");
+    CHECK(at(ref, {"results", "phrase"}).isVoid());
+    REQUIRE(dispatchUntil([&] { return p.session().view().phrase.mode == core::PhraseMode::Compare; }, kPhraseWaitMs));
+
+    feedPhraseAudio(p, take);
+    REQUIRE(dispatchUntil([&] { return fs::exists(takeOne); }, kPhraseWaitMs));
+    feedPhraseAudio(p, take);
+    REQUIRE(dispatchUntil([&] { return fs::exists(takeTwo); }, kPhraseWaitMs));
+    CHECK(intField(at(parseFile(takeOne), {"phrase"}), "takeIndex") == 1);
+    CHECK(intField(at(parseFile(takeTwo), {"phrase"}), "takeIndex") == 2);
+    CHECK(str(parseFile(takeTwo), {"completion"}) == "take-published");
+
+    feedPhraseAudio(p, std::vector<double>(static_cast<std::size_t>(kRate)));
+    REQUIRE(dispatchUntil([&] { return fs::exists(stopFile); }, kPhraseWaitMs));
+    const auto stopped = parseFile(stopFile);
+    CHECK(str(stopped, {"completion"}) == "left-running");
+    CHECK(str(stopped, {"phrase", "status"}) == "done");
+    CHECK(at(stopped, {"results", "phrase"}).isObject());
+    CHECK(static_cast<double>(at(stopped, {"doneSec"})) >= 32.0);
+    REQUIRE(dispatchUntil([&] { return !p.session().view().phrase.hasReference; }, kPhraseWaitMs));
+    // 等 worker 退出并让脚本记完最后一个回执，再写 final。
+    dispatchFor(150);
+    p.releaseResources();
+    const auto final = parseFile(finalFile);
+    const auto* actions = at(final, {"actions"}).getArray();
+    REQUIRE(actions != nullptr);
+    REQUIRE(actions->size() == 10);
+    CHECK(str((*actions)[1], {"reply", "reason"}) == "no-phase");
+    CHECK(intField((*actions)[6], "busyReplies") > 0);
+    CHECK(static_cast<bool>(at((*actions)[7], {"reply", "ok"})));
+    CHECK(static_cast<bool>(at((*actions)[8], {"reply", "ok"})));
+    CHECK(str((*actions)[9], {"reply", "reason"}) == "no-reference");
+}
 
 TEST_CASE("without an editor, the script runs the steps by processed time and each finished step is written",
           "[plugin][probe][autorun]")

@@ -109,6 +109,36 @@ TEST_CASE("a script may ask for manual phases and start and end them", "[plugin]
     CHECK_FALSE(automatic.manualPhases);
 }
 
+TEST_CASE("phrase actions and navigation validate the whole script", "[plugin][probe][script]")
+{
+    const auto script = parse(R"({"schema":1,"actions":[
+        {"at":0,"do":"setNav","arg":"phrase"},
+        {"at":1,"do":"startPhraseRef"},
+        {"at":2,"do":"startPhraseCheck"},
+        {"at":3,"do":"stopPhraseLoop"},
+        {"at":4,"do":"deletePhraseRef"}]})");
+    REQUIRE(script.ok());
+    REQUIRE(script.actions.size() == 5);
+    CHECK(probe::opName(script.actions[0].op) == "setNav");
+    CHECK(script.actions[0].arg == "phrase");
+    CHECK(probe::opName(script.actions[1].op) == "startPhraseRef");
+    CHECK(probe::opName(script.actions[2].op) == "startPhraseCheck");
+    CHECK(probe::opName(script.actions[3].op) == "stopPhraseLoop");
+    CHECK(probe::opName(script.actions[4].op) == "deletePhraseRef");
+
+    for (const auto* invalid :
+         {R"({"at":1,"do":"setNav"})", R"({"at":1,"do":"setNav","arg":"unknown"})",
+          R"({"at":1,"do":"setNav","arg":null})", R"({"at":1,"do":"startPhraseRef","arg":"phrase"})",
+          R"({"at":1,"do":"startPhraseCheck","arg":null})", R"({"at":1,"do":"stopPhraseLoop","arg":""})",
+          R"({"at":1,"do":"deletePhraseRef","arg":"phrase"})"})
+    {
+        CAPTURE(invalid);
+        const auto bad = parse(std::string(R"({"schema":1,"actions":[{"at":0,"do":"cancelStep"},)") + invalid + "]}");
+        CHECK_FALSE(bad.ok());
+        CHECK(bad.actions.empty());
+    }
+}
+
 TEST_CASE("a malformed script is rejected as a whole, with the reason", "[plugin][probe][script]")
 {
     struct Bad

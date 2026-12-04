@@ -40,6 +40,11 @@ enum class Op : std::uint8_t
     BackPhase,
     RedoPhase,
     FinishPhase,
+    StartPhraseRef,
+    StartPhraseCheck,
+    StopPhraseLoop,
+    DeletePhraseRef,
+    SetNav,
 };
 std::string_view opName(Op op) noexcept;
 // 这个动作要不要参数（桥函数的那一个字符串参数）
