@@ -411,7 +411,7 @@ TEST_CASE("有声的结论优先于安静底噪，底噪正常不能判人声正
     CHECK(s.view().results.bandwidth->verdict.state == BandwidthState::Cutoff);
     CHECK(s.view().results.bandwidth->verdict.source == BandwidthSource::Sentence);
     CHECK(s.view().results.bandwidth->verdict.cause == core::VoiceBandwidthCause::Path);
-    CHECK(s.view().results.bandwidth->measures.cutoffHz == 8000.0); // 底噪截止字段语义不变
+    CHECK(s.view().results.bandwidth->measures.cutoffHz == 0.0); // 人声 Cutoff 不带出底噪截止频率
     REQUIRE(s.view().results.bandwidth->voice);
     CHECK(s.view().results.bandwidth->voice->cutoffHz == 12300.0);
     CHECK(s.view().results.bandwidth->voice->lackingFromHz == 12300.0);
@@ -426,6 +426,7 @@ TEST_CASE("有声的结论优先于安静底噪，底噪正常不能判人声正
     REQUIRE((rb && rb->voice));
     CHECK(rb->verdict.state == BandwidthState::Cutoff);
     CHECK(rb->verdict.source == BandwidthSource::Sentence);
+    CHECK(rb->measures.cutoffHz == 0.0);
     CHECK(rb->voice->cutoffHz == 12300.0);
     CHECK(rb->voice->lackingFromHz == 12300.0);
     CHECK(rb->voice->spectrumSpeechDb[0] == -32.0);
@@ -434,6 +435,15 @@ TEST_CASE("有声的结论优先于安静底噪，底噪正常不能判人声正
     CHECK(std::isnan(rb->voice->spectrumNoiseDb.back()));
     CHECK(rb->voice->spectrumTone[28] == core::SpectrumTone::Missing);
     CHECK(rb->voice->spectrumTone.back() == core::SpectrumTone::None);
+
+    // 对照：人声 Lacking 加未过期的底噪 Cutoff 时，仍保留底噪截止频率并把未知原因补成 Path。
+    SessionTestAccess::complete(s, StepId::Connect,
+                                bandwidthOutput(BandwidthSource::Sentence, BandwidthState::Lacking));
+    REQUIRE(s.view().results.bandwidth);
+    CHECK(s.view().results.bandwidth->verdict.state == BandwidthState::Lacking);
+    CHECK(s.view().results.bandwidth->verdict.source == BandwidthSource::Sentence);
+    CHECK(s.view().results.bandwidth->verdict.cause == core::VoiceBandwidthCause::Path);
+    CHECK(s.view().results.bandwidth->measures.cutoffHz == 8000.0);
 }
 
 TEST_CASE("不含末尾频谱扩展的旧人声带宽块可正常读回，新字段取默认值", "[bandwidth-merge]")

@@ -1167,7 +1167,9 @@ void Session::mergeBandwidth()
     combined = selected ? *selected->result : core::BandwidthResult{};
     if (!selected)
         combined->measures.levelDb.fill(core::dsp::powerToDb(0.0)); // 没有底噪读数：各带按契约为 -300 dBFS
-    combined->measures.cutoffHz = cutoff && !noise.stale ? noise.result->measures.cutoffHz : 0.0;
+    // 选中的是人声 Cutoff 时不带出底噪截止频率，避免界面按底噪截止误读频率或错给输入链路建议。
+    const bool voiceCutoff = selected != &noise && combined->verdict.state == BandwidthState::Cutoff;
+    combined->measures.cutoffHz = !voiceCutoff && cutoff && !noise.stale ? noise.result->measures.cutoffHz : 0.0;
     if (combined->verdict.state == BandwidthState::Lacking &&
         combined->verdict.cause == core::VoiceBandwidthCause::Unknown && cutoff && !noise.stale)
         combined->verdict.cause = core::VoiceBandwidthCause::Path;

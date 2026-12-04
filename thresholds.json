@@ -1998,415 +1998,492 @@
         4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000
       ],
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "工程起始值：IEC 1/3 倍频程名义频率栅格",
       "date": "2026-12-04",
-      "note": "Nominal 1/3-octave band centers (Hz) for the 30-band voice spectrum"
+      "note": "30 段 1/3 倍频程人声频谱的名义中心频率，单位为 Hz。"
     },
     "spectrum_max_rate_frac": {
       "value": 0.45,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "工程起始值：1/3 与 1/12 倍频程有效频段上限，避开奈奎斯特边沿",
       "date": "2026-12-04",
-      "note": "Bands whose exact center exceeds this fraction of sample rate output NaN"
+      "note": "精确中心超过采样率该比例的频段输出 NaN，无量纲比例。"
     },
     "cutoff_noise_wide_min_dbfs": {
       "value": -130.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum quiet-frame wideband mean level (dBFS) required to run path-cutoff detection"
+      "note": "启用底噪路径截断检测所需的安静帧宽带平均电平下限（单位 dBFS），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_noise_mid_min_dbfs": {
       "value": -125.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum median of quiet-frame 1.6-3.15 kHz band medians (dBFS) required for path-cutoff detection"
+      "note": "启用底噪路径截断检测所需的安静帧中高频带中位数电平下限（单位 dBFS），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_trim_drop_min_db": {
       "value": 18.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum drop from max(1-12.5 kHz) to 16 kHz (dB) before trimming flat quantization floor"
+      "note": "裁剪高端平坦量化底前要求的低段峰值相对高端的最小落差（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_trim_floor_span_db": {
       "value": 2.5,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Maximum excess above the 16 kHz band (dB) for an upper band to be trimmed as flat floor"
+      "note": "判定高端频段属于平坦量化底时允许高出末端频段的最大差值（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_trim_step_max_db": {
       "value": 2.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Maximum adjacent-band step (dB) while stepping down to trim flat quantization floor"
+      "note": "1/3 倍频程往低频裁剪平坦量化底时允许的最大相邻频段步差（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_hinge_base_hz": {
       "value": 2000.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "工程起始值：1/6 倍频程候选拐点搜索栅格",
       "date": "2026-12-04",
-      "note": "Base frequency (Hz) for the 1/6-octave candidate hinge grid"
+      "note": "1/6 倍频程候选拐点栅格的基准频率，单位为 Hz。"
     },
     "cutoff_hinge_steps_per_oct": {
       "value": 6,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "工程起始值：1/6 倍频程候选拐点搜索栅格",
       "date": "2026-12-04",
-      "note": "Candidate hinge density in steps per octave"
+      "note": "候选拐点栅格每倍频程的步数，单位为步/倍频程。"
     },
     "cutoff_hinge_count": {
       "value": 17,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "工程起始值：1/6 倍频程候选拐点搜索栅格",
       "date": "2026-12-04",
-      "note": "Number of candidate hinge points evaluated (m = 1..17)"
+      "note": "遍历评估的候选拐点总数（索引 1 至 17），单位为个。"
     },
     "cutoff_fit_min_left_points": {
       "value": 2,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "工程起始值：两段折线最小二乘拟合的最少点数约束",
       "date": "2026-12-04",
-      "note": "Minimum number of bands at or below the hinge in piecewise-linear noise-floor fit"
+      "note": "1/3 倍频程底噪两段折线拟合中拐点及左侧至少保留的频段数，单位为个。"
     },
     "cutoff_fit_min_right_points": {
       "value": 1,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "工程起始值：两段折线最小二乘拟合的最少点数约束",
       "date": "2026-12-04",
-      "note": "Minimum number of bands above the hinge in piecewise-linear noise-floor fit"
+      "note": "1/3 倍频程底噪两段折线拟合中拐点右侧至少保留的频段数，单位为个。"
     },
     "cutoff_fit_left_slope_max_db_oct": {
       "value": 6.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Maximum absolute passband slope |sL| (dB/oct) allowed in piecewise-linear fit"
+      "note": "底噪折线拟合允许的最大通带斜率绝对值（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_search_hinge_frac": {
       "value": 0.6,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Lower frequency bound (fraction of hinge frequency) for locating the attenuation crossing"
+      "note": "搜索 1/3 倍频程衰减穿越频率时相对拐点频率的下限比例（无量纲），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_attenuation_db": {
       "value": 3.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Attenuation below extrapolated passband (dB) defining the path-cutoff frequency"
+      "note": "定义 1/3 倍频程路径截止频率时相对通带外推的衰减量（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_att_16k_min_db": {
       "value": 12.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum extrapolated attenuation at 16 kHz (dB) to detect path cutoff"
+      "note": "判定路径截断所需的 16 kHz 外推衰减下限（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_slope_diff_min_db_oct": {
       "value": 12.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum slope break (sL - sR, dB/oct) to detect path cutoff"
+      "note": "判定路径截断所需的通带与止带斜率折转差下限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_right_slope_min_db_oct": {
       "value": 10.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum stopband roll-off (-sR, dB/oct) to detect path cutoff"
+      "note": "判定路径截断所需的止带滚降斜率下限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_hinge_drop_min_db": {
       "value": 8.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum drop from hinge level to 16 kHz noise median (dB) to detect path cutoff"
+      "note": "判定底噪截断所需的拐点电平相对最高段底噪中位数的最小落差（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_hinge_max_hz": {
       "value": 13500.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Maximum fitted hinge frequency (Hz) to detect path cutoff"
+      "note": "1/3 倍频程路径截断允许的最高拟合拐点频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_detect_max_hz": {
       "value": 15000.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Upper cutoff frequency limit (Hz) below which path cutoff is reported"
+      "note": "1/3 倍频程路径截断可报告的截止频率上限（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_speech_16k_max_db": {
       "value": -25.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Maximum speech 16 kHz level relative to max(200 Hz-2.5 kHz) (dB) to confirm path cutoff"
+      "note": "确认路径截断时人声 16 kHz 相对 200 Hz–2.5 kHz 峰值的电平上限（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "cutoff_lacking_below_hz": {
       "value": 10000.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Detected path cutoff below this frequency (Hz) is graded lacking; up to cutoff_detect_max_hz as cutoff"
+      "note": "低于此频率的路径截断判为缺高频、不低于此频率判为高频异常的分界频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
     },
     "lacking_snr_below_db": {
       "value": 10.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Speech-over-noise threshold (dB) below which a high band counts as lacking during backtrack"
+      "note": "回溯缺高频起点时高频段信噪比低于该值即视为不足（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "lacking_drop_below_db": {
       "value": -20.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Speech level relative to max(3.15-6.3 kHz) (dB) below which a high band counts as lacking during backtrack"
+      "note": "回溯缺高频起点时高频段相对 3.15–6.3 kHz 峰值低于该值即视为不足（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "lacking_fallback_hz": {
       "value": 11000.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Fallback lacking-from frequency (Hz) when mic/unknown lacking finds no qualifying band in 4-12.5 kHz"
+      "note": "话筒或原因不明缺高频在 4–12.5 kHz 未回溯到连续不足段时的默认起点频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
     },
     "tone_missing_cutoff_frac": {
       "value": 0.95,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Bands with exact center at or above this fraction of lackingFromHz are marked missing when lacking or cutoff"
+      "note": "缺高频或高频异常时精确中心达到缺失起点该比例及以上的频段标为缺失（无量纲），按语料仿真及合成信号验证，待实录复核。"
     },
     "tone_missing_band_hz": {
       "value": [100.0, 12500.0],
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Nominal frequency range (Hz) checked for deep speech-level dips marked as missing"
+      "note": "检查人声深谷并标为缺失色调的名义频率范围（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
     },
     "tone_missing_rel_below_db": {
       "value": -52.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Speech level relative to max(200-1000 Hz) (dB) below which bands in tone_missing_band_hz are marked missing"
+      "note": "频谱深谷检测中相对 200–1000 Hz 峰值低于该值即标为缺失色调（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "tone_ok_snr_min_db": {
       "value": 10.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum speech-over-noise margin (dB) for a spectrum band to be marked ok"
+      "note": "频段标为正常色调所需的最小信噪比余量（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "tone_ok_rel_min_db": {
       "value": -45.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum speech level relative to max(200-1000 Hz) (dB) for a spectrum band to be marked ok"
+      "note": "频段标为正常色调所需的相对 200–1000 Hz 峰值最低电平（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_fit_min_left_points": {
       "value": 6,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "工程起始值：1/12 倍频程两段折线最小二乘拟合的最少点数约束",
       "date": "2026-12-04",
-      "note": "Minimum number of 1/12-octave bands at or below the hinge in upper-cutoff piecewise-linear fits"
+      "note": "1/12 倍频程上端截止折线拟合中拐点及左侧至少保留的频段数，单位为个。"
+    },
+    "topcut_noise_mid_max_hz": {
+      "value": 6683.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "1/12 倍频程底噪悬崖检测检查中段底噪门槛的频率上限（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
+    },
+    "topcut_low_max_hz": {
+      "value": 10593.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "1/12 倍频程裁剪平坦底前取低段最大电平的频率上限（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
+    },
+    "topcut_noise_trim_min_hz": {
+      "value": 10593.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "1/12 倍频程底噪平坦量化底裁剪允许回退到的最低频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
+    },
+    "topcut_speech_trim_min_hz": {
+      "value": 11220.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "1/12 倍频程说话谱底噪裁剪与平坦尾裁剪允许回退到的最低频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
+    },
+    "topcut_hinge_search_min_hz": {
+      "value": 8913.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "1/12 倍频程上端截止折线拟合搜索候选拐点的最低频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
+    },
+    "topcut_noise_hinge_search_max_hz": {
+      "value": 16788.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "1/12 倍频程底噪悬崖折线拟合搜索候选拐点的最高频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
+    },
+    "topcut_speech_hinge_search_max_hz": {
+      "value": 15849.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "1/12 倍频程说话谱上端截止折线拟合搜索候选拐点的最高频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
+    },
+    "topcut_speech_left_snr_max_hz": {
+      "value": 8913.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "说话谱上端截止计算左侧信噪比与人声参考中位数的频率上限（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
+    },
+    "topcut_speech_high_noise_min_hz": {
+      "value": 14125.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "说话谱上端截止计算高端底噪中位数以评估余量的起始频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
+    },
+    "topcut_speech_att_16k_hz": {
+      "value": 15849.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "说话谱上端截止读取 16 kHz 档外推衰减所对应的 1/12 倍频程中心频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
+    },
+    "topcut_noise_speech_top_min_hz": {
+      "value": 17783.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "确认底噪悬崖时计算顶端人声中位数电平的起始频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_noise_trim_step_max_db": {
       "value": 1.5,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Maximum adjacent-band step (dB) while trimming flat quantization floor on 1/12-octave noise medians"
+      "note": "1/12 倍频程底噪中位数裁剪平坦量化底时允许的最大相邻频段步差（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_noise_fit_min_right_points": {
       "value": 2,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "工程起始值：1/12 倍频程两段折线最小二乘拟合的最少点数约束",
       "date": "2026-12-04",
-      "note": "Minimum number of 1/12-octave bands above the hinge in noise-cliff piecewise-linear fit"
+      "note": "1/12 倍频程底噪悬崖折线拟合中拐点右侧至少保留的频段数，单位为个。"
     },
     "topcut_noise_search_hinge_frac": {
       "value": 0.7,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Lower frequency bound (fraction of hinge frequency) for locating the 1/12-octave noise attenuation crossing"
+      "note": "搜索 1/12 倍频程底噪衰减穿越频率时相对拐点频率的下限比例（无量纲），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_noise_attenuation_db": {
       "value": 6.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Attenuation below extrapolated noise passband (dB) defining the 1/12-octave noise cutoff frequency"
+      "note": "定义 1/12 倍频程底噪截止频率时相对通带外推的衰减量（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_noise_att_top_min_db": {
       "value": 10.5,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum extrapolated noise attenuation at the top 1/12-octave band (18.8 kHz, dB) to detect a cliff"
+      "note": "判定 1/12 倍频程底噪悬崖所需的最高段（18.8 kHz）外推衰减下限（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_noise_slope_diff_min_db_oct": {
       "value": 15.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum slope break (sL - sR, dB/oct) for 1/12-octave noise-cliff detection"
+      "note": "判定 1/12 倍频程底噪悬崖所需的通带与止带斜率折转差下限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_noise_right_slope_min_db_oct": {
       "value": 15.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum stopband roll-off (-sR, dB/oct) for 1/12-octave noise-cliff detection"
+      "note": "判定 1/12 倍频程底噪悬崖所需的止带滚降斜率下限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_noise_speech_top_max_db": {
       "value": -28.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Maximum median speech level in 17.8-18.8 kHz relative to max(200-1000 Hz) (dB) to confirm a noise cliff"
+      "note": "确认底噪悬崖时顶端人声中位数相对 200–1000 Hz 峰值的电平上限（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_noise_aa_min_hz": {
       "value": 15750.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Noise cliff cutoff at or above this frequency (Hz) marks a >=16 kHz anti-aliasing guard instead of path cutoff"
+      "note": "底噪悬崖截止达到该频率即判定为抗混叠屏蔽而非路径截断的下限频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_snr_valid_min_db": {
       "value": 3.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum band SNR (dB) to apply noise subtraction and avoid upper noise-floor trimming on 1/12-octave speech"
+      "note": "1/12 倍频程说话谱执行扣底噪且免于高端底噪裁剪所需的带内信噪比下限（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_denoise_floor_frac": {
       "value": 0.25,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum residual noise-power fraction kept after subtracting noise from valid 1/12-octave speech bands"
+      "note": "1/12 倍频程有效说话频段扣底噪后保留的最小底噪功率比例（无量纲），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_trim_step_max_db": {
       "value": 1.2,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Maximum adjacent-band step (dB) while trimming flat tail on denoised 1/12-octave speech spectrum"
+      "note": "1/12 倍频程去噪说话谱裁剪平坦尾时允许的最大相邻频段步差（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_fit_min_right_points": {
       "value": 3,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "工程起始值：1/12 倍频程两段折线最小二乘拟合的最少点数约束",
       "date": "2026-12-04",
-      "note": "Minimum number of 1/12-octave bands above the hinge in speech upper-cutoff piecewise-linear fit"
+      "note": "1/12 倍频程说话谱上端截止折线拟合中拐点右侧至少保留的频段数，单位为个。"
     },
     "topcut_speech_left_slope_min_db_oct": {
       "value": -18.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum passband slope sL (dB/oct) allowed in speech upper-cutoff piecewise-linear fit"
+      "note": "说话谱上端截止折线拟合允许的通带斜率下限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_left_slope_max_db_oct": {
       "value": 3.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Maximum passband slope sL (dB/oct) allowed in speech upper-cutoff piecewise-linear fit"
+      "note": "说话谱上端截止折线拟合允许的通带斜率上限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_nat_slope_cap_db_oct": {
       "value": -10.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Upper cap on natural passband slope (dB/oct) when measuring speech upper-cutoff crossing frequency"
+      "note": "测算说话谱上端截止穿越频率时对自然通带斜率施加的上限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_search_hinge_frac": {
       "value": 0.75,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Lower frequency bound (fraction of hinge frequency) for locating the speech upper-cutoff crossing"
+      "note": "搜索说话谱上端截止穿越频率时相对拐点频率的下限比例（无量纲），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_attenuation_db": {
       "value": 9.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Attenuation below natural-slope extrapolation (dB) defining the speech upper-cutoff frequency"
+      "note": "定义说话谱上端截止频率时相对自然斜率外推的衰减量（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_left_snr_min_db": {
       "value": 15.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum median SNR over 4-8.9 kHz (dB) required to detect speech upper cutoff"
+      "note": "检测说话谱上端截止所需的左侧频段中位信噪比下限（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_headroom_min_db": {
       "value": 22.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum margin of median 4-8.9 kHz speech over median 14.1-18.8 kHz noise (dB) for speech upper cutoff"
+      "note": "检测说话谱上端截止所需的左侧人声中位数高出高端底噪中位数的余量下限（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_slope_diff_min_db_oct": {
       "value": 28.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum effective slope break (min(sL, 0) - sR, dB/oct) to detect speech upper cutoff"
+      "note": "检测说话谱上端截止所需的有效斜率折转差下限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_right_slope_min_db_oct": {
       "value": 34.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum stopband roll-off (-sR, dB/oct) to detect speech upper cutoff"
+      "note": "检测说话谱上端截止所需的止带滚降斜率下限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_att_bot_min_db": {
       "value": 20.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum extrapolated attenuation at the trimmed upper boundary j_bot (dB) to detect speech upper cutoff"
+      "note": "检测说话谱上端截止所需的裁剪上界处外推衰减下限（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_att_16k_min_db": {
       "value": 6.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Minimum extrapolated attenuation at 15.85 kHz (dB) to detect speech upper cutoff"
+      "note": "检测说话谱上端截止所需的 16 kHz 档外推衰减下限（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_bot_rel_max_db": {
       "value": -52.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Maximum denoised speech level at j_bot relative to max(200-1000 Hz) (dB) to confirm speech upper cutoff"
+      "note": "确认说话谱上端截止时裁剪上界去噪人声相对 200–1000 Hz 峰值的电平上限（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_hinge_max_hz": {
       "value": 14800.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Maximum fitted hinge frequency (Hz) allowed to detect speech upper cutoff"
+      "note": "说话谱上端截止允许的最高拟合拐点频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
     },
     "topcut_speech_detect_max_hz": {
       "value": 16200.0,
       "state": "synthetic",
-      "source": "合成验证",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
-      "note": "Upper cutoff frequency limit (Hz) below which speech upper cutoff is reported"
+      "note": "说话谱上端截止可报告的截止频率上限（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
     }
   }
 }

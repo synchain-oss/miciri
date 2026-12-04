@@ -246,7 +246,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 
 <!-- prettier-ignore-start -->
 <!-- thresholds:begin 以下由 scripts/gen-algorithms.mjs 按 thresholds.json 生成，不要手改 -->
-共 478 项，分 20 组：合成验证 192 项、待标定 280 项、实录标定 6 项。
+共 489 项，分 20 组：合成验证 203 项、待标定 280 项、实录标定 6 项。
 
 ### `no_signal`
 
@@ -766,64 +766,75 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 | `cause_min_noise_power` | 1e-20 | 合成验证 2026-12-03 | 公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证） | 归因所需的两带底噪功率须分别大于此值，按语料仿真及合成信号验证，待实录复核。 |
 | `cause_path_below_db` | -20 | 合成验证 2026-12-03 | 公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证） | 底噪谱比小于此值指向通路，按语料仿真及合成信号验证，待实录复核。 |
 | `cause_mic_at_least_db` | -12 | 合成验证 2026-12-03 | 公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证） | 底噪谱比达到此值指向话筒，按语料仿真及合成信号验证，待实录复核。 |
-| `spectrum_nominal_hz` | [25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000] | 合成验证 2026-12-04 | 合成验证 | Nominal 1/3-octave band centers (Hz) for the 30-band voice spectrum |
-| `spectrum_max_rate_frac` | 0.45 | 合成验证 2026-12-04 | 合成验证 | Bands whose exact center exceeds this fraction of sample rate output NaN |
-| `cutoff_noise_wide_min_dbfs` | -130 | 合成验证 2026-12-04 | 合成验证 | Minimum quiet-frame wideband mean level (dBFS) required to run path-cutoff detection |
-| `cutoff_noise_mid_min_dbfs` | -125 | 合成验证 2026-12-04 | 合成验证 | Minimum median of quiet-frame 1.6-3.15 kHz band medians (dBFS) required for path-cutoff detection |
-| `cutoff_trim_drop_min_db` | 18 | 合成验证 2026-12-04 | 合成验证 | Minimum drop from max(1-12.5 kHz) to 16 kHz (dB) before trimming flat quantization floor |
-| `cutoff_trim_floor_span_db` | 2.5 | 合成验证 2026-12-04 | 合成验证 | Maximum excess above the 16 kHz band (dB) for an upper band to be trimmed as flat floor |
-| `cutoff_trim_step_max_db` | 2 | 合成验证 2026-12-04 | 合成验证 | Maximum adjacent-band step (dB) while stepping down to trim flat quantization floor |
-| `cutoff_hinge_base_hz` | 2000 | 合成验证 2026-12-04 | 合成验证 | Base frequency (Hz) for the 1/6-octave candidate hinge grid |
-| `cutoff_hinge_steps_per_oct` | 6 | 合成验证 2026-12-04 | 合成验证 | Candidate hinge density in steps per octave |
-| `cutoff_hinge_count` | 17 | 合成验证 2026-12-04 | 合成验证 | Number of candidate hinge points evaluated (m = 1..17) |
-| `cutoff_fit_min_left_points` | 2 | 合成验证 2026-12-04 | 合成验证 | Minimum number of bands at or below the hinge in piecewise-linear noise-floor fit |
-| `cutoff_fit_min_right_points` | 1 | 合成验证 2026-12-04 | 合成验证 | Minimum number of bands above the hinge in piecewise-linear noise-floor fit |
-| `cutoff_fit_left_slope_max_db_oct` | 6 | 合成验证 2026-12-04 | 合成验证 | Maximum absolute passband slope \|sL\| (dB/oct) allowed in piecewise-linear fit |
-| `cutoff_search_hinge_frac` | 0.6 | 合成验证 2026-12-04 | 合成验证 | Lower frequency bound (fraction of hinge frequency) for locating the attenuation crossing |
-| `cutoff_attenuation_db` | 3 | 合成验证 2026-12-04 | 合成验证 | Attenuation below extrapolated passband (dB) defining the path-cutoff frequency |
-| `cutoff_att_16k_min_db` | 12 | 合成验证 2026-12-04 | 合成验证 | Minimum extrapolated attenuation at 16 kHz (dB) to detect path cutoff |
-| `cutoff_slope_diff_min_db_oct` | 12 | 合成验证 2026-12-04 | 合成验证 | Minimum slope break (sL - sR, dB/oct) to detect path cutoff |
-| `cutoff_right_slope_min_db_oct` | 10 | 合成验证 2026-12-04 | 合成验证 | Minimum stopband roll-off (-sR, dB/oct) to detect path cutoff |
-| `cutoff_hinge_drop_min_db` | 8 | 合成验证 2026-12-04 | 合成验证 | Minimum drop from hinge level to 16 kHz noise median (dB) to detect path cutoff |
-| `cutoff_hinge_max_hz` | 13500 | 合成验证 2026-12-04 | 合成验证 | Maximum fitted hinge frequency (Hz) to detect path cutoff |
-| `cutoff_detect_max_hz` | 15000 | 合成验证 2026-12-04 | 合成验证 | Upper cutoff frequency limit (Hz) below which path cutoff is reported |
-| `cutoff_speech_16k_max_db` | -25 | 合成验证 2026-12-04 | 合成验证 | Maximum speech 16 kHz level relative to max(200 Hz-2.5 kHz) (dB) to confirm path cutoff |
-| `cutoff_lacking_below_hz` | 10000 | 合成验证 2026-12-04 | 合成验证 | Detected path cutoff below this frequency (Hz) is graded lacking; up to cutoff_detect_max_hz as cutoff |
-| `lacking_snr_below_db` | 10 | 合成验证 2026-12-04 | 合成验证 | Speech-over-noise threshold (dB) below which a high band counts as lacking during backtrack |
-| `lacking_drop_below_db` | -20 | 合成验证 2026-12-04 | 合成验证 | Speech level relative to max(3.15-6.3 kHz) (dB) below which a high band counts as lacking during backtrack |
-| `lacking_fallback_hz` | 11000 | 合成验证 2026-12-04 | 合成验证 | Fallback lacking-from frequency (Hz) when mic/unknown lacking finds no qualifying band in 4-12.5 kHz |
-| `tone_missing_cutoff_frac` | 0.95 | 合成验证 2026-12-04 | 合成验证 | Bands with exact center at or above this fraction of lackingFromHz are marked missing when lacking or cutoff |
-| `tone_missing_band_hz` | [100, 12500] | 合成验证 2026-12-04 | 合成验证 | Nominal frequency range (Hz) checked for deep speech-level dips marked as missing |
-| `tone_missing_rel_below_db` | -52 | 合成验证 2026-12-04 | 合成验证 | Speech level relative to max(200-1000 Hz) (dB) below which bands in tone_missing_band_hz are marked missing |
-| `tone_ok_snr_min_db` | 10 | 合成验证 2026-12-04 | 合成验证 | Minimum speech-over-noise margin (dB) for a spectrum band to be marked ok |
-| `tone_ok_rel_min_db` | -45 | 合成验证 2026-12-04 | 合成验证 | Minimum speech level relative to max(200-1000 Hz) (dB) for a spectrum band to be marked ok |
-| `topcut_fit_min_left_points` | 6 | 合成验证 2026-12-04 | 合成验证 | Minimum number of 1/12-octave bands at or below the hinge in upper-cutoff piecewise-linear fits |
-| `topcut_noise_trim_step_max_db` | 1.5 | 合成验证 2026-12-04 | 合成验证 | Maximum adjacent-band step (dB) while trimming flat quantization floor on 1/12-octave noise medians |
-| `topcut_noise_fit_min_right_points` | 2 | 合成验证 2026-12-04 | 合成验证 | Minimum number of 1/12-octave bands above the hinge in noise-cliff piecewise-linear fit |
-| `topcut_noise_search_hinge_frac` | 0.7 | 合成验证 2026-12-04 | 合成验证 | Lower frequency bound (fraction of hinge frequency) for locating the 1/12-octave noise attenuation crossing |
-| `topcut_noise_attenuation_db` | 6 | 合成验证 2026-12-04 | 合成验证 | Attenuation below extrapolated noise passband (dB) defining the 1/12-octave noise cutoff frequency |
-| `topcut_noise_att_top_min_db` | 10.5 | 合成验证 2026-12-04 | 合成验证 | Minimum extrapolated noise attenuation at the top 1/12-octave band (18.8 kHz, dB) to detect a cliff |
-| `topcut_noise_slope_diff_min_db_oct` | 15 | 合成验证 2026-12-04 | 合成验证 | Minimum slope break (sL - sR, dB/oct) for 1/12-octave noise-cliff detection |
-| `topcut_noise_right_slope_min_db_oct` | 15 | 合成验证 2026-12-04 | 合成验证 | Minimum stopband roll-off (-sR, dB/oct) for 1/12-octave noise-cliff detection |
-| `topcut_noise_speech_top_max_db` | -28 | 合成验证 2026-12-04 | 合成验证 | Maximum median speech level in 17.8-18.8 kHz relative to max(200-1000 Hz) (dB) to confirm a noise cliff |
-| `topcut_noise_aa_min_hz` | 15750 | 合成验证 2026-12-04 | 合成验证 | Noise cliff cutoff at or above this frequency (Hz) marks a >=16 kHz anti-aliasing guard instead of path cutoff |
-| `topcut_speech_snr_valid_min_db` | 3 | 合成验证 2026-12-04 | 合成验证 | Minimum band SNR (dB) to apply noise subtraction and avoid upper noise-floor trimming on 1/12-octave speech |
-| `topcut_speech_denoise_floor_frac` | 0.25 | 合成验证 2026-12-04 | 合成验证 | Minimum residual noise-power fraction kept after subtracting noise from valid 1/12-octave speech bands |
-| `topcut_speech_trim_step_max_db` | 1.2 | 合成验证 2026-12-04 | 合成验证 | Maximum adjacent-band step (dB) while trimming flat tail on denoised 1/12-octave speech spectrum |
-| `topcut_speech_fit_min_right_points` | 3 | 合成验证 2026-12-04 | 合成验证 | Minimum number of 1/12-octave bands above the hinge in speech upper-cutoff piecewise-linear fit |
-| `topcut_speech_left_slope_min_db_oct` | -18 | 合成验证 2026-12-04 | 合成验证 | Minimum passband slope sL (dB/oct) allowed in speech upper-cutoff piecewise-linear fit |
-| `topcut_speech_left_slope_max_db_oct` | 3 | 合成验证 2026-12-04 | 合成验证 | Maximum passband slope sL (dB/oct) allowed in speech upper-cutoff piecewise-linear fit |
-| `topcut_speech_nat_slope_cap_db_oct` | -10 | 合成验证 2026-12-04 | 合成验证 | Upper cap on natural passband slope (dB/oct) when measuring speech upper-cutoff crossing frequency |
-| `topcut_speech_search_hinge_frac` | 0.75 | 合成验证 2026-12-04 | 合成验证 | Lower frequency bound (fraction of hinge frequency) for locating the speech upper-cutoff crossing |
-| `topcut_speech_attenuation_db` | 9 | 合成验证 2026-12-04 | 合成验证 | Attenuation below natural-slope extrapolation (dB) defining the speech upper-cutoff frequency |
-| `topcut_speech_left_snr_min_db` | 15 | 合成验证 2026-12-04 | 合成验证 | Minimum median SNR over 4-8.9 kHz (dB) required to detect speech upper cutoff |
-| `topcut_speech_headroom_min_db` | 22 | 合成验证 2026-12-04 | 合成验证 | Minimum margin of median 4-8.9 kHz speech over median 14.1-18.8 kHz noise (dB) for speech upper cutoff |
-| `topcut_speech_slope_diff_min_db_oct` | 28 | 合成验证 2026-12-04 | 合成验证 | Minimum effective slope break (min(sL, 0) - sR, dB/oct) to detect speech upper cutoff |
-| `topcut_speech_right_slope_min_db_oct` | 34 | 合成验证 2026-12-04 | 合成验证 | Minimum stopband roll-off (-sR, dB/oct) to detect speech upper cutoff |
-| `topcut_speech_att_bot_min_db` | 20 | 合成验证 2026-12-04 | 合成验证 | Minimum extrapolated attenuation at the trimmed upper boundary j_bot (dB) to detect speech upper cutoff |
-| `topcut_speech_att_16k_min_db` | 6 | 合成验证 2026-12-04 | 合成验证 | Minimum extrapolated attenuation at 15.85 kHz (dB) to detect speech upper cutoff |
-| `topcut_speech_bot_rel_max_db` | -52 | 合成验证 2026-12-04 | 合成验证 | Maximum denoised speech level at j_bot relative to max(200-1000 Hz) (dB) to confirm speech upper cutoff |
-| `topcut_speech_hinge_max_hz` | 14800 | 合成验证 2026-12-04 | 合成验证 | Maximum fitted hinge frequency (Hz) allowed to detect speech upper cutoff |
-| `topcut_speech_detect_max_hz` | 16200 | 合成验证 2026-12-04 | 合成验证 | Upper cutoff frequency limit (Hz) below which speech upper cutoff is reported |
+| `spectrum_nominal_hz` | [25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000] | 合成验证 2026-12-04 | 工程起始值：IEC 1/3 倍频程名义频率栅格 | 30 段 1/3 倍频程人声频谱的名义中心频率，单位为 Hz。 |
+| `spectrum_max_rate_frac` | 0.45 | 合成验证 2026-12-04 | 工程起始值：1/3 与 1/12 倍频程有效频段上限，避开奈奎斯特边沿 | 精确中心超过采样率该比例的频段输出 NaN，无量纲比例。 |
+| `cutoff_noise_wide_min_dbfs` | -130 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 启用底噪路径截断检测所需的安静帧宽带平均电平下限（单位 dBFS），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_noise_mid_min_dbfs` | -125 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 启用底噪路径截断检测所需的安静帧中高频带中位数电平下限（单位 dBFS），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_trim_drop_min_db` | 18 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 裁剪高端平坦量化底前要求的低段峰值相对高端的最小落差（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_trim_floor_span_db` | 2.5 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 判定高端频段属于平坦量化底时允许高出末端频段的最大差值（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_trim_step_max_db` | 2 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 1/3 倍频程往低频裁剪平坦量化底时允许的最大相邻频段步差（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_hinge_base_hz` | 2000 | 合成验证 2026-12-04 | 工程起始值：1/6 倍频程候选拐点搜索栅格 | 1/6 倍频程候选拐点栅格的基准频率，单位为 Hz。 |
+| `cutoff_hinge_steps_per_oct` | 6 | 合成验证 2026-12-04 | 工程起始值：1/6 倍频程候选拐点搜索栅格 | 候选拐点栅格每倍频程的步数，单位为步/倍频程。 |
+| `cutoff_hinge_count` | 17 | 合成验证 2026-12-04 | 工程起始值：1/6 倍频程候选拐点搜索栅格 | 遍历评估的候选拐点总数（索引 1 至 17），单位为个。 |
+| `cutoff_fit_min_left_points` | 2 | 合成验证 2026-12-04 | 工程起始值：两段折线最小二乘拟合的最少点数约束 | 1/3 倍频程底噪两段折线拟合中拐点及左侧至少保留的频段数，单位为个。 |
+| `cutoff_fit_min_right_points` | 1 | 合成验证 2026-12-04 | 工程起始值：两段折线最小二乘拟合的最少点数约束 | 1/3 倍频程底噪两段折线拟合中拐点右侧至少保留的频段数，单位为个。 |
+| `cutoff_fit_left_slope_max_db_oct` | 6 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 底噪折线拟合允许的最大通带斜率绝对值（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_search_hinge_frac` | 0.6 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 搜索 1/3 倍频程衰减穿越频率时相对拐点频率的下限比例（无量纲），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_attenuation_db` | 3 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 定义 1/3 倍频程路径截止频率时相对通带外推的衰减量（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_att_16k_min_db` | 12 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 判定路径截断所需的 16 kHz 外推衰减下限（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_slope_diff_min_db_oct` | 12 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 判定路径截断所需的通带与止带斜率折转差下限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_right_slope_min_db_oct` | 10 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 判定路径截断所需的止带滚降斜率下限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_hinge_drop_min_db` | 8 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 判定底噪截断所需的拐点电平相对最高段底噪中位数的最小落差（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_hinge_max_hz` | 13500 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 1/3 倍频程路径截断允许的最高拟合拐点频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_detect_max_hz` | 15000 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 1/3 倍频程路径截断可报告的截止频率上限（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_speech_16k_max_db` | -25 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 确认路径截断时人声 16 kHz 相对 200 Hz–2.5 kHz 峰值的电平上限（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `cutoff_lacking_below_hz` | 10000 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 低于此频率的路径截断判为缺高频、不低于此频率判为高频异常的分界频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `lacking_snr_below_db` | 10 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 回溯缺高频起点时高频段信噪比低于该值即视为不足（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `lacking_drop_below_db` | -20 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 回溯缺高频起点时高频段相对 3.15–6.3 kHz 峰值低于该值即视为不足（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `lacking_fallback_hz` | 11000 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 话筒或原因不明缺高频在 4–12.5 kHz 未回溯到连续不足段时的默认起点频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `tone_missing_cutoff_frac` | 0.95 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 缺高频或高频异常时精确中心达到缺失起点该比例及以上的频段标为缺失（无量纲），按语料仿真及合成信号验证，待实录复核。 |
+| `tone_missing_band_hz` | [100, 12500] | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 检查人声深谷并标为缺失色调的名义频率范围（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `tone_missing_rel_below_db` | -52 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 频谱深谷检测中相对 200–1000 Hz 峰值低于该值即标为缺失色调（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `tone_ok_snr_min_db` | 10 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 频段标为正常色调所需的最小信噪比余量（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `tone_ok_rel_min_db` | -45 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折） | 频段标为正常色调所需的相对 200–1000 Hz 峰值最低电平（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_fit_min_left_points` | 6 | 合成验证 2026-12-04 | 工程起始值：1/12 倍频程两段折线最小二乘拟合的最少点数约束 | 1/12 倍频程上端截止折线拟合中拐点及左侧至少保留的频段数，单位为个。 |
+| `topcut_noise_mid_max_hz` | 6683 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 1/12 倍频程底噪悬崖检测检查中段底噪门槛的频率上限（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_low_max_hz` | 10593 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 1/12 倍频程裁剪平坦底前取低段最大电平的频率上限（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_noise_trim_min_hz` | 10593 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 1/12 倍频程底噪平坦量化底裁剪允许回退到的最低频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_trim_min_hz` | 11220 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 1/12 倍频程说话谱底噪裁剪与平坦尾裁剪允许回退到的最低频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_hinge_search_min_hz` | 8913 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 1/12 倍频程上端截止折线拟合搜索候选拐点的最低频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_noise_hinge_search_max_hz` | 16788 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 1/12 倍频程底噪悬崖折线拟合搜索候选拐点的最高频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_hinge_search_max_hz` | 15849 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 1/12 倍频程说话谱上端截止折线拟合搜索候选拐点的最高频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_left_snr_max_hz` | 8913 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 说话谱上端截止计算左侧信噪比与人声参考中位数的频率上限（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_high_noise_min_hz` | 14125 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 说话谱上端截止计算高端底噪中位数以评估余量的起始频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_att_16k_hz` | 15849 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 说话谱上端截止读取 16 kHz 档外推衰减所对应的 1/12 倍频程中心频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_noise_speech_top_min_hz` | 17783 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 确认底噪悬崖时计算顶端人声中位数电平的起始频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_noise_trim_step_max_db` | 1.5 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 1/12 倍频程底噪中位数裁剪平坦量化底时允许的最大相邻频段步差（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_noise_fit_min_right_points` | 2 | 合成验证 2026-12-04 | 工程起始值：1/12 倍频程两段折线最小二乘拟合的最少点数约束 | 1/12 倍频程底噪悬崖折线拟合中拐点右侧至少保留的频段数，单位为个。 |
+| `topcut_noise_search_hinge_frac` | 0.7 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 搜索 1/12 倍频程底噪衰减穿越频率时相对拐点频率的下限比例（无量纲），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_noise_attenuation_db` | 6 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 定义 1/12 倍频程底噪截止频率时相对通带外推的衰减量（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_noise_att_top_min_db` | 10.5 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 判定 1/12 倍频程底噪悬崖所需的最高段（18.8 kHz）外推衰减下限（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_noise_slope_diff_min_db_oct` | 15 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 判定 1/12 倍频程底噪悬崖所需的通带与止带斜率折转差下限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_noise_right_slope_min_db_oct` | 15 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 判定 1/12 倍频程底噪悬崖所需的止带滚降斜率下限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_noise_speech_top_max_db` | -28 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 确认底噪悬崖时顶端人声中位数相对 200–1000 Hz 峰值的电平上限（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_noise_aa_min_hz` | 15750 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 底噪悬崖截止达到该频率即判定为抗混叠屏蔽而非路径截断的下限频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_snr_valid_min_db` | 3 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 1/12 倍频程说话谱执行扣底噪且免于高端底噪裁剪所需的带内信噪比下限（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_denoise_floor_frac` | 0.25 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 1/12 倍频程有效说话频段扣底噪后保留的最小底噪功率比例（无量纲），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_trim_step_max_db` | 1.2 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 1/12 倍频程去噪说话谱裁剪平坦尾时允许的最大相邻频段步差（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_fit_min_right_points` | 3 | 合成验证 2026-12-04 | 工程起始值：1/12 倍频程两段折线最小二乘拟合的最少点数约束 | 1/12 倍频程说话谱上端截止折线拟合中拐点右侧至少保留的频段数，单位为个。 |
+| `topcut_speech_left_slope_min_db_oct` | -18 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 说话谱上端截止折线拟合允许的通带斜率下限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_left_slope_max_db_oct` | 3 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 说话谱上端截止折线拟合允许的通带斜率上限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_nat_slope_cap_db_oct` | -10 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 测算说话谱上端截止穿越频率时对自然通带斜率施加的上限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_search_hinge_frac` | 0.75 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 搜索说话谱上端截止穿越频率时相对拐点频率的下限比例（无量纲），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_attenuation_db` | 9 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 定义说话谱上端截止频率时相对自然斜率外推的衰减量（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_left_snr_min_db` | 15 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 检测说话谱上端截止所需的左侧频段中位信噪比下限（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_headroom_min_db` | 22 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 检测说话谱上端截止所需的左侧人声中位数高出高端底噪中位数的余量下限（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_slope_diff_min_db_oct` | 28 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 检测说话谱上端截止所需的有效斜率折转差下限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_right_slope_min_db_oct` | 34 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 检测说话谱上端截止所需的止带滚降斜率下限（单位 dB/oct），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_att_bot_min_db` | 20 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 检测说话谱上端截止所需的裁剪上界处外推衰减下限（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_att_16k_min_db` | 6 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 检测说话谱上端截止所需的 16 kHz 档外推衰减下限（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_bot_rel_max_db` | -52 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 确认说话谱上端截止时裁剪上界去噪人声相对 200–1000 Hz 峰值的电平上限（单位 dB），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_hinge_max_hz` | 14800 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 说话谱上端截止允许的最高拟合拐点频率（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
+| `topcut_speech_detect_max_hz` | 16200 | 合成验证 2026-12-04 | 公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折） | 说话谱上端截止可报告的截止频率上限（单位 Hz），按语料仿真及合成信号验证，待实录复核。 |
 <!-- thresholds:end -->
 <!-- prettier-ignore-end -->

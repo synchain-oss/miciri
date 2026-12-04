@@ -4,6 +4,7 @@
 // 改乱（比如档界颠倒）会在这里变红。
 #include "config/Thresholds.h"
 #include "voice/VoiceBandwidth.h"
+#include "voice/VoiceBandwidthDetail.h"
 #include <catch2/catch_test_macros.hpp>
 
 namespace thr = miciri::thr;
@@ -56,4 +57,17 @@ TEST_CASE("thresholds keep their bands in order")
           thr::voice_bandwidth::topcut_speech_left_slope_max_db_oct);
     CHECK(thr::voice_bandwidth::topcut_speech_att_16k_min_db < thr::voice_bandwidth::topcut_speech_att_bot_min_db);
     CHECK(thr::voice_bandwidth::tone_missing_rel_below_db < thr::voice_bandwidth::tone_ok_rel_min_db);
+
+    // 1/12 倍频程判据频率换算回栅格索引后，必须与各判据段位置一致。
+    CHECK(miciri::core::voice::topBandIndex(thr::voice_bandwidth::topcut_noise_mid_max_hz) == 9);
+    CHECK(miciri::core::voice::topBandIndex(thr::voice_bandwidth::topcut_low_max_hz) == 17);
+    CHECK(miciri::core::voice::topBandIndex(thr::voice_bandwidth::topcut_noise_trim_min_hz) == 17);
+    CHECK(miciri::core::voice::topBandIndex(thr::voice_bandwidth::topcut_speech_trim_min_hz) == 18);
+    CHECK(miciri::core::voice::topBandIndex(thr::voice_bandwidth::topcut_hinge_search_min_hz) == 14);
+    CHECK(miciri::core::voice::topBandIndex(thr::voice_bandwidth::topcut_noise_hinge_search_max_hz) == 25);
+    CHECK(miciri::core::voice::topBandIndex(thr::voice_bandwidth::topcut_speech_hinge_search_max_hz) == 24);
+    CHECK(miciri::core::voice::topBandIndex(thr::voice_bandwidth::topcut_speech_left_snr_max_hz) == 14);
+    CHECK(miciri::core::voice::topBandIndex(thr::voice_bandwidth::topcut_speech_high_noise_min_hz) == 22);
+    CHECK(miciri::core::voice::topBandIndex(thr::voice_bandwidth::topcut_speech_att_16k_hz) == 24);
+    CHECK(miciri::core::voice::topBandIndex(thr::voice_bandwidth::topcut_noise_speech_top_min_hz) == 26);
 }
