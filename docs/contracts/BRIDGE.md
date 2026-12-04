@@ -99,7 +99,7 @@ status: frozen
   `cutoffHz`（未过期的底噪截止频率，没有为 0）、`source`（`ENUM_BANDWIDTH_SOURCE`，`noise`、`speech`、`sentence`）、
   `marginDb` 与 `levelDb`（底噪测量余量与 26 个频带电平），末尾追加
   `cause`（`ENUM_BANDWIDTH_CAUSE`，`unknown`、`path`、`mic`）、
-  `unknownReason`（`ENUM_BANDWIDTH_UNKNOWN`，`none`、`sample-rate`、`too-short`、`no-pause`、`few-sibilants`、`low-level`）、
+  `unknownReason`（`ENUM_BANDWIDTH_UNKNOWN`，`none`、`sample-rate`、`too-short`、`no-pause`、`few-sibilants`、`low-level`、`invalid-input`）、
   `hfRatioDb`、`midOverNoiseDb`、`hfOverNoiseDb`、`sibilantFrames`（选中人声的读数，缺测为 null）。
   安静步频带曲线从 1 kHz 起，每倍频程 6 带。
   再追加 `phrase`（`RESULT_PHRASE`）：依次为 `state`（`ENUM_PHRASE_STATE`：`unknown`、`rejected`、`consistent`、`different`）、

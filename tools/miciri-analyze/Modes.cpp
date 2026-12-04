@@ -160,14 +160,25 @@ Obj directionJson(const std::vector<double>& x, double sr)
     return Obj().add("active", t.active).add("levelDb", t.levelDb).add("brightnessDb", t.brightnessDb);
 }
 
+// 原因与理由用枚举宏生成的线上名字；结论是核心内部的三态，在这里逐项写出（漏写一项编译期会告警）
+std::string_view voiceStateName(VoiceBandwidthState s)
+{
+    switch (s)
+    {
+    case VoiceBandwidthState::Ok:
+        return "ok";
+    case VoiceBandwidthState::Lacking:
+        return "lacking";
+    case VoiceBandwidthState::Unknown:
+        break;
+    }
+    return "unknown";
+}
+
 Obj voiceBandwidthJson(const std::vector<double>& x, double sr)
 {
     const VoiceBandwidth r = analyseVoiceBandwidth(x, sr);
     const auto& m = r.measures;
-    constexpr std::array<std::string_view, 3> states{"unknown", "ok", "lacking"};
-    constexpr std::array<std::string_view, 3> causes{"unknown", "path", "mic"};
-    constexpr std::array<std::string_view, 6> reasons{"none",     "sample-rate",   "too-short",
-                                                      "no-pause", "few-sibilants", "low-level"};
     return Obj()
         .add("measures", Obj()
                              .add("hfRatioDb", m.hfRatioDb)
@@ -179,9 +190,9 @@ Obj voiceBandwidthJson(const std::vector<double>& x, double sr)
                              .add("activeFrames", static_cast<std::int64_t>(m.activeFrames))
                              .add("quietFrames", static_cast<std::int64_t>(m.quietFrames)))
         .add("verdict", Obj()
-                            .add("state", states[static_cast<std::size_t>(r.state)])
-                            .add("cause", causes[static_cast<std::size_t>(r.cause)])
-                            .add("unknownReason", reasons[static_cast<std::size_t>(r.unknownReason)]));
+                            .add("state", voiceStateName(r.state))
+                            .add("cause", toString(r.cause))
+                            .add("unknownReason", toString(r.unknownReason)));
 }
 } // namespace
 

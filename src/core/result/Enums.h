@@ -266,7 +266,7 @@ MICIRI_DEFINE_ENUM(BandwidthSource, MICIRI_ENUM_BandwidthSource)
 MICIRI_DEFINE_ENUM(VoiceBandwidthCause, MICIRI_ENUM_VoiceBandwidthCause)
 #define MICIRI_ENUM_VoiceBandwidthUnknown(X)                                                                         \
     X(None, "none") X(SampleRate, "sample-rate") X(TooShort, "too-short") X(NoPause, "no-pause")                         \
-        X(FewSibilants, "few-sibilants") X(LowLevel, "low-level")
+        X(FewSibilants, "few-sibilants") X(LowLevel, "low-level") X(InvalidInput, "invalid-input")
 MICIRI_DEFINE_ENUM(VoiceBandwidthUnknown, MICIRI_ENUM_VoiceBandwidthUnknown)
 // 参考句对照：结论、提示、测不出原因、当前模式、建参考失败原因
 #define MICIRI_ENUM_PhraseState(X) \

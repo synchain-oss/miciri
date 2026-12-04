@@ -388,7 +388,15 @@ export const RESULT_BANDWIDTH = [
 export const ENUM_BANDWIDTH_STATE = ["unknown", "ok", "cutoff", "lacking"];
 export const ENUM_BANDWIDTH_SOURCE = ["noise", "speech", "sentence"];
 export const ENUM_BANDWIDTH_CAUSE = ["unknown", "path", "mic"];
-export const ENUM_BANDWIDTH_UNKNOWN = ["none", "sample-rate", "too-short", "no-pause", "few-sibilants", "low-level"];
+export const ENUM_BANDWIDTH_UNKNOWN = [
+    "none",
+    "sample-rate",
+    "too-short",
+    "no-pause",
+    "few-sibilants",
+    "low-level",
+    "invalid-input",
+];
 export const SNAPSHOT_PHRASE = [
     "mode",
     "status",
