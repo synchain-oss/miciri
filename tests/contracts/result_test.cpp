@@ -44,6 +44,7 @@ MEASURES_ARE_PLAIN(ClickMeasures);
 MEASURES_ARE_PLAIN(DirectionMeasures);
 MEASURES_ARE_PLAIN(DistanceMeasures);
 MEASURES_ARE_PLAIN(PhraseResultMeasures);
+MEASURES_ARE_PLAIN(VoiceBandwidthMeasures);
 static_assert(!isMeasures<Evidence>, "evidence is variable length and must not be mistaken for measures");
 
 // 工程状态与“回到上次页面”存的是步骤的枚举值与名字，流程的先后（界面里的步骤条）另有一张表：
@@ -94,6 +95,7 @@ TEST_CASE("result contract: names, plain measures and tone mapping")
     checkNames(kPhraseUnknownReasonNames);
     checkNames(kPhraseModeNames);
     checkNames(kPhraseRefErrorNames);
+    checkNames(kSpectrumToneNames);
 
     CHECK(toString(SignalState::AllZeroAfterSignal) == "all-zero-after-signal");
     CHECK(toString(ChannelPrompt::OneSilentHost) == "one-silent-host");

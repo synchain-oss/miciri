@@ -184,6 +184,11 @@ const BUILDERS = {
                 midOverNoiseDb: 45,
                 hfOverNoiseDb: 23,
                 sibilantFrames: 30,
+                voiceCutoffHz: 0,
+                lackingFromHz: 0,
+                spectrumSpeechDb: voiceSpectrumSpeech(),
+                spectrumNoiseDb: voiceSpectrumNoise(),
+                spectrumTone: voiceSpectrumTone(),
             },
             "none",
         ),
@@ -221,6 +226,32 @@ export function bandwidthLevels(cutoffHz = Infinity) {
     return Array.from({ length: 26 }, (_, i) => {
         const hz = 1000 * 2 ** ((i + 0.5) / 6);
         return -78 - i * 0.45 + Math.sin(i * 1.2) * 2 - (hz >= cutoffHz ? 34 : 0);
+    });
+}
+
+const VOICE_SPECTRUM_HZ = [
+    25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150,
+    4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000,
+];
+
+/** 合成人声 30 段频谱（dBFS），用于预览 mock。 */
+export function voiceSpectrumSpeech(cutoffHz = Infinity) {
+    return VOICE_SPECTRUM_HZ.map((hz, i) => {
+        const base = hz < 100 ? -62 + i * 2 : hz <= 1000 ? -30 - (i - 10) * 0.6 : -36 - (i - 16) * 2.2;
+        return hz >= cutoffHz ? base - 36 : base;
+    });
+}
+
+/** 合成底噪 30 段频谱（dBFS），用于预览 mock。 */
+export function voiceSpectrumNoise(cutoffHz = Infinity) {
+    return VOICE_SPECTRUM_HZ.map((hz, i) => -76 - i * 0.35 - (hz >= cutoffHz ? 32 : 0));
+}
+
+/** 合成人声 30 段频谱色调，用于预览 mock。 */
+export function voiceSpectrumTone(lackingFromHz = 0) {
+    return VOICE_SPECTRUM_HZ.map((hz) => {
+        if (lackingFromHz > 0 && hz >= 0.95 * lackingFromHz) return "missing";
+        return hz >= 100 && hz <= 16000 ? "ok" : "none";
     });
 }
 

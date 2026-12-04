@@ -204,13 +204,24 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 - 命令行的 `voice-bandwidth` 模式对文件的所有声道取平均，分析完整单声道录音。按原采样率取对称 Hann 窗的短时单边功率谱密度，
   频带边缘按覆盖比例积分。第一遍逐帧保留宽带与三个擦音频带的功率，宽带百分位在 dB 上线性插值。
   第二遍逐帧重算谱并按原帧序累加，宽带电平的强帧用于估计人声谱，最低 20% 用于估计底噪谱。
-- 先检查采样率、完整帧数和停顿，再确认有足够的擦音。擦音判断比较 3.5–7 kHz 与同带底噪和两个较低频带的功率，
-  合并相邻真帧间的短空隙。段长和计数均包含合并的空隙。非有限样本按零计算读数，录音判为测不出，
-  理由为 `invalid-input`。宽带功率溢出为非有限值时以同一理由提前返回。
-- 在活动平均谱的 4–7 kHz 和 11–14 kHz 带内分别扣除底噪，各带扣除后至少保留底噪功率的 5%。
-  高频对中频的谱比低于档界，且电平足以检出该档界处的高频，才判缺高频。达到谱比档界且高频明显高于底噪时判正常。
-  缺高频时再看两带底噪的谱比，帮助区分通路截断和话筒或朝向。数字零或底噪谱比处在两档之间时，原因未知。
-- 阈值在 `voice_bandwidth` 组。语料仿真中，缓慢的高频滚降与人声个体差异重叠，判据针对较陡的高频衰减。
+- **30 段 1/3 倍频程频谱**：精确中心为 `f_ex[i] = 1000 × 10^(k/10)`（`k = −16..13`，名义中心 25 Hz 至 20 kHz 共 30 段），
+  频带边界 `[f_ex / 10^(1/20), min(f_ex × 10^(1/20), fs/2)]`，积分时跳过 DC 频点，中心超过 `0.45 × fs` 的频段输出 NaN。
+  人声曲线 `S[i]` 与底噪曲线 `N[i]` 按说话帧与安静帧平均功率谱转 dB；另对安静帧逐帧计算 1.0–16 kHz（13 段）的带内 dB 中位数 `N_p50`，专供路径截断检测。
+- **路径截断检测**（通过停顿检查且 16 kHz 段有效时运行）：
+  1. 先过底噪门槛：安静帧宽带平均电平大于 −130 dBFS，且 `N_p50` 在 1.6–3.15 kHz 四段的中位数大于 −125 dBFS；否则返回未检出。
+  2. 对 1.0–16 kHz 的内部 11 段做 3 点中值去尖峰得到 `M[0..12]`；若 `max(M[0..11]) − M[12] ≥ 18 dB`，从 16 kHz 往低频裁掉与 16 kHz 差不足 2.5 dB 且相邻步差不足 2.0 dB 的平坦量化底（至少留前 3 段）。
+  3. 在 17 个候选拐点（2.24–14.25 kHz，每倍频程 6 步）上，以 `log2(f_ex / 1000)` 为横轴做带约束的 3×3 最小二乘两段折线拟合（左侧至少 2 点、右侧至少 1 点、`|sL| ≤ 6 dB/oct`、`sR < sL`），取残差平方和最小的一组。
+  4. 定义相对通带外推的衰减 `att(j) = a + sL·(x[j] − xc) − M[j]`，在 `f_ex ≥ 0.6 × fc_hinge` 范围内找 `att` 首次由 `< 3 dB` 跨到 `≥ 3 dB` 的对数线性插值频率作 `cutoffHz`（找不到则取 `fc_hinge`）。
+  5. 同时满足 7 项条件才检出：`att(16 kHz) ≥ 12 dB`、`sL − sR ≥ 12 dB/oct`、`−sR ≥ 10 dB/oct`、`a − M[12] ≥ 8 dB`、`fc_hinge ≤ 13.5 kHz`、`cutoffHz < 15 kHz`，以及人声 16 kHz 相对 `max(S[200 Hz..2.5 kHz])` 不高于 −25 dB。
+- **判定顺序**：
+  1. 采样率、完整帧数、非有限样本（`invalid-input`，非有限样本清零后保留读数）与停顿（`no-pause`）仍按原顺序最先检查。
+  2. 检出路径截断且 `cutoffHz < 10 kHz`：直接判 `lacking`（原因 `path`，带 `cutoffHz`），避免低通切掉擦音带后提前落入 `few-sibilants`。
+  3. 检出路径截断且 `10 kHz ≤ cutoffHz < 15 kHz`：记作候选，继续跑原有擦音、中高频谱比与余量判据（4–7 kHz 与 11–14 kHz 扣底噪后至少保留底噪的 5%）。若原判据得到 `lacking`，则把原因改为 `path` 并带 `cutoffHz`；若得到 `ok`、`few-sibilants` 或 `low-level`，则改判 `cutoff`（“高频发现异常”，原因 `path`，带 `cutoffHz`）。
+  4. 未检出路径截断时沿用原有判定：擦音不足判 `few-sibilants`，高频对中频谱比低于档界且中频余量足够判 `lacking`（再按两带底噪谱比区分 `path`、`mic` 或 `unknown`），达到谱比档界且高频明显高出底噪判 `ok`，其余判 `low-level`。
+- **缺失起点 `lackingFromHz` 与频谱色调 `spectrumTone`**：
+  - 检出路径截断的 `lacking/path` 与 `cutoff` 取 `lackingFromHz = cutoffHz`；其余 `lacking` 从 12.5 kHz 往 4 kHz 回溯连续满足 `S[b] − N[b] < 10 dB` 或 `S[b] − max(S[3.15–6.3 kHz]) < −20 dB` 的最低一段名义中心，都不满足则取 11 kHz；其他结论为 0。
+  - 取 `S_ref = max(S[200–1000 Hz])`。逐段按先后判定：结论为 `lacking` 或 `cutoff` 且 `f_ex[i] ≥ 0.95 × lackingFromHz`，或名义中心在 100 Hz–12.5 kHz 内且 `S[i] − S_ref < −52 dB` 时为 `missing`；否则满足 `S[i] − N[i] ≥ 10 dB` 且 `S[i] − S_ref ≥ −45 dB` 时为 `ok`；其余为 `none`。NaN 段以及在 `no-pause` 或更早返回的录音全部为 `none`。
+- 阈值在 `voice_bandwidth` 组，新增判据按合成验证定的起始值记录，仍待实录复核。缓慢的高频滚降与人声个体差异重叠，判据针对较陡的高频衰减。
 
 ## 阈值表
 
@@ -219,7 +230,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 
 <!-- prettier-ignore-start -->
 <!-- thresholds:begin 以下由 scripts/gen-algorithms.mjs 按 thresholds.json 生成，不要手改 -->
-共 419 项，分 20 组：合成验证 133 项、待标定 280 项、实录标定 6 项。
+共 450 项，分 20 组：合成验证 164 项、待标定 280 项、实录标定 6 项。
 
 ### `no_signal`
 
@@ -739,5 +750,36 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 | `cause_min_noise_power` | 1e-20 | 合成验证 2026-12-03 | 公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证） | 归因所需的两带底噪功率须分别大于此值，按语料仿真及合成信号验证，待实录复核。 |
 | `cause_path_below_db` | -20 | 合成验证 2026-12-03 | 公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证） | 底噪谱比小于此值指向通路，按语料仿真及合成信号验证，待实录复核。 |
 | `cause_mic_at_least_db` | -12 | 合成验证 2026-12-03 | 公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证） | 底噪谱比达到此值指向话筒，按语料仿真及合成信号验证，待实录复核。 |
+| `spectrum_nominal_hz` | [25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000] | 合成验证 2026-12-04 | 合成验证 | Nominal 1/3-octave band centers (Hz) for the 30-band voice spectrum |
+| `spectrum_max_rate_frac` | 0.45 | 合成验证 2026-12-04 | 合成验证 | Bands whose exact center exceeds this fraction of sample rate output NaN |
+| `cutoff_noise_wide_min_dbfs` | -130 | 合成验证 2026-12-04 | 合成验证 | Minimum quiet-frame wideband mean level (dBFS) required to run path-cutoff detection |
+| `cutoff_noise_mid_min_dbfs` | -125 | 合成验证 2026-12-04 | 合成验证 | Minimum median of quiet-frame 1.6-3.15 kHz band medians (dBFS) required for path-cutoff detection |
+| `cutoff_trim_drop_min_db` | 18 | 合成验证 2026-12-04 | 合成验证 | Minimum drop from max(1-12.5 kHz) to 16 kHz (dB) before trimming flat quantization floor |
+| `cutoff_trim_floor_span_db` | 2.5 | 合成验证 2026-12-04 | 合成验证 | Maximum excess above the 16 kHz band (dB) for an upper band to be trimmed as flat floor |
+| `cutoff_trim_step_max_db` | 2 | 合成验证 2026-12-04 | 合成验证 | Maximum adjacent-band step (dB) while stepping down to trim flat quantization floor |
+| `cutoff_hinge_base_hz` | 2000 | 合成验证 2026-12-04 | 合成验证 | Base frequency (Hz) for the 1/6-octave candidate hinge grid |
+| `cutoff_hinge_steps_per_oct` | 6 | 合成验证 2026-12-04 | 合成验证 | Candidate hinge density in steps per octave |
+| `cutoff_hinge_count` | 17 | 合成验证 2026-12-04 | 合成验证 | Number of candidate hinge points evaluated (m = 1..17) |
+| `cutoff_fit_min_left_points` | 2 | 合成验证 2026-12-04 | 合成验证 | Minimum number of bands at or below the hinge in piecewise-linear noise-floor fit |
+| `cutoff_fit_min_right_points` | 1 | 合成验证 2026-12-04 | 合成验证 | Minimum number of bands above the hinge in piecewise-linear noise-floor fit |
+| `cutoff_fit_left_slope_max_db_oct` | 6 | 合成验证 2026-12-04 | 合成验证 | Maximum absolute passband slope \|sL\| (dB/oct) allowed in piecewise-linear fit |
+| `cutoff_search_hinge_frac` | 0.6 | 合成验证 2026-12-04 | 合成验证 | Lower frequency bound (fraction of hinge frequency) for locating the attenuation crossing |
+| `cutoff_attenuation_db` | 3 | 合成验证 2026-12-04 | 合成验证 | Attenuation below extrapolated passband (dB) defining the path-cutoff frequency |
+| `cutoff_att_16k_min_db` | 12 | 合成验证 2026-12-04 | 合成验证 | Minimum extrapolated attenuation at 16 kHz (dB) to detect path cutoff |
+| `cutoff_slope_diff_min_db_oct` | 12 | 合成验证 2026-12-04 | 合成验证 | Minimum slope break (sL - sR, dB/oct) to detect path cutoff |
+| `cutoff_right_slope_min_db_oct` | 10 | 合成验证 2026-12-04 | 合成验证 | Minimum stopband roll-off (-sR, dB/oct) to detect path cutoff |
+| `cutoff_hinge_drop_min_db` | 8 | 合成验证 2026-12-04 | 合成验证 | Minimum drop from hinge level to 16 kHz noise median (dB) to detect path cutoff |
+| `cutoff_hinge_max_hz` | 13500 | 合成验证 2026-12-04 | 合成验证 | Maximum fitted hinge frequency (Hz) to detect path cutoff |
+| `cutoff_detect_max_hz` | 15000 | 合成验证 2026-12-04 | 合成验证 | Upper cutoff frequency limit (Hz) below which path cutoff is reported |
+| `cutoff_speech_16k_max_db` | -25 | 合成验证 2026-12-04 | 合成验证 | Maximum speech 16 kHz level relative to max(200 Hz-2.5 kHz) (dB) to confirm path cutoff |
+| `cutoff_lacking_below_hz` | 10000 | 合成验证 2026-12-04 | 合成验证 | Detected path cutoff below this frequency (Hz) is graded lacking; up to cutoff_detect_max_hz as cutoff |
+| `lacking_snr_below_db` | 10 | 合成验证 2026-12-04 | 合成验证 | Speech-over-noise threshold (dB) below which a high band counts as lacking during backtrack |
+| `lacking_drop_below_db` | -20 | 合成验证 2026-12-04 | 合成验证 | Speech level relative to max(3.15-6.3 kHz) (dB) below which a high band counts as lacking during backtrack |
+| `lacking_fallback_hz` | 11000 | 合成验证 2026-12-04 | 合成验证 | Fallback lacking-from frequency (Hz) when mic/unknown lacking finds no qualifying band in 4-12.5 kHz |
+| `tone_missing_cutoff_frac` | 0.95 | 合成验证 2026-12-04 | 合成验证 | Bands with exact center at or above this fraction of lackingFromHz are marked missing when lacking or cutoff |
+| `tone_missing_band_hz` | [100, 12500] | 合成验证 2026-12-04 | 合成验证 | Nominal frequency range (Hz) checked for deep speech-level dips marked as missing |
+| `tone_missing_rel_below_db` | -52 | 合成验证 2026-12-04 | 合成验证 | Speech level relative to max(200-1000 Hz) (dB) below which bands in tone_missing_band_hz are marked missing |
+| `tone_ok_snr_min_db` | 10 | 合成验证 2026-12-04 | 合成验证 | Minimum speech-over-noise margin (dB) for a spectrum band to be marked ok |
+| `tone_ok_rel_min_db` | -45 | 合成验证 2026-12-04 | 合成验证 | Minimum speech level relative to max(200-1000 Hz) (dB) for a spectrum band to be marked ok |
 <!-- thresholds:end -->
 <!-- prettier-ignore-end -->

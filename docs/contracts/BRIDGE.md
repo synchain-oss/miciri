@@ -100,7 +100,10 @@ status: frozen
   `marginDb` 与 `levelDb`（底噪测量余量与 26 个频带电平），末尾追加
   `cause`（`ENUM_BANDWIDTH_CAUSE`，`unknown`、`path`、`mic`）、
   `unknownReason`（`ENUM_BANDWIDTH_UNKNOWN`，`none`、`sample-rate`、`too-short`、`no-pause`、`few-sibilants`、`low-level`、`invalid-input`）、
-  `hfRatioDb`、`midOverNoiseDb`、`hfOverNoiseDb`、`sibilantFrames`（选中人声的读数，缺测为 null）。
+  `hfRatioDb`、`midOverNoiseDb`、`hfOverNoiseDb`、`sibilantFrames`（选中人声的读数，缺测为 null），
+  再追加 `voiceCutoffHz`（人声分析检出的路径截断频率 Hz，未检出为 0）、`lackingFromHz`（缺失高频起点 Hz，无缺失为 0）、
+  `spectrumSpeechDb`、`spectrumNoiseDb`（30 段 1/3 倍频程人声与底噪频谱 dBFS，超出有效频率范围为 null）与
+  `spectrumTone`（30 段色调，`ENUM_SPECTRUM_TONE`：`none`、`ok`、`missing`）；没有人声读数时这五项均为 null。
   安静步频带曲线从 1 kHz 起，每倍频程 6 带。
   再追加 `phrase`（`RESULT_PHRASE`）：依次为 `state`（`ENUM_PHRASE_STATE`：`unknown`、`rejected`、`consistent`、`different`）、
   `unknownReason`（`ENUM_PHRASE_UNKNOWN_REASON`：`none`、`insufficient-points`、`missing-measures`）、`hint`（`ENUM_PHRASE_HINT`：`none`、`gain-changed`、`closer`、`farther`）、
@@ -114,7 +117,7 @@ status: frozen
 - 根上末尾追加 `quietBandwidth`，`connect` 末尾追加 `bandwidth`，形状同 `RESULT_BANDWIDTH` 加公共字段，没有测量为 null。
   前者给最近一次安静测量的原始结论、读数与自己的过期标志，后者给最近一轮接通的人声尝试（即使该轮测不出，也供接通页说明原因）。
   连接页对无法识别的人声不确定理由使用通用的测不出文案。报告与电平卡读 `results.bandwidth`，安静步的频谱读 `quietBandwidth`。
-  `bands` 末尾追加 `voiceHfRatioLackingDb`，为人声高频相对中频的档界。
+  `bands` 末尾追加 `voiceHfRatioLackingDb`（人声高频相对中频的档界）与 `voiceSpectrumHz`（30 段 1/3 倍频程的名义中心频率，25 Hz 至 20 kHz）。
 
 ## 流程页用的追加字段（`bands`、`live`）
 

@@ -307,9 +307,22 @@ void put(Json& j, const BandwidthResult& r, bool stale)
     j.key("hfRatioDb").num(voice.hfRatioDb).key("midOverNoiseDb").num(voice.midOverNoiseDb);
     j.key("hfOverNoiseDb").num(voice.hfOverNoiseDb).key("sibilantFrames");
     if (r.voice)
+    {
         j.integer(voice.sibilantFrames);
+        j.key("voiceCutoffHz").num(voice.cutoffHz).key("lackingFromHz").num(voice.lackingFromHz);
+        j.key("spectrumSpeechDb").nums(voice.spectrumSpeechDb);
+        j.key("spectrumNoiseDb").nums(voice.spectrumNoiseDb);
+        j.key("spectrumTone").openArray();
+        for (const SpectrumTone t : voice.spectrumTone)
+            j.wire(t);
+        j.closeArray();
+    }
     else
+    {
         j.null();
+        j.key("voiceCutoffHz").null().key("lackingFromHz").null();
+        j.key("spectrumSpeechDb").null().key("spectrumNoiseDb").null().key("spectrumTone").null();
+    }
     common(j, r, Tone::None, stale);
     j.close();
 }
@@ -437,6 +450,7 @@ void putBands(Json& j)
     j.key("clickModeratePerMin").num(thr::click::moderate_per_min);
     j.key("clickHeavyPerMin").num(thr::click::heavy_per_min);
     j.key("voiceHfRatioLackingDb").num(thr::voice_bandwidth::hf_ratio_boundary_db);
+    j.key("voiceSpectrumHz").nums(kVoiceSpectrumHz);
     j.close();
 }
 

@@ -79,7 +79,8 @@ inline constexpr auto kResultDistance =
           "drSign", "plosiveSign", "sibilanceSign");
 inline constexpr auto kResultBandwidth =
     names("state", "cutoffHz", "source", "marginDb", "levelDb", "cause", "unknownReason", "hfRatioDb", "midOverNoiseDb",
-          "hfOverNoiseDb", "sibilantFrames");
+          "hfOverNoiseDb", "sibilantFrames", "voiceCutoffHz", "lackingFromHz", "spectrumSpeechDb", "spectrumNoiseDb",
+          "spectrumTone");
 inline constexpr auto kResultPhrase =
     names("state", "unknownReason", "hint", "gainDb", "levelDeltaDb", "silenceDeltaDb", "lowDeltaDb", "highDeltaDb",
           "alphaDeltaDb", "f0DeltaSemitones", "roomDeltaDb", "rate", "levelLimitDb", "silenceLimitDb", "lowLimitDb",
@@ -89,12 +90,12 @@ inline constexpr auto kMeterFields =
     names("levelDbfsL", "levelDbfsR", "peakDbfsL", "peakDbfsR", "clipLatchL", "clipLatchR");
 
 // 追加（流程页用）：档位边界与正在进行的那一步的实时信息，字段含义见 docs/contracts/BRIDGE.md
-inline constexpr auto kSnapshotBands =
-    names("tpTooQuietDbfs", "tpQuietDbfs", "tpLoudDbfs", "tpTooLoudDbfs", "targetPeakDbfs", "snrBadBelowDb",
-          "snrGoodAboveDb", "t20DryBelowS", "t20NormalBelowS", "t20BoomyBelowS", "clipAdviceDropDb", "t20BandsHz",
-          "drResolutionDb", "plosiveResolutionDb", "sibilanceResolutionDb", "drModerateBelowDb", "drHeavyBelowDb",
-          "plosiveModerateAboveDb", "plosiveHeavyAboveDb", "plosiveHeavyMinEvents", "sibilanceModerateAboveDb",
-          "sibilanceHeavyAboveDb", "clickModeratePerMin", "clickHeavyPerMin", "voiceHfRatioLackingDb");
+inline constexpr auto kSnapshotBands = names(
+    "tpTooQuietDbfs", "tpQuietDbfs", "tpLoudDbfs", "tpTooLoudDbfs", "targetPeakDbfs", "snrBadBelowDb", "snrGoodAboveDb",
+    "t20DryBelowS", "t20NormalBelowS", "t20BoomyBelowS", "clipAdviceDropDb", "t20BandsHz", "drResolutionDb",
+    "plosiveResolutionDb", "sibilanceResolutionDb", "drModerateBelowDb", "drHeavyBelowDb", "plosiveModerateAboveDb",
+    "plosiveHeavyAboveDb", "plosiveHeavyMinEvents", "sibilanceModerateAboveDb", "sibilanceHeavyAboveDb",
+    "clickModeratePerMin", "clickHeavyPerMin", "voiceHfRatioLackingDb", "voiceSpectrumHz");
 inline constexpr auto kSnapshotLive =
     names("phase", "round", "rounds", "phaseElapsedSec", "phaseDurationSec", "claps", "clapsNeeded", "clapsMax",
           "directionIndex", "notice", "noticeSec", "clapDetails", "waiting", "canEnd", "need", "needLeft", "heard",
@@ -217,6 +218,7 @@ inline std::vector<Table> contractTables()
         table("ENUM_PHRASE_UNKNOWN_REASON", c::kPhraseUnknownReasonNames),
         table("ENUM_PHRASE_MODE", c::kPhraseModeNames),
         table("ENUM_PHRASE_REF_ERROR", c::kPhraseRefErrorNames),
+        table("ENUM_SPECTRUM_TONE", c::kSpectrumToneNames),
     };
 }
 } // namespace miciri::bridge

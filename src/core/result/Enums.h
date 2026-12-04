@@ -283,5 +283,8 @@ MICIRI_DEFINE_ENUM(PhraseMode, MICIRI_ENUM_PhraseMode)
 #define MICIRI_ENUM_PhraseRefError(X) \
     X(None, "none") X(Mismatch, "mismatch") X(InsufficientPoints, "insufficient-points") X(ChangedDuring, "changed-during")
 MICIRI_DEFINE_ENUM(PhraseRefError, MICIRI_ENUM_PhraseRefError)
+// 人声 30 段频谱每段的色调：无色、正常、明显缺失
+#define MICIRI_ENUM_SpectrumTone(X) X(None, "none") X(Ok, "ok") X(Missing, "missing")
+MICIRI_DEFINE_ENUM(SpectrumTone, MICIRI_ENUM_SpectrumTone)
 // clang-format on
 } // namespace miciri::core

@@ -57,6 +57,7 @@ const WANT = {
     clickModeratePerMin: T("click", "moderate_per_min"),
     clickHeavyPerMin: T("click", "heavy_per_min"),
     voiceHfRatioLackingDb: T("voice_bandwidth", "hf_ratio_boundary_db"),
+    voiceSpectrumHz: T("voice_bandwidth", "spectrum_nominal_hz"),
 };
 const sorted = (o) =>
     Object.fromEntries(

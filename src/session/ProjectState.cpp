@@ -163,6 +163,12 @@ private:
         for (const double x : v)
             put(x);
     }
+    template<class E, std::size_t N, std::enable_if_t<std::is_enum_v<E>, int> = 0>
+    void put(const std::array<E, N>& v)
+    {
+        for (const E x : v)
+            put(x);
+    }
 };
 
 // 读一块。块尾还缺的字段留默认值（旧版本写得少）；值不合法（布尔不是 0 与 1、非有限数、64 位的计数与时刻不在
@@ -260,6 +266,12 @@ private:
     void get(std::array<double, N>& v)
     {
         for (double& x : v)
+            get(x);
+    }
+    template<class E, std::size_t N, std::enable_if_t<std::is_enum_v<E>, int> = 0>
+    void get(std::array<E, N>& v)
+    {
+        for (E& x : v)
             get(x);
     }
     const std::uint8_t* p_;
@@ -396,6 +408,71 @@ void finiteFields(In& in, const std::array<double*, N>& values)
         if ((mask & (1u << i)) == 0)
             *values[i] = std::numeric_limits<double>::quiet_NaN();
     }
+}
+
+template<class Mask, std::size_t N>
+void finiteArray(Out& out, const std::array<double, N>& values)
+{
+    Mask mask = 0;
+    for (std::size_t i = 0; i < N; ++i)
+        if (std::isfinite(values[i]))
+            mask |= static_cast<Mask>(Mask{1} << i);
+    out(mask, values);
+}
+
+template<class Mask, std::size_t N>
+void finiteArray(In& in, std::array<double, N>& values)
+{
+    Mask mask = 0;
+    if (in.left() < sizeof mask + N * sizeof(double))
+    {
+        in.bad = true;
+        return;
+    }
+    in(mask);
+    in.bad = in.bad || (mask >> N) != 0;
+    for (std::size_t i = 0; i < N; ++i)
+    {
+        in(values[i]);
+        if ((mask & (Mask{1} << i)) == 0)
+            values[i] = std::numeric_limits<double>::quiet_NaN();
+    }
+}
+
+// 带宽块尾追加的人声截断与 30 段频谱：放在整块末尾，不移动已有带宽字段，保证旧工程与旧版本兼容。
+constexpr std::size_t kBandwidthVoiceExtraBytes =
+    2 * sizeof(double) + 2 * (sizeof(std::uint32_t) + core::kVoiceSpectrumBands * sizeof(double)) +
+    core::kVoiceSpectrumBands;
+
+void bandwidthVoiceExtra(Out& out, const core::BandwidthResult& r)
+{
+    if (!r.voice)
+        return;
+    const auto& m = *r.voice;
+    const double cutoff = std::isfinite(m.cutoffHz) && m.cutoffHz >= 0.0 ? m.cutoffHz : 0.0;
+    const double lackingFrom = std::isfinite(m.lackingFromHz) && m.lackingFromHz >= 0.0 ? m.lackingFromHz : 0.0;
+    out(cutoff, lackingFrom);
+    finiteArray<std::uint32_t>(out, m.spectrumSpeechDb);
+    finiteArray<std::uint32_t>(out, m.spectrumNoiseDb);
+    out(m.spectrumTone);
+}
+
+void bandwidthVoiceExtra(In& in, core::BandwidthResult& r)
+{
+    if (!r.voice)
+        return;
+    if (in.left() < kBandwidthVoiceExtraBytes)
+    {
+        in.bad = true;
+        return;
+    }
+    auto& m = *r.voice;
+    in(m.cutoffHz, m.lackingFromHz);
+    if (m.cutoffHz < 0.0 || m.lackingFromHz < 0.0)
+        in.bad = true;
+    finiteArray<std::uint32_t>(in, m.spectrumSpeechDb);
+    finiteArray<std::uint32_t>(in, m.spectrumNoiseDb);
+    in(m.spectrumTone);
 }
 
 template<class A>
@@ -684,7 +761,16 @@ Bytes encodeChunks(SavedState s)
         {
             bandwidthVoiceFields(o, r);
             if (slot == Slot::Results)
+            {
                 bandwidthInputs(o, s.bandwidth);
+                bandwidthVoiceExtra(o, r);
+                if (s.bandwidth.sentence.result)
+                    bandwidthVoiceExtra(o, *s.bandwidth.sentence.result);
+                if (s.bandwidth.speech.result)
+                    bandwidthVoiceExtra(o, *s.bandwidth.speech.result);
+            }
+            else
+                bandwidthVoiceExtra(o, r);
         }
         chunk(kRslt, o.bytes);
     };
@@ -814,7 +900,19 @@ Use readResult(In& in, SavedState& s, std::uint8_t slot)
             {
                 bandwidthVoiceFields(in, r);
                 if (current)
+                {
                     bandwidthInputs(in, s.bandwidth);
+                    if (in.left() > 0)
+                    {
+                        bandwidthVoiceExtra(in, r);
+                        if (s.bandwidth.sentence.result)
+                            bandwidthVoiceExtra(in, *s.bandwidth.sentence.result);
+                        if (s.bandwidth.speech.result)
+                            bandwidthVoiceExtra(in, *s.bandwidth.speech.result);
+                    }
+                }
+                else if (in.left() > 0)
+                    bandwidthVoiceExtra(in, r);
             }
             else
             {

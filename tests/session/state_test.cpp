@@ -392,6 +392,105 @@ TEST_CASE("有声的结论优先于安静底噪，底噪正常不能判人声正
     SessionTestAccess::complete(s, StepId::Position, bandwidthOutput(BandwidthSource::Speech, BandwidthState::Ok));
     CHECK(s.view().results.bandwidth->verdict.state == BandwidthState::Ok);
     CHECK(s.view().results.bandwidth->verdict.source == BandwidthSource::Speech);
+
+    // 人声 10–15 kHz 的高频异常（Cutoff）同样会被带宽区段选中，并保留人声来源与新读数。
+    auto voiceCutoff = bandwidthOutput(BandwidthSource::Sentence, BandwidthState::Cutoff);
+    voiceCutoff.results.bandwidth->verdict.cause = core::VoiceBandwidthCause::Path;
+    auto& vm = voiceCutoff.results.bandwidth->voice.emplace();
+    vm.cutoffHz = 12300.0;
+    vm.lackingFromHz = 12300.0;
+    vm.spectrumSpeechDb.fill(-32.0);
+    vm.spectrumSpeechDb.back() = std::numeric_limits<double>::quiet_NaN();
+    vm.spectrumNoiseDb.fill(-74.0);
+    vm.spectrumNoiseDb.back() = std::numeric_limits<double>::quiet_NaN();
+    vm.spectrumTone.fill(core::SpectrumTone::Ok);
+    vm.spectrumTone[28] = core::SpectrumTone::Missing;
+    vm.spectrumTone.back() = core::SpectrumTone::None;
+    SessionTestAccess::complete(s, StepId::Connect, voiceCutoff);
+    REQUIRE(s.view().results.bandwidth);
+    CHECK(s.view().results.bandwidth->verdict.state == BandwidthState::Cutoff);
+    CHECK(s.view().results.bandwidth->verdict.source == BandwidthSource::Sentence);
+    CHECK(s.view().results.bandwidth->verdict.cause == core::VoiceBandwidthCause::Path);
+    CHECK(s.view().results.bandwidth->measures.cutoffHz == 8000.0); // 底噪截止字段语义不变
+    REQUIRE(s.view().results.bandwidth->voice);
+    CHECK(s.view().results.bandwidth->voice->cutoffHz == 12300.0);
+    CHECK(s.view().results.bandwidth->voice->lackingFromHz == 12300.0);
+
+    // 保存并读回：新读数（含 NaN 频段与色调）完整还原。
+    const Bytes savedBytes = session::state::encode(s.save());
+    session::SavedState decoded;
+    REQUIRE(session::state::decode(savedBytes.data(), savedBytes.size(), decoded) == session::state::Read::Loaded);
+    session::Session restored;
+    restored.restore(decoded);
+    const auto& rb = restored.view().results.bandwidth;
+    REQUIRE((rb && rb->voice));
+    CHECK(rb->verdict.state == BandwidthState::Cutoff);
+    CHECK(rb->verdict.source == BandwidthSource::Sentence);
+    CHECK(rb->voice->cutoffHz == 12300.0);
+    CHECK(rb->voice->lackingFromHz == 12300.0);
+    CHECK(rb->voice->spectrumSpeechDb[0] == -32.0);
+    CHECK(std::isnan(rb->voice->spectrumSpeechDb.back()));
+    CHECK(rb->voice->spectrumNoiseDb[0] == -74.0);
+    CHECK(std::isnan(rb->voice->spectrumNoiseDb.back()));
+    CHECK(rb->voice->spectrumTone[28] == core::SpectrumTone::Missing);
+    CHECK(rb->voice->spectrumTone.back() == core::SpectrumTone::None);
+}
+
+TEST_CASE("不含末尾频谱扩展的旧人声带宽块可正常读回，新字段取默认值", "[bandwidth-merge]")
+{
+    using core::BandwidthSource;
+    using core::BandwidthState;
+    using core::VoiceBandwidthCause;
+    using core::VoiceBandwidthUnknown;
+    constexpr auto bw = static_cast<std::uint8_t>(session::Section::Bandwidth);
+    auto appendVoiceOld = [](Bytes& d, VoiceBandwidthCause cause, double hfRatio, int sibFrames) {
+        d.push_back(static_cast<std::uint8_t>(cause));
+        d.push_back(static_cast<std::uint8_t>(VoiceBandwidthUnknown::None));
+        d.push_back(1); // hasVoice
+        d.push_back(0x1F); // 5 项有限掩码
+        appendF64(d, hfRatio);
+        appendF64(d, 40.0);
+        appendF64(d, 10.0);
+        appendF64(d, -5.0);
+        appendF64(d, 30.0);
+        appendLe(d, static_cast<std::uint32_t>(sibFrames), 4);
+        appendLe(d, 100u, 4);
+        appendLe(d, 40u, 4);
+    };
+    // 手写带旧人声块尾（无 30 段频谱扩展）的 RSLT 块
+    Bytes block{0, bw, 0, 0, 0};
+    appendF64(block, 0.0);
+    appendF64(block, 0.0);
+    for (std::size_t i = 0; i < core::kBandwidthCurveBands; ++i)
+        appendF64(block, -300.0);
+    block.push_back(static_cast<std::uint8_t>(BandwidthState::Lacking));
+    block.push_back(static_cast<std::uint8_t>(BandwidthSource::Sentence));
+    block.push_back(0); // legacyQuiet
+    appendVoiceOld(block, VoiceBandwidthCause::Mic, -39.5, 24);
+    block.push_back(1); // sentenceLatest
+    block.push_back(1); // sentence present
+    block.push_back(0); // stale
+    block.push_back(static_cast<std::uint8_t>(BandwidthState::Lacking));
+    appendVoiceOld(block, VoiceBandwidthCause::Mic, -39.5, 24);
+    block.push_back(0); // speech absent
+    block.push_back(0); // noise absent
+
+    const Bytes bytes = withChunk(session::state::encode({}), "RSLT", block);
+    session::SavedState saved;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), saved) == session::state::Read::Loaded);
+    session::Session reopened;
+    reopened.restore(saved);
+    const auto& r = reopened.view().results.bandwidth;
+    REQUIRE((r && r->voice));
+    CHECK(r->verdict.state == BandwidthState::Lacking);
+    CHECK(r->verdict.cause == VoiceBandwidthCause::Mic);
+    CHECK(r->voice->hfRatioDb == -39.5);
+    CHECK(r->voice->sibilantFrames == 24);
+    CHECK(r->voice->cutoffHz == 0.0);
+    CHECK(r->voice->lackingFromHz == 0.0);
+    CHECK(std::isnan(r->voice->spectrumSpeechDb[0]));
+    CHECK(std::isnan(r->voice->spectrumNoiseDb[0]));
+    CHECK(r->voice->spectrumTone[0] == core::SpectrumTone::None);
 }
 
 TEST_CASE("测试句和朗读取最近的人声结论，安静断崖可独立回退", "[bandwidth-merge]")

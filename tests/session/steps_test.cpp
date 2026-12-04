@@ -802,6 +802,11 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     CHECK(r["bandwidth"]["source"].text == "noise");
     CHECK(r["bandwidth"]["unknownReason"].text == "none");
     CHECK(r["bandwidth"]["sibilantFrames"].kind == JsonNode::Kind::Null);
+    CHECK(r["bandwidth"]["voiceCutoffHz"].kind == JsonNode::Kind::Null);
+    CHECK(r["bandwidth"]["lackingFromHz"].kind == JsonNode::Kind::Null);
+    CHECK(r["bandwidth"]["spectrumSpeechDb"].kind == JsonNode::Kind::Null);
+    CHECK(r["bandwidth"]["spectrumNoiseDb"].kind == JsonNode::Kind::Null);
+    CHECK(r["bandwidth"]["spectrumTone"].kind == JsonNode::Kind::Null);
     REQUIRE(r["bandwidth"]["levelDb"].items.size() == 26);
     CHECK(r["bandwidth"]["levelDb"].items.back().number == -80.5);
     CHECK(r["reverb"]["t20Sec"].items.size() == 4);
@@ -809,6 +814,9 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     CHECK(r["gain"]["retestReason"].text == "too-short");
     CHECK(r["hum"]["stale"].flag);
     CHECK(root["bands"].keys() == names(bridge::kSnapshotBands));
+    REQUIRE(root["bands"]["voiceSpectrumHz"].items.size() == core::kVoiceSpectrumBands);
+    CHECK(root["bands"]["voiceSpectrumHz"].items.front().number == Catch::Approx(core::kVoiceSpectrumHz.front()));
+    CHECK(root["bands"]["voiceSpectrumHz"].items.back().number == Catch::Approx(core::kVoiceSpectrumHz.back()));
     CHECK(root["bands"]["tpQuietDbfs"].number == Catch::Approx(thr::gain::tp_quiet_below_dbfs));
     CHECK(root["bands"]["drModerateBelowDb"].number == Catch::Approx(thr::direct_ratio::moderate_below_db));
     CHECK(root["bands"]["plosiveHeavyAboveDb"].number == Catch::Approx(thr::plosive::heavy_above_db));
@@ -833,6 +841,28 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
         for (std::size_t k = 0; k < session::kSectionCount; ++k)
             CHECK(res[std::string(bridge::kResultSections[k])]["stale"].flag == (k == i));
     }
+
+    // 有人声读数时，新追加的 5 项频谱与截断字段非 null 且数组长度为 30。
+    auto withVoice = v;
+    auto& vm = withVoice.results.bandwidth->voice.emplace();
+    vm.cutoffHz = 12400.0;
+    vm.lackingFromHz = 12400.0;
+    vm.spectrumSpeechDb.fill(-35.0);
+    vm.spectrumSpeechDb.back() = std::numeric_limits<double>::quiet_NaN();
+    vm.spectrumNoiseDb.fill(-75.0);
+    vm.spectrumTone.fill(core::SpectrumTone::Ok);
+    vm.spectrumTone.back() = core::SpectrumTone::None;
+    vm.spectrumTone[28] = core::SpectrumTone::Missing;
+    const JsonNode bwWithVoice = JsonReader(session::snapshotJson(withVoice)).parse()["results"]["bandwidth"];
+    CHECK(bwWithVoice["voiceCutoffHz"].number == Catch::Approx(12400.0));
+    CHECK(bwWithVoice["lackingFromHz"].number == Catch::Approx(12400.0));
+    REQUIRE(bwWithVoice["spectrumSpeechDb"].items.size() == core::kVoiceSpectrumBands);
+    CHECK(bwWithVoice["spectrumSpeechDb"].items.front().number == Catch::Approx(-35.0));
+    CHECK(bwWithVoice["spectrumSpeechDb"].items.back().kind == JsonNode::Kind::Null);
+    REQUIRE(bwWithVoice["spectrumNoiseDb"].items.size() == core::kVoiceSpectrumBands);
+    REQUIRE(bwWithVoice["spectrumTone"].items.size() == core::kVoiceSpectrumBands);
+    CHECK(bwWithVoice["spectrumTone"].items[28].text == "missing");
+    CHECK(bwWithVoice["spectrumTone"].items.back().text == "none");
 }
 
 TEST_CASE("the fix list puts no-signal and digital clipping first, then sorts by impact x confidence / cost")

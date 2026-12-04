@@ -1152,6 +1152,7 @@ void Session::mergeBandwidth()
         for (const auto* take : {&latest, &earlier})
             if (take->stale == stale && take->result &&
                 (take->result->verdict.state == BandwidthState::Ok ||
+                 take->result->verdict.state == BandwidthState::Cutoff ||
                  take->result->verdict.state == BandwidthState::Lacking))
             {
                 selected = take;

@@ -1991,6 +1991,226 @@
       "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
       "date": "2026-12-03",
       "note": "底噪谱比达到此值指向话筒，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "spectrum_nominal_hz": {
+      "value": [
+        25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150,
+        4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000
+      ],
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Nominal 1/3-octave band centers (Hz) for the 30-band voice spectrum"
+    },
+    "spectrum_max_rate_frac": {
+      "value": 0.45,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Bands whose exact center exceeds this fraction of sample rate output NaN"
+    },
+    "cutoff_noise_wide_min_dbfs": {
+      "value": -130.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum quiet-frame wideband mean level (dBFS) required to run path-cutoff detection"
+    },
+    "cutoff_noise_mid_min_dbfs": {
+      "value": -125.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum median of quiet-frame 1.6-3.15 kHz band medians (dBFS) required for path-cutoff detection"
+    },
+    "cutoff_trim_drop_min_db": {
+      "value": 18.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum drop from max(1-12.5 kHz) to 16 kHz (dB) before trimming flat quantization floor"
+    },
+    "cutoff_trim_floor_span_db": {
+      "value": 2.5,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Maximum excess above the 16 kHz band (dB) for an upper band to be trimmed as flat floor"
+    },
+    "cutoff_trim_step_max_db": {
+      "value": 2.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Maximum adjacent-band step (dB) while stepping down to trim flat quantization floor"
+    },
+    "cutoff_hinge_base_hz": {
+      "value": 2000.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Base frequency (Hz) for the 1/6-octave candidate hinge grid"
+    },
+    "cutoff_hinge_steps_per_oct": {
+      "value": 6,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Candidate hinge density in steps per octave"
+    },
+    "cutoff_hinge_count": {
+      "value": 17,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Number of candidate hinge points evaluated (m = 1..17)"
+    },
+    "cutoff_fit_min_left_points": {
+      "value": 2,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum number of bands at or below the hinge in piecewise-linear noise-floor fit"
+    },
+    "cutoff_fit_min_right_points": {
+      "value": 1,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum number of bands above the hinge in piecewise-linear noise-floor fit"
+    },
+    "cutoff_fit_left_slope_max_db_oct": {
+      "value": 6.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Maximum absolute passband slope |sL| (dB/oct) allowed in piecewise-linear fit"
+    },
+    "cutoff_search_hinge_frac": {
+      "value": 0.6,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Lower frequency bound (fraction of hinge frequency) for locating the attenuation crossing"
+    },
+    "cutoff_attenuation_db": {
+      "value": 3.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Attenuation below extrapolated passband (dB) defining the path-cutoff frequency"
+    },
+    "cutoff_att_16k_min_db": {
+      "value": 12.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum extrapolated attenuation at 16 kHz (dB) to detect path cutoff"
+    },
+    "cutoff_slope_diff_min_db_oct": {
+      "value": 12.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum slope break (sL - sR, dB/oct) to detect path cutoff"
+    },
+    "cutoff_right_slope_min_db_oct": {
+      "value": 10.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum stopband roll-off (-sR, dB/oct) to detect path cutoff"
+    },
+    "cutoff_hinge_drop_min_db": {
+      "value": 8.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum drop from hinge level to 16 kHz noise median (dB) to detect path cutoff"
+    },
+    "cutoff_hinge_max_hz": {
+      "value": 13500.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Maximum fitted hinge frequency (Hz) to detect path cutoff"
+    },
+    "cutoff_detect_max_hz": {
+      "value": 15000.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Upper cutoff frequency limit (Hz) below which path cutoff is reported"
+    },
+    "cutoff_speech_16k_max_db": {
+      "value": -25.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Maximum speech 16 kHz level relative to max(200 Hz-2.5 kHz) (dB) to confirm path cutoff"
+    },
+    "cutoff_lacking_below_hz": {
+      "value": 10000.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Detected path cutoff below this frequency (Hz) is graded lacking; up to cutoff_detect_max_hz as cutoff"
+    },
+    "lacking_snr_below_db": {
+      "value": 10.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Speech-over-noise threshold (dB) below which a high band counts as lacking during backtrack"
+    },
+    "lacking_drop_below_db": {
+      "value": -20.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Speech level relative to max(3.15-6.3 kHz) (dB) below which a high band counts as lacking during backtrack"
+    },
+    "lacking_fallback_hz": {
+      "value": 11000.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Fallback lacking-from frequency (Hz) when mic/unknown lacking finds no qualifying band in 4-12.5 kHz"
+    },
+    "tone_missing_cutoff_frac": {
+      "value": 0.95,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Bands with exact center at or above this fraction of lackingFromHz are marked missing when lacking or cutoff"
+    },
+    "tone_missing_band_hz": {
+      "value": [100.0, 12500.0],
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Nominal frequency range (Hz) checked for deep speech-level dips marked as missing"
+    },
+    "tone_missing_rel_below_db": {
+      "value": -52.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Speech level relative to max(200-1000 Hz) (dB) below which bands in tone_missing_band_hz are marked missing"
+    },
+    "tone_ok_snr_min_db": {
+      "value": 10.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum speech-over-noise margin (dB) for a spectrum band to be marked ok"
+    },
+    "tone_ok_rel_min_db": {
+      "value": -45.0,
+      "state": "synthetic",
+      "source": "合成验证",
+      "date": "2026-12-04",
+      "note": "Minimum speech level relative to max(200-1000 Hz) (dB) for a spectrum band to be marked ok"
     }
   }
 }

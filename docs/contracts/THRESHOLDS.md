@@ -108,8 +108,8 @@ double w = miciri::thr::noise::frame_ms;  // 数值一律 double
 参考互比缺测时，该项容差为 NaN。总判只用差值与容差均有限的项。任一可测项超限时判为不一致，其余情况若朗读电平或任一谱比缺测，则判为测不出。
 安静段缺测时，其余四项仍可给出判定，安静段标为不可靠。
 
-`voice_bandwidth` 用于接通与位置步的人声高频分析。分帧、频带、擦音、停顿、档界与归因的阈值全部记录在该组。
-`source` 记公开朗读语料仿真，状态为 `synthetic`，因为话筒响应与通路截断均为模拟效果，仍待实录复核。
+`voice_bandwidth` 用于接通与位置步的人声高频分析。分帧、频带、擦音、停顿、档界、归因、路径截断检测、30 段频谱与每段色调的阈值全部记录在该组。
+其中原有谱比与归因阈值状态为 `synthetic`，新增的路径截断、缺失起点与频谱色调阈值按合成验证定的起始值记录，状态同样为 `synthetic`，仍待实录复核。
 见 [算法说明](../ALGORITHMS.md#人声高频带宽)。接通观察的 `no_signal.connect_tail_s`、`connect_pause_s`、`connect_max_extra_s` 控制延长窗口。
 
 工程常量补充口径：`voice_bandwidth` 的 `db_floor_power`、`nfft`、`hop`、`min_frames`

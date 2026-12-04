@@ -3,6 +3,7 @@
 // 阈值的相互关系：生成的头文件能编译、取到值，并且档界保持有序。有人把 thresholds.json
 // 改乱（比如档界颠倒）会在这里变红。
 #include "config/Thresholds.h"
+#include "voice/VoiceBandwidth.h"
 #include <catch2/catch_test_macros.hpp>
 
 namespace thr = miciri::thr;
@@ -42,4 +43,9 @@ TEST_CASE("thresholds keep their bands in order")
     CHECK(thr::direction::guard_min_over_quiet_db > 0.0);
     CHECK(thr::direction::guard_quiet_check_below_dbfs > thr::direction::guard_min_level_dbfs);
     CHECK(thr::direction::guard_quiet_check_below_dbfs < 0.0);
+
+    CHECK(thr::voice_bandwidth::spectrum_nominal_hz == miciri::core::kVoiceSpectrumHz);
+    CHECK(thr::voice_bandwidth::cutoff_lacking_below_hz < thr::voice_bandwidth::cutoff_detect_max_hz);
+    CHECK(thr::voice_bandwidth::cutoff_hinge_max_hz < thr::voice_bandwidth::cutoff_detect_max_hz);
+    CHECK(thr::voice_bandwidth::tone_missing_rel_below_db < thr::voice_bandwidth::tone_ok_rel_min_db);
 }

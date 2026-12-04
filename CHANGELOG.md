@@ -87,6 +87,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- Voice high-frequency analysis now detects audio-path low-pass cutoffs from the pause noise floor before checking sibilants, so steep cutoffs that remove the 3.5–7 kHz sibilant band (e.g. at 4 kHz) are reported as missing highs due to the audio path instead of inconclusive. Cutoffs between 10 and 15 kHz are now graded as a dedicated high-frequency cutoff anomaly (`cutoff`) rather than normal, and the bridge snapshot and project state now include the 30-band 1/3-octave voice/noise spectrum, per-band tones, voice cutoff frequency, and lacking-from frequency.
 - Reworded the high-frequency hints (a cutoff is now described as being in the audio path), and the connect step’s
   test sentence is now called the example sentence.
 - High frequencies are now judged from the voice. The connect step asks for a short test sentence (it can be read again),
