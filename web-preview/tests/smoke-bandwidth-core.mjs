@@ -2,6 +2,7 @@
 
 import { bannersFor, resultModel, voiceBandwidthMessage } from "../../web/app/flow/flow-core.js";
 import { bandwidthNotice } from "../../web/app/report/report-core.js";
+import { detailOf } from "../../web/app/detail/detail-core.js";
 import { createRun } from "./lib/harness.mjs";
 import { SCENES, staled } from "../mock/report-fixtures.js";
 
@@ -38,4 +39,13 @@ for (const [reason, key] of Object.entries({
     run.eq(voiceBandwidthMessage({ state: "unknown", unknownReason: reason })?.key, `flow.bw.unknown.${key}`, reason);
 }
 run.eq(bannersFor(snap, "report"), [], "报告页不生成横幅");
+run.eq(voiceBandwidthMessage({ state: "ok", stale: true }), null, "连接页不显示过期的结论");
+run.eq(voiceBandwidthMessage({ state: "lacking", cause: "mic", stale: true }), null, "连接页不显示过期的偏少");
+const voiceNote = (hfRatioDb) => {
+    const s = SCENES.bandwidthOk();
+    s.results.bandwidth.hfRatioDb = hfRatioDb;
+    return detailOf("noise", s)?.notes?.find((n) => n.key.startsWith("flow.bw.details.voice"));
+};
+run.check(voiceNote(3)?.key === "flow.bw.details.voiceAbove" && !String(voiceNote(3)?.vars?.r).includes("-"), "高频高于中频时写“高出”");
+run.check(voiceNote(-38)?.key === "flow.bw.details.voice" && !String(voiceNote(-38)?.vars?.r).includes("-"), "高频低于中频时写“低”");
 run.finish();

@@ -130,8 +130,8 @@ const BODY = {
                 ...((bw?.source === "sentence" || bw?.source === "speech") &&
                 [bw.hfRatioDb, b?.voiceHfRatioLackingDb, bw.midOverNoiseDb, bw.sibilantFrames].every(Number.isFinite)
                     ? [
-                          A("flow.bw.details.voice", {
-                              r: fmtDb(-bw.hfRatioDb),
+                          A(bw.hfRatioDb > 0 ? "flow.bw.details.voiceAbove" : "flow.bw.details.voice", {
+                              r: fmtDb(Math.abs(bw.hfRatioDb)),
                               thr: fmtDb(-b.voiceHfRatioLackingDb), // 和 r 一样写成“低多少”的正数
                               gq: fmtDb(bw.midOverNoiseDb),
                               n: integer(bw.sibilantFrames),

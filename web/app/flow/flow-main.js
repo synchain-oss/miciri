@@ -587,7 +587,8 @@ function start(shell) {
         const phraseScroll = view === PHRASE ? shell.regions.main.querySelector(".phr")?.scrollTop : null;
         renderSteps(shell.regions.steps, state, view, ctx);
         const cur = renderStack(shell.regions.main, state, view, ctx, animFrom);
-        const bandwidth = view === "connect" ? cur.querySelector('[data-part="connect-bandwidth"]').textContent : "";
+        const bandwidth =
+            view === "connect" ? (cur.querySelector('[data-part="connect-bandwidth"]')?.textContent ?? "") : "";
         if (connectLive.textContent !== bandwidth) connectLive.textContent = bandwidth;
         const result = view === PHRASE && state.results?.phrase;
         const resultHeading = result && cur.querySelector("[data-part='phrase-result'] h3");

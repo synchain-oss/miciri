@@ -1256,6 +1256,7 @@ export function bandwidthCause(bw) {
 }
 
 export function voiceBandwidthMessage(bw) {
+    if (bw?.stale) return null; // 过期的结论不能当成当前结论显示，请用户再读一遍
     if (bw?.state === "ok") return { key: "flow.bw.voice.ok" };
     if (bw?.state === "lacking") return { key: `flow.bw.voice.${bandwidthCause(bw)}` };
     if (bw?.state !== "unknown") return null;

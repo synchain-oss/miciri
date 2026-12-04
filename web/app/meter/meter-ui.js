@@ -351,7 +351,8 @@ export function createMeterCard(o) {
         if (!bandwidthPill.hidden) {
             if (bw.state === "lacking") {
                 bandwidthPill.textContent = t("flow.bw.pill.lacking");
-                bandwidthPill.removeAttribute("title");
+                const cause = bw.cause === "path" || bw.cause === "mic" ? bw.cause : null;
+                bandwidthPill.title = t(cause ? `flow.bw.report.${cause}` : "flow.bw.voice.unknown");
             } else {
                 const vars = { khz: kHz(bw.cutoffHz) };
                 bandwidthPill.textContent = t("flow.bw.pill", vars);
