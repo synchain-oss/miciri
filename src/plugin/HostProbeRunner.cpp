@@ -239,6 +239,7 @@ probe::Reply ProbeRunner::execute(const probe::Action& a)
         return {};
     }
     case probe::Op::CancelStep:
+        // 取消也会作废正在跑的参考句，并把结果恢复成开始前的样子：先把已经发布的那一遍写出来
         pollPhrase();
         if (watch_)
             watch_->cancelIssued = true;
@@ -374,9 +375,15 @@ void ProbeRunner::pollPhrase()
     const auto view = processor_.session().view();
     const auto& phrase = view.phrase;
     const bool running = phrase.status == core::StepStatus::Running;
-    if (phraseWatch_ && (!running || phraseWatch_->mode != phrase.mode))
+    if (phraseWatch_ && !running)
     {
         writePhrase(view, "left-running");
+        phraseWatch_.reset();
+    }
+    else if (phraseWatch_ && phraseWatch_->mode != phrase.mode)
+    {
+        // 上一次运行在两拍之间结束，另一种模式紧接着开始了（只有编辑器能这样开始，探针自己的开始动作会先收上一次）。
+        // 会话里已经是新运行的状态，旧运行没有可写的收尾快照：不写文件，免得文件名和内容对不上。
         phraseWatch_.reset();
     }
     if (!running)

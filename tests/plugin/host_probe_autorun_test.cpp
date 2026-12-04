@@ -102,6 +102,9 @@ juce::String str(const juce::var& v, std::initializer_list<const char*> path)
 }
 
 // 按接近实时的速度喂合成信号，同时让探针定时器在测试线程照常执行。
+// 喂完一段音频后等分析线程收尾的上限：留足余量，负载高的机器上也不会因为慢一点就判失败
+constexpr int kPhraseWaitMs = 5000;
+
 void feedPhraseAudio(MiciriProcessor& p, const std::vector<double>& samples)
 {
     juce::AudioBuffer<float> b(2, kBlock);
@@ -159,7 +162,8 @@ TEST_CASE("the probe navigates while closed and records reference and comparison
     p.editorClosed();
     CHECK(p.navState() == initial);
     feed(p, 1, 0.0);
-    REQUIRE(dispatchUntil([&] { return p.session().view().phrase.mode == core::PhraseMode::Reference; }, 2000));
+    REQUIRE(
+        dispatchUntil([&] { return p.session().view().phrase.mode == core::PhraseMode::Reference; }, kPhraseWaitMs));
     const nav::State phrase{nav::Page::Phrase, false, false, {}};
     CHECK(p.navState() == phrase);
     CHECK(fs::exists(out.path() / pidFile("step-connect-001")));
@@ -175,29 +179,29 @@ TEST_CASE("the probe navigates while closed and records reference and comparison
     }
     feedPhraseAudio(p, take);
     feedPhraseAudio(p, take);
-    REQUIRE(dispatchUntil([&] { return fs::exists(refFile); }, 2000));
+    REQUIRE(dispatchUntil([&] { return fs::exists(refFile); }, kPhraseWaitMs));
     const auto ref = parseFile(refFile);
     CHECK(static_cast<bool>(at(ref, {"phrase", "hasReference"})));
     CHECK(str(ref, {"phrase", "status"}) == "done");
     CHECK(at(ref, {"results", "phrase"}).isVoid());
-    REQUIRE(dispatchUntil([&] { return p.session().view().phrase.mode == core::PhraseMode::Compare; }, 2000));
+    REQUIRE(dispatchUntil([&] { return p.session().view().phrase.mode == core::PhraseMode::Compare; }, kPhraseWaitMs));
 
     feedPhraseAudio(p, take);
-    REQUIRE(dispatchUntil([&] { return fs::exists(takeOne); }, 2000));
+    REQUIRE(dispatchUntil([&] { return fs::exists(takeOne); }, kPhraseWaitMs));
     feedPhraseAudio(p, take);
-    REQUIRE(dispatchUntil([&] { return fs::exists(takeTwo); }, 2000));
+    REQUIRE(dispatchUntil([&] { return fs::exists(takeTwo); }, kPhraseWaitMs));
     CHECK(intField(at(parseFile(takeOne), {"phrase"}), "takeIndex") == 1);
     CHECK(intField(at(parseFile(takeTwo), {"phrase"}), "takeIndex") == 2);
     CHECK(str(parseFile(takeTwo), {"completion"}) == "take-published");
 
     feedPhraseAudio(p, std::vector<double>(static_cast<std::size_t>(kRate)));
-    REQUIRE(dispatchUntil([&] { return fs::exists(stopFile); }, 2000));
+    REQUIRE(dispatchUntil([&] { return fs::exists(stopFile); }, kPhraseWaitMs));
     const auto stopped = parseFile(stopFile);
     CHECK(str(stopped, {"completion"}) == "left-running");
     CHECK(str(stopped, {"phrase", "status"}) == "done");
     CHECK(at(stopped, {"results", "phrase"}).isObject());
     CHECK(static_cast<double>(at(stopped, {"doneSec"})) >= 32.0);
-    REQUIRE(dispatchUntil([&] { return !p.session().view().phrase.hasReference; }, 2000));
+    REQUIRE(dispatchUntil([&] { return !p.session().view().phrase.hasReference; }, kPhraseWaitMs));
     // 等 worker 退出并让脚本记完最后一个回执，再写 final。
     dispatchFor(150);
     p.releaseResources();
