@@ -107,3 +107,11 @@ double w = miciri::thr::noise::frame_ms;  // 数值一律 double
 
 参考互比缺测时，该项容差为 NaN。总判只用差值与容差均有限的项。任一可测项超限时判为不一致，其余情况若朗读电平或任一谱比缺测，则判为测不出。
 安静段缺测时，其余四项仍可给出判定，安静段标为不可靠。
+
+`voice_bandwidth` 用于独立的人声高频分析。分帧、频带、擦音、停顿、档界与归因的阈值全部记录在该组。
+`source` 记公开朗读语料仿真，状态为 `synthetic`，因为话筒响应与通路截断均为模拟效果，仍待实录复核。
+见 [算法说明](../ALGORITHMS.md#人声高频带宽)。
+
+工程常量补充口径：`voice_bandwidth` 的 `db_floor_power`、`nfft`、`hop`、`min_frames`
+沿用 `phrase` 组分析窗与帧移等工程值的元数据口径，`state` 为 `pending`，`date` 为 `null`。
+`source` 以“工程起始值”开头，注明用来与参考实现对拍。这四项的数值由参考实现确定。

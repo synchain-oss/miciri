@@ -6,13 +6,16 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <fstream>
 #include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "core/voice/VoiceSynth.h"
+#include "core/voice/VoiceBandwidthSynth.h"
 #include "voice/Voice.h"
+#include "voice/VoiceBandwidth.h"
 
 using namespace miciri;
 using namespace miciri::testing;
@@ -97,5 +100,39 @@ TEST_CASE("人声 golden：measures 与锁定的值一致", "[voice][golden]")
         INFO(shown.str());
         CHECK(actual[i].first == kGolden[i].first);
         CHECK(std::fabs(actual[i].second - kGolden[i].second) <= kAbsTol + kRelTol * std::fabs(kGolden[i].second));
+    }
+}
+
+TEST_CASE("人声带宽 golden：5 项 dB 和 3 项帧数与参考值一致", "[voice][golden]")
+{
+    const auto speech = bandwidthSpeech();
+    auto full = speech;
+    addBandwidthFloor(full);
+    auto mic = bandwidthLowpass(speech, 4, 6000.0);
+    addBandwidthFloor(mic);
+    auto path = bandwidthLowpass(full, 16, 7000.0);
+
+    std::ifstream golden("tests/golden/dsp/voice_bandwidth.txt");
+    REQUIRE(golden.is_open());
+    std::string header;
+    std::getline(golden, header);
+    for (const auto* x : {&full, &mic, &path})
+    {
+        const auto m = core::analyseVoiceBandwidth(*x, kVoiceBandwidthRate).measures;
+        std::string label;
+        REQUIRE(golden >> label);
+        INFO(label);
+        for (double value : {m.hfRatioDb, m.midOverNoiseDb, m.hfOverNoiseDb, m.noiseTiltDb, m.quietGapDb})
+        {
+            double expected = 0.0;
+            REQUIRE(golden >> expected);
+            CHECK(value == within(expected, kAbsTol));
+        }
+        for (int value : {m.sibilantFrames, m.activeFrames, m.quietFrames})
+        {
+            int expected = 0;
+            REQUIRE(golden >> expected);
+            CHECK(value == expected);
+        }
     }
 }

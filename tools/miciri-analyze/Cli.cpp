@@ -35,12 +35,13 @@ std::string usage()
            "             following vowel, vowel references, effective bandwidth, whether the high band is off.\n"
            "  clicks     natural reading: mouth clicks per minute, the loudest relative to speech, count.\n"
            "  direction  one direction take: median K-weighted level of the active frames and brightness.\n"
+           "  voice-bandwidth  the whole file as one take: speech high-frequency ratio and bandwidth verdict.\n"
            "--gain-db adds that many dB to every sample first (all modes), e.g. 3.01 to undo a -3 dB pan law\n"
            "applied when a mono track was exported as two identical channels.\n"
            "--floor-dbfs (level only) is the noise floor (RMS, dBFS) a connect step would have read; like the\n"
            "plugin, it widens the flat-top tolerance. Without it the flat-top check uses the relative tolerance.\n"
-           "Stereo files: a channel check runs first and every mode analyses the channel it picks (the louder\n"
-           "one, the left when they are identical or opposite). Only the first two channels are read.\n";
+           "voice-bandwidth averages all channels. Other modes check the first two channels and analyse the\n"
+           "channel they pick (the louder one, the left when they are identical or opposite).\n";
 }
 
 bool parseNumber(const std::string& text, double& out)

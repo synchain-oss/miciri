@@ -12,6 +12,7 @@
 #include "direction/Direction.h"
 #include "room/Room.h"
 #include "voice/Voice.h"
+#include "voice/VoiceBandwidth.h"
 
 namespace miciri::tools
 {
@@ -158,6 +159,30 @@ Obj directionJson(const std::vector<double>& x, double sr)
     const DirectionTake t = measureDirectionTake(x, sr);
     return Obj().add("active", t.active).add("levelDb", t.levelDb).add("brightnessDb", t.brightnessDb);
 }
+
+Obj voiceBandwidthJson(const std::vector<double>& x, double sr)
+{
+    const VoiceBandwidth r = analyseVoiceBandwidth(x, sr);
+    const auto& m = r.measures;
+    constexpr std::array<std::string_view, 3> states{"unknown", "ok", "lacking"};
+    constexpr std::array<std::string_view, 3> causes{"unknown", "path", "mic"};
+    constexpr std::array<std::string_view, 7> reasons{"none",          "sample-rate", "too-short",    "no-pause",
+                                                      "few-sibilants", "low-level",   "invalid-input"};
+    return Obj()
+        .add("measures", Obj()
+                             .add("hfRatioDb", m.hfRatioDb)
+                             .add("midOverNoiseDb", m.midOverNoiseDb)
+                             .add("hfOverNoiseDb", m.hfOverNoiseDb)
+                             .add("noiseTiltDb", m.noiseTiltDb)
+                             .add("quietGapDb", m.quietGapDb)
+                             .add("sibilantFrames", static_cast<std::int64_t>(m.sibilantFrames))
+                             .add("activeFrames", static_cast<std::int64_t>(m.activeFrames))
+                             .add("quietFrames", static_cast<std::int64_t>(m.quietFrames)))
+        .add("verdict", Obj()
+                            .add("state", states[static_cast<std::size_t>(r.state)])
+                            .add("cause", causes[static_cast<std::size_t>(r.cause)])
+                            .add("unknownReason", reasons[static_cast<std::size_t>(r.unknownReason)]));
+}
 } // namespace
 
 std::optional<Mode> parseMode(std::string_view name)
@@ -180,15 +205,34 @@ std::string analyseModeToJson(Mode mode, const WavData& wav)
 {
     if (mode == Mode::Level)
         return {};
-    const ChannelPick pick = pickChannel(wav);
-    const std::vector<double>& x = *pick.samples;
     const double sr = wav.sampleRate;
 
     Obj root;
     root.add("mode", modeName(mode))
         .add("sampleRate", sr)
         .add("channels", count(wav.channels.size()))
-        .add("seconds", static_cast<double>(x.size()) / sr);
+        .add("seconds", static_cast<double>(wav.channels.front().size()) / sr);
+    if (mode == Mode::VoiceBandwidth)
+    {
+        if (wav.channels.size() == 1)
+            root.add("analysedChannel", std::string_view("left"))
+                .add("voiceBandwidth", voiceBandwidthJson(wav.channels.front(), sr));
+        else
+        {
+            std::vector<double> average(wav.channels.front().size());
+            for (const auto& channel : wav.channels)
+                for (std::size_t i = 0; i < average.size(); ++i)
+                    average[i] += channel[i];
+            for (double& v : average)
+                v /= static_cast<double>(wav.channels.size());
+            root.add("analysedChannel", std::string_view("average"))
+                .add("voiceBandwidth", voiceBandwidthJson(average, sr));
+        }
+        return root.str() + "\n";
+    }
+
+    const ChannelPick pick = pickChannel(wav);
+    const auto& x = *pick.samples;
     if (pick.stereo)
         root.addRaw("channelCheck", pick.channelCheck);
     root.add("analysedChannel", toString(pick.channel));
@@ -214,6 +258,7 @@ std::string analyseModeToJson(Mode mode, const WavData& wav)
         root.add("direction", directionJson(x, sr));
         break;
     case Mode::Level:
+    case Mode::VoiceBandwidth:
         break;
     }
     return root.str() + "\n";

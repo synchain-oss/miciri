@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,7 @@
 #include "config/Thresholds.h"
 #include "core/level/Synth.h"
 #include "core/room/ClapSynth.h"
+#include "core/voice/VoiceBandwidthSynth.h"
 #include "core/voice/VoiceSynth.h"
 
 using namespace miciri;
@@ -370,7 +372,64 @@ TEST_CASE("every mode on digital silence exits 0 and prints only finite numbers"
     }
 }
 
-TEST_CASE("a stereo file is analysed on the channel the channel check picks, in every mode")
+TEST_CASE("voice-bandwidth reports measures and verdict for the mean of all channels")
+{
+    auto take = bandwidthSpeech();
+    addBandwidthFloor(take);
+    // 前两路的干扰相消，完整句子由第二、三路各提供一半。
+    std::vector<double> first(take.size());
+    std::vector<double> second(take.size());
+    std::vector<double> third(take.size());
+    for (std::size_t i = 0; i < take.size(); ++i)
+    {
+        first[i] = 0.1 * std::sin(2.0 * kPi * 1200.0 * static_cast<double>(i) / kVoiceBandwidthRate);
+        second[i] = -first[i];
+        auto& part = i < take.size() / 2 ? second : third;
+        part[i] += 3.0 * take[i];
+    }
+    const std::vector<std::string> args{"--mode", "voice-bandwidth"};
+    const auto multichannel = run(args, makeWav({first, second, third}, kVoiceBandwidthRate));
+    const auto mono = runMono(args, take, kVoiceBandwidthRate);
+    INFO(mono.out);
+    REQUIRE(multichannel.exitCode == 0);
+    REQUIRE(mono.exitCode == 0);
+    CHECK(looksValid(multichannel.out));
+    CHECK(contains(multichannel.out, "\"mode\":\"voice-bandwidth\""));
+    CHECK(contains(multichannel.out, "\"channels\":3"));
+    CHECK(contains(multichannel.out, "\"analysedChannel\":\"average\""));
+    CHECK_FALSE(contains(multichannel.out, "\"channelCheck\""));
+    const auto section = sectionAt(multichannel.out, "voiceBandwidth");
+    const auto measures = sectionAt(multichannel.out, "measures");
+    CHECK(measures > section);
+    for (const char* key : {"hfRatioDb", "midOverNoiseDb", "hfOverNoiseDb", "noiseTiltDb", "quietGapDb",
+                            "sibilantFrames", "activeFrames", "quietFrames"})
+        CHECK(numberAt(multichannel.out, key, measures) == within(numberAt(mono.out, key), 1e-6));
+    CHECK(numberAt(multichannel.out, "hfRatioDb", measures) >= -25.0);
+    CHECK(numberAt(multichannel.out, "hfRatioDb", measures) < 0.0);
+    CHECK(
+        contains(multichannel.out, "\"verdict\":{\"state\":\"ok\",\"cause\":\"unknown\",\"unknownReason\":\"none\"}"));
+
+    const auto lowRate = runMono(args, take, 32000.0);
+    REQUIRE(lowRate.exitCode == 0);
+    CHECK(looksValid(lowRate.out));
+    CHECK(contains(lowRate.out, "\"hfRatioDb\":null"));
+    CHECK(contains(lowRate.out,
+                   "\"verdict\":{\"state\":\"unknown\",\"cause\":\"unknown\",\"unknownReason\":\"sample-rate\"}"));
+
+    auto filtered = bandwidthLowpass(bandwidthSpeech(), 4, 6000.0);
+    addBandwidthFloor(filtered);
+    const auto mic = runMono(args, filtered, kVoiceBandwidthRate);
+    REQUIRE(mic.exitCode == 0);
+    CHECK(contains(mic.out, "\"verdict\":{\"state\":\"lacking\",\"cause\":\"mic\",\"unknownReason\":\"none\"}"));
+
+    take[100] = std::numeric_limits<double>::quiet_NaN();
+    const auto invalid = runMono(args, take, kVoiceBandwidthRate);
+    REQUIRE(invalid.exitCode == 0);
+    CHECK(contains(invalid.out,
+                   "\"verdict\":{\"state\":\"unknown\",\"cause\":\"unknown\",\"unknownReason\":\"invalid-input\"}"));
+}
+
+TEST_CASE("a stereo direction file is analysed on the channel the channel check picks")
 {
     const std::vector<double> take = voice(kFs, 4.0, 0.1, 3);
     const std::vector<double> floorOnly = whiteNoise(take.size(), 1e-5, 9);
@@ -431,4 +490,5 @@ TEST_CASE("--help exits 0, lists every mode and says to share the numbers, never
         CHECK(contains(r.err, "  " + std::string(entry.first) + " "));
     CHECK(contains(r.err, "never the audio"));
     CHECK(contains(r.err, "--gain-db"));
+    CHECK(contains(r.err, "averages all channels"));
 }

@@ -1868,5 +1868,210 @@
       "date": null,
       "note": "建立参考句需要读的遍数"
     }
+  },
+  "voice_bandwidth": {
+    "nfft": {
+      "value": 1024,
+      "state": "pending",
+      "source": "工程起始值：对拍参考实现的工程常量",
+      "date": null,
+      "note": "参考实现的 FFT 帧长，单位为样本。"
+    },
+    "hop": {
+      "value": 256,
+      "state": "pending",
+      "source": "工程起始值：对拍参考实现的工程常量",
+      "date": null,
+      "note": "参考实现的帧移，单位为样本。"
+    },
+    "min_sample_rate_hz": {
+      "value": 40000,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "分析的最低采样率，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "min_frames": {
+      "value": 2,
+      "state": "pending",
+      "source": "工程起始值：对拍参考实现的工程常量",
+      "date": null,
+      "note": "参考实现允许分析的最少完整帧数。"
+    },
+    "wide_band_hz": {
+      "value": [80, 20000],
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "区分活动与安静的频带，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "mid_band_hz": {
+      "value": [4000, 7000],
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "人声谱比的中频带，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "hf_band_hz": {
+      "value": [11000, 14000],
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "人声谱比的高频带，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "sibilant_band_hz": {
+      "value": [3500, 7000],
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "擦音检测频带，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "sibilant_low_band_hz": {
+      "value": [200, 1500],
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "擦音检测的低频对照带，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "sibilant_mid_band_hz": {
+      "value": [1500, 3500],
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "擦音检测的中频对照带，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "active_pct": {
+      "value": 95,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "取强帧参考的宽带电平百分位，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "active_within_db": {
+      "value": 15,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "活动帧允许低于强帧参考的最大电平差，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "quiet_pct": {
+      "value": 20,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "安静帧电平的百分位上限，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "sibilant_over_noise_ratio": {
+      "value": 10,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "擦音带功率相对该带底噪的最小倍数，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "sibilant_over_low_ratio": {
+      "value": 2,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "擦音带功率相对低频对照带的最小倍数，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "sibilant_over_mid_ratio": {
+      "value": 0.5,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "擦音带功率相对中频对照带的最小倍数，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "sibilant_min_ms": {
+      "value": 40,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "擦音段的最短长度，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "sibilant_gap_ms": {
+      "value": 15,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "同一擦音段可跨过的最大空隙，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "sibilant_min_frames": {
+      "value": 8,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "整段录音所需的最少擦音帧数，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "noise_subtraction_floor_frac": {
+      "value": 0.05,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "扣底噪后保留的最小底噪比例，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "db_floor_power": {
+      "value": 1e-30,
+      "state": "pending",
+      "source": "工程起始值：对拍参考实现的工程常量",
+      "date": null,
+      "note": "参考实现转换为 dB 前使用的绝对功率下限。"
+    },
+    "quiet_min_frames": {
+      "value": 20,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "底噪参考所需的最少安静帧数，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "quiet_gap_min_db": {
+      "value": 15,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "活动帧相对安静帧所需的最小宽带电平差，只拦几乎没有动态的输入（全零、连续噪声）。仿真里有停顿的录音能下结论的最小差约 18 dB；25 dB 会在电平低 20 dB 时把约五分之一的通路截断判成不确定，而没有停顿时真正挡住误报的是判缺的中频余量门槛。待实录复核。"
+    },
+    "hf_ratio_boundary_db": {
+      "value": -32,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "扣底噪后的高频相对中频的档界，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "lacking_margin_db": {
+      "value": 3,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "假设高频落在谱比档界，仍需高出高频底噪的余量，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "ok_hf_over_noise_min_db": {
+      "value": 10,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "正常档要求高频高于高频底噪的最小余量，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "cause_min_noise_power": {
+      "value": 1e-20,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "归因所需的两带底噪功率须分别大于此值，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "cause_path_below_db": {
+      "value": -20,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "底噪谱比小于此值指向通路，按语料仿真及合成信号验证，待实录复核。"
+    },
+    "cause_mic_at_least_db": {
+      "value": -12,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
+      "date": "2026-12-03",
+      "note": "底噪谱比达到此值指向话筒，按语料仿真及合成信号验证，待实录复核。"
+    }
   }
 }
