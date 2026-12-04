@@ -29,7 +29,7 @@ export default {
         "flow.bw.report.mic": "人声里的高频明显偏少，多半是话筒本身或朝向的问题。让话筒正对着嘴再测，或者换一支话筒。",
         "flow.bw.reread": "再读测试句",
         "flow.bw.details.voice":
-            "高频比中频低 {r} dB（低于 {thr} dB 算偏少），中频高出底噪 {gq} dB，擦音 {n} 帧，来源：{source}。",
+            "高频比中频低 {r} dB（低出 {thr} dB 以上算偏少），中频高出底噪 {gq} dB，擦音 {n} 帧，来源：{source}。",
         "flow.bw.sourceSentence": "测试句",
         "flow.step.connect": "连接",
         "flow.step.gain": "增益",
@@ -466,7 +466,7 @@ export default {
             "Your voice is clearly missing high frequencies, most likely because of the mic itself or the way it faces you. Point it straight at your mouth and check again, or try another mic.",
         "flow.bw.reread": "Read the test sentence again",
         "flow.bw.details.voice":
-            "High band {r} dB below the mid band (below {thr} dB counts as missing), mid band {gq} dB above the noise, {n} sibilant frames, source: {source}.",
+            "High band {r} dB below the mid band (more than {thr} dB below counts as missing), mid band {gq} dB above the noise, {n} sibilant frames, source: {source}.",
         "flow.bw.sourceSentence": "test sentence",
         "flow.step.connect": "Connect",
         "flow.step.gain": "Gain",
@@ -950,7 +950,7 @@ export default {
             "Votre voix manque nettement de hautes fréquences, très probablement à cause du micro lui-même ou de son orientation. Orientez-le face à votre bouche et vérifiez à nouveau, ou essayez un autre micro.",
         "flow.bw.reread": "Relire la phrase de test",
         "flow.bw.details.voice":
-            "Bande haute à {r}\u00a0dB sous la bande médiane (en dessous de {thr}\u00a0dB, elle est jugée manquante), bande médiane à {gq}\u00a0dB au-dessus du bruit, {n} trames sifflantes, source\u202f: {source}.",
+            "Bande haute à {r}\u00a0dB sous la bande médiane (plus de {thr}\u00a0dB en dessous\u202f: jugée manquante), bande médiane à {gq}\u00a0dB au-dessus du bruit, {n} trames sifflantes, source\u202f: {source}.",
         "flow.bw.sourceSentence": "phrase de test",
         "flow.step.connect": "Connexion",
         "flow.step.gain": "Gain",

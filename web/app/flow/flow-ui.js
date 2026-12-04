@@ -340,8 +340,8 @@ function connectPage(state, ctx) {
     add(
         col,
         el("h2", { class: "pn__title", text: t(ok ? "flow.cn.title.ok" : "flow.cn.title.first") }),
-        result(),
         sentence(),
+        result(),
         el("p", {
             class: "pn__lead",
             text: t(ok ? (m.stereo ? "flow.cn.lead.ok.st" : "flow.cn.lead.ok") : "flow.cn.lead.first"),

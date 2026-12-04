@@ -132,7 +132,7 @@ const BODY = {
                     ? [
                           A("flow.bw.details.voice", {
                               r: fmtDb(-bw.hfRatioDb),
-                              thr: fmtDb(b.voiceHfRatioLackingDb),
+                              thr: fmtDb(-b.voiceHfRatioLackingDb), // 和 r 一样写成“低多少”的正数
                               gq: fmtDb(bw.midOverNoiseDb),
                               n: integer(bw.sibilantFrames),
                               source: {
