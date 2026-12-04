@@ -36,22 +36,29 @@ try {
         return read(detailNotes);
     };
     for (const [lang, [sentence, ok, mic, path, low, other]] of Object.entries({
-        zh: ["四十七，七十四，三十四，四十三。", "高频正常", "话筒本身", "通路把高频截掉", "声音偏小", "请读完整句话"],
+        zh: [
+            "四十七，七十四，三十四，四十三。",
+            "高频正常",
+            "话筒本身",
+            "音频路径中被截断",
+            "声音偏小",
+            "请完整朗读例句",
+        ],
         en: [
             "Six spoons of fresh snow peas.",
             "look normal",
             "mic itself",
-            "signal path cuts",
+            "cut off in the audio path",
             "level is too low",
-            "Read the whole sentence",
+            "Read the whole example sentence",
         ],
         fr: [
             "Ça sent le sucre et le citron.",
             "semblent normales",
             "micro lui-même",
-            "trajet du signal les coupait",
+            "coupées dans le trajet audio",
             "niveau est trop faible",
-            "Lisez toute la phrase",
+            "Lisez toute la phrase d’exemple",
         ],
     })) {
         await open(lang);
@@ -85,10 +92,10 @@ try {
         await open(lang, "bandwidthReport");
         run.check((await read(notice))?.includes(mic), `${lang}：报告显示话筒归因`);
         run.eq(await pageLayoutProblems(page, doc, win), [], `${lang}：报告不裁字、不压字`);
-        const labels = { zh: "高频偏少", en: "Missing highs", fr: "Aigus manquants" };
-        run.eq(await read(pill), labels[lang], `${lang}：电平卡标出高频偏少`);
+        const labels = { zh: "高频缺失", en: "Missing highs", fr: "Aigus manquants" };
+        run.eq(await read(pill), labels[lang], `${lang}：电平卡标出高频缺失`);
         const detail = await openNoiseDetail();
-        const sentenceSource = { zh: "测试句", en: "test sentence", fr: "phrase de test" };
+        const sentenceSource = { zh: "例句", en: "example sentence", fr: "phrase d’exemple" };
         run.check(detail?.includes(sentenceSource[lang]) && /38[.,]0 dB/.test(detail), `${lang}：人声详情有来源与读数`);
         await click(part("detail-close"));
         await click(part("bandwidth-reread"));

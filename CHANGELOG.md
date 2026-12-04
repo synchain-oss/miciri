@@ -87,6 +87,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- Updated the high-frequency wording following the maintainers’ fourth review; the connect step’s test sentence is
+  now called the example sentence.
 - High frequencies are now judged from the voice. The connect step asks for a short test sentence (it can be read again),
   and the reading in the distance step checks again. A noise floor that looks complete no longer counts as normal: the
   noise-floor cliff reports a path cutoff only when the voice gives no result, and helps tell a path cutoff from the mic.

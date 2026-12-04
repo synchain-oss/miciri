@@ -127,7 +127,7 @@ while you are on another page, and the signal status at the top left follows it.
 received" and "Next: Mic direction (optional)" becomes available (with the microphone type "headset" there is no mic direction step, and the button says "Start the gain test"). Closing the plug-in window stops the listening. This step also
 reports the sample rate and buffer size, and on a stereo track whether both channels carry sound.
 The high-frequency check uses your voice, both here and during the reading in the Distance step. It works with other words
-too. Press "Read it again" for another check. You can carry on while the result is pending. A sharp drop in the background
+too. Press "Please read it again" for another check. You can carry on while the result is pending. A sharp drop in the background
 noise spectrum can also indicate a cutoff in the signal path.
 
 The check only catches clear high-frequency loss or a signal-path cutoff. It misses gradual roll-off, as with most
