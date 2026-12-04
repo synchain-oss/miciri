@@ -223,6 +223,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Fixed
 
+- Voice high-frequency analysis: short, continuous readings without a real pause no longer mistake trailing voice for an
+  audio-path cutoff or falsely report that the recording level is too low.
 - The report no longer says the recording position moved after a gain-only or channel-layout change.
 - The preview marks distance results stale after a gain change and invalidates all result sections after a room change,
   matching the native session.

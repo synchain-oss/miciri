@@ -2009,6 +2009,13 @@
       "date": "2026-12-04",
       "note": "精确中心超过采样率该比例的频段输出 NaN，无量纲比例。"
     },
+    "spectrum_ref_band_hz": {
+      "value": [200, 1000],
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 62 种条件 × 4 档电平 × 5 种底噪，调参与盲测按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "人声频谱相对电平参考段（取该频率范围内 1/3 倍频程人声频谱的最大值），单位为 Hz。"
+    },
     "cutoff_noise_wide_min_dbfs": {
       "value": -130.0,
       "state": "synthetic",
@@ -2484,6 +2491,83 @@
       "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 51 种条件 × 4 档电平 × 5 种底噪，另加 44.1 kHz 边界集，调参与盲测按说话人分两折）",
       "date": "2026-12-04",
       "note": "说话谱上端截止可报告的截止频率上限（单位 Hz），按语料仿真及合成信号验证，待实录复核。"
+    },
+    "pause_guard_floor_pct": {
+      "value": 2,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 5 种停顿结构 × 9 种条件 × 4 档电平 × 5 种底噪，按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "停顿防护提取洁净安静帧时取宽带帧电平底噪参考的百分位，单位为百分位（%）。"
+    },
+    "pause_guard_floor_margin_db": {
+      "value": 8.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 5 种停顿结构 × 9 种条件 × 4 档电平 × 5 种底噪，按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "停顿防护候选安静帧允许高出底噪百分位的最大宽带电平差，单位为 dB。"
+    },
+    "pause_guard_min_run_ms": {
+      "value": 200.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 5 种停顿结构 × 9 种条件 × 4 档电平 × 5 种底噪，按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "停顿防护要求洁净安静帧连续段达到的最短时长，单位为 ms。"
+    },
+    "pause_guard_max_gap_frames": {
+      "value": 1,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 5 种停顿结构 × 9 种条件 × 4 档电平 × 5 种底噪，按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "停顿防护扫描连续安静段时允许合并的最大断口长度，单位为帧。"
+    },
+    "pause_guard_wdb_std_max_db": {
+      "value": 3.5,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 5 种停顿结构 × 9 种条件 × 4 档电平 × 5 种底噪，按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "停顿防护宽带平稳门允许洁净安静帧宽带电平标准差的上限，单位为 dB。"
+    },
+    "pause_guard_iqr_band_hz": {
+      "value": [200, 3150],
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 5 种停顿结构 × 9 种条件 × 4 档电平 × 5 种底噪，按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "停顿防护分频段平稳门统计各 1/3 倍频程段四分位距中位数的名义中心频率范围，单位为 Hz。"
+    },
+    "pause_guard_band_iqr_max_db": {
+      "value": 8.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 5 种停顿结构 × 9 种条件 × 4 档电平 × 5 种底噪，按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "停顿防护分频段平稳门允许 200–3150 Hz 各段四分位距中位数的上限，单位为 dB。"
+    },
+    "pause_guard_vshare_voice_band_hz": {
+      "value": [200, 1000],
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 5 种停顿结构 × 9 种条件 × 4 档电平 × 5 种底噪，按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "停顿防护非人声低频谱形门计算 4 kHz 以内人声能量占比的分子频带，单位为 Hz。"
+    },
+    "pause_guard_vshare_total_band_hz": {
+      "value": [80, 4000],
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 5 种停顿结构 × 9 种条件 × 4 档电平 × 5 种底噪，按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "停顿防护非人声低频谱形门计算 4 kHz 以内人声能量占比的分母频带，单位为 Hz。"
+    },
+    "pause_guard_vshare_4k_max_db": {
+      "value": -3.2,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 5 种停顿结构 × 9 种条件 × 4 档电平 × 5 种底噪，按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "停顿防护非人声低频谱形门允许洁净安静帧 200–1000 Hz 相对 80–4000 Hz 功率占比的上限，单位为 dB。"
+    },
+    "pause_guard_low_level_diff_db": {
+      "value": 2.0,
+      "state": "synthetic",
+      "source": "公开朗读语料仿真（VCTK、AISHELL-3，80 位说话人 × 5 种停顿结构 × 9 种条件 × 4 档电平 × 5 种底噪，按说话人分两折）",
+      "date": "2026-12-04",
+      "note": "步骤 8 本该报低电平时，最低 20% 安静帧宽带均值高于洁净安静帧超过该值即改报缺少停顿，单位为 dB。"
     }
   }
 }

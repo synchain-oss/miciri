@@ -46,6 +46,23 @@ TEST_CASE("thresholds keep their bands in order")
     CHECK(thr::direction::guard_quiet_check_below_dbfs < 0.0);
 
     CHECK(thr::voice_bandwidth::spectrum_nominal_hz == miciri::core::kVoiceSpectrumHz);
+    CHECK(thr::voice_bandwidth::spectrum_ref_band_hz[0] == miciri::core::kVoiceSpectrumHz[9]);
+    CHECK(thr::voice_bandwidth::spectrum_ref_band_hz[1] == miciri::core::kVoiceSpectrumHz[16]);
+    CHECK(thr::voice_bandwidth::pause_guard_floor_pct > 0.0);
+    CHECK(thr::voice_bandwidth::pause_guard_floor_pct < thr::voice_bandwidth::quiet_pct);
+    CHECK(thr::voice_bandwidth::pause_guard_floor_margin_db > 0.0);
+    CHECK(thr::voice_bandwidth::pause_guard_min_run_ms > 0.0);
+    CHECK(thr::voice_bandwidth::pause_guard_max_gap_frames >= 0.0);
+    CHECK(thr::voice_bandwidth::pause_guard_wdb_std_max_db > 0.0);
+    CHECK(thr::voice_bandwidth::pause_guard_iqr_band_hz[0] == miciri::core::kVoiceSpectrumHz[9]);
+    CHECK(thr::voice_bandwidth::pause_guard_iqr_band_hz[1] == miciri::core::kVoiceSpectrumHz[21]);
+    CHECK(thr::voice_bandwidth::pause_guard_band_iqr_max_db > 0.0);
+    CHECK(thr::voice_bandwidth::pause_guard_vshare_voice_band_hz[0] >=
+          thr::voice_bandwidth::pause_guard_vshare_total_band_hz[0]);
+    CHECK(thr::voice_bandwidth::pause_guard_vshare_voice_band_hz[1] <=
+          thr::voice_bandwidth::pause_guard_vshare_total_band_hz[1]);
+    CHECK(thr::voice_bandwidth::pause_guard_vshare_4k_max_db < 0.0);
+    CHECK(thr::voice_bandwidth::pause_guard_low_level_diff_db > 0.0);
     CHECK(thr::voice_bandwidth::cutoff_lacking_below_hz < thr::voice_bandwidth::cutoff_detect_max_hz);
     CHECK(thr::voice_bandwidth::cutoff_hinge_max_hz < thr::voice_bandwidth::cutoff_detect_max_hz);
     CHECK(thr::voice_bandwidth::cutoff_lacking_below_hz < thr::voice_bandwidth::topcut_noise_aa_min_hz);

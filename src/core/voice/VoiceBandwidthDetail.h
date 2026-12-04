@@ -26,10 +26,24 @@ struct TopCutDiagnostics
     double topCutHz = 0.0;
 };
 
+// 停顿防护的诊断读数，供命令行工具排查洁净安静段是否可靠，不进入结果契约与桥快照。
+struct PauseGuardDiagnostics
+{
+    bool passed = false;
+    int cleanFrames = 0;
+    int minFrames = 0;
+    double maxRunMs = 0.0;
+    double wdbStdDb = std::numeric_limits<double>::quiet_NaN();
+    double bandIqrDb = std::numeric_limits<double>::quiet_NaN();
+    double vshare4kDb = std::numeric_limits<double>::quiet_NaN();
+    double wideCleanDb = std::numeric_limits<double>::quiet_NaN();
+};
+
 struct BandwidthAnalysis
 {
     VoiceBandwidth result;
     TopCutDiagnostics topCut;
+    PauseGuardDiagnostics pauseGuard;
 };
 
 // 频带两端按 bin 覆盖比例积分。擦音段按首末真帧之间的长度计数。

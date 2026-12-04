@@ -60,15 +60,29 @@ namespace b = thr::voice_bandwidth;
 
 static_assert(b::spectrum_nominal_hz.size() == kVoiceSpectrumBands);
 
-// 30 段 1/3 倍频程表（k = -16..13）里的关键频段索引
-constexpr std::size_t kBand200 = 9;
-constexpr std::size_t kBand1000 = 16;
+constexpr std::size_t spectrumBandIndex(double nominalHz)
+{
+    for (std::size_t i = 0; i < kVoiceSpectrumBands; ++i)
+        if (kVoiceSpectrumHz[i] == nominalHz)
+            return i;
+    return kVoiceSpectrumBands;
+}
+
+// 30 段 1/3 倍频程表（k = -16..13）里的关键频段索引；参考段与平稳门频段由 thresholds.json 推出。
+constexpr std::size_t kBand200 = spectrumBandIndex(b::spectrum_ref_band_hz[0]);
+constexpr std::size_t kBand1000 = spectrumBandIndex(b::spectrum_ref_band_hz[1]);
 constexpr std::size_t kBand2500 = 20;
 constexpr std::size_t kBand3150 = 21;
 constexpr std::size_t kBand4000 = 22;
 constexpr std::size_t kBand6300 = 24;
 constexpr std::size_t kBand12500 = 27;
 constexpr std::size_t kBand16k = 28;
+constexpr std::size_t kBandIqrFirst = spectrumBandIndex(b::pause_guard_iqr_band_hz[0]);
+constexpr std::size_t kBandIqrLast = spectrumBandIndex(b::pause_guard_iqr_band_hz[1]);
+constexpr std::size_t kIqrBands = kBandIqrLast - kBandIqrFirst + 1;
+static_assert(kBand200 < kVoiceSpectrumBands && kBand1000 < kVoiceSpectrumBands && kBand200 <= kBand1000);
+static_assert(kBandIqrFirst < kVoiceSpectrumBands && kBandIqrLast < kVoiceSpectrumBands &&
+              kBandIqrFirst <= kBandIqrLast);
 constexpr std::size_t kFitBands = kBand16k - kBand1000 + 1; // 1.0–16 kHz 共 13 段
 constexpr std::size_t kFitMidFirst = 2; // 相对 1 kHz：1.6 kHz
 constexpr std::size_t kFitMidLast = 5; // 相对 1 kHz：3.15 kHz
@@ -100,6 +114,78 @@ std::size_t framesForMs(double ms, double sampleRate)
 double median3(double x, double y, double z)
 {
     return std::max(std::min(x, y), std::min(std::max(x, y), z));
+}
+
+struct CleanRunResult
+{
+    std::vector<bool> mask;
+    std::size_t cleanFrames = 0;
+    std::size_t maxRunFrames = 0;
+};
+
+// 扫描候选安静帧掩码，合并长度不超过 maxGapFrames 的断口，并只保留达到 minFrames 的连续段（含桥接的断口帧）。
+CleanRunResult findCleanRuns(const std::vector<bool>& cand, std::size_t minFrames, std::size_t maxGapFrames)
+{
+    CleanRunResult out;
+    out.mask.assign(cand.size(), false);
+    std::size_t first = cand.size();
+    std::size_t last = cand.size();
+    const auto flush = [&]() {
+        if (first == cand.size())
+            return;
+        const std::size_t len = last - first + 1;
+        out.maxRunFrames = std::max(out.maxRunFrames, len);
+        if (len >= minFrames)
+        {
+            for (std::size_t k = first; k <= last; ++k)
+                out.mask[k] = true;
+            out.cleanFrames += len;
+        }
+    };
+    for (std::size_t i = 0; i < cand.size(); ++i)
+    {
+        if (!cand[i])
+            continue;
+        if (first == cand.size() || i - last > maxGapFrames + 1)
+        {
+            flush();
+            first = i;
+        }
+        last = i;
+    }
+    flush();
+    return out;
+}
+
+double stdDev(const std::vector<double>& values)
+{
+    if (values.empty())
+        return std::numeric_limits<double>::quiet_NaN();
+    double sum = 0.0;
+    for (double v : values)
+        sum += v;
+    const double mean = sum / static_cast<double>(values.size());
+    double var = 0.0;
+    for (double v : values)
+    {
+        const double d = v - mean;
+        var += d * d;
+    }
+    return std::sqrt(var / static_cast<double>(values.size()));
+}
+
+double interquartileRange(std::vector<double> values)
+{
+    if (values.empty())
+        return std::numeric_limits<double>::quiet_NaN();
+    std::sort(values.begin(), values.end());
+    const auto atPct = [&values](double pct) {
+        const double pos = pct / 100.0 * static_cast<double>(values.size() - 1);
+        const auto lo = static_cast<std::size_t>(std::floor(pos));
+        const std::size_t hi = std::min(lo + 1, values.size() - 1);
+        return values[lo] + (values[hi] - values[lo]) * (pos - static_cast<double>(lo));
+    };
+    return atPct(75.0) - atPct(25.0);
 }
 
 bool solve3x3(std::array<std::array<double, 3>, 3> a, std::array<double, 3> rhs, std::array<double, 3>& out)
@@ -674,19 +760,34 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
 
     std::vector<double> wideDb(frames);
     std::transform(bands.begin(), bands.end(), wideDb.begin(), [](const FrameBands& f) { return db(f.wide); });
+    const double floorP02 = dsp::percentile(wideDb, b::pause_guard_floor_pct);
     const double activeGate = dsp::percentile(wideDb, b::active_pct) - b::active_within_db;
-    const double quietGate = dsp::percentile(std::move(wideDb), b::quiet_pct);
+    const double quietGate = dsp::percentile(wideDb, b::quiet_pct);
+    const std::size_t minCleanFrames = framesForMs(b::pause_guard_min_run_ms, sampleRate);
+    const auto maxGapFrames = static_cast<std::size_t>(std::llround(b::pause_guard_max_gap_frames));
+    std::vector<bool> cleanCand(frames);
+    for (std::size_t t = 0; t < frames; ++t)
+        cleanCand[t] = wideDb[t] <= floorP02 + b::pause_guard_floor_margin_db;
+    const CleanRunResult cleanRuns = findCleanRuns(cleanCand, minCleanFrames, maxGapFrames);
+
     std::vector<double> active(spectrum.size());
     std::vector<double> noise(active.size());
+    std::vector<double> cleanNoise(active.size());
     std::array<std::vector<double>, kFitBands> quietFitDb;
     std::array<std::vector<double>, kTopBands> quiet12Db;
+    std::array<std::vector<double>, kIqrBands> cleanIqrDb;
+    std::array<std::vector<double>, kFitBands> cleanFitDb;
+    std::array<std::vector<double>, kTopBands> clean12Db;
+    std::vector<double> cleanWdb;
+    cleanWdb.reserve(cleanRuns.cleanFrames);
     double activeWide = 0.0;
     double quietWide = 0.0;
+    double cleanWide = 0.0;
     auto& m = result.measures;
     for (std::size_t t = 0; t < frames; ++t)
     {
         computeSpectrum(t * hop);
-        const double level = db(bands[t].wide);
+        const double level = wideDb[t];
         if (level >= activeGate)
         {
             ++m.activeFrames;
@@ -707,6 +808,21 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
                 for (std::size_t j = 0; j < kTopBands; ++j)
                     quiet12Db[j].push_back(db(band(spectrum, edges12[j])));
         }
+        if (cleanRuns.mask[t])
+        {
+            cleanWide += bands[t].wide;
+            cleanWdb.push_back(level);
+            for (std::size_t k = 0; k < cleanNoise.size(); ++k)
+                cleanNoise[k] += spectrum[k];
+            for (std::size_t j = 0; j < kIqrBands; ++j)
+                cleanIqrDb[j].push_back(db(band(spectrum, specEdges[kBandIqrFirst + j])));
+            if (bandValid[kBand16k])
+                for (std::size_t j = 0; j < kFitBands; ++j)
+                    cleanFitDb[j].push_back(db(band(spectrum, specEdges[kBand1000 + j])));
+            if (topGridValid)
+                for (std::size_t j = 0; j < kTopBands; ++j)
+                    clean12Db[j].push_back(db(band(spectrum, edges12[j])));
+        }
     }
     for (std::size_t k = 0; k < active.size(); ++k)
     {
@@ -715,6 +831,38 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
     }
     const double wideQuietDb = db(quietWide / m.quietFrames);
     m.quietGapDb = db(activeWide / m.activeFrames) - wideQuietDb;
+
+    auto& pg = analysis.pauseGuard;
+    pg.cleanFrames = static_cast<int>(cleanRuns.cleanFrames);
+    pg.minFrames = static_cast<int>(minCleanFrames);
+    pg.maxRunMs = static_cast<double>(cleanRuns.maxRunFrames) * (b::hop * 1000.0 / sampleRate);
+    std::array<double, kFitBands> nP50Clean{};
+    std::array<double, kTopBands> n12P50Clean{};
+    if (cleanRuns.cleanFrames > 0)
+    {
+        const double cleanCount = static_cast<double>(cleanRuns.cleanFrames);
+        for (double& v : cleanNoise)
+            v /= cleanCount;
+        pg.wideCleanDb = db(cleanWide / cleanCount);
+        pg.wdbStdDb = stdDev(cleanWdb);
+        std::vector<double> iqrs;
+        iqrs.reserve(kIqrBands);
+        for (std::size_t j = 0; j < kIqrBands; ++j)
+            iqrs.push_back(interquartileRange(std::move(cleanIqrDb[j])));
+        pg.bandIqrDb = dsp::median(std::move(iqrs));
+        const double cleanVoice = band(cleanNoise, b::pause_guard_vshare_voice_band_hz);
+        const double cleanLow4k = band(cleanNoise, b::pause_guard_vshare_total_band_hz);
+        pg.vshare4kDb = db(cleanVoice / std::max(cleanLow4k, b::db_floor_power));
+        // 四道停顿防护门同时满足才信任洁净安静段，避免将尾音、混响或换气误认作平稳底噪。
+        pg.passed = cleanRuns.cleanFrames >= minCleanFrames && pg.wdbStdDb <= b::pause_guard_wdb_std_max_db &&
+                    pg.bandIqrDb <= b::pause_guard_band_iqr_max_db && pg.vshare4kDb <= b::pause_guard_vshare_4k_max_db;
+        if (bandValid[kBand16k])
+            for (std::size_t j = 0; j < kFitBands; ++j)
+                nP50Clean[j] = dsp::median(std::move(cleanFitDb[j]));
+        if (topGridValid)
+            for (std::size_t j = 0; j < kTopBands; ++j)
+                n12P50Clean[j] = dsp::median(std::move(clean12Db[j]));
+    }
 
     for (std::size_t i = 0; i < kVoiceSpectrumBands; ++i)
     {
@@ -769,15 +917,20 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
     else
     {
         const double sRef = speechRefDb(m.spectrumSpeechDb);
-        const double p1Fc = bandValid[kBand16k] ? detectPathCutoff(wideQuietDb, nP50, m.spectrumSpeechDb, fEx) : 0.0;
+        // 停顿防护通过时，3a/3b 改用洁净安静帧统计量；未通过时跳过 3a，3b 仍用最低 20% 帧并在触发时将归因留空。
+        const double cutoffWideDb = pg.passed ? pg.wideCleanDb : wideQuietDb;
+        const auto& cutoffNP50 = pg.passed ? nP50Clean : nP50;
+        const auto& cutoffN12P50 = pg.passed ? n12P50Clean : n12P50;
+        const double p1Fc =
+            bandValid[kBand16k] ? detectPathCutoff(cutoffWideDb, cutoffNP50, m.spectrumSpeechDb, fEx) : 0.0;
         const NoiseCliff12 n12Cliff =
-            topGridValid ? detectNoiseCliff12(wideQuietDb, n12P50, s12, x12, fEx12, sRef) : NoiseCliff12{};
+            topGridValid ? detectNoiseCliff12(cutoffWideDb, cutoffN12P50, s12, x12, fEx12, sRef) : NoiseCliff12{};
         if (topGridValid)
             analysis.topCut = detectSpeechTopCut12(n12Cliff.aa16Flag, n12Cliff.cutoffHz, s12, n12, x12, fEx12, sRef);
 
-        // 完整判定顺序：3a 路径 < 10 kHz → 3b 噪声上端 10–15.75 kHz → 4 擦音不足 → 5 原缺高频 → 6 说话谱上端截止 → 7
-        // 正常 → 8 低电平。
-        if (p1Fc > 0.0 && p1Fc < b::cutoff_lacking_below_hz)
+        // 完整判定顺序：3a 路径 < 10 kHz（仅停顿防护通过）→ 3b 噪声上端 10–15.75 kHz → 4 擦音不足 → 5 原缺高频 →
+        // 6 说话谱上端截止 → 7 正常 → 8 低电平（停顿不足或最低 20% 混进人声时改报缺少停顿）。
+        if (pg.passed && p1Fc > 0.0 && p1Fc < b::cutoff_lacking_below_hz)
         {
             result.state = VoiceBandwidthState::Lacking;
             result.cause = VoiceBandwidthCause::Path;
@@ -786,7 +939,7 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
         else if (n12Cliff.cutoffHz > 0.0 || p1Fc >= b::cutoff_lacking_below_hz)
         {
             result.state = VoiceBandwidthState::Cutoff;
-            result.cause = VoiceBandwidthCause::Path;
+            result.cause = pg.passed ? VoiceBandwidthCause::Path : VoiceBandwidthCause::Unknown;
             m.cutoffHz = n12Cliff.cutoffHz > 0.0 ? n12Cliff.cutoffHz : p1Fc;
         }
         else if (m.sibilantFrames < b::sibilant_min_frames)
@@ -811,6 +964,8 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
         }
         else if (m.hfRatioDb >= b::hf_ratio_boundary_db && m.hfOverNoiseDb >= b::ok_hf_over_noise_min_db)
             result.state = VoiceBandwidthState::Ok;
+        else if (!pg.passed || wideQuietDb - pg.wideCleanDb > b::pause_guard_low_level_diff_db)
+            result.unknownReason = VoiceBandwidthUnknown::NoPause;
         else
             result.unknownReason = VoiceBandwidthUnknown::LowLevel;
 

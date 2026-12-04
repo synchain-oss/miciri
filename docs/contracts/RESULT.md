@@ -35,7 +35,7 @@ status: frozen
 | `plosive`、`sibilance`、`click` | `severity`（`lowSensitivity`、`highBandDisabled`、齿音的 `graded`） | 三项各按两条经验值线分三档，`light`、`moderate`、`heavy` 就是优秀、一般、较差，见下文“三档与推荐距离”。喷麦取一遍字表里最重的一下，另给超过两条线的音节数；齿音按 6-12 kHz 对元音的比值，比不了时不分档（`graded` 为 `false`）；口水音按每分钟次数。喷麦的读数与齿音固定增益下的绝对电平也供重测位置之后的“上次 → 现在” | 否 |
 | `direction` | `kind` | 只回答“当前方向是不是最响”；亮度只显示、不参与判断；放反要重测那一对确认；没测过不算问题。比较之前先过电平保护：任何一遍削波或真峰值过高，`kind` 为 `uncertain`、置信度 `retest` 加 `clipped`；正面那一遍太小或与自己的安静分不开，置信度 `retest` 加 `too-quiet`（见 `docs/contract-changes/20261130-direction-first.md`） | 两次的差都 ≥10 dB 才进 |
 | `distance` | `kind`（`drSign`、`plosiveSign`、`sibilanceSign`） | 由别的结果合成（`src/core/decide`），不给绝对判断，置信度恒为可信、不确定写在 `kind` 里。第一次测试只有 `maybe-too-far` 这条弱提示（当前、可信的噪声档位为差，且有当前、可信的 T20）；重测位置之后按 D/R、喷麦、齿音的“上次 → 现在”给 `closer`、`farther`、`no-change`，方向不一致为 `conflicting`。阈值在 `thresholds.json` 的 `distance` 分组，规则见下文 | 否 |
-| `bandwidth` | `state`（`unknown`、`ok`、`cutoff`、`lacking`）、`source`（`noise`、`speech`、`sentence`） | 人声高频是否偏少、是否在 10–16 kHz 出现截止（`cutoff`，原因 `path` 或 `mic`），或底噪是否出现断崖。给人声的归因、截止频率、缺失起点、30 段 1/3 倍频程频谱与每段色调，或底噪的截止频率、测量余量与固定频带电平。置信度为 `trusted`，可测性由 `state` 表示 | 否 |
+| `bandwidth` | `state`（`unknown`、`ok`、`cutoff`、`lacking`）、`source`（`noise`、`speech`、`sentence`） | 人声高频是否偏少、是否在 10–16 kHz 出现截止（`cutoff`，原因 `path`、`mic` 或为空 `unknown`），或底噪是否出现断崖。给人声的归因、截止频率、缺失起点、30 段 1/3 倍频程频谱与每段色调，或底噪的截止频率、测量余量与固定频带电平。置信度为 `trusted`，可测性由 `state` 表示 | 否 |
 | `phrase` | `state`（`unknown`、`rejected`、`consistent`、`different`）、`unknownReason`、`hint` | 参考句对照结果，独立页面不进步骤条。给增益差、电平/安静/低频/高频/高低频斜率/基频/房间/语速差值及容差（缺测为 NaN，快照写 null）、`silenceReliable` 与 `takeIndex`。新对照结果覆盖旧结果，建参考成功清掉旧对照结果 | 否 |
 
 ### 人声高频与底噪断崖
@@ -48,7 +48,10 @@ status: frozen
 - 人声分析同时输出 25 Hz–20 kHz 共 30 段 1/3 倍频程的人声与底噪频谱（超过 `0.45 × fs` 的段为 NaN）、
   每段色调（`SpectrumTone`：`none`、`ok`、`missing`）、检出的截止频率 `cutoffHz`（未检出为 0）
   以及缺失起点 `lackingFromHz`（供后续频谱图着色与标注；非缺高频/高频异常时为 0）。
-  路径截断低于 10 kHz 判 `lacking`（原因 `path`）；截止在 10–16 kHz 判 `cutoff`（“高频发现异常”，原因 `path` 或 `mic`）。
+  路径截断低于 10 kHz 判 `lacking`（原因 `path`）；截止在 10–16 kHz 判 `cutoff`（“高频发现异常”，原因 `path`、`mic`，
+  或者在没有可靠停顿、无法区分话筒和音频路径时原因可为空，即 `unknown`）。
+- 缺少可靠停顿时的不确定理由 `no-pause` 也包括最低 20% 安静帧混进人声的情况：当录音缺少连续平稳的非人声底噪段，
+  或安静帧宽带电平明显高于干净停顿段而落入低电平分支时，改报 `no-pause` 而非 `low-level`。
 - 安静结果的 `marginDb` 是相对 16 位 TPDF 地板的余量。`levelDb` 是从 1 kHz 开始的 26 个 1/6 倍频程频带的功率电平（dBFS）。
   带上缘最多到奈奎斯特频率，无读数的带为 −300 dBFS。人声结果和没有选中结论的 `unknown` 不带这两个底噪读数：`marginDb` 为 0，`levelDb` 各带为 −300 dBFS。
 - 连接观察按初始窗口收集，无信号诊断继续看整轮。尾部 0.3 秒内检测到活动则延长，连续安静 0.4 秒或额外收到 4 秒即结束。

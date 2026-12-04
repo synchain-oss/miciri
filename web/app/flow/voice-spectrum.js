@@ -25,10 +25,10 @@ const TICKS = [
 // 1/3 倍频程的半宽倍率（10^(1/20)），用于计算每段色带的左右频率边界。
 const HALF_BAND = 10 ** (1 / 20);
 // 纵轴相对人声 200–1000 Hz 最大值：上方留 6 dB 余量，下方到 −70 dB，更低的点贴底。
-// 注意：这个参考段必须和原生端人声参考段（200–1000 Hz 内的最大值）一致；thresholds.json 里
-// 目前没有对应的键，所以没法由测试自动核对，改动任何一边时都要同步另一边。
-const REF_LO_HZ = 200;
-const REF_HI_HZ = 1000;
+// 注意：这个参考段必须和 thresholds.json 的 voice_bandwidth.spectrum_ref_band_hz 一致，
+// 由 smoke-bandwidth-core.mjs 自动核对。
+export const REF_LO_HZ = 200;
+export const REF_HI_HZ = 1000;
 const TOP_DB = 6;
 const BOT_DB = -70;
 const LEGEND_ITEMS = [

@@ -98,8 +98,8 @@ status: frozen
   末尾追加 `bandwidth`（`RESULT_BANDWIDTH`）：依次为 `state`（`ENUM_BANDWIDTH_STATE`，`unknown`、`ok`、`cutoff`、`lacking`）、
   `cutoffHz`（未过期的底噪截止频率；没有，或区段结论为人声 `cutoff` 时为 0）、`source`（`ENUM_BANDWIDTH_SOURCE`，`noise`、`speech`、`sentence`）、
   `marginDb` 与 `levelDb`（底噪测量余量与 26 个频带电平），末尾追加
-  `cause`（`ENUM_BANDWIDTH_CAUSE`，`unknown`、`path`、`mic`）、
-  `unknownReason`（`ENUM_BANDWIDTH_UNKNOWN`，`none`、`sample-rate`、`too-short`、`no-pause`、`few-sibilants`、`low-level`、`invalid-input`）、
+  `cause`（`ENUM_BANDWIDTH_CAUSE`，`unknown`、`path`、`mic`；人声 `cutoff` 在没有可靠停顿、无法区分话筒与音频路径时原因可为空即 `unknown`）、
+  `unknownReason`（`ENUM_BANDWIDTH_UNKNOWN`，`none`、`sample-rate`、`too-short`、`no-pause`、`few-sibilants`、`low-level`、`invalid-input`；其中 `no-pause` 也包括最低 20% 安静帧混进人声、缺少平稳非人声停顿的情况）、
   `hfRatioDb`、`midOverNoiseDb`、`hfOverNoiseDb`、`sibilantFrames`（选中人声的读数，缺测为 null），
   再追加 `voiceCutoffHz`（人声分析检出的截止频率 Hz，未检出为 0）、`lackingFromHz`（缺失高频起点 Hz，无缺失为 0）、
   `spectrumSpeechDb`、`spectrumNoiseDb`（30 段 1/3 倍频程人声与底噪频谱 dBFS，超出有效频率范围为 null）与

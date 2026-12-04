@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { bannersFor, resultModel, voiceBandwidthMessage } from "../../web/app/flow/flow-core.js";
-import { hasVoiceSpectrum, voiceSpectrumAria, voiceSpectrumModel } from "../../web/app/flow/voice-spectrum.js";
+import flowStrings from "../../web/app/flow/flow-strings.js";
+import {
+    REF_HI_HZ,
+    REF_LO_HZ,
+    hasVoiceSpectrum,
+    voiceSpectrumAria,
+    voiceSpectrumModel,
+} from "../../web/app/flow/voice-spectrum.js";
 import { bandwidthNotice } from "../../web/app/report/report-core.js";
 import { detailOf } from "../../web/app/detail/detail-core.js";
-import { createRun } from "./lib/harness.mjs";
+import { readText } from "./lib/files.mjs";
+import { createRun, repoRoot } from "./lib/harness.mjs";
 import { SCENES, staled } from "../mock/report-fixtures.js";
 
 const run = createRun("人声高频（模型）");
@@ -133,4 +141,47 @@ run.eq(detailOf("noise", SCENES.bandwidthCutoff()).voiceSpectrum, null, "纯底�
 const noiseWithSpectrum = SCENES.bandwidthVoiceCutoff();
 noiseWithSpectrum.results.bandwidth = { ...noiseWithSpectrum.results.bandwidth, source: "noise" };
 run.eq(detailOf("noise", noiseWithSpectrum).voiceSpectrum, null, "底噪来源即使带频谱数组，详情也不画人声图");
+
+// 频谱图参考段与 thresholds.json 的 voice_bandwidth.spectrum_ref_band_hz 一致
+const thresholds = JSON.parse(readText(repoRoot(), "thresholds.json"));
+run.eq(
+    [REF_LO_HZ, REF_HI_HZ],
+    thresholds.voice_bandwidth.spectrum_ref_band_hz.value,
+    "频谱图参考段与 thresholds.json 一致",
+);
+
+// cause 为空（unknown / 空串 / 缺省）的 Cutoff 在连接页、报告页和详情里都保持“高频发现异常”语义
+run.check(flowStrings.zh["flow.bw.voice.cutoff"].includes("高频发现异常"), "连接页 cutoff 文案写明高频发现异常");
+run.check(flowStrings.zh["flow.bw.report.cutoff"].includes("高频发现异常"), "报告页 cutoff 文案写明高频发现异常");
+for (const cause of ["unknown", "", undefined]) {
+    const label = cause === undefined ? "缺省" : cause || "空串";
+    const s = SCENES.bandwidthVoiceCutoff();
+    s.connect.bandwidth = { ...s.connect.bandwidth, cause };
+    s.results.bandwidth = { ...s.results.bandwidth, cause };
+    if (cause === undefined) {
+        delete s.connect.bandwidth.cause;
+        delete s.results.bandwidth.cause;
+    }
+    run.eq(
+        voiceBandwidthMessage(s.connect.bandwidth),
+        { key: "flow.bw.voice.cutoff", vars: { khz: "13" } },
+        `连接页 cause=${label} 的 cutoff 显示高频发现异常`,
+    );
+    run.eq(
+        bandwidthNotice(s),
+        { key: "flow.bw.report.cutoff", vars: { khz: "13" } },
+        `报告页 cause=${label} 的 cutoff 显示高频发现异常`,
+    );
+    const det = detailOf("noise", s);
+    run.check(!!det.voiceSpectrum, `详情 cause=${label} 的 cutoff 透传人声频谱`);
+    run.eq(
+        voiceSpectrumAria(det.voiceSpectrum),
+        { key: "flow.bw.spec.aria.cutoff", vars: { khz: "13" } },
+        `详情 cause=${label} 的 cutoff 频谱 aria 读出截止频率`,
+    );
+    run.check(
+        det.notes.some((n) => n.key.startsWith("flow.bw.details.voice")),
+        `详情 cause=${label} 的 cutoff 保留人声高频读数说明`,
+    );
+}
 run.finish();
