@@ -16,7 +16,7 @@
 | `reaper-harness.commit` | 钉住的工具提交（40 位）；`run-host-matrix.ps1` 每次开跑前核对 |
 | `build-probe.ps1` | 只建带探针的 `Miciri.vst3`，输出目录写在最后一行 |
 | `make-feed.ps1` | 现场生成电平表场景要循环播放的两个合成 WAV（写在被忽略的 `build-host-feeds/` 下）；`run-host-matrix.ps1` 开跑前会调它 |
-| `run-host-matrix.ps1` | 一条龙：核对钉版 → 构建 → 生成合成输入 → 确认没有 reaper.exe → 跑 → 打印每一行的判定与数值（含界面截图的张数与位置）→ 核对没有残留进程 |
+| `run-host-matrix.ps1` | 一条龙：核对钉版 → 构建 → 生成合成输入 → 确认没有 reaper.exe → 跑 → 打印每一行的判定与数值（含界面截图的张数与位置）→ 用工具的 `report.ps1` 写短报告 → 核对没有残留进程 |
 
 ## 准备（一次）
 
@@ -40,10 +40,12 @@ pwsh tests/host/run-host-matrix.ps1 -HarnessDir <工具目录> -CfgDir <私有�
 
 - 全套约 15 分钟，启动 REAPER 三十次左右，**会在桌面上弹窗口**（编辑器开关 20 次会反复弹浮窗）。跑的时候别用自己的 REAPER：
   开跑前有 `reaper.exe` 在就直接拒绝，也不会替你结束它。需要让它让路时用 `-SkipMarker <文件>`：文件存在期间整套跳过（退出码 3），这时脚本不检查 `reaper.exe`。相对路径按你当前所在的目录解析。
-- 只跑一部分：`-Only '<场景 id 的正则>'`，例如 `-Only '^render-'`、`-Only '^transport-12$'`、`-Only '^windows-20$'`、`-Only '^ui-start$'`、`-Only '^ui-signal-return$'`、`-Only '^meter-'`、`-Only '^neg-'`。
+- 只跑一部分：`-Tags <标签,标签>` 按场景的标签选，`-Rerun failed` 只重跑上次记为 FAIL 或 INCOMPLETE 的场景（记录在私有配置目录里），或者 `-Only '<场景 id 的正则>'`，例如 `-Only '^render-'`、`-Only '^transport-12$'`、`-Only '^windows-20$'`、`-Only '^ui-start$'`、`-Only '^ui-signal-return$'`、`-Only '^meter-'`、`-Only '^neg-'`。
   第一次在新配置目录里启动 REAPER 会扫描插件，可能让第一次启动失败（INCOMPLETE），重跑即可；REAPER 的评估版提醒也会让单次启动偶尔 INCOMPLETE，工具会自动重试一次。
 - 退出码：0 全 PASS，1 有 FAIL，2 有 INCOMPLETE（不算通过，先重跑，不要为了变绿去放宽判据），3 整套被跳过，64 被守卫或用法错误拒绝。全 PASS 但跑完仍有 reaper.exe 在时脚本改报 2；已经是别的非 0 码时保持原码，残留进程只打印。
-- 工具的结果文件写在 `-ResultDir`（默认 `build-host-probe/host-results/`，已被 `.gitignore` 的 `build-*/` 覆盖），里面没有本机路径。
+- 工具的结果文件写在 `-ResultDir`（默认 `build-host-probe/host-results/`，已被 `.gitignore` 的 `build-*/` 覆盖），里面没有本机路径。文件名里的构建标签是本仓 HEAD 的 12 位提交号；工作区有未提交的改动（含没被忽略的新文件）时再加 `-dirty`，表示构建的源码不等于这个提交。
+- 跑完用工具的 `report.ps1` 在同一目录写 `report-<结果文件名>.md`（不超过 40 行，脚本也会打印出来）：没通过的场景，以及给了 `-Baseline <目录>` 时和基线相比变了的截图（默认超过 5% 的像素变了才列）。
+  基线目录要在仓库外（脚本开跑前就核对）、也不能在 REAPER 默认资源目录里（工具核对）；看过变了的图、确认没问题后，再加 `-UpdateBaseline` 整套跑一次，只有全 PASS 的报告才会更新基线。`-UpdateBaseline` 不能和 `-Only`、`-Tags`、`-Rerun` 一起用：只跑一部分时截图不全。截图变了不改退出码。
 
 ## 界面启动（`ui-start`）
 
