@@ -272,7 +272,7 @@ private:
     Start startPhrase(core::PhraseMode mode, bool hostOffline);
     void run(Worker& w);
     void publishLive(const StepScript& script);
-    void publishPhraseResult(IntermediatePhraseResult&& mid);
+    void publishPhraseResult(const Worker& w, IntermediatePhraseResult&& mid);
     void invalidate(core::StepId id, core::RetestReason why);
     void invalidatePhrase(core::RetestReason why);
     void complete(core::StepId id, StepOutput&& out);

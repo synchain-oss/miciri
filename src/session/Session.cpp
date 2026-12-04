@@ -911,7 +911,7 @@ void Session::run(Worker& w)
                     fail = RetestReason::OfflineRender;
                     break;
                 }
-                publishPhraseResult(std::move(*mid));
+                publishPhraseResult(w, std::move(*mid));
             }
             if (fail)
                 break;
@@ -952,7 +952,7 @@ void Session::run(Worker& w)
             break;
         }
         for (; mid; mid = w.script->takeIntermediatePhraseResult())
-            publishPhraseResult(std::move(*mid));
+            publishPhraseResult(w, std::move(*mid));
         if (w.script->done())
             break;
         publishLive(*w.script);
@@ -1001,10 +1001,12 @@ void Session::publishLive(const StepScript& script)
     bump();
 }
 
-void Session::publishPhraseResult(IntermediatePhraseResult&& mid)
+void Session::publishPhraseResult(const Worker& w, IntermediatePhraseResult&& mid)
 {
     std::unique_lock<std::mutex> lock(state_);
-    if (currentPhrase_ != core::PhraseMode::Compare)
+    // 已被叫停（取消或重新准备）的循环不再发布：叫停先置 stop 再 disarm，
+    // 之后到达的改动因采集环已停而没有记下帧数，这时发布会把这一遍误标成不过期
+    if (currentPhrase_ != core::PhraseMode::Compare || w.stop.load(std::memory_order_acquire))
         return;
     results_.phrase = std::move(mid.result);
     // 前一遍发布时下一遍的安静段可能已开始收音，同一次改动可让两遍都过期。
