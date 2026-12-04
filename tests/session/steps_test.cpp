@@ -13,6 +13,7 @@
 #include "config/Thresholds.h"
 #include "core/level/Synth.h"
 #include "core/room/ClapSynth.h"
+#include "level/Dsp.h"
 #include "core/voice/VoiceBandwidthSynth.h"
 #include "plugin/BridgeApi.h"
 #include "session/MiniJson.h"
@@ -174,6 +175,7 @@ TEST_CASE("接通高频使用无信号诊断选出的较响声道", "[bandwidth-
     REQUIRE(out.results.bandwidth);
     CHECK(out.results.bandwidth->verdict.source == core::BandwidthSource::Sentence);
     CHECK(out.results.bandwidth->verdict.state == core::BandwidthState::Ok);
+    CHECK(out.results.bandwidth->measures.levelDb.back() == core::dsp::powerToDb(0.0));
 }
 
 TEST_CASE("position step walks its phases and redoes clipped soft claps after a countdown")

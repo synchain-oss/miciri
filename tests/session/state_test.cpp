@@ -23,6 +23,7 @@
 #include "config/Thresholds.h"
 #include "core/level/Synth.h"
 #include "core/room/ClapSynth.h"
+#include "level/Dsp.h"
 #include "core/voice/VoiceSynth.h"
 #include "session/ProjectState.h"
 #include "session/Session.h"
@@ -468,6 +469,7 @@ TEST_CASE("接通只有带宽状态、原因或过期标志变化时通知宿主
     unknown.results.bandwidth->verdict.unknownReason = VoiceBandwidthUnknown::LowLevel;
     SessionTestAccess::complete(s, StepId::Connect, unknown);
     CHECK(edits == 0);
+    CHECK(s.view().results.bandwidth->measures.levelDb.front() == core::dsp::powerToDb(0.0));
     CHECK(s.view().results.bandwidth->verdict.unknownReason == VoiceBandwidthUnknown::LowLevel);
     auto speech = bandwidthOutput(BandwidthSource::Speech, BandwidthState::Unknown);
     speech.results.bandwidth->verdict.unknownReason = VoiceBandwidthUnknown::NoPause;

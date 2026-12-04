@@ -17,6 +17,7 @@
 #include <utility>
 
 #include "config/Thresholds.h"
+#include "level/Dsp.h"
 
 namespace miciri::session
 {
@@ -423,7 +424,11 @@ void bandwidthInputs(A& a, BandwidthInputs& reads)
         if (!present)
             return;
         if (!t.result)
+        {
             t.result.emplace();
+            // 人声那两份不存底噪频带：读回时各带按无读数填，和分析时一致；底噪那份接着就读出真实值
+            t.result->measures.levelDb.fill(core::dsp::powerToDb(0.0));
+        }
         auto& r = *t.result;
         r.verdict.source = source;
         a(t.stale, r.verdict.state);
