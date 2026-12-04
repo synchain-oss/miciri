@@ -17,7 +17,11 @@ export default {
         "flow.bw.sourceNoise": "底噪",
         "flow.bw.sourceSpeech": "朗读",
         "flow.bw.voice.ok": "人声中的高频正常。",
+        "flow.bw.voice.cutoff":
+            "高频发现异常：约 {khz} kHz 以上几乎没有声音。可能是话筒本身的上限，也可能是音频路径（输入设备、蓝牙、采样率）。",
         "flow.bw.voice.path": "人声中的高频明显偏少，疑似高频在音频路径中被截断。请检查输入设备、蓝牙和采样率。",
+        "flow.bw.voice.path.khz":
+            "人声中的高频明显偏少：约 {khz} kHz 以上被截断，疑似在音频路径中。请检查输入设备、蓝牙和采样率。",
         "flow.bw.voice.mic":
             "人声中的高频明显偏少，底噪的高频完整传递进了插件。疑似是话筒本身或朝向的问题。请让话筒正对着嘴再读一遍，或者换一支话筒。",
         "flow.bw.voice.unknown": "人声中的高频明显偏少。请检查输入设备和采样率，并正对话筒录音。",
@@ -25,9 +29,21 @@ export default {
         "flow.bw.unknown.other": "无法检测到高频。请完整朗读例句，并且在朗读前后分别短暂停顿。后续测试中会再次评估。",
         "flow.bw.unknown.rate": "采样率低于 40 kHz，高频信息不足。",
         "flow.bw.pill.lacking": "高频缺失",
+        "flow.bw.pill.cutoff": "高频异常",
+        "flow.bw.report.cutoff": "高频发现异常：约 {khz} kHz 以上几乎没有声音，可能是话筒上限或音频路径问题。",
         "flow.bw.report.path": "人声中的高频明显偏少，疑似音频路径中高频被截断。请检查输入设备、连接方式和采样率。",
+        "flow.bw.report.path.khz":
+            "人声中的高频明显偏少，约 {khz} kHz 以上被截断，疑似在音频路径中。请检查输入设备、连接方式和采样率。",
         "flow.bw.report.mic":
             "人声中的高频明显偏少，疑似话筒本身或朝向的问题。请让话筒正对着嘴再读一遍，或者换一支话筒。",
+        "flow.bw.spec.voice": "人声",
+        "flow.bw.spec.noise": "底噪",
+        "flow.bw.spec.ok": "正常",
+        "flow.bw.spec.missing": "缺失",
+        "flow.bw.spec.aria.ok": "人声频谱：各频段正常",
+        "flow.bw.spec.aria.cutoff": "人声频谱：约 {khz} kHz 以上缺失",
+        "flow.bw.spec.aria.missing": "人声频谱：高频缺失",
+        "flow.bw.spec.aria.unknown": "人声频谱：无法判断",
         "flow.bw.reread": "请重新阅读例句",
         "flow.bw.details.voice":
             "高频比中频低 {r} dB（低出 {thr} dB 以上算偏少），中频高出底噪 {gq} dB，齿音 {n} 帧，来源：{source}。",
@@ -454,8 +470,12 @@ export default {
         "flow.bw.sourceNoise": "noise floor",
         "flow.bw.sourceSpeech": "speech",
         "flow.bw.voice.ok": "High frequencies in your voice look normal.",
+        "flow.bw.voice.cutoff":
+            "High-frequency anomaly: almost nothing comes through above about {khz} kHz. This may be the mic’s own limit or the audio path (input device, Bluetooth, sample rate).",
         "flow.bw.voice.path":
             "Your voice is clearly missing high frequencies. They may be getting cut off in the audio path. Check the input device, Bluetooth and the sample rate.",
+        "flow.bw.voice.path.khz":
+            "Your voice is clearly missing high frequencies: everything above about {khz} kHz is cut off, probably in the audio path. Check the input device, Bluetooth and the sample rate.",
         "flow.bw.voice.mic":
             "Your voice is clearly missing high frequencies, while the high frequencies in the background noise reach the plugin intact. The mic itself or the way it faces you may be the cause. Point the mic straight at your mouth and read again, or try another mic.",
         "flow.bw.voice.unknown":
@@ -466,10 +486,23 @@ export default {
             "High frequencies could not be detected. Read the whole example sentence, with a short pause before and after. They will be checked again in a later step.",
         "flow.bw.unknown.rate": "The sample rate is below 40 kHz, so there is not enough high-frequency information.",
         "flow.bw.pill.lacking": "Missing highs",
+        "flow.bw.pill.cutoff": "High-end anomaly",
+        "flow.bw.report.cutoff":
+            "High-frequency anomaly: almost nothing comes through above about {khz} kHz; this may be the mic’s limit or the audio path.",
         "flow.bw.report.path":
             "Your voice is clearly missing high frequencies. They may be getting cut off in the audio path. Check the input device, the connection type and the sample rate.",
+        "flow.bw.report.path.khz":
+            "Your voice is clearly missing high frequencies: cut off above about {khz} kHz in the audio path. Check the input device, connection type and sample rate.",
         "flow.bw.report.mic":
             "Your voice is clearly missing high frequencies. The mic itself or the way it faces you may be the cause. Point the mic straight at your mouth and read again, or try another mic.",
+        "flow.bw.spec.voice": "Voice",
+        "flow.bw.spec.noise": "Noise floor",
+        "flow.bw.spec.ok": "Normal",
+        "flow.bw.spec.missing": "Missing",
+        "flow.bw.spec.aria.ok": "Voice spectrum: all bands normal",
+        "flow.bw.spec.aria.cutoff": "Voice spectrum: missing above about {khz} kHz",
+        "flow.bw.spec.aria.missing": "Voice spectrum: high frequencies missing",
+        "flow.bw.spec.aria.unknown": "Voice spectrum: inconclusive",
         "flow.bw.reread": "Please read the example sentence again",
         "flow.bw.details.voice":
             "High band {r} dB below the mid band (more than {thr} dB below counts as missing), mid band {gq} dB above the noise, {n} sibilant frames, source: {source}.",
@@ -943,8 +976,12 @@ export default {
         "flow.bw.sourceNoise": "bruit de fond",
         "flow.bw.sourceSpeech": "lecture",
         "flow.bw.voice.ok": "Les hautes fréquences de votre voix semblent normales.",
+        "flow.bw.voice.cutoff":
+            "Anomalie dans les aigus\u202f: presque rien ne passe au-dessus d’environ {khz}\u00a0kHz. Cela peut venir du micro lui-même ou du trajet audio (appareil d’entrée, Bluetooth, fréquence d’échantillonnage).",
         "flow.bw.voice.path":
             "Votre voix manque nettement de hautes fréquences. Elles sont peut-être coupées dans le trajet audio. Vérifiez l’appareil d’entrée, le Bluetooth et la fréquence d’échantillonnage.",
+        "flow.bw.voice.path.khz":
+            "Votre voix manque nettement de hautes fréquences\u202f: tout ce qui dépasse environ {khz}\u00a0kHz est coupé, probablement dans le trajet audio. Vérifiez l’appareil d’entrée, le Bluetooth et la fréquence d’échantillonnage.",
         "flow.bw.voice.mic":
             "Votre voix manque nettement de hautes fréquences, alors que celles du bruit de fond parviennent intactes au plugin. Le micro lui-même ou son orientation pourrait être en cause. Orientez le micro face à votre bouche et relisez, ou essayez un autre micro.",
         "flow.bw.voice.unknown":
@@ -956,10 +993,23 @@ export default {
         "flow.bw.unknown.rate":
             "La fréquence d’échantillonnage est inférieure à 40\u00a0kHz\u202f: les informations dans les hautes fréquences sont insuffisantes.",
         "flow.bw.pill.lacking": "Aigus manquants",
+        "flow.bw.pill.cutoff": "Aigus anormaux",
+        "flow.bw.report.cutoff":
+            "Anomalie dans les aigus\u202f: presque rien ne passe au-dessus d’environ {khz}\u00a0kHz, cela peut venir du micro ou du trajet audio.",
         "flow.bw.report.path":
             "Votre voix manque nettement de hautes fréquences. Elles sont peut-être coupées dans le trajet audio. Vérifiez l’appareil d’entrée, le type de connexion et la fréquence d’échantillonnage.",
+        "flow.bw.report.path.khz":
+            "Votre voix manque nettement d’aigus\u202f: coupure au-dessus d’environ {khz}\u00a0kHz dans le trajet audio. Vérifiez l’appareil d’entrée, la connexion et la fréquence d’échantillonnage.",
         "flow.bw.report.mic":
             "Votre voix manque nettement de hautes fréquences. Le micro lui-même ou son orientation pourrait être en cause. Orientez le micro face à votre bouche et relisez, ou essayez un autre micro.",
+        "flow.bw.spec.voice": "Voix",
+        "flow.bw.spec.noise": "Bruit de fond",
+        "flow.bw.spec.ok": "Normal",
+        "flow.bw.spec.missing": "Manquant",
+        "flow.bw.spec.aria.ok": "Spectre vocal\u202f: toutes les bandes sont normales",
+        "flow.bw.spec.aria.cutoff": "Spectre vocal\u202f: manque au-dessus d’environ {khz}\u00a0kHz",
+        "flow.bw.spec.aria.missing": "Spectre vocal\u202f: hautes fréquences manquantes",
+        "flow.bw.spec.aria.unknown": "Spectre vocal\u202f: non concluant",
         "flow.bw.reread": "Relisez la phrase d’exemple",
         "flow.bw.details.voice":
             "Bande haute à {r}\u00a0dB sous la bande médiane (plus de {thr}\u00a0dB en dessous\u202f: jugée manquante), bande médiane à {gq}\u00a0dB au-dessus du bruit, {n} trames sibilantes, source\u202f: {source}.",

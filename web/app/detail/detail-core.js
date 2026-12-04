@@ -33,6 +33,7 @@ import {
     truePeak,
 } from "../flow/flow-core.js";
 import { STEP_OF, cardOf, cardRetest } from "../report/report-core.js";
+import { hasVoiceSpectrum } from "../flow/voice-spectrum.js";
 import { evidenceSpec } from "./evidence-core.js";
 
 const A = (key, vars) => ({ key, vars });
@@ -118,7 +119,7 @@ const BODY = {
                 A("detail.n.dbfs"),
                 A("detail.n.aw"),
                 ...(b ? [A("detail.n.noise", { lo: fmtDb(b.snrBadBelowDb), hi: fmtDb(b.snrGoodAboveDb) })] : []),
-                ...(bw?.state === "cutoff" && bw.cutoffHz > 0
+                ...(bw?.source === "noise" && bw?.state === "cutoff" && bw.cutoffHz > 0
                     ? [
                           A("flow.bw.details", {
                               khz: kHz(bw.cutoffHz),
@@ -142,6 +143,7 @@ const BODY = {
                       ]
                     : []),
             ],
+            voiceSpectrum: hasVoiceSpectrum(bw, b) ? bw : null,
         };
     },
     hum(state, r) {
@@ -307,6 +309,7 @@ export function detailOf(id, state) {
         notes: [],
         rows: [],
         radar: null,
+        voiceSpectrum: null,
         ...body,
         ...(why.length ? { notes: [...why, ...(body.notes || [])] } : {}),
         evidence: evidenceSpec(id, state),

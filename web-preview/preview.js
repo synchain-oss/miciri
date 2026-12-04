@@ -41,6 +41,8 @@ const bandwidthPages = {
     bandwidthOk: "connect",
     bandwidthMic: "connect",
     bandwidthPath: "connect",
+    bandwidthPath4k: "connect",
+    bandwidthVoiceCutoff: "connect",
     bandwidthUnknown: "connect",
     bandwidthCutoff: "quiet",
     bandwidthReport: "report",

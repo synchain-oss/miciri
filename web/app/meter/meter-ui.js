@@ -347,12 +347,22 @@ export function createMeterCard(o) {
         if (!next) return;
         state = next;
         const bw = next.results?.bandwidth;
-        bandwidthPill.hidden = bw?.state !== "lacking" && (bw?.state !== "cutoff" || !bw.cutoffHz);
+        const voice = bw?.source === "sentence" || bw?.source === "speech";
+        const voiceCutoff = voice && bw?.state === "cutoff" && bw.voiceCutoffHz > 0;
+        const noiseCutoff = !voice && bw?.state === "cutoff" && bw.cutoffHz > 0;
+        bandwidthPill.hidden = bw?.state !== "lacking" && !voiceCutoff && !noiseCutoff;
         if (!bandwidthPill.hidden) {
             if (bw.state === "lacking") {
                 bandwidthPill.textContent = t("flow.bw.pill.lacking");
-                const cause = bw.cause === "path" || bw.cause === "mic" ? bw.cause : null;
-                bandwidthPill.title = t(cause ? `flow.bw.report.${cause}` : "flow.bw.voice.unknown");
+                if (bw.cause === "path" && bw.voiceCutoffHz > 0)
+                    bandwidthPill.title = t("flow.bw.report.path.khz", { khz: kHz(bw.voiceCutoffHz) });
+                else {
+                    const cause = bw.cause === "path" || bw.cause === "mic" ? bw.cause : null;
+                    bandwidthPill.title = t(cause ? `flow.bw.report.${cause}` : "flow.bw.voice.unknown");
+                }
+            } else if (voiceCutoff) {
+                bandwidthPill.textContent = t("flow.bw.pill.cutoff");
+                bandwidthPill.title = t("flow.bw.report.cutoff", { khz: kHz(bw.voiceCutoffHz) });
             } else {
                 const vars = { khz: kHz(bw.cutoffHz) };
                 bandwidthPill.textContent = t("flow.bw.pill", vars);

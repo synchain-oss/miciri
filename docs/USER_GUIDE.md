@@ -128,6 +128,12 @@ The high-frequency check uses your voice, both here and during the reading in th
 too. Press "Please read it again" for another check. You can carry on while the result is pending. A sharp drop in the background
 noise spectrum can also indicate a cutoff in the audio path.
 
+When a voice spectrum is measured, a 20 Hz–20 kHz spectrum chart appears below the conclusion (and also in the report
+details and Distance results): the solid line is your voice and the faint line is the noise floor; pale green bands
+look normal, pale red bands are missing, and a vertical dashed line marks the approximate cutoff frequency when one is
+found. If almost nothing comes through above about 10–16 kHz, Miciri shows a "High-frequency anomaly" notice—this may
+be the mic's own limit or the audio path (input device, Bluetooth, or sample rate), flagged as a heads-up to check.
+
 The check only catches clear high-frequency loss or an audio-path cutoff. It misses gradual roll-off, as with most
 dynamic mics, speaking off-axis, or having something in front of the mic.
 

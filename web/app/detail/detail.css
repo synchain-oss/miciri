@@ -282,3 +282,46 @@
     line-height: 1.4;
     color: var(--txt-dark-3);
 }
+/* 人声频谱图在深色详情窗内使用浅色线条与深底色块，样式与样本波形外框一致 */
+.dt .bw--voice {
+    padding: var(--sp-10) var(--sp-12);
+    border-radius: var(--r-md);
+    border: 1px solid var(--dark-rule);
+    background: rgba(var(--void), 0.5);
+    color: var(--txt-dark-3);
+}
+.dt .bw--voice svg text {
+    fill: var(--txt-dark-3);
+}
+.dt .bw__grid {
+    stroke: var(--dark-grid);
+}
+.dt .bw__band[data-tone="ok"] {
+    fill: rgba(var(--sem-green), 0.22);
+}
+.dt .bw__band[data-tone="missing"] {
+    fill: rgba(var(--sem-red), 0.26);
+}
+.dt .bw__voice {
+    stroke: var(--txt-dark-1);
+}
+.dt .bw__noise {
+    stroke: var(--txt-dark-3);
+    stroke-opacity: 0.6;
+}
+.dt .bw__mark--dashed {
+    stroke: var(--sem-red-ink-dark);
+}
+.dt .bw--voice svg .bw__label {
+    fill: var(--sem-red-ink-dark);
+}
+.dt .bw__legend {
+    color: var(--txt-dark-2);
+}
+.dt .bw__sw--voice {
+    background: var(--txt-dark-1);
+}
+.dt .bw__sw--noise {
+    background: var(--txt-dark-3);
+    opacity: 0.65;
+}

@@ -31,7 +31,6 @@ import {
     runEnd,
     STEP_IDS,
     visibleSteps,
-    voiceBandwidthMessage,
 } from "./flow-core.js";
 import { renderStack, renderSteps } from "./flow-ui.js";
 import flowStrings from "./flow-strings.js";
@@ -521,11 +520,7 @@ function start(shell) {
             state.device,
             { ...connectModel(state), sec: view === "connect" ? connectModel(state).sec : 0 },
             view === "connect"
-                ? [
-                      voiceBandwidthMessage(state.connect?.bandwidth)?.key,
-                      state.steps?.connect?.status,
-                      state.steps?.connect?.durationSec,
-                  ]
+                ? [state.connect?.bandwidth, state.steps?.connect?.status, state.steps?.connect?.durationSec]
                 : null,
             without(state.steps, ["connect"]),
             without(state.results, view === PHRASE ? ["noSignal", "channels"] : ["noSignal", "channels", "phrase"]),
