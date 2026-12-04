@@ -88,6 +88,10 @@ try {
             );
         };
         await audit("默认页");
+        // 点“开始”进连接步的大字朗读视图，审完后推进结束看高频结果
+        await frame.evaluate(() => document.querySelector('[data-part="cta"]').click());
+        await frame.waitForSelector('.rm[data-step="connect"]', { state: "visible" });
+        await audit("连接页（朗读中）");
         await page.evaluate((bw) => {
             const m = window.__MICIRI_MOCK__;
             m.sim.setInput("ok");
@@ -99,13 +103,7 @@ try {
         await frame.waitForFunction(() => document.querySelector('[data-part="connect-bandwidth"]')?.textContent);
         await audit("连接页（高频结果）");
         // 远距离模式的手动分段：进行中还不能结束（“结束”是 aria-disabled）、可以结束、待开始（大的“开始”）；审完取消
-        // 接通页上界面自己开着接通观察：让这一轮听到声音、结束，再开位置步
-        await page.evaluate(() => {
-            const m = window.__MICIRI_MOCK__;
-            m.sim.setInput("ok");
-            m.sim.advance(6);
-            return m.startStep("position");
-        });
+        await page.evaluate(() => window.__MICIRI_MOCK__.startStep("position"));
         await frame.waitForSelector('[data-part="end"][aria-disabled="true"]', { state: "visible" });
         await audit("远距离模式（还不能结束）");
         // 模拟的轻拍每 2 秒一下：第 8 秒有两下有效，“结束”可以按，槽位里也有削波与没量出的判定

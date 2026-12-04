@@ -365,6 +365,10 @@ const STALE_PRIMARY = {
 /** 界面认识的“最该改”的项（桥契约的 FixItem）；别的（旧的原生端留下的 distance、plosive 之类）跳过，不照它写。 */
 const KNOWN_FIXES = ["no-signal", "digital-clip", "direction", "room", "hum", "gain", "noise"];
 
+/** 报告里有没有要改的项：有修改建议，或者已测的读数卡里有较差的。没测、只测了一部分、结果过期都不算。 */
+export const reportHasFixes = (state) =>
+    (state.fixes || []).some((f) => KNOWN_FIXES.includes(f)) || poorVoiceCards(state).length > 0;
+
 export function fixModel(state) {
     const fixes = (state.fixes || []).filter((f) => KNOWN_FIXES.includes(f));
     const advice = state.advice || {};

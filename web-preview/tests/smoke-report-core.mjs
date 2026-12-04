@@ -869,11 +869,15 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         "确认念的时候只说哪一面朝你、念几秒",
     );
 }
-// 连接步在跑时不进整窗的测试中视图
+// 连接步在跑时同样进入整窗大字朗读视图
 {
     const s = buildSnapshot();
     s.steps.connect.status = "running";
-    run.eq(flow.remoteModel(s), null, "接通观察窗只有几秒，接通页自己显示，不整窗换成测试中视图");
+    const m = flow.remoteModel(s);
+    run.check(
+        m && m.step === "connect" && m.cmd.key === "flow.rm.connect.cmd" && m.words === "flow.cn.sentence",
+        "连接步在跑时整窗换成大字朗读视图",
+    );
 }
 // 频率与雷达环刻度不写死在词条里
 for (const k of ["flow.cd.sib.bw", "flow.cd.sib.vowel", "flow.cd.sib.level", "flow.cd.mouth.note", "flow.dir.ring"]) {

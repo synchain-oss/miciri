@@ -93,7 +93,19 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                     results.phrase ? String(results.phrase.takeIndex) : null,
                     `${label}：最近结果遍数`,
                 );
-                run.eq(await page.eval(`${doc}.querySelectorAll(".step").length`), 7, `${label}：七步不变`);
+                run.eq(await page.eval(`${doc}.querySelectorAll(".step").length`), 8, `${label}：步骤条含录音共 8 项`);
+                run.eq(
+                    await page.eval(`${q('.step[data-step="phrase"]')}.getAttribute("aria-current")`),
+                    "step",
+                    `${label}：录音项标为当前页`,
+                );
+                // 一项都还没测时报告里没有待改项，不提示“先按报告改好”
+                if (scene === "noRef")
+                    run.eq(
+                        await page.eval(`!!${part("phrase-report-hint")}`),
+                        false,
+                        `${label}：还没测过时不显示先按报告改好的提示`,
+                    );
                 run.eq(await pageLayoutProblems(page, doc, win), [], `${label}：不裁字、不压字`);
                 await checkLegibility(run, page, doc, label, { monoText: false });
             }
@@ -286,6 +298,10 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 await page.eval(`!!${part("phrase-entry")}?.closest('[data-part="changes"]')`),
                 `${lang}：灰色报告也有参考句入口`,
             );
+            run.check(
+                await page.eval(`!!${part("report-phrase")}?.closest('[data-part="fix"]')`),
+                `${lang}：有待改项的报告顶部也显示“下一步：录音”`,
+            );
             await page.eval(`import("/web-preview/mock/report-fixtures.js").then(({ SCENES }) =>
                 ${mock}.mutate(s => Object.assign(s, SCENES.ready(), { lang: s.lang, phrase: s.phrase })))`);
             const referenceEntry = await page.eval(`${part("phrase-entry")}.textContent`);
@@ -315,10 +331,24 @@ if (routesOk && !process.argv.includes("--routes-only")) {
             await click("phrase-confirm-delete");
             await page.waitFor(`!${part("phrase-delete")}`);
             run.eq(await button("phrase-start"), true, `${lang}：删除后可重新建立`);
+            // 报告结论是“可以开始录音了”且无参考时，不显示“建议先按报告改好”的提示
+            run.eq(await page.eval(`!!${part("phrase-report-hint")}`), false, `${lang}：报告可录时不显示待改提示`);
             await click("phrase-back");
             await page.waitFor(`!!${part("report-page")}`);
-            const setEntry = await page.eval(`${part("phrase-entry")}?.textContent`);
-            run.check(setEntry && setEntry !== referenceEntry, `${lang}：删除后报告改成设为参考`);
+            run.eq(await page.eval(`!!${part("phrase-entry")}`), false, `${lang}：删除参考后不显示“参考句对照”入口`);
+            run.check(await page.eval(`!!${part("report-phrase")}`), `${lang}：报告顶部始终显示“下一步：录音”`);
+            await page.eval(`import("/web-preview/mock/report-fixtures.js").then(({ SCENES }) =>
+                ${mock}.mutate(s => Object.assign(s, SCENES.veryBoomy(), { lang: s.lang, phrase: s.phrase })))`);
+            await page.waitFor(`!!${part("report-phrase")}`);
+            await click("report-phrase");
+            await page.waitFor(`!!${part("phrase-page")}`);
+            run.check(
+                (await page.eval(`${part("phrase-report-hint")}?.textContent`)) ===
+                    phraseWords[lang]["phrase.report-hint"],
+                `${lang}：从有待改项的报告进录音页时显示待改提示`,
+            );
+            run.eq(await button("phrase-start"), true, `${lang}：有待改提示时建参考按钮仍可点`);
+            run.eq(await pageLayoutProblems(page, doc, win), [], `${lang}：录音页带待改提示不裁字、不压字`);
         }
     } finally {
         await browser.close();

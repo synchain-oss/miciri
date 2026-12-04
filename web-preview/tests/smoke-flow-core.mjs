@@ -156,7 +156,7 @@ run.eq(connectSum("all-zero-from-start"), ["flow.dg.zero.t"], "接通摘要：�
 run.eq(connectSum("all-zero-after-signal"), ["flow.dg.zero2.t"], "接通摘要：先有后零");
 run.eq(connectSum("no-callback"), ["flow.dg.nocb.t"], "接通摘要：没收到音频");
 run.eq(connectSum("very-low-noise"), ["flow.dg.low.t"], "接通摘要：信号极低");
-run.eq(connectSum("waiting"), ["flow.cn.wait"], "接通摘要：还没听到声音");
+run.eq(connectSum("waiting"), ["flow.w.untested"], "连接摘要：还没测过");
 run.eq(
     connectSum("ok", { layout: "stereo" }, { channelPrompt: "one-silent" }),
     ["flow.dg.st1.t"],
@@ -385,11 +385,7 @@ run.eq(
         null,
         "在准备页点了开始、窗口随即关了：这一步在跑，不再是等开始",
     );
-    run.eq(
-        view(running("connect", {}, {}), base({ page: "report" })).view,
-        "report",
-        "接通观察在跑不算测试：仍回上次的页面",
-    );
+    run.eq(view(running("connect", {}, {}), base({ page: "report" })).view, "connect", "连接步在跑：首屏是连接页");
     // 没有步骤在跑，nav 记着从报告发起的重测
     run.eq(
         view(measuredAll, base({ page: "quiet", retest: true, queue: ["room"], armed: true })),
@@ -469,12 +465,32 @@ run.eq(
         "上报的字段与顺序是 SNAPSHOT_NAV",
     );
 }
-run.eq(flow.remoteModel(running("connect", {})), null, "接通观察不进测试中视图");
-run.eq(
-    flow.remoteModel(running("connect", {}, {}), { justFinished: "gain" })?.struct,
-    "success",
-    "成功屏期间后台开了一轮接通观察：成功屏照常显示",
-);
+{
+    const connRun = flow.remoteModel(running("connect", {}, { progressSec: 2, durationSec: 6 }));
+    run.check(
+        connRun &&
+            connRun.step === "connect" &&
+            connRun.tone === "violet" &&
+            connRun.cmd.key === "flow.rm.connect.cmd" &&
+            connRun.words === "flow.cn.sentence" &&
+            connRun.sub.key === "flow.rm.connect.sub" &&
+            connRun.count === 4 &&
+            connRun.bar,
+        "连接步运行中：进入大字朗读视图，显示例句与剩余秒数",
+    );
+    const optimistic = flow.remoteModel(
+        { ...snap(), steps: { ...snap().steps, connect: { ...snap().steps.connect, status: "done", progressSec: 6 } } },
+        { connectStarting: true },
+    );
+    run.check(
+        optimistic &&
+            optimistic.step === "connect" &&
+            optimistic.count === 6 &&
+            optimistic.words === "flow.cn.sentence",
+        "连接步点了按钮但快照还没到：立刻切到大字视图且倒计时从满时长起",
+    );
+    run.eq(flow.remoteModel(done(snap(), ["connect"]), { justFinished: "connect" }), null, "连接步结束不插成功屏");
+}
 const NOTICES = {
     spoiled: "quiet",
     "clap-clipped": "position",

@@ -21,7 +21,7 @@ import {
 } from "../../web/shared/bridge-api.js";
 
 /** 各步的计划纯测试时长（秒）：idle 时也给出，准备页写“约 N 秒”。数值只是预览占位。 */
-export const PLAN_SEC = { connect: 0, gain: 8, quiet: 8, room: 20, position: 60, direction: 25 };
+export const PLAN_SEC = { connect: 6, gain: 8, quiet: 8, room: 20, position: 60, direction: 25 };
 
 /** 档位边界的占位值，与 thresholds.json 同名项相等（冒烟逐项核对，不会悄悄漂移）。 */
 export const BANDS = {
