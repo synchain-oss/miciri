@@ -16,6 +16,9 @@
       "date": "2026-11-02",
       "note": "observation window after the user is asked to speak"
     },
+    "connect_tail_s": { "value": 0.3, "state": "pending", "source": "维护者规格", "date": null },
+    "connect_pause_s": { "value": 0.4, "state": "pending", "source": "维护者规格", "date": null },
+    "connect_max_extra_s": { "value": 4, "state": "pending", "source": "维护者规格", "date": null },
     "frame_ms": { "value": 100, "state": "synthetic", "source": "合成验证", "date": "2026-11-02" },
     "abs_dbfs": {
       "value": -70.0,
@@ -1278,83 +1281,6 @@
       "date": null,
       "note": "安静步搜索起始频带下缘"
     },
-    "speech_fft_samples": {
-      "value": 1024,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "朗读 FFT 点数"
-    },
-    "speech_hop_samples": {
-      "value": 256,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "朗读 FFT 帧距"
-    },
-    "speech_min_frames": {
-      "value": 20,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "至少需要的非零朗读帧数"
-    },
-    "speech_from_hz": {
-      "value": 2500,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "朗读搜索起始频带下缘"
-    },
-    "speech_min_sibilant_frames": {
-      "value": 8,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "至少需要的齿音帧数"
-    },
-    "speech_quiet_pct": {
-      "value": 20,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "估计本段底噪的宽带电平百分位"
-    },
-    "speech_active_pct": {
-      "value": 95,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "活跃帧门限的宽带电平百分位"
-    },
-    "speech_active_within_db": {
-      "value": 15,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "活跃帧门限低于宽带参考的电平差"
-    },
-    "speech_snr_band_hz": {
-      "value": [4000, 12000],
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "判断朗读可测性的频率范围"
-    },
-    "speech_min_snr_db": {
-      "value": 10,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "朗读在可测频带中的最低信噪比"
-    },
-    "speech_floor_tolerance_db": {
-      "value": 8,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "断崖上方可以高于本段底噪的最大电平差"
-    },
     "bands_per_octave": {
       "value": 12,
       "state": "pending",
@@ -1389,13 +1315,6 @@
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
       "note": "安静步的最小断崖步高"
-    },
-    "speech_min_step_db": {
-      "value": 12,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "朗读的最小断崖步高"
     },
     "stay_below_db": {
       "value": 6,
@@ -1444,7 +1363,7 @@
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
-      "note": "测量余量与信噪比的频率上限相对奈奎斯特频率"
+      "note": "测量余量的频率上限相对奈奎斯特频率"
     },
     "dither_bits": {
       "value": 16,

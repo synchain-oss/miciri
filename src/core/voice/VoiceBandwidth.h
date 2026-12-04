@@ -4,6 +4,8 @@
 #include <limits>
 #include <vector>
 
+#include "result/Enums.h"
+
 namespace miciri::core
 {
 struct VoiceBandwidthMeasures
@@ -24,23 +26,6 @@ enum class VoiceBandwidthState
     Ok,
     Lacking
 };
-enum class VoiceBandwidthCause
-{
-    Unknown,
-    Path,
-    Mic
-};
-enum class VoiceBandwidthUnknown
-{
-    None,
-    SampleRate,
-    TooShort,
-    NoPause,
-    FewSibilants,
-    LowLevel,
-    InvalidInput
-};
-
 struct VoiceBandwidth
 {
     VoiceBandwidthMeasures measures;

@@ -105,7 +105,8 @@ juce::var referenceSnapshot(MiciriProcessor& processor_, const juce::String& hos
                        {"recommendedDistance", parsed.getProperty("recommendedDistance", {})},
                        {"nav", navVar},
                        {"restored", parsed.getProperty("restored", false)},
-                       {"phrase", part("phrase")}}); // 追加：参考句对照状态与参考元数据
+                       {"phrase", part("phrase")},
+                       {"quietBandwidth", parsed.getProperty("quietBandwidth", {})}});
 }
 // ---- 参照到此 ----
 

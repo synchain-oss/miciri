@@ -142,7 +142,9 @@ void StepScript::feed(const double* left, const double* right, std::size_t frame
         inSegment_ += k;
         skip(k);
         const bool early = finishedEarly();
-        if (inSegment_ == seg.frames || early || segmentFilled(seg))
+        if (inSegment_ == seg.frames && !early)
+            plan_[segment_].frames += extendSegment(seg);
+        if (inSegment_ == plan_[segment_].frames || early || segmentFilled(seg))
             closeSegment(seg, true, early);
         updateLive();
     }
@@ -429,6 +431,21 @@ double quietMinSeconds()
     return std::max(hum, noise);
 }
 
+core::BandwidthResult voiceBandwidth(const std::vector<double>& samples, double rate, core::BandwidthSource source)
+{
+    const auto voice = core::analyseVoiceBandwidth(samples, rate);
+    core::BandwidthResult result;
+    result.verdict.source = source;
+    result.verdict.cause = voice.cause;
+    result.verdict.unknownReason = voice.unknownReason;
+    result.voice = voice.measures;
+    if (voice.state == core::VoiceBandwidthState::Ok)
+        result.verdict.state = core::BandwidthState::Ok;
+    else if (voice.state == core::VoiceBandwidthState::Lacking)
+        result.verdict.state = core::BandwidthState::Lacking;
+    return result;
+}
+
 // ---- 接通：观察窗内的无信号诊断；立体声轨再做声道检查 ----
 class ConnectStep final : public StepScript
 {
@@ -442,6 +459,7 @@ public:
     {
         StepOutput out;
         const core::NoSignalContext nctx{ctx_.signalSeenBefore};
+        const auto* louder = &left_;
         auto best = core::analyseNoSignal(left_, ctx_.sampleRate, nctx);
         analysed();
         if (ctx_.stereo)
@@ -450,12 +468,20 @@ public:
             auto other = core::analyseNoSignal(right_, ctx_.sampleRate, nctx);
             analysed();
             if (other.measures.maxFrameDbfs > best.measures.maxFrameDbfs)
+            {
                 best = other;
+                louder = &right_;
+            }
             out.results.channels = core::analyseChannels(left_, right_, ctx_.sampleRate);
             analysed();
         }
         out.signalSeen = best.verdict.state == core::SignalState::Ok;
         out.results.noSignal = best;
+        if (*out.signalSeen)
+        {
+            out.results.bandwidth = voiceBandwidth(*louder, ctx_.sampleRate, core::BandwidthSource::Sentence);
+            analysed();
+        }
         return out;
     }
 
@@ -467,7 +493,70 @@ private:
             append(right_, right, frames);
     }
 
+    std::size_t extendSegment(const Segment& seg) override
+    {
+        namespace n = thr::no_signal;
+        const auto base = framesFor(n::low_flat_window_s);
+        const auto end = base + framesFor(n::connect_max_extra_s);
+        if (seg.frames >= end)
+            return 0;
+        const auto frame = std::max(std::size_t{1}, framesFor(thr::channel_check::frame_ms * 1e-3));
+        if (seg.frames == base)
+        {
+            floorL_ = activityFloor(left_, frame);
+            floorR_ = activityFloor(right_, frame);
+            const auto tail = std::min(base, framesFor(n::connect_tail_s));
+            checkActivity(base - tail, base, frame);
+            if (quietFrames_ >= tail)
+                return 0;
+        }
+        else
+            checkActivity(checked_, seg.frames, frame);
+
+        checked_ = seg.frames;
+        const auto pause = framesFor(n::connect_pause_s);
+        return quietFrames_ >= pause ? 0 : std::min({frame, end - seg.frames, pause - quietFrames_});
+    }
+
+    // 用观察窗内的低百分位估计各路底噪，沿用声道检查的分帧、相对门限。
+    static double activityFloor(const std::vector<double>& samples, std::size_t frame)
+    {
+        core::dsp::FrameMeanSquare meter(frame);
+        for (double x : samples)
+            meter.add(core::dsp::finiteOrZero(x));
+        return core::dsp::percentile(meter.frames(), thr::channel_check::floor_percentile) *
+               core::dsp::dbToPower(thr::channel_check::active_over_floor_db);
+    }
+
+    static bool active(const std::vector<double>& samples, std::size_t start, std::size_t end, double floor)
+    {
+        if (samples.size() < end)
+            return false;
+        double power = 0.0;
+        for (auto i = start; i < end; ++i)
+        {
+            const double x = core::dsp::finiteOrZero(samples[i]);
+            power += x * x;
+        }
+        return power > floor * static_cast<double>(end - start);
+    }
+
+    void checkActivity(std::size_t start, std::size_t end, std::size_t frame)
+    {
+        while (start < end)
+        {
+            const auto next = std::min(start + frame, end);
+            if (active(left_, start, next, floorL_) || active(right_, start, next, floorR_))
+                quietFrames_ = 0;
+            else
+                quietFrames_ += next - start;
+            start = next;
+        }
+    }
+
     std::vector<double> left_, right_;
+    double floorL_ = 0.0, floorR_ = 0.0;
+    std::size_t checked_ = 0, quietFrames_ = 0;
 };
 
 // ---- 增益：两路的峰值、削波与响度；顺带记下说话电平给安静步算 SNR ----
@@ -717,7 +806,7 @@ public:
         speech.insert(speech.end(), naturalTake_.begin(), naturalTake_.end());
         out.results.click = core::analyseClicks(speech, ctx_.sampleRate);
         analysed();
-        out.results.bandwidth = core::analyseSpeechBandwidth(speech, ctx_.sampleRate);
+        out.results.bandwidth = voiceBandwidth(speech, ctx_.sampleRate, core::BandwidthSource::Speech);
         analysed();
         // 三项分析各自从自己那段音频的开头计时，换算到这一步的时间轴（与证据波形同一条轴）。
         // 口水音分析的是三段拼起来的音频，按标记起点落在哪一段分别换算，不假定三段在轴上首尾相接

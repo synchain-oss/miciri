@@ -87,6 +87,10 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- High frequencies are now judged from the voice: the connect step and the reading in the distance step analyse the voice,
+  and a noise floor that looks complete no longer counts as normal. The noise-floor cliff reports a path cutoff only when
+  the voice gives no result, and helps tell a path cutoff from the mic.
+
 - Updated interface copy following the maintainers’ third review, replaced the English and French reference phrases,
   displayed reading speed as a percentage, and revised the privacy wording.
 - Report: the distance ruler and its three readings (D/R, plosives, sibilance) are always shown. Before there is a

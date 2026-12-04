@@ -139,6 +139,19 @@ struct PhraseView
         0; // 当前 results.phrase 所属对照循环的序号（会话内单调递增，区分新一轮第 1 遍与旧循环第 1 遍）
 };
 
+// 带宽区段的三份来源：连接测试句、位置步朗读、安静步底噪；Session 由它们合成区段结果
+struct BandwidthTake
+{
+    std::optional<core::BandwidthResult> result;
+    bool stale = false;
+};
+
+struct BandwidthInputs
+{
+    BandwidthTake sentence, speech, noise;
+    bool sentenceLatest = false;
+};
+
 // 一份一致的读数，给快照用
 struct SessionView
 {
@@ -150,6 +163,8 @@ struct SessionView
     bool restored = false; // 结果来自工程状态，恢复之后还没有新做完接通以外的任何一步
     core::AllResults results;
     core::AllResults previous; // 每一项被新结果换下来之前的那一次（“上次→现在”），跟着工程状态存
+    // 连接页显示最近一次测试句的尝试（测不出时区段仍保留更早的结论）；安静步页只画底噪的那份
+    BandwidthTake sentenceBandwidth, quietBandwidth;
     std::optional<core::DirectionAnalysis> direction; // 最近一次方向步的分析：确认的那一对与较小的优势
     SectionSet stale{};
     Live live;
@@ -251,6 +266,8 @@ private:
     void cancelLocked(); // 调用方已拿着控制锁
     // 宿主的采样率或声道数和结果测量时不同：按过期规则处理（调用方拿着状态锁，进行中的一步已经作废）
     void hostChanged(bool rateChanged, bool layoutChanged);
+    void expireBandwidth(bool voice);
+    void mergeBandwidth();
     bool reapWorker();
     Start startPhrase(core::PhraseMode mode, bool hostOffline);
     void run(Worker& w);
@@ -304,6 +321,9 @@ private:
     std::array<std::int64_t, kStepCount> doneAtMs_{};
     bool restored_ = false;
     SectionSet stale_{};
+    BandwidthInputs bandwidth_;
+    BandwidthTake sentenceAttempt_;
+    bool voiceBandwidthChangedDuring_ = false;
     SectionSet changedDuring_{}; // 当前步骤或对照这一遍期间，用户上报的改动让哪些产出过期
     bool phraseChangedInRun_ = false; // 参考句运行期间是否报过改动，供取消回滚和建参考收尾使用
     Live live_;

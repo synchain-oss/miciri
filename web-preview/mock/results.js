@@ -172,7 +172,19 @@ const BUILDERS = {
         section(
             "bandwidth",
             RESULT_BANDWIDTH,
-            { state: "ok", cutoffHz: 0, source: "noise", marginDb: 18, levelDb: bandwidthLevels() },
+            {
+                state: "ok",
+                cutoffHz: 0,
+                source: "sentence",
+                marginDb: 0,
+                levelDb: Array(26).fill(0),
+                cause: "unknown",
+                unknownReason: "none",
+                hfRatioDb: -22,
+                midOverNoiseDb: 45,
+                hfOverNoiseDb: 23,
+                sibilantFrames: 30,
+            },
             "none",
         ),
     phrase: () =>

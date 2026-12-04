@@ -302,6 +302,14 @@ void put(Json& j, const BandwidthResult& r, bool stale)
     j.open();
     j.key("state").wire(r.verdict.state).key("cutoffHz").num(m.cutoffHz).key("source").wire(r.verdict.source);
     j.key("marginDb").num(m.marginDb).key("levelDb").nums(m.levelDb);
+    j.key("cause").wire(r.verdict.cause).key("unknownReason").wire(r.verdict.unknownReason);
+    const auto voice = r.voice.value_or(VoiceBandwidthMeasures{});
+    j.key("hfRatioDb").num(voice.hfRatioDb).key("midOverNoiseDb").num(voice.midOverNoiseDb);
+    j.key("hfOverNoiseDb").num(voice.hfOverNoiseDb).key("sibilantFrames");
+    if (r.voice)
+        j.integer(voice.sibilantFrames);
+    else
+        j.null();
     common(j, r, Tone::None, stale);
     j.close();
 }
@@ -335,6 +343,14 @@ StepStatus shownStatus(const SessionView& v, std::size_t step)
     const StepStatus s = v.steps[step].status;
     if (s != StepStatus::Done)
         return s;
+    const auto staleBandwidth = [](const BandwidthTake& take) { return take.result && take.stale; };
+    if ((step == static_cast<std::size_t>(StepId::Connect) && staleBandwidth(v.sentenceBandwidth)) ||
+        (step == static_cast<std::size_t>(StepId::Quiet) && staleBandwidth(v.quietBandwidth)))
+        return StepStatus::Stale;
+    if (step == static_cast<std::size_t>(StepId::Position) && v.results.bandwidth &&
+        v.results.bandwidth->verdict.source == BandwidthSource::Speech &&
+        v.stale[static_cast<std::size_t>(Section::Bandwidth)])
+        return StepStatus::Stale;
     for (std::size_t i = 0; i < kSectionCount; ++i)
     {
         const auto p = producerOf(static_cast<Section>(i));
@@ -387,6 +403,11 @@ void putConnect(Json& j, const SessionView& v)
     j.key("channelPrompt").wire(promptOf(ch, v.noMonoTracks));
     j.key("channelPromptDismissed").boolean(v.channelPromptDismissed);
     j.key("analysedChannel").wire(ch ? ch->verdict.analysedChannel : AnalysedChannel::Left);
+    j.key("bandwidth");
+    if (v.sentenceBandwidth.result)
+        put(j, *v.sentenceBandwidth.result, v.sentenceBandwidth.stale);
+    else
+        j.null();
     j.close();
 }
 
@@ -415,6 +436,7 @@ void putBands(Json& j)
     j.key("sibilanceHeavyAboveDb").num(thr::sibilance::heavy_above_db);
     j.key("clickModeratePerMin").num(thr::click::moderate_per_min);
     j.key("clickHeavyPerMin").num(thr::click::heavy_per_min);
+    j.key("voiceHfRatioLackingDb").num(thr::voice_bandwidth::hf_ratio_boundary_db);
     j.close();
 }
 
@@ -546,6 +568,11 @@ std::string snapshotJson(const SessionView& v, core::MicType mic)
         j.key("recommendedDistance").null();
     j.key("restored").boolean(v.restored);
     putPhrase(j.key("phrase"), v);
+    j.key("quietBandwidth");
+    if (v.quietBandwidth.result)
+        put(j, *v.quietBandwidth.result, v.quietBandwidth.stale);
+    else
+        j.null();
     j.close();
     return j.str();
 }

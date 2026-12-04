@@ -44,6 +44,7 @@ struct SavedState
     std::array<std::shared_ptr<const EvidencePack>, kStepCount> evidence{};
     core::AllResults results; // 结果的证据标记（evidence.marks）不存：界面只用证据包
     core::AllResults previous;
+    BandwidthInputs bandwidth;
     std::optional<core::DirectionAnalysis> direction;
     std::optional<PhraseReference> phraseRef;
     SectionSet stale{};

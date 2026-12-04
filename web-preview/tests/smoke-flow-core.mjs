@@ -56,6 +56,7 @@ const WANT = {
     sibilanceHeavyAboveDb: T("sibilance", "heavy_above_db"),
     clickModeratePerMin: T("click", "moderate_per_min"),
     clickHeavyPerMin: T("click", "heavy_per_min"),
+    voiceHfRatioLackingDb: T("voice_bandwidth", "hf_ratio_boundary_db"),
 };
 const sorted = (o) =>
     Object.fromEntries(

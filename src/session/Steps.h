@@ -168,6 +168,8 @@ protected:
     virtual core::FlowNotice endOfPhase(core::StepPhase) { return core::FlowNotice::None; }
     virtual void resetPhase(core::StepPhase) {}
     virtual bool finishedEarly() const { return false; }
+    // 走到段尾后可以增加采样数，继续收同一段。
+    virtual std::size_t extendSegment(const Segment&) { return 0; }
     // 子类需要在每个检测窗结束时判断能否收尾，可以限制这次送入的帧数。
     virtual std::size_t segmentFeedLimit() const { return std::numeric_limits<std::size_t>::max(); }
     // 这一段不等上限、也不等用户点结束就收尾，进下一段。finishedEarly() 是整步收尾，这个只收这一段

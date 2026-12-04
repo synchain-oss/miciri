@@ -78,17 +78,52 @@ const green = (s) => {
 
 /** 场景：名字对应报告里的情形。 */
 export const SCENES = {
-    bandwidthOk: () => SCENES.ready(),
+    // 第一阶段保留旧场景给现有页面冒烟，正式场景随界面更新。
+    bandwidthOk: () =>
+        withSection(SCENES.ready(), "bandwidth", {
+            state: "ok",
+            source: "noise",
+            marginDb: 18,
+            levelDb: bandwidthLevels(),
+            hfRatioDb: null,
+            midOverNoiseDb: null,
+            hfOverNoiseDb: null,
+            sibilantFrames: null,
+        }),
     bandwidthCutoff: () =>
-        withSection(SCENES.ready(), "bandwidth", { state: "cutoff", cutoffHz: 8000, levelDb: bandwidthLevels(8000) }),
+        withSection(SCENES.ready(), "bandwidth", {
+            state: "cutoff",
+            source: "noise",
+            cutoffHz: 8000,
+            marginDb: 18,
+            levelDb: bandwidthLevels(8000),
+            hfRatioDb: null,
+            midOverNoiseDb: null,
+            hfOverNoiseDb: null,
+            sibilantFrames: null,
+        }),
     bandwidthUnknown: () =>
-        withSection(SCENES.ready(), "bandwidth", { state: "unknown", marginDb: 0, levelDb: Array(26).fill(-300) }),
+        withSection(SCENES.ready(), "bandwidth", {
+            state: "unknown",
+            source: "noise",
+            marginDb: 0,
+            levelDb: Array(26).fill(-300),
+            hfRatioDb: null,
+            midOverNoiseDb: null,
+            hfOverNoiseDb: null,
+            sibilantFrames: null,
+        }),
     bandwidthSpeech: () =>
         withSection(SCENES.ready(), "bandwidth", {
             state: "cutoff",
             source: "speech",
             cutoffHz: 11000,
             levelDb: bandwidthLevels(11000),
+            marginDb: 18,
+            hfRatioDb: null,
+            midOverNoiseDb: null,
+            hfOverNoiseDb: null,
+            sibilantFrames: null,
         }),
     noDistance: () => {
         const s = SCENES.ready();

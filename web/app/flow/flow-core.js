@@ -1245,8 +1245,10 @@ export function distanceReading(d) {
 const BANDWIDTH_BAND_COUNT = 26;
 
 function quietBandwidth(bw) {
-    if (!bw) return null;
-    if (bw.source === "speech") return { state: "fromSpeech" };
+    if (!bw || bw.source === "sentence" || bw.state === "lacking" || (bw.state === "cutoff" && !bw.cutoffHz))
+        return null;
+    if (bw.source === "speech") return bw.state === "cutoff" ? { state: "fromSpeech" } : null;
+    if (bw.unknownReason && bw.unknownReason !== "none") return null;
     if (
         bw.state === "unknown" ||
         !Array.isArray(bw.levelDb) ||
@@ -1350,7 +1352,10 @@ export function resultModel(state, id) {
             expl,
             acts,
             viz: bands ? snrViz(bands, nz.snrDb) : null,
-            bandwidth: quietBandwidth(r.bandwidth),
+            bandwidth:
+                state.quietBandwidth && state.quietBandwidth.state !== "cutoff"
+                    ? null
+                    : quietBandwidth(state.quietBandwidth ?? r.bandwidth),
             ctas: [{ ...goNext, primary: true }, retest()],
         };
     }

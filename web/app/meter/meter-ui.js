@@ -347,7 +347,7 @@ export function createMeterCard(o) {
         if (!next) return;
         state = next;
         const bw = next.results?.bandwidth;
-        bandwidthPill.hidden = bw?.state !== "cutoff";
+        bandwidthPill.hidden = bw?.state !== "cutoff" || !bw.cutoffHz;
         if (!bandwidthPill.hidden) {
             const vars = { khz: kHz(bw.cutoffHz) };
             bandwidthPill.textContent = t("flow.bw.pill", vars);

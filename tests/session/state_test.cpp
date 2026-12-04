@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <iostream>
@@ -47,6 +48,7 @@ struct SessionTestAccess
             s.steps_[i] = StepState{StepStatus::Running, core::RetestReason::None, 0.0};
             s.current_ = id;
             s.changedDuring_ = SectionSet{};
+            s.voiceBandwidthChangedDuring_ = false;
             if (id == StepId::Position)
                 s.positionChanges_.positionStarted();
         }
@@ -363,109 +365,172 @@ TEST_CASE("a state with every step done reads back into a new session with the s
     CHECK_FALSE(b.view().restored);
 }
 
-TEST_CASE("带宽结果按安静步优先，朗读补报与安静读数能随工程读回")
+namespace
+{
+session::StepOutput bandwidthOutput(core::BandwidthSource source, core::BandwidthState state, double hz = 0.0)
+{
+    session::StepOutput out;
+    auto& r = out.results.bandwidth.emplace();
+    r.verdict = {state, source};
+    r.measures.cutoffHz = hz;
+    return out;
+}
+} // namespace
+
+TEST_CASE("有声的结论优先于安静底噪，底噪正常不能判人声正常", "[bandwidth-merge]")
 {
     using core::BandwidthSource;
     using core::BandwidthState;
-    auto output = [](BandwidthSource source, BandwidthState state) {
-        session::StepOutput out;
-        auto& r = out.results.bandwidth.emplace();
-        r.verdict = {state, source};
-        r.measures.cutoffHz = state == BandwidthState::Cutoff ? 8000.0 : 0.0;
-        r.measures.marginDb = source == BandwidthSource::Noise ? 4.0 : 20.0;
-        r.measures.levelDb.fill(source == BandwidthSource::Noise ? -100.0 : -70.0);
-        return out;
-    };
     session::Session s;
-    SessionTestAccess::complete(s, StepId::Quiet, output(BandwidthSource::Noise, BandwidthState::Ok));
-    SessionTestAccess::complete(s, StepId::Position, output(BandwidthSource::Speech, BandwidthState::Cutoff));
-    auto r = s.view().results.bandwidth;
-    REQUIRE(r);
-    CHECK(r->verdict.state == BandwidthState::Ok);
-    CHECK(r->verdict.source == BandwidthSource::Noise);
-
-    SessionTestAccess::complete(s, StepId::Quiet, output(BandwidthSource::Noise, BandwidthState::Unknown));
-    SessionTestAccess::complete(s, StepId::Position, output(BandwidthSource::Speech, BandwidthState::Cutoff));
-    const auto bytes = session::state::encode(s.save());
-    session::SavedState saved;
-    REQUIRE(session::state::decode(bytes.data(), bytes.size(), saved) == session::state::Read::Loaded);
-    REQUIRE(saved.results.bandwidth);
-    CHECK(saved.results.bandwidth->verdict.state == BandwidthState::Cutoff);
-    CHECK(saved.results.bandwidth->verdict.source == BandwidthSource::Speech);
-    CHECK(saved.results.bandwidth->measures.cutoffHz == 8000.0);
-    CHECK(saved.results.bandwidth->measures.marginDb == 20.0);
-    CHECK(saved.results.bandwidth->measures.levelDb.back() == -70.0);
-
-    session::Session reopened;
-    reopened.restore(saved);
-    SessionTestAccess::complete(reopened, StepId::Position, output(BandwidthSource::Speech, BandwidthState::Unknown));
-    r = reopened.view().results.bandwidth;
-    REQUIRE(r);
-    CHECK(r->verdict.state == BandwidthState::Unknown);
-    CHECK(r->verdict.source == BandwidthSource::Noise);
-    CHECK(r->measures.marginDb == 4.0);
-    CHECK(r->measures.levelDb.back() == -100.0);
-
-    reopened.reportChange(core::ChangeKind::Gain);
-    CHECK(reopened.view().stale[static_cast<std::size_t>(session::Section::Bandwidth)]);
-    SessionTestAccess::complete(reopened, StepId::Position, output(BandwidthSource::Speech, BandwidthState::Cutoff));
-    CHECK_FALSE(reopened.view().stale[static_cast<std::size_t>(session::Section::Bandwidth)]);
-    REQUIRE(reopened.view().results.bandwidth);
-    CHECK(reopened.view().results.bandwidth->verdict.state == BandwidthState::Cutoff);
+    SessionTestAccess::complete(s, StepId::Quiet, bandwidthOutput(BandwidthSource::Noise, BandwidthState::Ok));
+    REQUIRE(s.view().results.bandwidth);
+    CHECK(s.view().results.bandwidth->verdict.state == BandwidthState::Unknown);
+    SessionTestAccess::complete(s, StepId::Quiet,
+                                bandwidthOutput(BandwidthSource::Noise, BandwidthState::Cutoff, 8000.0));
+    CHECK(s.view().results.bandwidth->verdict.state == BandwidthState::Cutoff);
+    SessionTestAccess::complete(s, StepId::Position, bandwidthOutput(BandwidthSource::Speech, BandwidthState::Ok));
+    CHECK(s.view().results.bandwidth->verdict.state == BandwidthState::Ok);
+    CHECK(s.view().results.bandwidth->verdict.source == BandwidthSource::Speech);
 }
 
-TEST_CASE("朗读重测按底噪的状态和来源更新带宽", "[bandwidth-merge]")
+TEST_CASE("测试句和朗读取最近的人声结论，安静断崖可独立回退", "[bandwidth-merge]")
 {
     using core::BandwidthSource;
     using core::BandwidthState;
-    auto output = [](BandwidthSource source, BandwidthState state, double hz) {
-        session::StepOutput out;
-        auto& r = out.results.bandwidth.emplace();
-        r.verdict = {state, source};
-        r.measures.cutoffHz = hz;
-        return out;
-    };
+    using core::VoiceBandwidthCause;
+    using core::VoiceBandwidthUnknown;
+    const auto bw = static_cast<std::size_t>(session::Section::Bandwidth);
     session::Session s;
-    constexpr auto bandwidth = static_cast<std::size_t>(session::Section::Bandwidth);
-    auto source = BandwidthSource::Noise;
-    auto firstStep = StepId::Quiet;
-    auto speechState = BandwidthState::Unknown;
-    bool stale = false;
-    SECTION("有效的底噪截止优先于朗读截止")
-    {
-        speechState = BandwidthState::Cutoff;
-    }
-    SECTION("没有朗读截止时保留过期的底噪结果")
-    {
-        stale = true;
-    }
-    SECTION("没有底噪备用读数时用最新的朗读结论")
-    {
-        source = BandwidthSource::Speech;
-        firstStep = StepId::Position;
-    }
-    SessionTestAccess::complete(s, firstStep, output(source, BandwidthState::Cutoff, 8000.0));
-    if (stale)
-        s.reportChange(core::ChangeKind::Gain);
-    SessionTestAccess::complete(
-        s, StepId::Position,
-        output(BandwidthSource::Speech, speechState, speechState == BandwidthState::Cutoff ? 11025.0 : 0.0));
-    const auto view = s.view();
-    REQUIRE(view.results.bandwidth);
-    const auto& r = *view.results.bandwidth;
-    CHECK(r.verdict.source == source);
-    CHECK(view.stale[bandwidth] == stale);
-    if (source == BandwidthSource::Noise)
-    {
-        CHECK(r.verdict.state == BandwidthState::Cutoff);
-        CHECK(r.measures.cutoffHz == 8000.0);
-    }
-    else
-    {
-        CHECK(r.verdict.state == BandwidthState::Unknown);
-        CHECK(r.measures.cutoffHz == 0.0);
-        CHECK_FALSE(r.quietFallback);
-    }
+    s.prepare(kFs, 2);
+    auto noise = bandwidthOutput(BandwidthSource::Noise, BandwidthState::Cutoff, 8000.0);
+    auto sentence = bandwidthOutput(BandwidthSource::Sentence, BandwidthState::Lacking);
+    sentence.results.bandwidth->voice.emplace().hfRatioDb = -40.0;
+    auto speech = bandwidthOutput(BandwidthSource::Speech, BandwidthState::Ok);
+    auto unknown = bandwidthOutput(BandwidthSource::Sentence, BandwidthState::Unknown);
+    unknown.results.bandwidth->verdict.unknownReason = VoiceBandwidthUnknown::LowLevel;
+    auto verdict = [&s] { return s.view().results.bandwidth->verdict; };
+
+    SessionTestAccess::complete(s, StepId::Quiet, noise);
+    SessionTestAccess::complete(s, StepId::Connect, sentence);
+    CHECK(verdict().cause == VoiceBandwidthCause::Path);
+    CHECK(s.view().results.bandwidth->measures.cutoffHz == 8000.0);
+    SessionTestAccess::complete(s, StepId::Position, speech);
+    CHECK(verdict().source == BandwidthSource::Speech);
+    SessionTestAccess::complete(s, StepId::Connect, sentence);
+    CHECK(verdict().source == BandwidthSource::Sentence);
+    SessionTestAccess::complete(s, StepId::Connect, unknown);
+    CHECK(verdict().state == BandwidthState::Lacking);
+    CHECK(s.view().sentenceBandwidth.result->verdict.unknownReason == VoiceBandwidthUnknown::LowLevel);
+
+    // 重开仍知道哪份人声更新，也能独立使底噪过期。
+    const Bytes bytes = session::state::encode(s.save());
+    session::SavedState saved;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), saved) == session::state::Read::Loaded);
+    s.restore(saved);
+    CHECK(verdict().source == BandwidthSource::Sentence);
+    CHECK(s.view().results.bandwidth->voice->hfRatioDb == -40.0);
+    CHECK(std::isnan(s.view().results.bandwidth->voice->midOverNoiseDb));
+    s.reportChange(core::ChangeKind::Gain);
+    CHECK_FALSE(s.view().stale[bw]);
+    CHECK(verdict().cause == VoiceBandwidthCause::Unknown);
+    CHECK(s.view().results.bandwidth->measures.cutoffHz == 0.0);
+
+    s.reportChange(core::ChangeKind::Position);
+    CHECK(s.view().stale[bw]);
+    CHECK(verdict().source == BandwidthSource::Sentence);
+    SessionTestAccess::complete(s, StepId::Quiet, noise);
+    CHECK_FALSE(s.view().stale[bw]);
+    CHECK(verdict().state == BandwidthState::Cutoff);
+    s.reportChange(core::ChangeKind::Gain);
+    CHECK(s.view().stale[bw]);
+    CHECK(verdict().source == BandwidthSource::Sentence);
+    SessionTestAccess::complete(s, StepId::Position, speech);
+    CHECK_FALSE(s.view().stale[bw]);
+    CHECK(verdict().source == BandwidthSource::Speech);
+    s.prepare(kFs, 1);
+    CHECK(s.view().stale[bw]);
+    SessionTestAccess::complete(s, StepId::Connect, sentence);
+    CHECK_FALSE(s.view().stale[bw]);
+    s.prepare(kFs * 2, 1);
+    CHECK(s.view().stale[bw]);
+}
+
+TEST_CASE("接通只有带宽状态、原因或过期标志变化时通知宿主", "[bandwidth-merge]")
+{
+    using core::BandwidthSource;
+    using core::BandwidthState;
+    using core::VoiceBandwidthCause;
+    using core::VoiceBandwidthUnknown;
+    session::Session s;
+    int edits = 0;
+    s.setEditListener([&] { ++edits; });
+    auto unknown = bandwidthOutput(BandwidthSource::Sentence, BandwidthState::Unknown);
+    unknown.results.bandwidth->verdict.unknownReason = VoiceBandwidthUnknown::LowLevel;
+    SessionTestAccess::complete(s, StepId::Connect, unknown);
+    CHECK(edits == 0);
+    CHECK(s.view().results.bandwidth->verdict.unknownReason == VoiceBandwidthUnknown::LowLevel);
+    auto speech = bandwidthOutput(BandwidthSource::Speech, BandwidthState::Unknown);
+    speech.results.bandwidth->verdict.unknownReason = VoiceBandwidthUnknown::NoPause;
+    SessionTestAccess::complete(s, StepId::Position, speech);
+    CHECK(s.view().results.bandwidth->verdict.unknownReason == VoiceBandwidthUnknown::NoPause);
+    edits = 0;
+
+    auto sentence = bandwidthOutput(BandwidthSource::Sentence, BandwidthState::Lacking);
+    SessionTestAccess::complete(s, StepId::Connect, sentence);
+    CHECK(edits == 1);
+    sentence.results.bandwidth->voice.emplace().hfRatioDb = -42.0;
+    SessionTestAccess::complete(s, StepId::Connect, sentence);
+    CHECK(edits == 1);
+    sentence.results.bandwidth->verdict.cause = VoiceBandwidthCause::Mic;
+    SessionTestAccess::complete(s, StepId::Connect, sentence);
+    CHECK(edits == 2);
+    SessionTestAccess::complete(s, StepId::Connect, unknown);
+    CHECK(edits == 2);
+    CHECK(s.view().results.bandwidth->verdict.cause == VoiceBandwidthCause::Mic);
+
+    // 挪位置让结论过期，再测出同样的结论：区段重新有效，工程里的过期标志要跟着更新
+    const auto bw = static_cast<std::size_t>(session::Section::Bandwidth);
+    s.reportChange(core::ChangeKind::Position);
+    REQUIRE(s.view().stale[bw]);
+    const int beforeFresh = edits;
+    SessionTestAccess::complete(s, StepId::Connect, sentence);
+    CHECK_FALSE(s.view().stale[bw]);
+    CHECK(edits == beforeFresh + 1);
+    SessionTestAccess::complete(s, StepId::Connect, sentence);
+    CHECK(edits == beforeFresh + 1);
+}
+
+TEST_CASE("旧带宽块只保留底噪断崖", "[bandwidth-merge]")
+{
+    using core::BandwidthSource;
+    using core::BandwidthState;
+    constexpr auto bw = static_cast<std::uint8_t>(session::Section::Bandwidth);
+    for (const auto source : {BandwidthSource::Noise, BandwidthSource::Speech})
+        for (const auto state : {BandwidthState::Ok, BandwidthState::Cutoff, BandwidthState::Unknown})
+        {
+            // 手写旧块，覆盖末尾没有扩展字段、只有旧朗读备用读数的情况。
+            Bytes block{0, bw, 0, 0, 0}; // 当前位置、区段、过期、可信度、再测原因
+            appendF64(block, 8000.0);
+            appendF64(block, 10.0);
+            for (std::size_t i = 0; i < core::kBandwidthCurveBands; ++i)
+                appendF64(block, -70.0);
+            block.push_back(static_cast<std::uint8_t>(state));
+            block.push_back(static_cast<std::uint8_t>(source));
+            block.push_back(source == BandwidthSource::Speech ? 1 : 0);
+            if (source == BandwidthSource::Speech)
+                for (std::size_t i = 0; i <= core::kBandwidthCurveBands; ++i)
+                    appendF64(block, -80.0);
+            const Bytes bytes = withChunk(session::state::encode({}), "RSLT", block);
+            session::SavedState saved;
+            REQUIRE(session::state::decode(bytes.data(), bytes.size(), saved) == session::state::Read::Loaded);
+            session::Session reopened;
+            reopened.restore(saved);
+            const auto result = reopened.view().results.bandwidth;
+            REQUIRE(result);
+            const bool cutoff = source == BandwidthSource::Noise && state == BandwidthState::Cutoff;
+            CHECK(result->verdict.state == (cutoff ? BandwidthState::Cutoff : BandwidthState::Unknown));
+            CHECK(result->measures.cutoffHz == (cutoff ? 8000.0 : 0.0));
+        }
 }
 
 TEST_CASE("读回旧工程的底噪结果时带宽区段为空")
@@ -1088,10 +1153,8 @@ TEST_CASE("the edit listener hears every change that is saved, and nothing else"
     keeper.load(s, small.data(), small.size());
     CHECK(edits == 4);
     CHECK(s.view().restored);
-    // 接通观察是界面开窗后自己一轮接一轮开的，不是用户测的：做完不告诉宿主，否则只是打开窗口工程就被标成改过。
-    // 它的结果随下一次真正的改动一起存；没存也无妨，下次开窗会重新观察
-    SessionTestAccess::complete(s, StepId::Connect,
-                                run(StepId::Connect, voice(kFs, thr::no_signal::low_flat_window_s + 0.5, 0.1, 5)));
+    // 自动接通没有得到带宽结论时，不因观察本身标记工程。
+    SessionTestAccess::complete(s, StepId::Connect, run(StepId::Connect, {}));
     CHECK(edits == 4);
     SessionTestAccess::complete(s, StepId::Gain, run(StepId::Gain, voice(kFs, thr::session::gain_s, 0.1, 6)));
     CHECK(edits == 5);

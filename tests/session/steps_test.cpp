@@ -13,6 +13,7 @@
 #include "config/Thresholds.h"
 #include "core/level/Synth.h"
 #include "core/room/ClapSynth.h"
+#include "core/voice/VoiceBandwidthSynth.h"
 #include "plugin/BridgeApi.h"
 #include "session/MiniJson.h"
 #include "session/Advice.h"
@@ -126,6 +127,53 @@ TEST_CASE("a step ends exactly at its planned sample count, whatever the block s
     REQUIRE(out.results.gain.has_value());
     CHECK(out.results.gain->measures.truePeakDbfsL == Catch::Approx(-9.0).margin(0.1));
     CHECK(gAnalyses > 0);
+}
+
+TEST_CASE("接通尾部仍有声音时等停顿，持续有声也有上限", "[bandwidth-window]")
+{
+    constexpr double fs = 48000.0;
+    const double base = thr::no_signal::low_flat_window_s;
+    auto s = session::makeScript(StepId::Connect, mono(fs), nullptr);
+    feedAll(*s, silence(fs, base - 0.2));
+    feedAll(*s, sine(fs, 440.0, 0.1, 0.2));
+    CHECK_FALSE(s->done());
+    feedAll(*s, sine(fs, 440.0, 0.1, 0.2));
+    feedAll(*s, silence(fs, 0.39));
+    CHECK_FALSE(s->done());
+    feedAll(*s, silence(fs, 0.02));
+    REQUIRE(s->done());
+    CHECK(s->progressSec() == Catch::Approx(base + 0.6));
+    CHECK(s->finish().signalSeen == true);
+
+    auto capped = session::makeScript(StepId::Connect, mono(fs), nullptr);
+    feedAll(*capped, silence(fs, base - 0.2));
+    feedAll(*capped, sine(fs, 440.0, 0.1, 5.0), 8192);
+    REQUIRE(capped->done());
+    CHECK(capped->progressSec() == Catch::Approx(base + 4.0));
+
+    auto quiet = session::makeScript(StepId::Connect, mono(fs), nullptr);
+    feedAll(*quiet, silence(fs, base + 1.0));
+    REQUIRE(quiet->done());
+    CHECK(quiet->progressSec() == Catch::Approx(base));
+}
+
+TEST_CASE("接通高频使用无信号诊断选出的较响声道", "[bandwidth-window]")
+{
+    constexpr double fs = kVoiceBandwidthRate;
+    auto ctx = mono(fs);
+    ctx.stereo = true;
+    auto right = bandwidthSpeech();
+    right.resize(static_cast<std::size_t>((thr::no_signal::low_flat_window_s + 1.0) * fs));
+    addBandwidthFloor(right);
+    const auto left = sine(fs, 440.0, 0.001, thr::no_signal::low_flat_window_s + 1.0);
+    auto step = session::makeScript(StepId::Connect, ctx, nullptr);
+    step->feed(left.data(), right.data(), right.size());
+    REQUIRE(step->done());
+    const auto out = step->finish();
+    REQUIRE(out.signalSeen == true);
+    REQUIRE(out.results.bandwidth);
+    CHECK(out.results.bandwidth->verdict.source == core::BandwidthSource::Sentence);
+    CHECK(out.results.bandwidth->verdict.state == core::BandwidthState::Ok);
 }
 
 TEST_CASE("position step walks its phases and redoes clipped soft claps after a countdown")
@@ -714,7 +762,7 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     const JsonNode root = JsonReader(session::snapshotJson(v)).parse();
     CHECK(root.keys() == std::vector<std::string>{"steps", "results", "bands", "live", "connect", "offlineRender",
                                                   "fixes", "advice", "previous", "recommendedDistance", "restored",
-                                                  "phrase"});
+                                                  "phrase", "quietBandwidth"});
     CHECK(root["phrase"].keys() == names(bridge::kSnapshotPhrase));
     CHECK(root["recommendedDistance"].keys() == names(bridge::kSnapshotRecommendedDistance));
     CHECK(root["advice"].keys() == names(bridge::kSnapshotAdvice));
@@ -750,6 +798,8 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     CHECK(r["bandwidth"].keys() == withCommon(bridge::kResultBandwidth));
     CHECK(r["bandwidth"]["state"].text == "unknown");
     CHECK(r["bandwidth"]["source"].text == "noise");
+    CHECK(r["bandwidth"]["unknownReason"].text == "none");
+    CHECK(r["bandwidth"]["sibilantFrames"].kind == JsonNode::Kind::Null);
     REQUIRE(r["bandwidth"]["levelDb"].items.size() == 26);
     CHECK(r["bandwidth"]["levelDb"].items.back().number == -80.5);
     CHECK(r["reverb"]["t20Sec"].items.size() == 4);

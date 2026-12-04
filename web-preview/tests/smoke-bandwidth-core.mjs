@@ -7,11 +7,19 @@ import { SCENES, staled, withSection } from "../mock/report-fixtures.js";
 
 const run = createRun("高频上限（模型）");
 for (const state of ["ok", "unknown", "cutoff"]) {
-    const snap = withSection(SCENES.ready(), "bandwidth", { state, cutoffHz: state === "cutoff" ? 8000 : 0 });
+    const snap = { ok: SCENES.bandwidthOk, unknown: SCENES.bandwidthUnknown, cutoff: SCENES.bandwidthCutoff }[state]();
     run.eq(resultModel(snap, "quiet").bandwidth?.state, state, `底噪结果：${state}`);
     run.eq(!!report.bandwidthNotice?.(snap), state === "cutoff", `报告：${state}`);
 }
-const speech = withSection(SCENES.ready(), "bandwidth", { state: "cutoff", source: "speech", cutoffHz: 11000 });
+for (const source of ["sentence", "speech"]) {
+    for (const state of ["ok", "lacking"]) {
+        const snap = withSection(SCENES.ready(), "bandwidth", { state, source, cutoffHz: 0 });
+        run.eq(resultModel(snap, "quiet").bandwidth, null, `${source} ${state} 不画底噪谱`);
+        snap.quietBandwidth = SCENES.bandwidthCutoff().results.bandwidth;
+        run.eq(resultModel(snap, "quiet").bandwidth?.state, "cutoff", "安静断崖独立于人声结论");
+    }
+}
+const speech = SCENES.bandwidthSpeech();
 run.eq(resultModel(speech, "quiet").bandwidth?.state, "fromSpeech", "底噪页说明由朗读判断，不画朗读谱");
 for (const count of [0, 25, 27]) {
     const partial = withSection(SCENES.bandwidthCutoff(), "bandwidth", { levelDb: Array(count).fill(-60) });
