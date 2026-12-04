@@ -13,6 +13,7 @@
 #include "room/Room.h"
 #include "voice/Voice.h"
 #include "voice/VoiceBandwidth.h"
+#include "voice/VoiceBandwidthDetail.h"
 
 namespace miciri::tools
 {
@@ -160,13 +161,15 @@ Obj directionJson(const std::vector<double>& x, double sr)
     return Obj().add("active", t.active).add("levelDb", t.levelDb).add("brightnessDb", t.brightnessDb);
 }
 
-// 原因与理由用枚举宏生成的线上名字；结论是核心内部的三态，在这里逐项写出（漏写一项编译期会告警）
+// 原因与理由用枚举宏生成的线上名字；结论是核心内部的四态，在这里逐项写出（漏写一项编译期会告警）
 std::string_view voiceStateName(VoiceBandwidthState s)
 {
     switch (s)
     {
     case VoiceBandwidthState::Ok:
         return "ok";
+    case VoiceBandwidthState::Cutoff:
+        return "cutoff";
     case VoiceBandwidthState::Lacking:
         return "lacking";
     case VoiceBandwidthState::Unknown:
@@ -177,22 +180,46 @@ std::string_view voiceStateName(VoiceBandwidthState s)
 
 Obj voiceBandwidthJson(const std::vector<double>& x, double sr)
 {
-    const VoiceBandwidth r = analyseVoiceBandwidth(x, sr);
+    const voice::BandwidthAnalysis a = voice::analyseVoiceBandwidthWithDiag(x, sr);
+    const VoiceBandwidth& r = a.result;
     const auto& m = r.measures;
+    const auto& tc = a.topCut;
+    std::string tones = "[";
+    for (std::size_t i = 0; i < m.spectrumTone.size(); ++i)
+        tones += (i ? "," : "") + std::string("\"") + std::string(toString(m.spectrumTone[i])) + "\"";
+    tones += "]";
     return Obj()
-        .add("measures", Obj()
-                             .add("hfRatioDb", m.hfRatioDb)
-                             .add("midOverNoiseDb", m.midOverNoiseDb)
-                             .add("hfOverNoiseDb", m.hfOverNoiseDb)
-                             .add("noiseTiltDb", m.noiseTiltDb)
-                             .add("quietGapDb", m.quietGapDb)
-                             .add("sibilantFrames", static_cast<std::int64_t>(m.sibilantFrames))
-                             .add("activeFrames", static_cast<std::int64_t>(m.activeFrames))
-                             .add("quietFrames", static_cast<std::int64_t>(m.quietFrames)))
+        .add("measures",
+             Obj()
+                 .add("hfRatioDb", m.hfRatioDb)
+                 .add("midOverNoiseDb", m.midOverNoiseDb)
+                 .add("hfOverNoiseDb", m.hfOverNoiseDb)
+                 .add("noiseTiltDb", m.noiseTiltDb)
+                 .add("quietGapDb", m.quietGapDb)
+                 .add("sibilantFrames", static_cast<std::int64_t>(m.sibilantFrames))
+                 .add("activeFrames", static_cast<std::int64_t>(m.activeFrames))
+                 .add("quietFrames", static_cast<std::int64_t>(m.quietFrames))
+                 .add("cutoffHz", m.cutoffHz)
+                 .add("lackingFromHz", m.lackingFromHz)
+                 .addRaw("spectrumSpeechDb", numberArray(m.spectrumSpeechDb.data(), m.spectrumSpeechDb.size()))
+                 .addRaw("spectrumNoiseDb", numberArray(m.spectrumNoiseDb.data(), m.spectrumNoiseDb.size()))
+                 .addRaw("spectrumTone", tones))
         .add("verdict", Obj()
                             .add("state", voiceStateName(r.state))
                             .add("cause", toString(r.cause))
-                            .add("unknownReason", toString(r.unknownReason)));
+                            .add("unknownReason", toString(r.unknownReason)))
+        .add("topCut", Obj()
+                           .add("aa16Flag", tc.aa16Flag)
+                           .add("noiseCutoffHz", tc.noiseCutoffHz)
+                           .add("leftSnrDb", tc.leftSnrDb)
+                           .add("headroomDb", tc.headroomDb)
+                           .add("slopeDiffDbOct", tc.slopeDiffDbOct)
+                           .add("rightSlopeDbOct", tc.rightSlopeDbOct)
+                           .add("attBotDb", tc.attBotDb)
+                           .add("att16kDb", tc.att16kDb)
+                           .add("hingeHz", tc.hingeHz)
+                           .add("topCutHz", tc.topCutHz)
+                           .add("triggered", tc.triggered));
 }
 } // namespace
 

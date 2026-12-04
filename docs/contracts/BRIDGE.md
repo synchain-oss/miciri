@@ -13,7 +13,7 @@ status: frozen
   `overReference` 与 `bands` 里的三个参考值，见 `docs/contract-changes/20261128-graded-voice.md`；版本 4 让方向步在手动开始时
   收完四个方向（确认的两遍）先停住，等 `finishPhase` 才分析、往下走，`endPhase` 结束最后一个方向不再直接出结果，
   见 `docs/contract-changes/20261129-direction-redo.md`。
-  版本 5 的带宽以人声为准，`cutoffHz` 只给未过期的底噪断崖。
+  版本 5 的带宽以人声为准，`cutoffHz` 只给未过期的底噪断崖，区段结论为人声 `cutoff` 时为 0。
 - 同一版本内**只追加**：新函数、新事件、新字段、枚举新值只能加在表末尾，已有项不改名、不删除、不调换顺序。
   界面必须忽略不认识的字段与枚举值（当作 `unknown` 或不显示）。
 - 改名、删除、调换顺序、改字段含义：升版本号，并按 `CLAUDE.md` 的契约变更规则新增 `docs/contract-changes/<日期>-<名字>.md`。
@@ -96,11 +96,14 @@ status: frozen
   `room-changed` 时不是测量值（为 0），界面不显示数值；`empiricalLimitM` 是按 T20 估的经验距离上限（米，经验值，没有 T20 时为 0）；
   `kind` 取 `ENUM_DISTANCE_CASE`。规则见 `RESULT.md` 的“距离标尺的前后对比”。
   末尾追加 `bandwidth`（`RESULT_BANDWIDTH`）：依次为 `state`（`ENUM_BANDWIDTH_STATE`，`unknown`、`ok`、`cutoff`、`lacking`）、
-  `cutoffHz`（未过期的底噪截止频率，没有为 0）、`source`（`ENUM_BANDWIDTH_SOURCE`，`noise`、`speech`、`sentence`）、
+  `cutoffHz`（未过期的底噪截止频率；没有，或区段结论为人声 `cutoff` 时为 0）、`source`（`ENUM_BANDWIDTH_SOURCE`，`noise`、`speech`、`sentence`）、
   `marginDb` 与 `levelDb`（底噪测量余量与 26 个频带电平），末尾追加
   `cause`（`ENUM_BANDWIDTH_CAUSE`，`unknown`、`path`、`mic`）、
   `unknownReason`（`ENUM_BANDWIDTH_UNKNOWN`，`none`、`sample-rate`、`too-short`、`no-pause`、`few-sibilants`、`low-level`、`invalid-input`）、
-  `hfRatioDb`、`midOverNoiseDb`、`hfOverNoiseDb`、`sibilantFrames`（选中人声的读数，缺测为 null）。
+  `hfRatioDb`、`midOverNoiseDb`、`hfOverNoiseDb`、`sibilantFrames`（选中人声的读数，缺测为 null），
+  再追加 `voiceCutoffHz`（人声分析检出的截止频率 Hz，未检出为 0）、`lackingFromHz`（缺失高频起点 Hz，无缺失为 0）、
+  `spectrumSpeechDb`、`spectrumNoiseDb`（30 段 1/3 倍频程人声与底噪频谱 dBFS，超出有效频率范围为 null）与
+  `spectrumTone`（30 段色调，`ENUM_SPECTRUM_TONE`：`none`、`ok`、`missing`）；没有人声读数时这五项均为 null。
   安静步频带曲线从 1 kHz 起，每倍频程 6 带。
   再追加 `phrase`（`RESULT_PHRASE`）：依次为 `state`（`ENUM_PHRASE_STATE`：`unknown`、`rejected`、`consistent`、`different`）、
   `unknownReason`（`ENUM_PHRASE_UNKNOWN_REASON`：`none`、`insufficient-points`、`missing-measures`）、`hint`（`ENUM_PHRASE_HINT`：`none`、`gain-changed`、`closer`、`farther`）、
@@ -114,7 +117,7 @@ status: frozen
 - 根上末尾追加 `quietBandwidth`，`connect` 末尾追加 `bandwidth`，形状同 `RESULT_BANDWIDTH` 加公共字段，没有测量为 null。
   前者给最近一次安静测量的原始结论、读数与自己的过期标志，后者给最近一轮接通的人声尝试（即使该轮测不出，也供接通页说明原因）。
   连接页对无法识别的人声不确定理由使用通用的测不出文案。报告与电平卡读 `results.bandwidth`，安静步的频谱读 `quietBandwidth`。
-  `bands` 末尾追加 `voiceHfRatioLackingDb`，为人声高频相对中频的档界。
+  `bands` 末尾追加 `voiceHfRatioLackingDb`（人声高频相对中频的档界）与 `voiceSpectrumHz`（30 段 1/3 倍频程的名义中心频率，25 Hz 至 20 kHz）。
 
 ## 流程页用的追加字段（`bands`、`live`）
 

@@ -58,6 +58,26 @@ namespace
 {
 namespace b = thr::voice_bandwidth;
 
+static_assert(b::spectrum_nominal_hz.size() == kVoiceSpectrumBands);
+
+// 30 段 1/3 倍频程表（k = -16..13）里的关键频段索引
+constexpr std::size_t kBand200 = 9;
+constexpr std::size_t kBand1000 = 16;
+constexpr std::size_t kBand2500 = 20;
+constexpr std::size_t kBand3150 = 21;
+constexpr std::size_t kBand4000 = 22;
+constexpr std::size_t kBand6300 = 24;
+constexpr std::size_t kBand12500 = 27;
+constexpr std::size_t kBand16k = 28;
+constexpr std::size_t kFitBands = kBand16k - kBand1000 + 1; // 1.0–16 kHz 共 13 段
+constexpr std::size_t kFitMidFirst = 2; // 相对 1 kHz：1.6 kHz
+constexpr std::size_t kFitMidLast = 5; // 相对 1 kHz：3.15 kHz
+
+// 28 段 1/12 倍频程表（4–19 kHz，k = 24..51）的栅格结构
+constexpr std::size_t kTopBands = 28;
+constexpr int kTopFirstExp = 24;
+constexpr double kTopBandsPerDecade = 40.0;
+
 struct FrameBands
 {
     double wide;
@@ -76,15 +96,500 @@ std::size_t framesForMs(double ms, double sampleRate)
     // 毫秒折成帧数，四舍五入。先乘后除：48 kHz 下 40 ms 恰为 7.5 帧，经 hop 毫秒数再除会因舍入落到 7.4999…
     return static_cast<std::size_t>(std::floor(ms * sampleRate / (b::hop * 1000.0) + 0.5));
 }
+
+double median3(double x, double y, double z)
+{
+    return std::max(std::min(x, y), std::min(std::max(x, y), z));
+}
+
+bool solve3x3(std::array<std::array<double, 3>, 3> a, std::array<double, 3> rhs, std::array<double, 3>& out)
+{
+    for (std::size_t col = 0; col < 3; ++col)
+    {
+        std::size_t pivot = col;
+        for (std::size_t row = col + 1; row < 3; ++row)
+            if (std::fabs(a[row][col]) > std::fabs(a[pivot][col]))
+                pivot = row;
+        if (std::fabs(a[pivot][col]) <= 1e-12)
+            return false;
+        std::swap(a[col], a[pivot]);
+        std::swap(rhs[col], rhs[pivot]);
+        for (std::size_t row = col + 1; row < 3; ++row)
+        {
+            const double factor = a[row][col] / a[col][col];
+            for (std::size_t k = col; k < 3; ++k)
+                a[row][k] -= factor * a[col][k];
+            rhs[row] -= factor * rhs[col];
+        }
+    }
+    for (int row = 2; row >= 0; --row)
+    {
+        const auto r = static_cast<std::size_t>(row);
+        double sum = rhs[r];
+        for (std::size_t k = r + 1; k < 3; ++k)
+            sum -= a[r][k] * out[k];
+        out[r] = sum / a[r][r];
+        if (!std::isfinite(out[r]))
+            return false;
+    }
+    return true;
+}
+
+double detectPathCutoff(double wideQuietDb, const std::array<double, kFitBands>& nP50,
+                        const std::array<double, kVoiceSpectrumBands>& speechDb,
+                        const std::array<double, kVoiceSpectrumBands>& fEx)
+{
+    // 底噪接近数字零时不靠底噪判截断，避免量化地板造成误报。
+    if (wideQuietDb <= b::cutoff_noise_wide_min_dbfs)
+        return 0.0;
+    std::vector<double> midNoise;
+    midNoise.reserve(kFitMidLast - kFitMidFirst + 1);
+    for (std::size_t j = kFitMidFirst; j <= kFitMidLast; ++j)
+        midNoise.push_back(nP50[j]);
+    if (dsp::median(std::move(midNoise)) <= b::cutoff_noise_mid_min_dbfs)
+        return 0.0;
+
+    // 1.0–16 kHz 内部 11 段做 3 点中值去尖峰，削弱窄带干扰峰对折线拟合的影响。
+    std::array<double, kFitBands> m = nP50;
+    for (std::size_t j = 1; j + 1 < kFitBands; ++j)
+        m[j] = median3(nP50[j - 1], nP50[j], nP50[j + 1]);
+
+    // 高端掉进平的量化地板时，从 16 kHz 往低频裁掉平坦底，避免把滚降斜率拉平。
+    double maxLow = m[0];
+    for (std::size_t j = 1; j + 1 < kFitBands; ++j)
+        maxLow = std::max(maxLow, m[j]);
+    const auto minLeft = static_cast<std::size_t>(b::cutoff_fit_min_left_points);
+    const auto minRight = static_cast<std::size_t>(b::cutoff_fit_min_right_points);
+    const std::size_t minJ = minLeft + minRight;
+    std::size_t jBot = kFitBands - 1;
+    if (maxLow - m.back() >= b::cutoff_trim_drop_min_db)
+    {
+        for (std::size_t j = kFitBands - 1; j >= minJ; --j)
+        {
+            if (m[j - 1] - m.back() < b::cutoff_trim_floor_span_db && m[j - 1] - m[j] < b::cutoff_trim_step_max_db)
+                jBot = j - 1;
+            else
+                break;
+        }
+    }
+
+    std::array<double, kFitBands> x{};
+    for (std::size_t j = 0; j < kFitBands; ++j)
+        x[j] = std::log2(fEx[kBand1000 + j] / 1000.0);
+
+    struct Fit
+    {
+        bool found = false;
+        double rss = std::numeric_limits<double>::infinity();
+        double a = 0.0;
+        double sL = 0.0;
+        double sR = 0.0;
+        double xc = 0.0;
+        double fcHinge = 0.0;
+    } best;
+
+    const int hingeCount = static_cast<int>(b::cutoff_hinge_count);
+    for (int idx = 1; idx <= hingeCount; ++idx)
+    {
+        const double fcHinge =
+            b::cutoff_hinge_base_hz * std::pow(2.0, static_cast<double>(idx) / b::cutoff_hinge_steps_per_oct);
+        const double xc = std::log2(fcHinge / 1000.0);
+        std::size_t nLeft = 0;
+        std::size_t nRight = 0;
+        std::array<std::array<double, 3>, 3> g{};
+        std::array<double, 3> rhs{};
+        for (std::size_t j = 0; j <= jBot; ++j)
+        {
+            const double dx = x[j] - xc;
+            if (dx <= 0.0)
+                ++nLeft;
+            else
+                ++nRight;
+            const std::array<double, 3> phi{1.0, std::min(dx, 0.0), std::max(dx, 0.0)};
+            for (std::size_t r = 0; r < 3; ++r)
+            {
+                rhs[r] += phi[r] * m[j];
+                for (std::size_t c = 0; c < 3; ++c)
+                    g[r][c] += phi[r] * phi[c];
+            }
+        }
+        if (nLeft < minLeft || nRight < minRight)
+            continue;
+        std::array<double, 3> theta{};
+        if (!solve3x3(g, rhs, theta))
+            continue;
+        const double a = theta[0];
+        const double sL = theta[1];
+        const double sR = theta[2];
+        if (std::fabs(sL) > b::cutoff_fit_left_slope_max_db_oct || !(sR < sL))
+            continue;
+        double rss = 0.0;
+        for (std::size_t j = 0; j <= jBot; ++j)
+        {
+            const double dx = x[j] - xc;
+            const double pred = a + sL * std::min(dx, 0.0) + sR * std::max(dx, 0.0);
+            const double err = m[j] - pred;
+            rss += err * err;
+        }
+        if (rss < best.rss)
+            best = {true, rss, a, sL, sR, xc, fcHinge};
+    }
+    if (!best.found)
+        return 0.0;
+
+    std::array<double, kFitBands> att{};
+    for (std::size_t j = 0; j < kFitBands; ++j)
+        att[j] = best.a + best.sL * (x[j] - best.xc) - m[j];
+
+    double cutoffHz = best.fcHinge;
+    for (std::size_t j = 1; j < kFitBands; ++j)
+    {
+        if (fEx[kBand1000 + j] >= b::cutoff_search_hinge_frac * best.fcHinge && att[j - 1] < b::cutoff_attenuation_db &&
+            att[j] >= b::cutoff_attenuation_db)
+        {
+            const double frac = (b::cutoff_attenuation_db - att[j - 1]) / (att[j] - att[j - 1]);
+            cutoffHz = 1000.0 * std::pow(2.0, x[j - 1] + frac * (x[j] - x[j - 1]));
+            break;
+        }
+    }
+
+    double speechRefMax = speechDb[kBand200];
+    for (std::size_t i = kBand200 + 1; i <= kBand2500; ++i)
+        speechRefMax = std::max(speechRefMax, speechDb[i]);
+    const bool triggered =
+        att.back() >= b::cutoff_att_16k_min_db && (best.sL - best.sR) >= b::cutoff_slope_diff_min_db_oct &&
+        (-best.sR) >= b::cutoff_right_slope_min_db_oct && (best.a - m.back()) >= b::cutoff_hinge_drop_min_db &&
+        best.fcHinge <= b::cutoff_hinge_max_hz && cutoffHz < b::cutoff_detect_max_hz &&
+        (speechDb[kBand16k] - speechRefMax) <= b::cutoff_speech_16k_max_db;
+    return triggered ? cutoffHz : 0.0;
+}
+
+double speechRefDb(const std::array<double, kVoiceSpectrumBands>& speechDb)
+{
+    double sRef = speechDb[kBand200];
+    for (std::size_t i = kBand200 + 1; i <= kBand1000; ++i)
+        sRef = std::max(sRef, speechDb[i]);
+    return sRef;
+}
+
+double medianSlice(const std::array<double, kTopBands>& a, std::size_t first, std::size_t last)
+{
+    return dsp::median(std::vector<double>(a.begin() + static_cast<std::ptrdiff_t>(first),
+                                           a.begin() + static_cast<std::ptrdiff_t>(last + 1)));
+}
+
+struct HingeFit
+{
+    bool found = false;
+    double rss = std::numeric_limits<double>::infinity();
+    double a = 0.0;
+    double sL = 0.0;
+    double sR = 0.0;
+    double xc = 0.0;
+    double fcHinge = 0.0;
+};
+
+// 在 1/12 倍频程网格 [0..jBot] 上遍历候选拐点，解连续两段折线的 3×3 最小二乘。
+HingeFit fitTopCutHinge(const std::array<double, kTopBands>& y, const std::array<double, kTopBands>& x,
+                        const std::array<double, kTopBands>& fEx, std::size_t jBot, std::size_t hFirst,
+                        std::size_t hLast, std::size_t minLeft, std::size_t minRight, double minSL, double maxSL)
+{
+    HingeFit best;
+    for (std::size_t h = hFirst; h <= hLast; ++h)
+    {
+        const double xc = x[h];
+        std::size_t nLeft = 0;
+        std::size_t nRight = 0;
+        std::array<std::array<double, 3>, 3> g{};
+        std::array<double, 3> rhs{};
+        for (std::size_t j = 0; j <= jBot; ++j)
+        {
+            const double dx = x[j] - xc;
+            if (dx <= 0.0)
+                ++nLeft;
+            else
+                ++nRight;
+            const std::array<double, 3> phi{1.0, std::min(dx, 0.0), std::max(dx, 0.0)};
+            for (std::size_t r = 0; r < 3; ++r)
+            {
+                rhs[r] += phi[r] * y[j];
+                for (std::size_t c = 0; c < 3; ++c)
+                    g[r][c] += phi[r] * phi[c];
+            }
+        }
+        if (nLeft < minLeft || nRight < minRight)
+            continue;
+        std::array<double, 3> theta{};
+        if (!solve3x3(g, rhs, theta))
+            continue;
+        const double a = theta[0];
+        const double sL = theta[1];
+        const double sR = theta[2];
+        if (sL < minSL || sL > maxSL || !(sR < sL))
+            continue;
+        double rss = 0.0;
+        for (std::size_t j = 0; j <= jBot; ++j)
+        {
+            const double dx = x[j] - xc;
+            const double err = y[j] - (a + sL * std::min(dx, 0.0) + sR * std::max(dx, 0.0));
+            rss += err * err;
+        }
+        if (rss < best.rss)
+            best = {true, rss, a, sL, sR, xc, fEx[h]};
+    }
+    return best;
+}
+
+double findAttCrossingHz(const std::array<double, kTopBands>& att, const std::array<double, kTopBands>& x,
+                         const std::array<double, kTopBands>& fEx, std::size_t lastIdx, double minHz, double targetDb)
+{
+    for (std::size_t j = 1; j <= lastIdx; ++j)
+    {
+        if (fEx[j] >= minHz && att[j - 1] < targetDb && att[j] >= targetDb)
+        {
+            const double frac = (targetDb - att[j - 1]) / (att[j] - att[j - 1]);
+            return 1000.0 * std::pow(2.0, x[j - 1] + frac * (x[j] - x[j - 1]));
+        }
+    }
+    return 0.0;
+}
+
+struct NoiseCliff12
+{
+    bool aa16Flag = false;
+    double cutoffHz = 0.0;
+};
+
+// 1/12 倍频程底噪高段悬崖检测：10–15.75 kHz 归步骤 3b 路径异常，≥15.75 kHz 置抗混叠屏蔽标志。
+NoiseCliff12 detectNoiseCliff12(double wideQuietDb, const std::array<double, kTopBands>& n12P50,
+                                const std::array<double, kTopBands>& s12, const std::array<double, kTopBands>& x12,
+                                const std::array<double, kTopBands>& fEx12, double sRef)
+{
+    const std::size_t noiseMidLast = voice::topBandIndex(b::topcut_noise_mid_max_hz);
+    if (wideQuietDb <= b::cutoff_noise_wide_min_dbfs ||
+        medianSlice(n12P50, 0, noiseMidLast) <= b::cutoff_noise_mid_min_dbfs)
+        return {};
+
+    // 内部 26 段 3 点中值去尖峰，削弱窄带干扰峰对高段悬崖折线的影响。
+    std::array<double, kTopBands> mn = n12P50;
+    for (std::size_t j = 1; j + 1 < kTopBands; ++j)
+        mn[j] = median3(n12P50[j - 1], n12P50[j], n12P50[j + 1]);
+
+    const std::size_t lowLast = voice::topBandIndex(b::topcut_low_max_hz);
+    const std::size_t noiseTrimMin = voice::topBandIndex(b::topcut_noise_trim_min_hz);
+    double maxLow = mn[0];
+    for (std::size_t j = 1; j <= lowLast; ++j)
+        maxLow = std::max(maxLow, mn[j]);
+    std::size_t jBot = kTopBands - 1;
+    if (maxLow - mn.back() >= b::cutoff_trim_drop_min_db)
+    {
+        for (std::size_t j = kTopBands - 1; j > noiseTrimMin; --j)
+        {
+            if (mn[j - 1] - mn.back() < b::cutoff_trim_floor_span_db &&
+                mn[j - 1] - mn[j] < b::topcut_noise_trim_step_max_db)
+                jBot = j - 1;
+            else
+                break;
+        }
+    }
+
+    const HingeFit best = fitTopCutHinge(mn, x12, fEx12, jBot, voice::topBandIndex(b::topcut_hinge_search_min_hz),
+                                         voice::topBandIndex(b::topcut_noise_hinge_search_max_hz),
+                                         static_cast<std::size_t>(b::topcut_fit_min_left_points),
+                                         static_cast<std::size_t>(b::topcut_noise_fit_min_right_points),
+                                         -b::cutoff_fit_left_slope_max_db_oct, b::cutoff_fit_left_slope_max_db_oct);
+    if (!best.found)
+        return {};
+
+    std::array<double, kTopBands> att{};
+    for (std::size_t j = 0; j < kTopBands; ++j)
+        att[j] = best.a + best.sL * (x12[j] - best.xc) - mn[j];
+
+    const double fc6 =
+        findAttCrossingHz(att, x12, fEx12, kTopBands - 1, b::topcut_noise_search_hinge_frac * best.fcHinge,
+                          b::topcut_noise_attenuation_db);
+    const double speechTopRel =
+        medianSlice(s12, voice::topBandIndex(b::topcut_noise_speech_top_min_hz), kTopBands - 1) - sRef;
+    const bool cliff =
+        att.back() >= b::topcut_noise_att_top_min_db && (best.sL - best.sR) >= b::topcut_noise_slope_diff_min_db_oct &&
+        (-best.sR) >= b::topcut_noise_right_slope_min_db_oct && (best.a - mn.back()) >= b::cutoff_hinge_drop_min_db &&
+        speechTopRel <= b::topcut_noise_speech_top_max_db;
+    if (!cliff)
+        return {};
+    if (fc6 >= b::topcut_noise_aa_min_hz)
+        return {true, 0.0};
+    if (fc6 >= b::cutoff_lacking_below_hz)
+        return {false, fc6};
+    return {};
+}
+
+// 1/12 倍频程说话谱上端截止检测（步骤 6，归因话筒）；若底噪已检出 ≥16 kHz 抗混叠则直接跳过。
+voice::TopCutDiagnostics detectSpeechTopCut12(bool aa16Flag, double noiseCutoffHz,
+                                              const std::array<double, kTopBands>& s12,
+                                              const std::array<double, kTopBands>& n12,
+                                              const std::array<double, kTopBands>& x12,
+                                              const std::array<double, kTopBands>& fEx12, double sRef)
+{
+    voice::TopCutDiagnostics d;
+    d.aa16Flag = aa16Flag;
+    d.noiseCutoffHz = noiseCutoffHz;
+    if (aa16Flag)
+        return d;
+
+    // 安全去噪偏置：带内信噪比达标才扣底噪并留残余下限，避免低信噪比段扣出虚假深谷。
+    std::array<double, kTopBands> snr{};
+    std::array<double, kTopBands> cleanDb{};
+    for (std::size_t j = 0; j < kTopBands; ++j)
+    {
+        snr[j] = s12[j] - n12[j];
+        const double pn = std::pow(10.0, n12[j] / 10.0);
+        const double pc = snr[j] >= b::topcut_speech_snr_valid_min_db
+                              ? std::max(std::pow(10.0, s12[j] / 10.0) - pn, b::topcut_speech_denoise_floor_frac * pn)
+                              : pn;
+        cleanDb[j] = db(pc);
+    }
+    std::array<double, kTopBands> ms = cleanDb;
+    for (std::size_t j = 1; j + 1 < kTopBands; ++j)
+        ms[j] = median3(cleanDb[j - 1], cleanDb[j], cleanDb[j + 1]);
+
+    // 底噪裁剪：从高端回退至 11.2 kHz，留首个底噪锚点后再裁掉平坦尾，防底噪把止带斜率拉平。
+    const std::size_t speechTrimMin = voice::topBandIndex(b::topcut_speech_trim_min_hz);
+    const std::size_t lowLast = voice::topBandIndex(b::topcut_low_max_hz);
+    std::size_t jBot = kTopBands - 1;
+    for (std::size_t j = kTopBands - 1; j > speechTrimMin; --j)
+    {
+        if (snr[j] < b::topcut_speech_snr_valid_min_db && snr[j - 1] < b::topcut_speech_snr_valid_min_db)
+            jBot = j - 1;
+        else
+            break;
+    }
+    double maxLow = ms[0];
+    for (std::size_t j = 1; j <= lowLast; ++j)
+        maxLow = std::max(maxLow, ms[j]);
+    const std::size_t jAnchor = jBot;
+    if (maxLow - ms[jAnchor] >= b::cutoff_trim_drop_min_db)
+    {
+        for (std::size_t j = jAnchor; j > speechTrimMin; --j)
+        {
+            if (ms[j - 1] - ms[jAnchor] < b::cutoff_trim_floor_span_db &&
+                ms[j - 1] - ms[j] < b::topcut_speech_trim_step_max_db)
+                jBot = j - 1;
+            else
+                break;
+        }
+    }
+
+    const std::size_t leftSnrLast = voice::topBandIndex(b::topcut_speech_left_snr_max_hz);
+    const std::size_t highNoiseFirst = voice::topBandIndex(b::topcut_speech_high_noise_min_hz);
+    d.leftSnrDb = medianSlice(snr, 0, leftSnrLast);
+    d.headroomDb = medianSlice(s12, 0, leftSnrLast) - medianSlice(n12, highNoiseFirst, kTopBands - 1);
+
+    const HingeFit best =
+        fitTopCutHinge(ms, x12, fEx12, jBot, voice::topBandIndex(b::topcut_hinge_search_min_hz),
+                       voice::topBandIndex(b::topcut_speech_hinge_search_max_hz),
+                       static_cast<std::size_t>(b::topcut_fit_min_left_points),
+                       static_cast<std::size_t>(b::topcut_speech_fit_min_right_points),
+                       b::topcut_speech_left_slope_min_db_oct, b::topcut_speech_left_slope_max_db_oct);
+    if (!best.found)
+        return d;
+
+    const double sLEff = std::min(best.sL, 0.0);
+    const double sLNat = std::min(best.sL, b::topcut_speech_nat_slope_cap_db_oct);
+    std::array<double, kTopBands> att{};
+    std::array<double, kTopBands> attNat{};
+    for (std::size_t j = 0; j < kTopBands; ++j)
+    {
+        const double dx = x12[j] - best.xc;
+        att[j] = best.a + sLEff * dx - ms[j];
+        attNat[j] = best.a + sLNat * dx - ms[j];
+    }
+    const double topCutHz = findAttCrossingHz(
+        attNat, x12, fEx12, jBot, b::topcut_speech_search_hinge_frac * best.fcHinge, b::topcut_speech_attenuation_db);
+
+    d.slopeDiffDbOct = sLEff - best.sR;
+    d.rightSlopeDbOct = -best.sR;
+    d.attBotDb = att[jBot];
+    d.att16kDb = att[voice::topBandIndex(b::topcut_speech_att_16k_hz)];
+    d.botRelDb = ms[jBot] - sRef;
+    d.hingeHz = best.fcHinge;
+    d.topCutHz = topCutHz;
+    d.triggered = d.leftSnrDb >= b::topcut_speech_left_snr_min_db && d.headroomDb >= b::topcut_speech_headroom_min_db &&
+                  d.slopeDiffDbOct >= b::topcut_speech_slope_diff_min_db_oct &&
+                  d.rightSlopeDbOct >= b::topcut_speech_right_slope_min_db_oct &&
+                  d.attBotDb >= b::topcut_speech_att_bot_min_db && d.att16kDb >= b::topcut_speech_att_16k_min_db &&
+                  d.botRelDb <= b::topcut_speech_bot_rel_max_db && d.hingeHz <= b::topcut_speech_hinge_max_hz &&
+                  topCutHz >= b::cutoff_lacking_below_hz && topCutHz < b::topcut_speech_detect_max_hz;
+    return d;
+}
+
+double computeLackingFromHz(const VoiceBandwidth& r, const std::array<double, kVoiceSpectrumBands>& speechDb,
+                            const std::array<double, kVoiceSpectrumBands>& noiseDb)
+{
+    if (r.state == VoiceBandwidthState::Cutoff ||
+        (r.state == VoiceBandwidthState::Lacking && r.cause == VoiceBandwidthCause::Path && r.measures.cutoffHz > 0.0))
+        return r.measures.cutoffHz;
+    if (r.state != VoiceBandwidthState::Lacking)
+        return 0.0;
+
+    // 话筒滚降或原因不明的缺高频，从 12.5 kHz 往 4 kHz 回溯连续不足的高频段起点。
+    double midMax = speechDb[kBand3150];
+    for (std::size_t i = kBand3150 + 1; i <= kBand6300; ++i)
+        midMax = std::max(midMax, speechDb[i]);
+    double fromHz = 0.0;
+    for (std::size_t i = kBand12500; i >= kBand4000; --i)
+    {
+        if (speechDb[i] - noiseDb[i] < b::lacking_snr_below_db || speechDb[i] - midMax < b::lacking_drop_below_db)
+            fromHz = kVoiceSpectrumHz[i];
+        else
+            break;
+    }
+    return fromHz > 0.0 ? fromHz : b::lacking_fallback_hz;
+}
+
+std::array<SpectrumTone, kVoiceSpectrumBands> computeSpectrumTone(const VoiceBandwidth& r,
+                                                                  const std::array<double, kVoiceSpectrumBands>& fEx)
+{
+    std::array<SpectrumTone, kVoiceSpectrumBands> tones{};
+    const auto& speechDb = r.measures.spectrumSpeechDb;
+    const auto& noiseDb = r.measures.spectrumNoiseDb;
+    const double sRef = speechRefDb(speechDb);
+    const bool hasCutoffRange = (r.state == VoiceBandwidthState::Lacking || r.state == VoiceBandwidthState::Cutoff) &&
+                                r.measures.lackingFromHz > 0.0;
+    for (std::size_t i = 0; i < kVoiceSpectrumBands; ++i)
+    {
+        if (!std::isfinite(speechDb[i]) || !std::isfinite(noiseDb[i]))
+            continue;
+        const bool aboveLacking = hasCutoffRange && fEx[i] >= b::tone_missing_cutoff_frac * r.measures.lackingFromHz;
+        const bool deepDip = kVoiceSpectrumHz[i] >= b::tone_missing_band_hz[0] &&
+                             kVoiceSpectrumHz[i] <= b::tone_missing_band_hz[1] &&
+                             speechDb[i] - sRef < b::tone_missing_rel_below_db;
+        if (aboveLacking || deepDip)
+            tones[i] = SpectrumTone::Missing;
+        else if (speechDb[i] - noiseDb[i] >= b::tone_ok_snr_min_db && speechDb[i] - sRef >= b::tone_ok_rel_min_db)
+            tones[i] = SpectrumTone::Ok;
+    }
+    return tones;
+}
 } // namespace
 
-VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double sampleRate)
+namespace voice
 {
-    VoiceBandwidth result;
+std::size_t topBandIndex(double hz)
+{
+    if (!std::isfinite(hz) || hz <= 0.0)
+        return 0;
+    const long long j = std::llround(kTopBandsPerDecade * std::log10(hz / 1000.0)) - kTopFirstExp;
+    return static_cast<std::size_t>(std::clamp<long long>(j, 0, static_cast<long long>(kTopBands - 1)));
+}
+
+BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& samples, double sampleRate)
+{
+    BandwidthAnalysis analysis;
+    auto& result = analysis.result;
     if (!std::isfinite(sampleRate) || sampleRate < b::min_sample_rate_hz)
     {
         result.unknownReason = VoiceBandwidthUnknown::SampleRate;
-        return result;
+        return analysis;
     }
 
     const auto nfft = static_cast<std::size_t>(b::nfft);
@@ -93,7 +598,7 @@ VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double 
     if (frames < static_cast<std::size_t>(b::min_frames))
     {
         result.unknownReason = VoiceBandwidthUnknown::TooShort;
-        return result;
+        return analysis;
     }
 
     // 非有限样本按 core 的约定清零，保留读数，但这次录音不据此确认带宽。
@@ -107,10 +612,39 @@ VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double 
         window[i] = 0.5 - 0.5 * std::cos(2.0 * dsp::kPi * static_cast<double>(i) / static_cast<double>(nfft - 1));
         windowPower += window[i] * window[i];
     }
-    const auto band = [binHz = sampleRate / static_cast<double>(nfft)](const std::vector<double>& spectrum,
-                                                                       const std::array<double, 2>& hz) {
+    const double binHz = sampleRate / static_cast<double>(nfft);
+    const auto band = [binHz](const std::vector<double>& spectrum, const std::array<double, 2>& hz) {
         return voice::integrateBand(spectrum, binHz, hz[0], hz[1]);
     };
+
+    // 30 段 1/3 倍频程的精确中心与频带边界；下界抬到 0.5 * binHz 以跳过 DC 频点（k = 0）。
+    const double halfBand = std::pow(10.0, 1.0 / 20.0);
+    const double nyquist = 0.5 * sampleRate;
+    const double maxCenterHz = b::spectrum_max_rate_frac * sampleRate;
+    std::array<double, kVoiceSpectrumBands> fEx{};
+    std::array<std::array<double, 2>, kVoiceSpectrumBands> specEdges{};
+    std::array<bool, kVoiceSpectrumBands> bandValid{};
+    for (std::size_t i = 0; i < kVoiceSpectrumBands; ++i)
+    {
+        const int exp = kVoiceSpectrumFirstExponent + static_cast<int>(i);
+        fEx[i] = 1000.0 * std::pow(10.0, static_cast<double>(exp) / 10.0);
+        bandValid[i] = fEx[i] <= maxCenterHz;
+        specEdges[i] = {std::max(fEx[i] / halfBand, 0.5 * binHz), std::min(fEx[i] * halfBand, nyquist)};
+    }
+
+    // 28 段 1/12 倍频程（4–19 kHz）：44.1 kHz 时顶端上沿 19386 Hz <= 0.45*fs，与 48 kHz 同栅格。
+    const double halfBand12 = std::pow(10.0, 1.0 / (2.0 * kTopBandsPerDecade));
+    std::array<double, kTopBands> fEx12{};
+    std::array<double, kTopBands> x12{};
+    std::array<std::array<double, 2>, kTopBands> edges12{};
+    for (std::size_t j = 0; j < kTopBands; ++j)
+    {
+        const int exp = kTopFirstExp + static_cast<int>(j);
+        fEx12[j] = 1000.0 * std::pow(10.0, static_cast<double>(exp) / kTopBandsPerDecade);
+        x12[j] = std::log2(fEx12[j] / 1000.0);
+        edges12[j] = {std::max(fEx12[j] / halfBand12, 0.5 * binHz), std::min(fEx12[j] * halfBand12, nyquist)};
+    }
+    const bool topGridValid = fEx12.back() * halfBand12 <= maxCenterHz;
 
     // 两遍复用单帧缓冲。先算 |X|²，再换算成单边功率谱密度。
     const double psdScale = 2.0 / (sampleRate * windowPower);
@@ -132,7 +666,7 @@ VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double 
         if (!std::isfinite(wide))
         {
             result.unknownReason = VoiceBandwidthUnknown::InvalidInput;
-            return result;
+            return analysis;
         }
         bands[t] = {wide, band(spectrum, b::sibilant_band_hz), band(spectrum, b::sibilant_low_band_hz),
                     band(spectrum, b::sibilant_mid_band_hz)};
@@ -144,6 +678,8 @@ VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double 
     const double quietGate = dsp::percentile(std::move(wideDb), b::quiet_pct);
     std::vector<double> active(spectrum.size());
     std::vector<double> noise(active.size());
+    std::array<std::vector<double>, kFitBands> quietFitDb;
+    std::array<std::vector<double>, kTopBands> quiet12Db;
     double activeWide = 0.0;
     double quietWide = 0.0;
     auto& m = result.measures;
@@ -164,6 +700,12 @@ VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double 
             quietWide += bands[t].wide;
             for (std::size_t k = 0; k < noise.size(); ++k)
                 noise[k] += spectrum[k];
+            if (bandValid[kBand16k])
+                for (std::size_t j = 0; j < kFitBands; ++j)
+                    quietFitDb[j].push_back(db(band(spectrum, specEdges[kBand1000 + j])));
+            if (topGridValid)
+                for (std::size_t j = 0; j < kTopBands; ++j)
+                    quiet12Db[j].push_back(db(band(spectrum, edges12[j])));
         }
     }
     for (std::size_t k = 0; k < active.size(); ++k)
@@ -171,7 +713,32 @@ VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double 
         active[k] /= m.activeFrames;
         noise[k] /= m.quietFrames;
     }
-    m.quietGapDb = db(activeWide / m.activeFrames) - db(quietWide / m.quietFrames);
+    const double wideQuietDb = db(quietWide / m.quietFrames);
+    m.quietGapDb = db(activeWide / m.activeFrames) - wideQuietDb;
+
+    for (std::size_t i = 0; i < kVoiceSpectrumBands; ++i)
+    {
+        if (!bandValid[i])
+            continue;
+        m.spectrumSpeechDb[i] = db(band(active, specEdges[i]));
+        m.spectrumNoiseDb[i] = db(band(noise, specEdges[i]));
+    }
+    std::array<double, kFitBands> nP50{};
+    if (bandValid[kBand16k])
+        for (std::size_t j = 0; j < kFitBands; ++j)
+            nP50[j] = dsp::median(std::move(quietFitDb[j]));
+    std::array<double, kTopBands> s12{};
+    std::array<double, kTopBands> n12{};
+    std::array<double, kTopBands> n12P50{};
+    if (topGridValid)
+    {
+        for (std::size_t j = 0; j < kTopBands; ++j)
+        {
+            s12[j] = db(band(active, edges12[j]));
+            n12[j] = db(band(noise, edges12[j]));
+            n12P50[j] = dsp::median(std::move(quiet12Db[j]));
+        }
+    }
 
     const double noiseSibilant = band(noise, b::sibilant_band_hz);
     std::vector<bool> on(frames);
@@ -199,24 +766,63 @@ VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double 
         result.unknownReason = VoiceBandwidthUnknown::InvalidInput;
     else if (m.quietFrames < b::quiet_min_frames || m.quietGapDb < b::quiet_gap_min_db)
         result.unknownReason = VoiceBandwidthUnknown::NoPause;
-    else if (m.sibilantFrames < b::sibilant_min_frames)
-        result.unknownReason = VoiceBandwidthUnknown::FewSibilants;
-    else if (m.hfRatioDb < b::hf_ratio_boundary_db &&
-             m.midOverNoiseDb + b::hf_ratio_boundary_db >= b::lacking_margin_db)
-    {
-        result.state = VoiceBandwidthState::Lacking;
-        if (noiseHf > b::cause_min_noise_power && noiseMid > b::cause_min_noise_power)
-        {
-            if (m.noiseTiltDb < b::cause_path_below_db)
-                result.cause = VoiceBandwidthCause::Path;
-            else if (m.noiseTiltDb >= b::cause_mic_at_least_db)
-                result.cause = VoiceBandwidthCause::Mic;
-        }
-    }
-    else if (m.hfRatioDb >= b::hf_ratio_boundary_db && m.hfOverNoiseDb >= b::ok_hf_over_noise_min_db)
-        result.state = VoiceBandwidthState::Ok;
     else
-        result.unknownReason = VoiceBandwidthUnknown::LowLevel;
-    return result;
+    {
+        const double sRef = speechRefDb(m.spectrumSpeechDb);
+        const double p1Fc = bandValid[kBand16k] ? detectPathCutoff(wideQuietDb, nP50, m.spectrumSpeechDb, fEx) : 0.0;
+        const NoiseCliff12 n12Cliff =
+            topGridValid ? detectNoiseCliff12(wideQuietDb, n12P50, s12, x12, fEx12, sRef) : NoiseCliff12{};
+        if (topGridValid)
+            analysis.topCut = detectSpeechTopCut12(n12Cliff.aa16Flag, n12Cliff.cutoffHz, s12, n12, x12, fEx12, sRef);
+
+        // 完整判定顺序：3a 路径 < 10 kHz → 3b 噪声上端 10–15.75 kHz → 4 擦音不足 → 5 原缺高频 → 6 说话谱上端截止 → 7
+        // 正常 → 8 低电平。
+        if (p1Fc > 0.0 && p1Fc < b::cutoff_lacking_below_hz)
+        {
+            result.state = VoiceBandwidthState::Lacking;
+            result.cause = VoiceBandwidthCause::Path;
+            m.cutoffHz = p1Fc;
+        }
+        else if (n12Cliff.cutoffHz > 0.0 || p1Fc >= b::cutoff_lacking_below_hz)
+        {
+            result.state = VoiceBandwidthState::Cutoff;
+            result.cause = VoiceBandwidthCause::Path;
+            m.cutoffHz = n12Cliff.cutoffHz > 0.0 ? n12Cliff.cutoffHz : p1Fc;
+        }
+        else if (m.sibilantFrames < b::sibilant_min_frames)
+            result.unknownReason = VoiceBandwidthUnknown::FewSibilants;
+        else if (m.hfRatioDb < b::hf_ratio_boundary_db &&
+                 m.midOverNoiseDb + b::hf_ratio_boundary_db >= b::lacking_margin_db)
+        {
+            result.state = VoiceBandwidthState::Lacking;
+            if (noiseHf > b::cause_min_noise_power && noiseMid > b::cause_min_noise_power)
+            {
+                if (m.noiseTiltDb < b::cause_path_below_db)
+                    result.cause = VoiceBandwidthCause::Path;
+                else if (m.noiseTiltDb >= b::cause_mic_at_least_db)
+                    result.cause = VoiceBandwidthCause::Mic;
+            }
+        }
+        else if (analysis.topCut.triggered)
+        {
+            result.state = VoiceBandwidthState::Cutoff;
+            result.cause = VoiceBandwidthCause::Mic;
+            m.cutoffHz = analysis.topCut.topCutHz;
+        }
+        else if (m.hfRatioDb >= b::hf_ratio_boundary_db && m.hfOverNoiseDb >= b::ok_hf_over_noise_min_db)
+            result.state = VoiceBandwidthState::Ok;
+        else
+            result.unknownReason = VoiceBandwidthUnknown::LowLevel;
+
+        m.lackingFromHz = computeLackingFromHz(result, m.spectrumSpeechDb, m.spectrumNoiseDb);
+        m.spectrumTone = computeSpectrumTone(result, fEx);
+    }
+    return analysis;
+}
+} // namespace voice
+
+VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double sampleRate)
+{
+    return voice::analyseVoiceBandwidthWithDiag(samples, sampleRate).result;
 }
 } // namespace miciri::core

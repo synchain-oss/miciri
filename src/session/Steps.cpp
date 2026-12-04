@@ -442,6 +442,8 @@ core::BandwidthResult voiceBandwidth(const std::vector<double>& samples, double 
     result.measures.levelDb.fill(core::dsp::powerToDb(0.0)); // 人声结果不带底噪频带读数
     if (voice.state == core::VoiceBandwidthState::Ok)
         result.verdict.state = core::BandwidthState::Ok;
+    else if (voice.state == core::VoiceBandwidthState::Cutoff)
+        result.verdict.state = core::BandwidthState::Cutoff;
     else if (voice.state == core::VoiceBandwidthState::Lacking)
         result.verdict.state = core::BandwidthState::Lacking;
     return result;

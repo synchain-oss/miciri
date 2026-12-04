@@ -294,6 +294,7 @@ export const SNAPSHOT_BANDS = [
     "clickModeratePerMin",
     "clickHeavyPerMin",
     "voiceHfRatioLackingDb",
+    "voiceSpectrumHz",
 ];
 // 追加（流程页用）：正在进行的那一步的实时信息，同一时刻只有一步在跑，所以不按步骤分键
 export const SNAPSHOT_LIVE = [
@@ -384,6 +385,11 @@ export const RESULT_BANDWIDTH = [
     "midOverNoiseDb",
     "hfOverNoiseDb",
     "sibilantFrames",
+    "voiceCutoffHz",
+    "lackingFromHz",
+    "spectrumSpeechDb",
+    "spectrumNoiseDb",
+    "spectrumTone",
 ];
 export const ENUM_BANDWIDTH_STATE = ["unknown", "ok", "cutoff", "lacking"];
 export const ENUM_BANDWIDTH_SOURCE = ["noise", "speech", "sentence"];
@@ -434,3 +440,4 @@ export const ENUM_PHRASE_HINT = ["none", "gain-changed", "closer", "farther"];
 export const ENUM_PHRASE_UNKNOWN_REASON = ["none", "insufficient-points", "missing-measures"];
 export const ENUM_PHRASE_MODE = ["none", "reference", "compare"];
 export const ENUM_PHRASE_REF_ERROR = ["none", "mismatch", "insufficient-points", "changed-during"];
+export const ENUM_SPECTRUM_TONE = ["none", "ok", "missing"];

@@ -3,7 +3,17 @@
 // 报告页用的快照夹具：四步做完的快照，再按场景改 results、fixes、advice、previous。形状经 fields 核对，数值是占位。
 // fixes 与 advice 是原生侧算出来的，这里按 BRIDGE 契约里写的决策表直接给，不在预览里重算。
 
-import { STALE_SECTIONS, STEP_SECTIONS, bandwidthLevels, markStale, resultsFor, withResult } from "./results.js";
+import {
+    STALE_SECTIONS,
+    STEP_SECTIONS,
+    bandwidthLevels,
+    markStale,
+    resultsFor,
+    voiceSpectrumNoise,
+    voiceSpectrumSpeech,
+    voiceSpectrumTone,
+    withResult,
+} from "./results.js";
 import { buildSnapshot, fields } from "./snapshot.js";
 import { SNAPSHOT_ADVICE } from "../../web/shared/bridge-api.js";
 
@@ -86,8 +96,28 @@ function sentenceScene(patch = {}) {
 /** 场景：名字对应报告里的情形。 */
 export const SCENES = {
     bandwidthOk: () => sentenceScene(),
-    bandwidthMic: () => sentenceScene({ state: "lacking", cause: "mic", hfRatioDb: -38, hfOverNoiseDb: 7 }),
-    bandwidthPath: () => sentenceScene({ state: "lacking", cause: "path", hfRatioDb: -42, hfOverNoiseDb: 3 }),
+    bandwidthMic: () =>
+        sentenceScene({
+            state: "lacking",
+            cause: "mic",
+            hfRatioDb: -38,
+            hfOverNoiseDb: 7,
+            lackingFromHz: 8000,
+            spectrumSpeechDb: voiceSpectrumSpeech(8000),
+            spectrumTone: voiceSpectrumTone(8000),
+        }),
+    bandwidthPath: () =>
+        sentenceScene({
+            state: "lacking",
+            cause: "path",
+            hfRatioDb: -42,
+            hfOverNoiseDb: 3,
+            voiceCutoffHz: 7500,
+            lackingFromHz: 7500,
+            spectrumSpeechDb: voiceSpectrumSpeech(7500),
+            spectrumNoiseDb: voiceSpectrumNoise(7500),
+            spectrumTone: voiceSpectrumTone(7500),
+        }),
     bandwidthUnknown: () =>
         sentenceScene({
             state: "unknown",
@@ -96,6 +126,11 @@ export const SCENES = {
             midOverNoiseDb: null,
             hfOverNoiseDb: null,
             sibilantFrames: null,
+            voiceCutoffHz: null,
+            lackingFromHz: null,
+            spectrumSpeechDb: null,
+            spectrumNoiseDb: null,
+            spectrumTone: null,
         }),
     bandwidthReport: () => SCENES.bandwidthMic(),
     bandwidthCutoff: () => {
@@ -109,6 +144,11 @@ export const SCENES = {
             midOverNoiseDb: null,
             hfOverNoiseDb: null,
             sibilantFrames: null,
+            voiceCutoffHz: null,
+            lackingFromHz: null,
+            spectrumSpeechDb: null,
+            spectrumNoiseDb: null,
+            spectrumTone: null,
         });
         s.quietBandwidth = s.results.bandwidth;
         return s;
