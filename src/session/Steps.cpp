@@ -1257,11 +1257,17 @@ private:
                quietFrames_ >= framesFor(phrase::speech_end_silence_s);
     }
 
+    // 新一遍从安静段开始收音：记下起点，这一遍的结果发布时据此判过期（第一遍从 0 开始）
+    void segmentBegins(const Segment& seg) override
+    {
+        if (seg.phase == StepPhase::PhraseSilence)
+            takeStartFrame_ = heardFrames();
+    }
+
     void segmentClosed(const Segment& seg, bool manualEnd) override
     {
         if (seg.phase == StepPhase::PhraseSilence)
         {
-            takeStartFrame_ = heardFrames() - seg.frames;
             double power = 0.0;
             for (const double x : silence_)
                 power += samplePower(x);

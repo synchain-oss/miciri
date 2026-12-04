@@ -103,7 +103,10 @@ struct StepOutput
 struct IntermediatePhraseResult
 {
     core::PhraseResult result;
-    std::uint64_t startFrame = 0; // 本次采集内第一个安静段样本的位置，从 0 起算（含开头丢掉的样本）
+    // 这一遍安静段第一个样本在本次采集里的帧号，从 0 起算，取自脚本已送去分析的帧数。
+    // 对照循环没有倒数、待开始、点击保护和阶段重来，采集环一溢出整步就判失败，所以它和
+    // AudioTap::framesArrived() 在同一条时间轴上，会话可以直接比较。以后给循环加上丢帧或回退，要改用采集环的帧号。
+    std::uint64_t startFrame = 0;
 };
 
 class StepScript
