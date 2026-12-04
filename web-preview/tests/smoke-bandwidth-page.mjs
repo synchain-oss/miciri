@@ -62,7 +62,7 @@ try {
         ],
     })) {
         await open(lang);
-        run.eq(await read(part("connect-sentence")), sentence, `${lang}：首屏测试句`);
+        run.eq(await read(part("connect-sentence")), sentence, `${lang}：首屏例句`);
         for (const [scene, word] of Object.entries({
             bandwidthOk: ok,
             bandwidthMic: mic,
@@ -72,7 +72,7 @@ try {
             await open(lang, scene);
             const message = await read(line);
             run.check(message?.includes(word), `${lang} ${scene}：连接页最近一次尝试`);
-            run.eq(await read(part("connect-sentence")), sentence, `${lang}：还能看到测试句`);
+            run.eq(await read(part("connect-sentence")), sentence, `${lang}：还能看到例句`);
             run.eq(await pageLayoutProblems(page, doc, win), [], `${lang} ${scene}：连接页不裁字、不压字`);
         }
         await page.eval(`window.live = ${q(part("connect-bandwidth-live"))};

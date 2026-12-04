@@ -953,12 +953,12 @@ export default {
             "Votre voix manque nettement de hautes fréquences. Elles sont peut-être coupées dans le trajet audio. Vérifiez l’appareil d’entrée, le type de connexion et la fréquence d’échantillonnage.",
         "flow.bw.report.mic":
             "Votre voix manque nettement de hautes fréquences. Le micro lui-même ou son orientation pourrait être en cause. Orientez le micro face à votre bouche et relisez, ou essayez un autre micro.",
-        "flow.bw.reread": "Veuillez relire la phrase d’exemple",
+        "flow.bw.reread": "Relisez la phrase d’exemple",
         "flow.bw.details.voice":
-            "Bande haute à {r}\u00a0dB sous la bande médiane (plus de {thr}\u00a0dB en dessous\u202f: jugée manquante), bande médiane à {gq}\u00a0dB au-dessus du bruit, {n} trames sifflantes, source\u202f: {source}.",
+            "Bande haute à {r}\u00a0dB sous la bande médiane (plus de {thr}\u00a0dB en dessous\u202f: jugée manquante), bande médiane à {gq}\u00a0dB au-dessus du bruit, {n} trames sibilantes, source\u202f: {source}.",
         "flow.bw.sourceSentence": "phrase d’exemple",
         "flow.bw.details.voiceAbove":
-            "Bande haute à {r}\u00a0dB au-dessus de la bande médiane (plus de {thr}\u00a0dB en dessous\u202f: jugée manquante), bande médiane à {gq}\u00a0dB au-dessus du bruit, {n} trames sifflantes, source\u202f: {source}.",
+            "Bande haute à {r}\u00a0dB au-dessus de la bande médiane (plus de {thr}\u00a0dB en dessous\u202f: jugée manquante), bande médiane à {gq}\u00a0dB au-dessus du bruit, {n} trames sibilantes, source\u202f: {source}.",
         "flow.step.connect": "Connexion",
         "flow.step.gain": "Gain",
         "flow.step.quiet": "Bruit de fond",
@@ -1004,7 +1004,7 @@ export default {
         "flow.cn.blocked": "Lisez la phrase ci-dessus et regardez l’indicateur de niveau.",
         "flow.cn.cta": "Lancer le test de gain",
         "flow.cn.sentence": "Ça sent le sucre et le citron.",
-        "flow.cn.reread": "Veuillez relire",
+        "flow.cn.reread": "Relisez la phrase",
         "flow.cn.title.ok": "Signal reçu",
         "flow.cn.lead.ok": "Signal détecté. Lancez le premier test.",
         "flow.cn.lead.ok.st": "Signal détecté sur les deux canaux. Lancez le premier test.",

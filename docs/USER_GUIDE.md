@@ -128,9 +128,9 @@ received" and "Next: Mic direction (optional)" becomes available (with the micro
 reports the sample rate and buffer size, and on a stereo track whether both channels carry sound.
 The high-frequency check uses your voice, both here and during the reading in the Distance step. It works with other words
 too. Press "Please read it again" for another check. You can carry on while the result is pending. A sharp drop in the background
-noise spectrum can also indicate a cutoff in the signal path.
+noise spectrum can also indicate a cutoff in the audio path.
 
-The check only catches clear high-frequency loss or a signal-path cutoff. It misses gradual roll-off, as with most
+The check only catches clear high-frequency loss or an audio-path cutoff. It misses gradual roll-off, as with most
 dynamic mics, speaking off-axis, or having something in front of the mic.
 
 If something looks wrong, the card says what it may be; see [If no signal arrives](#if-no-signal-arrives).
