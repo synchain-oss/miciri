@@ -39,7 +39,7 @@ import { createRemote } from "./remote-ui.js";
 import { createCopier } from "../report/report-copy.js";
 import { createDetail } from "../detail/detail-ui.js";
 import detailStrings from "../detail/detail-strings.js";
-import { fixModel } from "../report/report-core.js";
+import { reportHasFixes } from "../report/report-core.js";
 import { renderReport } from "../report/report-ui.js";
 import reportStrings from "../report/report-strings.js";
 import { createGuide } from "../guide/guide-ui.js";
@@ -57,6 +57,8 @@ const WHEEL_LOCK_MS = 450;
 /** 一步刚叫停、工作线程还在收尾时 startStep 回 busy：隔这么久再试，最多这么多次（约 1 秒）。 */
 const BUSY_RETRY_MS = 50;
 const BUSY_RETRIES = 20;
+/** 点了开始、原生已接受，但这么久还没等到连接步在跑的快照，就退出过渡态。 */
+const CONNECT_START_FALLBACK_MS = 2000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 document.addEventListener("miciri:shell-ready", (e) => start(e.detail));
@@ -149,6 +151,8 @@ function start(shell) {
     // 连接步点了开始/再读一遍到首份 running 快照之间的过渡态：让界面立刻切进大字视图，不等异步回执
     let connectStarting = false;
     let connectRunsAtStart = null;
+    // 每次点开始记一个序号：回执回来之前用户取消了，或者兜底已经退回，回执就作废，成功的那一轮要补发取消
+    let connectAttempt = 0;
     const stepRunning = (id) => !!(state && state.steps && state.steps[id] && state.steps[id].status === "running");
     const phraseRunning = () => state?.phrase?.status === "running";
 
@@ -178,6 +182,7 @@ function start(shell) {
         onCancel: () => {
             if (connectStarting) {
                 connectStarting = false;
+                connectAttempt++;
                 renderAll();
             }
             // 记下这一轮是用户取消的：做过的步骤取消后原生恢复成 done，单看状态分不出来（见 flow-core 的 runEnd）
@@ -323,9 +328,23 @@ function start(shell) {
             if (stepRunning("connect") || connectStarting || state?.device?.offlineRender) return;
             connectStarting = true;
             connectRunsAtStart = runsOf(state, "connect");
+            const attempt = ++connectAttempt;
             renderAll();
             try {
                 const r = await retryBusy(() => bridge.startStep("connect"));
+                if (attempt !== connectAttempt) {
+                    // 等回执期间已取消：这一轮若开了就补发取消，不让用户取消过的检测接着跑
+                    if (r && r.ok !== false) bridge.cancelStep().catch(() => null);
+                    return;
+                }
+                if (r && r.ok !== false) {
+                    // 原生接了却迟迟没有运行中的快照（比如这一轮立刻作废）：过一会儿退回连接页，别卡在朗读视图
+                    setTimeout(() => {
+                        if (attempt !== connectAttempt || !connectStarting) return;
+                        connectStarting = false;
+                        renderAll();
+                    }, CONNECT_START_FALLBACK_MS);
+                }
                 if (!r || r.ok === false) {
                     connectStarting = false;
                     renderAll();
@@ -349,7 +368,7 @@ function start(shell) {
                     stopping: phraseStopping,
                     blocked: phraseBlocked(),
                     why: phraseBlockedReason(s),
-                    reportHint: fixModel(s).head.key !== "report.fx.ok.h",
+                    reportHint: reportHasFixes(s),
                     detailsOpen: !!shell.regions.main.querySelector("[data-part='phrase-details'][open]"),
                     command: phraseCommand,
                     toggleLoop() {
@@ -523,7 +542,7 @@ function start(shell) {
                       phraseRebuild,
                       phraseStopping,
                       singleTakeFrom,
-                      fixModel(state).head.key !== "report.fx.ok.h",
+                      reportHasFixes(state),
                   ]
                 : state.phrase?.hasReference,
         ]);

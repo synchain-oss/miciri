@@ -99,6 +99,22 @@ try {
         await page.waitFor(`${doc}.getElementById("shell").dataset.remote === "0"`);
         run.eq(await page.eval(`${mock}.sim.runningStep()`), null, `${lang}：一轮结束后回到连接页`);
 
+        // 回执晚到：等回执期间点了取消，回执回来后要补发取消，不留下用户取消过的检测
+        const cancels = () => page.eval(`${mock}.calls.filter((c) => c.name === "cancelStep").length`);
+        const before = await cancels();
+        await page.eval(`${mock}.holdStart()`);
+        await click(part("connect-reread"));
+        run.eq(
+            await page.eval(`${doc}.getElementById("shell").dataset.remote`),
+            "1",
+            `${lang}：等回执时已切进运行视图`,
+        );
+        await click(part("cancel"));
+        await page.waitFor(`${doc}.getElementById("shell").dataset.remote === "0"`);
+        await page.eval(`${mock}.releaseStart()`);
+        await page.waitFor(`${mock}.calls.filter((c) => c.name === "cancelStep").length >= ${before + 2}`);
+        run.eq(await page.eval(`${mock}.sim.runningStep()`), null, `${lang}：回执晚到的那一轮被补发取消`);
+
         await open(lang, "bandwidthReport");
         run.check((await read(notice))?.includes(mic), `${lang}：报告显示话筒归因`);
         run.eq(await pageLayoutProblems(page, doc, win), [], `${lang}：报告不裁字、不压字`);

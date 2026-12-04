@@ -99,11 +99,12 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                     "step",
                     `${label}：录音项标为当前页`,
                 );
+                // 一项都还没测时报告里没有待改项，不提示“先按报告改好”
                 if (scene === "noRef")
-                    run.check(
-                        (await page.eval(`${part("phrase-report-hint")}?.textContent`)) ===
-                            phraseWords[lang]["phrase.report-hint"],
-                        `${label}：报告有待改项且无参考时显示先按报告改好的提示`,
+                    run.eq(
+                        await page.eval(`!!${part("phrase-report-hint")}`),
+                        false,
+                        `${label}：还没测过时不显示先按报告改好的提示`,
                     );
                 run.eq(await pageLayoutProblems(page, doc, win), [], `${label}：不裁字、不压字`);
                 await checkLegibility(run, page, doc, label, { monoText: false });
