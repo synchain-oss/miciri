@@ -46,6 +46,12 @@ const voiceNote = (hfRatioDb) => {
     s.results.bandwidth.hfRatioDb = hfRatioDb;
     return detailOf("noise", s)?.notes?.find((n) => n.key.startsWith("flow.bw.details.voice"));
 };
-run.check(voiceNote(3)?.key === "flow.bw.details.voiceAbove" && !String(voiceNote(3)?.vars?.r).includes("-"), "高频高于中频时写“高出”");
-run.check(voiceNote(-38)?.key === "flow.bw.details.voice" && !String(voiceNote(-38)?.vars?.r).includes("-"), "高频低于中频时写“低”");
+run.check(
+    voiceNote(3)?.key === "flow.bw.details.voiceAbove" && !String(voiceNote(3)?.vars?.r).includes("-"),
+    "高频高于中频时写“高出”",
+);
+run.check(
+    voiceNote(-38)?.key === "flow.bw.details.voice" && !String(voiceNote(-38)?.vars?.r).includes("-"),
+    "高频低于中频时写“低”",
+);
 run.finish();
