@@ -166,8 +166,8 @@ Obj voiceBandwidthJson(const std::vector<double>& x, double sr)
     const auto& m = r.measures;
     constexpr std::array<std::string_view, 3> states{"unknown", "ok", "lacking"};
     constexpr std::array<std::string_view, 3> causes{"unknown", "path", "mic"};
-    constexpr std::array<std::string_view, 6> reasons{"none",     "sample-rate",   "too-short",
-                                                      "no-pause", "few-sibilants", "low-level"};
+    constexpr std::array<std::string_view, 7> reasons{"none",          "sample-rate", "too-short",    "no-pause",
+                                                      "few-sibilants", "low-level",   "invalid-input"};
     return Obj()
         .add("measures", Obj()
                              .add("hfRatioDb", m.hfRatioDb)

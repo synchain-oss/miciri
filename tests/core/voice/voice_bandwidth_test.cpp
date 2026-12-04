@@ -4,11 +4,13 @@
 #include <limits>
 
 #include "VoiceBandwidthSynth.h"
+#include "config/Thresholds.h"
 #include "voice/VoiceBandwidth.h"
 #include "voice/VoiceBandwidthDetail.h"
 
 using namespace miciri::core;
 using namespace miciri::testing;
+namespace b = miciri::thr::voice_bandwidth;
 
 TEST_CASE("人声带宽按人声判缺高频，按底噪区分原因")
 {
@@ -45,6 +47,29 @@ TEST_CASE("人声带宽按人声判缺高频，按底噪区分原因")
         const auto r = analyseVoiceBandwidth(bandwidthLowpass(x, 4, 6000.0), kVoiceBandwidthRate);
         CHECK(r.state == VoiceBandwidthState::Lacking);
         CHECK(r.cause == VoiceBandwidthCause::Unknown);
+    }
+    SECTION("底噪谱比落在两个归因档界之间")
+    {
+        x = bandwidthLowpass(x, 4, 6000.0);
+        mix(x, bandwidthLowpass(whiteNoise(x.size(), 0.00025, 282), 4, 9500.0));
+        const auto r = analyseVoiceBandwidth(x, kVoiceBandwidthRate);
+        CHECK(r.measures.noiseTiltDb > b::cause_path_below_db);
+        CHECK(r.measures.noiseTiltDb < b::cause_mic_at_least_db);
+        CHECK(r.state == VoiceBandwidthState::Lacking);
+        CHECK(r.cause == VoiceBandwidthCause::Unknown);
+        CHECK(r.unknownReason == VoiceBandwidthUnknown::None);
+    }
+    SECTION("谱比低于档界但中频余量不足")
+    {
+        x = bandwidthLowpass(x, 4, 6000.0);
+        for (double& v : x)
+            v *= fromDb(-23.0);
+        addBandwidthFloor(x);
+        const auto r = analyseVoiceBandwidth(x, kVoiceBandwidthRate);
+        CHECK(r.measures.hfRatioDb < b::hf_ratio_boundary_db);
+        CHECK(r.measures.midOverNoiseDb + b::hf_ratio_boundary_db < b::lacking_margin_db);
+        CHECK(r.state == VoiceBandwidthState::Unknown);
+        CHECK(r.unknownReason == VoiceBandwidthUnknown::LowLevel);
     }
     SECTION("低电平人声不足以确认缺高频")
     {
@@ -109,9 +134,19 @@ TEST_CASE("人声带宽的缺测与保护条件")
         x[1000] = std::numeric_limits<double>::infinity();
         const auto invalid = analyseVoiceBandwidth(x, kVoiceBandwidthRate);
         CHECK(invalid.state == VoiceBandwidthState::Unknown);
+        CHECK(invalid.unknownReason == VoiceBandwidthUnknown::InvalidInput);
         x[100] = x[1000] = 0.0;
         const auto clean = analyseVoiceBandwidth(x, kVoiceBandwidthRate);
         CHECK(invalid.measures.hfRatioDb == clean.measures.hfRatioDb);
+
+        std::vector<double> quiet(48000);
+        quiet[100] = std::numeric_limits<double>::infinity();
+        CHECK(analyseVoiceBandwidth(quiet, kVoiceBandwidthRate).unknownReason == VoiceBandwidthUnknown::InvalidInput);
+
+        quiet[100] = std::numeric_limits<double>::max();
+        const auto overflow = analyseVoiceBandwidth(quiet, kVoiceBandwidthRate);
+        CHECK(overflow.state == VoiceBandwidthState::Unknown);
+        CHECK(overflow.unknownReason == VoiceBandwidthUnknown::InvalidInput);
     }
 }
 

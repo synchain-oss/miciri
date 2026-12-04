@@ -37,7 +37,8 @@ enum class VoiceBandwidthUnknown
     TooShort,
     NoPause,
     FewSibilants,
-    LowLevel
+    LowLevel,
+    InvalidInput
 };
 
 struct VoiceBandwidth

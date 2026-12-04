@@ -1872,17 +1872,17 @@
   "voice_bandwidth": {
     "nfft": {
       "value": 1024,
-      "state": "synthetic",
-      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
-      "date": "2026-12-03",
-      "note": "对拍参考实现的 FFT 帧长（样本），不要随意改动，按语料仿真及合成信号验证，待实录复核。"
+      "state": "pending",
+      "source": "工程起始值：对拍参考实现的工程常量",
+      "date": null,
+      "note": "参考实现的 FFT 帧长，单位为样本。"
     },
     "hop": {
       "value": 256,
-      "state": "synthetic",
-      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
-      "date": "2026-12-03",
-      "note": "对拍参考实现的帧移（样本），不要随意改动，按语料仿真及合成信号验证，待实录复核。"
+      "state": "pending",
+      "source": "工程起始值：对拍参考实现的工程常量",
+      "date": null,
+      "note": "参考实现的帧移，单位为样本。"
     },
     "min_sample_rate_hz": {
       "value": 40000,
@@ -1893,10 +1893,10 @@
     },
     "min_frames": {
       "value": 2,
-      "state": "synthetic",
-      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
-      "date": "2026-12-03",
-      "note": "可分析的最少完整帧数，按语料仿真及合成信号验证，待实录复核。"
+      "state": "pending",
+      "source": "工程起始值：对拍参考实现的工程常量",
+      "date": null,
+      "note": "参考实现允许分析的最少完整帧数。"
     },
     "wide_band_hz": {
       "value": [80, 20000],
@@ -2012,10 +2012,10 @@
     },
     "db_floor_power": {
       "value": 1e-30,
-      "state": "synthetic",
-      "source": "公开朗读语料仿真（VCTK、AISHELL-3，214 位说话人，按说话人交叉验证）",
-      "date": "2026-12-03",
-      "note": "转换为 dB 前的绝对功率下限，按语料仿真及合成信号验证，待实录复核。"
+      "state": "pending",
+      "source": "工程起始值：对拍参考实现的工程常量",
+      "date": null,
+      "note": "参考实现转换为 dB 前使用的绝对功率下限。"
     },
     "quiet_min_frames": {
       "value": 20,
