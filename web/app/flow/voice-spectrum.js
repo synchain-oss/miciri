@@ -25,6 +25,8 @@ const TICKS = [
 // 1/3 倍频程的半宽倍率（10^(1/20)），用于计算每段色带的左右频率边界。
 const HALF_BAND = 10 ** (1 / 20);
 // 纵轴相对人声 200–1000 Hz 最大值：上方留 6 dB 余量，下方到 −70 dB，更低的点贴底。
+// 注意：这个参考段必须和原生端人声参考段（200–1000 Hz 内的最大值）一致；thresholds.json 里
+// 目前没有对应的键，所以没法由测试自动核对，改动任何一边时都要同步另一边。
 const REF_LO_HZ = 200;
 const REF_HI_HZ = 1000;
 const TOP_DB = 6;
@@ -56,12 +58,13 @@ export function hasVoiceSpectrum(bw, bands) {
 /** 读屏一句话概括人声频谱图的状态。 */
 export function voiceSpectrumAria(bw) {
     if (bw?.state === "ok") return { key: "flow.bw.spec.aria.ok" };
+    // 只有已判定缺高频（lacking / cutoff）才读截止频率；unknown 即使带着 lackingFromHz 也不能读成确定结论。
+    if (bw?.state !== "lacking" && bw?.state !== "cutoff") return { key: "flow.bw.spec.aria.unknown" };
     const cut = Number.isFinite(bw?.voiceCutoffHz) && bw.voiceCutoffHz > 0 ? bw.voiceCutoffHz : 0;
     const from = Number.isFinite(bw?.lackingFromHz) && bw.lackingFromHz > 0 ? bw.lackingFromHz : 0;
     const mark = cut || from;
     if (mark > 0) return { key: "flow.bw.spec.aria.cutoff", vars: { khz: kHz(mark) } };
-    if (bw?.state === "lacking" || bw?.state === "cutoff") return { key: "flow.bw.spec.aria.missing" };
-    return { key: "flow.bw.spec.aria.unknown" };
+    return { key: "flow.bw.spec.aria.missing" };
 }
 
 /** 计算人声频谱图的数据模型；缺数据或过期返回 null。纯函数，可在 Node 测试。 */

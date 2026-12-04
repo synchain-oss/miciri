@@ -115,6 +115,11 @@ run.eq(
     { key: "flow.bw.spec.aria.unknown" },
     "unknown 频谱 aria",
 );
+run.eq(
+    voiceSpectrumAria({ ...SCENES.bandwidthUnknown().connect.bandwidth, lackingFromHz: 8000 }),
+    { key: "flow.bw.spec.aria.unknown" },
+    "unknown 即使带 lackingFromHz 也读“无法判断”",
+);
 run.eq(voiceSpectrumModel({ ...path4k.connect.bandwidth, stale: true }, path4k.bands), null, "过期频谱不画图");
 run.eq(
     voiceSpectrumModel({ ...path4k.connect.bandwidth, spectrumSpeechDb: Array(30).fill(null) }, path4k.bands),
@@ -125,4 +130,7 @@ run.eq(voiceSpectrumModel({ state: "ok" }, path4k.bands), null, "缺频谱字段
 run.eq(voiceSpectrumModel(path4k.connect.bandwidth, {}), null, "缺频率轴不画图、不报错");
 run.check(!!detailOf("noise", voiceCut).voiceSpectrum, "报告详情透传人声频谱");
 run.eq(detailOf("noise", SCENES.bandwidthCutoff()).voiceSpectrum, null, "纯底噪断崖详情不画人声频谱");
+const noiseWithSpectrum = SCENES.bandwidthVoiceCutoff();
+noiseWithSpectrum.results.bandwidth = { ...noiseWithSpectrum.results.bandwidth, source: "noise" };
+run.eq(detailOf("noise", noiseWithSpectrum).voiceSpectrum, null, "底噪来源即使带频谱数组，详情也不画人声图");
 run.finish();
