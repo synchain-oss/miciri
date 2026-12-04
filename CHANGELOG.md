@@ -88,6 +88,13 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 ### Changed
 
 - Voice high-frequency analysis now detects steep low-pass cutoffs from both the pause noise floor (path) and the speech spectrum (mic): cutoffs below 10 kHz report missing highs even without sibilants, and 10–16 kHz cutoffs report a dedicated high-frequency anomaly (`cutoff`, cause `path` or `mic`). The bridge snapshot and project state now include the 30-band 1/3-octave voice/noise spectrum, per-band tones, cutoff frequency, and lacking-from frequency.
+- Connect step: Miciri no longer starts listening automatically when the window opens or while on other pages. The Connect
+  page now uses the preparation layout with a **Start** button; pressing **Start**, **Please read it again**, or **Check again**
+  immediately switches to the large-type reading view showing the example sentence, countdown, level meter and Cancel button,
+  then returns to the Connect result view when the round finishes.
+- Reference-phrase entry: added a **Record** item after **Report** in the step bar so the reference-phrase page is always
+  reachable, replaced the conditional "Set reference" button on the report with an always-visible **Next: Record** button,
+  and added a reminder on the reference-phrase page when no reference exists and the report still has items to fix.
 - Reworded the high-frequency hints (a cutoff is now described as being in the audio path), and the connect step’s
   test sentence is now called the example sentence.
 - High frequencies are now judged from the voice. The connect step asks for a short test sentence (it can be read again),

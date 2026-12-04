@@ -71,7 +71,7 @@ To remove it, delete the installed items. A macOS package has no uninstaller.
   it hears, so it cannot tell what you meant to set.
 - Leave the DAW playing or monitoring in real time while you test. Miciri does not run tests during an offline render.
 
-The window opens with a large level meter. Read the sentence on screen. When the meter moves, the signal is arriving.
+The window opens with a large level meter. Press Start and read the example sentence on screen. When the meter moves, the signal is arriving.
 
 ## The window
 
@@ -79,7 +79,7 @@ The window opens with a large level meter. Read the sentence on screen. When the
   the liquid is the average level), the buffer size, a clip lamp that goes out by itself 5 seconds after the last clip (or when you
   click it), and the microphone type (dynamic, condenser, USB, headset or not sure; you can skip it). After tests, the meter also
   shows marks for the noise floor, hum and the loudest mouth click; hover over a mark to see what it is.
-- **The step bar** across the top: Connect, Mic direction (optional), Gain, Noise floor, Room reverb, Distance and Report. Each step is marked not started,
+- **The step bar** across the top: Connect, Mic direction (optional), Gain, Noise floor, Room reverb, Distance, Report and Record. Each step is marked not started,
   in progress, done, stale or failed. Click a step, a card above or below, or "Next" to move; scrolling also turns the page.
 - **The corner buttons**: language (Simplified Chinese, English or French; it follows your system language the first time, and
   your choice is remembered), window scale, the "?" button that opens the in-app guide, and
@@ -121,10 +121,8 @@ is not measured or stale, and purple is the current or next step.
 
 ### 1. Connect
 
-Choose your microphone type if you know it (or skip), then read the sentence on screen. Miciri starts listening as soon as the plug-in window opens;
-you do not need to press anything. Until the signal is fine it keeps listening, one round (about 6 seconds) after another, also
-while you are on another page, and the signal status at the top left follows it. Once you speak, the card changes to "Signal
-received" and "Next: Mic direction (optional)" becomes available (with the microphone type "headset" there is no mic direction step, and the button says "Start the gain test"). Closing the plug-in window stops the listening. This step also
+Choose your microphone type if you know it (or skip), then press **Start**. The window switches to the large-type reading view; read the example sentence on screen with a short pause before and after (each round takes about 6 seconds, and you can press Cancel at any time). Miciri does not start listening automatically when the window opens or while you are on another page; it only listens when you press Start, Please read it again or Check again.
+When a round finishes, the window returns to the Connect page with the result. Once a signal is detected, the card shows "Signal received" and "Next: Mic direction (optional)" becomes available (with the microphone type "headset" there is no mic direction step, and the button says "Start the gain test"). This step also
 reports the sample rate and buffer size, and on a stereo track whether both channels carry sound.
 The high-frequency check uses your voice, both here and during the reading in the Distance step. It works with other words
 too. Press "Please read it again" for another check. You can carry on while the result is pending. A sharp drop in the background
@@ -247,6 +245,7 @@ The two readouts above the waveform show the current zoom in time and in height,
   the distance card compares the readings with last time. It never becomes the first suggested adjustment.
 - **Copy results** puts a one-line summary on the clipboard to paste into a message or a forum post.
 - A stale card means its measurement no longer applies, for example after the sample rate changed or you moved the microphone.
+- **Reference phrase (the "Record" page).** The **Record** item sits after **Report** in the top step bar, and the report always shows a **Next: Record** button so you can open the reference-phrase page at any time (once a reference exists, the "Reference phrase" button also stays under *Any adjustments?* and on the Connect page). When no reference exists and the report still has items to fix, the page reminds you to address the report first, while keeping the build button clickable.
 - **Results are saved with the project.** When you save the project, the results go with it (numbers and the evidence envelope,
   not audio). Reopen it and the report is still there, with a line at the top saying these are the saved results and when they
   were measured. If you changed the gain, moved your position or changed the room since then, press the matching button under *Any adjustments?*

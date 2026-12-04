@@ -117,10 +117,15 @@ try {
     run.eq(await page.eval(`${q('[data-lang="fr"]')}.getAttribute("aria-pressed")`), "true", "开窗时 FR 钮已按下");
     await checkFontsLoaded(run, page, FD, "法语页面");
 
-    // ---- ②③ 接通页 ----
+    // ---- ②③ 连接页 ----
     await mutate(`s.connect.signalState = "waiting";`);
     await sleep(300);
-    await scan("接通页（首次）");
+    await scan("连接页（首次）");
+    await click('[data-part="cta"]');
+    await waitRemote(true);
+    await sleep(350);
+    await scan("连接测试中");
+    await cancel();
     await click('[data-part="mic-button"]');
     await sleep(250);
     await scan("接通页（话筒菜单）", { popup: true });

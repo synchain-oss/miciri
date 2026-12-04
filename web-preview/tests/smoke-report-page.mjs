@@ -171,10 +171,10 @@ try {
     await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "direction"`, { label: "小按钮进方向准备页" });
     await load("", "conflicting");
     run.eq(await page.eval(`${q(".fix")}.dataset.tone`), "green", "说不准：距离不进最该改，顶部仍是绿的");
-    run.eq(await page.eval(`${qa(".fix__btns .sc-btn")}.length`), 3, "主按钮下有方向与参考句入口");
-    run.check(await exists('.fix__btns [data-part="phrase-entry"]'), "conflicting 报告有设为参考入口");
-    run.eq(await page.eval(`${q(".fix__btns > :last-child")}.dataset.part`), "phrase-entry", "参考句入口排在方向之后");
-    await click('.fix__btns .sc-btn:not(.sc-btn--cta):not([data-part="phrase-entry"])');
+    run.eq(await page.eval(`${qa(".fix__btns .sc-btn")}.length`), 3, "主按钮下有方向与录音入口");
+    run.check(await exists('.fix__btns [data-part="report-phrase"]'), "conflicting 报告有下一步：录音入口");
+    run.eq(await page.eval(`${q(".fix__btns > :last-child")}.dataset.part`), "report-phrase", "录音入口排在方向之后");
+    await click('.fix__btns .sc-btn:not(.sc-btn--cta):not([data-part="report-phrase"])');
     await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "direction"`, { label: "次要按钮进方向准备页" });
     await load("", "veryBoomy");
     await page.eval(`${M}.mutate((s) => { s.micType = "headset"; })`);
@@ -224,25 +224,24 @@ try {
     );
     await page.waitFor(`${q('[data-part="result"]')}?.dataset.step === "gain"`, { label: "缺 bands 时仍是结果页" });
     run.eq(await exists('[data-part="prep"]'), false, "缺 bands：结果页不退回准备页");
-    // 接通页一出现界面就开一轮接通观察；这一轮还在跑时“再检查一次”不重复开，这一轮没了才开新的一轮
+    // 连接页不自动开始；点“重新检测”立刻切到运行视图，取消回到连接页且不再自动重启
+    await load("", "veryBoomy");
     const connectStarts = async () => (await calls()).filter((c) => c[0] === "startStep" && c[1] === "connect").length;
     const startsBefore = await connectStarts();
     await page.eval(`${q('.step[data-step="connect"]')}.click()`);
-    await page.waitFor(`!!${q('[data-part="connect"]')}`, { label: "接通页" });
+    await page.waitFor(`!!${q('[data-part="connect"]')}`, { label: "连接页" });
     await page.eval(`${M}.mutate((s) => { s.connect.signalState = "no-callback"; s.connect.callbackAgeSec = 3; })`);
     await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "nocb"`, { label: "没收到音频的诊断" });
-    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "接通页一出现就开一轮接通观察" });
-    run.eq(await connectStarts(), startsBefore + 1, "接通观察是界面自己开的，只开一轮");
-    await click(".pn__cta .sc-btn:not(.sc-btn--cta)");
     await page.eval(`new Promise((r) => setTimeout(r, 200))`);
-    run.eq(await connectStarts(), startsBefore + 1, "这一轮还在跑：“再检查一次”不重复开");
-    await page.eval(`${M}.sim.cancel()`);
-    await page.waitFor(
-        `${M}.calls.filter((c) => c.name === "startStep" && c.args[0] === "connect").length === ${startsBefore + 2}`,
-        {
-            label: "这一轮没了、信号仍不正常：界面再开一轮",
-        },
-    );
+    run.eq(await connectStarts(), startsBefore, "连接页出现时不自动开始连接步");
+    await click(".pn__cta .sc-btn:not(.sc-btn--cta)");
+    await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "1"`, { label: "点重新检测进入运行视图" });
+    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "重新检测调用 startStep(connect)" });
+    run.eq(await connectStarts(), startsBefore + 1, "只开了一轮");
+    await click('[data-part="cancel"]');
+    await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消回到连接页" });
+    await page.eval(`new Promise((r) => setTimeout(r, 200))`);
+    run.eq(await connectStarts(), startsBefore + 1, "取消后不再自动重启");
 
     // ---- ⑥ 滚轮、英文 ----
     await load("", "veryBoomy");

@@ -63,6 +63,9 @@ export function createMockBackend(o = {}) {
     const calls = [];
     let evidenceFault = null;
     let startRefused = false;
+    // 挂起中的 startStep：holdStart() 之后的启动等 releaseStart() 才生效，模拟回执晚到
+    let startGate = null;
+    let releaseGate = null;
     let committed = snap.uiScale;
     let pending = false;
     // 页面经 setNav 上报的页面级位置：归“处理器”，关窗不丢（见 nav.js）；快照里的 nav 出快照时换成它
@@ -116,6 +119,7 @@ export function createMockBackend(o = {}) {
         startStep(id) {
             if (!ENUM_STEP_ID.includes(id)) return fail("bad-step");
             if (startRefused) return fail("disabled");
+            if (startGate) return startGate.then(() => (sim.begin(id) ? OK : fail("busy")));
             return sim.begin(id) ? OK : fail("busy");
         },
         startPhraseRef() {
@@ -235,6 +239,18 @@ export function createMockBackend(o = {}) {
         /** 让 startStep 回 disabled（只测试用；像插件还没准备好音频时那样），false 恢复。 */
         setStartRefused(on) {
             startRefused = !!on;
+        },
+        /** 让之后的 startStep 先挂起，直到 releaseStart()（只测试用；模拟原生回执晚到）。 */
+        holdStart() {
+            startGate = new Promise((resolve) => {
+                releaseGate = resolve;
+            });
+        },
+        releaseStart() {
+            const release = releaseGate;
+            startGate = null;
+            releaseGate = null;
+            if (release) release();
         },
         /**
          * 关窗（只测试用）：像插件的编辑器析构那样取消正在跑的接通观察，再丢掉旧页面登记的事件。
