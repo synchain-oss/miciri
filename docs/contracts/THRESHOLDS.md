@@ -111,3 +111,7 @@ double w = miciri::thr::noise::frame_ms;  // 数值一律 double
 `voice_bandwidth` 用于接通与位置步的人声高频分析。分帧、频带、擦音、停顿、档界与归因的阈值全部记录在该组。
 `source` 记公开朗读语料仿真，状态为 `synthetic`，因为话筒响应与通路截断均为模拟效果，仍待实录复核。
 见 [算法说明](../ALGORITHMS.md#人声高频带宽)。接通观察的 `no_signal.connect_tail_s`、`connect_pause_s`、`connect_max_extra_s` 控制延长窗口。
+
+工程常量补充口径：`voice_bandwidth` 的 `db_floor_power`、`nfft`、`hop`、`min_frames`
+沿用 `phrase` 组分析窗与帧移等工程值的元数据口径，`state` 为 `pending`，`date` 为 `null`。
+`source` 以“工程起始值”开头，注明用来与参考实现对拍。这四项的数值由参考实现确定。

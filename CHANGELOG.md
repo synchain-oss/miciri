@@ -87,7 +87,9 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
-- 接通与位置步用人声判断高频是否偏少，安静步的底噪断崖用于补报或辅助归因。
+- High frequencies are now judged from the voice: the connect step and the reading in the distance step analyse the voice,
+  and a noise floor that looks complete no longer counts as normal. The noise-floor cliff reports a path cutoff only when
+  the voice gives no result, and helps tell a path cutoff from the mic.
 
 - Updated interface copy following the maintainers’ third review, replaced the English and French reference phrases,
   displayed reading speed as a percentage, and revised the privacy wording.

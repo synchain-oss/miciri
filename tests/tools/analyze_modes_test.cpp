@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -420,6 +421,12 @@ TEST_CASE("voice-bandwidth reports measures and verdict for the mean of all chan
     const auto mic = runMono(args, filtered, kVoiceBandwidthRate);
     REQUIRE(mic.exitCode == 0);
     CHECK(contains(mic.out, "\"verdict\":{\"state\":\"lacking\",\"cause\":\"mic\",\"unknownReason\":\"none\"}"));
+
+    take[100] = std::numeric_limits<double>::quiet_NaN();
+    const auto invalid = runMono(args, take, kVoiceBandwidthRate);
+    REQUIRE(invalid.exitCode == 0);
+    CHECK(contains(invalid.out,
+                   "\"verdict\":{\"state\":\"unknown\",\"cause\":\"unknown\",\"unknownReason\":\"invalid-input\"}"));
 }
 
 TEST_CASE("a stereo direction file is analysed on the channel the channel check picks")
