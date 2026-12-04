@@ -12,6 +12,9 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
+- A 20 Hz–20 kHz 1/3-octave voice spectrum chart (showing voice and noise-floor curves, green/red per-band shading, and an
+  approximate cutoff marker) on the Connect page, Distance results, and report details, together with localized copy in
+  Chinese, English, and French for high-frequency anomalies (10–16 kHz) and voice cutoff frequencies.
 - A standalone reference-phrase page for capturing two reference takes and checking the microphone setup between recordings.
   Read once or loop, with tolerance gauges and gain or distance advice, in Chinese, English, and French.
 - Reference-phrase session, bridge, and project-state support: standalone two-take reference capture (3 s of silence with the

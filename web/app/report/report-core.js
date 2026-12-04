@@ -21,6 +21,7 @@ import {
     bandwidthCause,
     cardExtras,
     distanceReading,
+    isVoiceBandwidth,
     recDistance,
     resultCards,
     signed,
@@ -60,9 +61,15 @@ export function bandwidthNotice(state) {
     if (!bw || bw.stale) return null;
     if (bw.state === "lacking") {
         const cause = bandwidthCause(bw);
+        if (cause === "path" && bw.voiceCutoffHz > 0)
+            return { key: "flow.bw.report.path.khz", vars: { khz: kHz(bw.voiceCutoffHz) } };
         return { key: cause === "unknown" ? "flow.bw.voice.unknown" : `flow.bw.report.${cause}` };
     }
-    if (bw.state === "cutoff" && bw.cutoffHz > 0) return { key: "flow.bw.report", vars: { khz: kHz(bw.cutoffHz) } };
+    if (bw.state === "cutoff") {
+        if (isVoiceBandwidth(bw))
+            return bw.voiceCutoffHz > 0 ? { key: "flow.bw.report.cutoff", vars: { khz: kHz(bw.voiceCutoffHz) } } : null;
+        if (bw.cutoffHz > 0) return { key: "flow.bw.report", vars: { khz: kHz(bw.cutoffHz) } };
+    }
     return null;
 }
 const inOrder = (steps) => RETEST_STEPS.filter((id) => steps.includes(id));

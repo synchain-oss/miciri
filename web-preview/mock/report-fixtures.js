@@ -118,6 +118,31 @@ export const SCENES = {
             spectrumNoiseDb: voiceSpectrumNoise(7500),
             spectrumTone: voiceSpectrumTone(7500),
         }),
+    bandwidthPath4k: () =>
+        sentenceScene({
+            state: "lacking",
+            cause: "path",
+            hfRatioDb: null,
+            hfOverNoiseDb: null,
+            sibilantFrames: null,
+            voiceCutoffHz: 4200,
+            lackingFromHz: 4200,
+            spectrumSpeechDb: voiceSpectrumSpeech(4200),
+            spectrumNoiseDb: voiceSpectrumNoise(4200),
+            spectrumTone: voiceSpectrumTone(4200),
+        }),
+    bandwidthVoiceCutoff: () =>
+        sentenceScene({
+            state: "cutoff",
+            cause: "path",
+            hfRatioDb: -24,
+            hfOverNoiseDb: 18,
+            voiceCutoffHz: 13000,
+            lackingFromHz: 13000,
+            spectrumSpeechDb: voiceSpectrumSpeech(13000),
+            spectrumNoiseDb: voiceSpectrumNoise(13000),
+            spectrumTone: voiceSpectrumTone(13000),
+        }),
     bandwidthUnknown: () =>
         sentenceScene({
             state: "unknown",
@@ -126,11 +151,11 @@ export const SCENES = {
             midOverNoiseDb: null,
             hfOverNoiseDb: null,
             sibilantFrames: null,
-            voiceCutoffHz: null,
-            lackingFromHz: null,
-            spectrumSpeechDb: null,
-            spectrumNoiseDb: null,
-            spectrumTone: null,
+            voiceCutoffHz: 0,
+            lackingFromHz: 0,
+            spectrumSpeechDb: voiceSpectrumSpeech(),
+            spectrumNoiseDb: voiceSpectrumNoise(),
+            spectrumTone: Array(30).fill("none"),
         }),
     bandwidthReport: () => SCENES.bandwidthMic(),
     bandwidthCutoff: () => {

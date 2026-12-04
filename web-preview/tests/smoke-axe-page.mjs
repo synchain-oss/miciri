@@ -102,6 +102,13 @@ try {
         }, SCENES.bandwidthMic().connect.bandwidth);
         await frame.waitForFunction(() => document.querySelector('[data-part="connect-bandwidth"]')?.textContent);
         await audit("连接页（高频结果）");
+        await page.evaluate((bw) => {
+            window.__MICIRI_MOCK__.mutate((s) => {
+                s.connect.bandwidth = bw;
+            });
+        }, SCENES.bandwidthVoiceCutoff().connect.bandwidth);
+        await frame.waitForSelector('[data-part="voice-spectrum"] .bw__label', { state: "visible" });
+        await audit("连接页（13 kHz 高频异常）");
         // 远距离模式的手动分段：进行中还不能结束（“结束”是 aria-disabled）、可以结束、待开始（大的“开始”）；审完取消
         await page.evaluate(() => window.__MICIRI_MOCK__.startStep("position"));
         await frame.waitForSelector('[data-part="end"][aria-disabled="true"]', { state: "visible" });
@@ -176,6 +183,15 @@ try {
         });
         await frame.waitForSelector('[data-part="evidence-canvas"]', { state: "visible" });
         await audit("详情窗（带证据画布）");
+        await page.keyboard.press("Escape");
+        await frame.waitForSelector('[data-part="detail"]', { state: "hidden" });
+        await frame.evaluate(() => {
+            const b = document.querySelector('[data-part="card-open"][data-card="noise"]');
+            b.focus();
+            b.click();
+        });
+        await frame.waitForSelector('[data-part="detail"] [data-part="voice-spectrum"]', { state: "visible" });
+        await audit("详情窗（带人声频谱图）");
         // 重开工程读回来的结果：报告页顶多一行
         await page.keyboard.press("Escape");
         await frame.waitForSelector('[data-part="detail"]', { state: "hidden" });

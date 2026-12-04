@@ -8,6 +8,7 @@
 
 import { decimal, fixed, kHz, withUnit } from "../../shared/numfmt.js";
 import { fmtDb, rateText } from "../meter/meter-core.js";
+import { hasVoiceSpectrum } from "./voice-spectrum.js";
 
 /**
  * 叠卡里的六张卡，按先后；第七页是报告。指向（可选）紧跟在连接后面：它比的是四个方向的相对电平，要在调增益之前做，
@@ -1264,10 +1265,26 @@ export function bandwidthCause(bw) {
     return bw.cause === "path" || bw.cause === "mic" ? bw.cause : "unknown";
 }
 
+/** 是否为人声来源（例句或距离步朗读），与底噪来源的断崖区分。 */
+export function isVoiceBandwidth(bw) {
+    return bw?.source === "sentence" || bw?.source === "speech";
+}
+
 export function voiceBandwidthMessage(bw) {
     if (bw?.stale) return null; // 过期的结论不能当成当前结论显示，请用户再读一遍
     if (bw?.state === "ok") return { key: "flow.bw.voice.ok" };
-    if (bw?.state === "lacking") return { key: `flow.bw.voice.${bandwidthCause(bw)}` };
+    if (bw?.state === "cutoff") {
+        // 人声来源的 cutoff 是 10–16 kHz 高频异常；底噪来源由安静步与报告单独处理。
+        if (isVoiceBandwidth(bw) && bw.voiceCutoffHz > 0)
+            return { key: "flow.bw.voice.cutoff", vars: { khz: kHz(bw.voiceCutoffHz) } };
+        return null;
+    }
+    if (bw?.state === "lacking") {
+        const cause = bandwidthCause(bw);
+        if (cause === "path" && bw.voiceCutoffHz > 0)
+            return { key: "flow.bw.voice.path.khz", vars: { khz: kHz(bw.voiceCutoffHz) } };
+        return { key: `flow.bw.voice.${cause}` };
+    }
     if (bw?.state !== "unknown") return null;
     const reason = bw.unknownReason;
     return {
@@ -1432,6 +1449,12 @@ export function resultModel(state, id) {
             r.sibilance && resultCards.sib(r.sibilance, x),
             r.click && resultCards.mouth(r.click, x),
         ].filter(Boolean);
+        const speechBw =
+            r.bandwidth?.source === "speech" &&
+            !r.bandwidth.stale &&
+            ["ok", "cutoff", "lacking"].includes(r.bandwidth.state)
+                ? r.bandwidth
+                : null;
         return {
             cards,
             cols: 2,
@@ -1445,10 +1468,8 @@ export function resultModel(state, id) {
                     .filter((c) => c.tip && !(closer && c.tip.id === "dr"))
                     .map((c) => act(`flow.tip.s.${c.tip.id}`)),
             ],
-            voiceBandwidth:
-                r.bandwidth?.source === "speech" && !r.bandwidth.stale && ["ok", "lacking"].includes(r.bandwidth.state)
-                    ? voiceBandwidthMessage(r.bandwidth)
-                    : null,
+            voiceBandwidth: speechBw ? voiceBandwidthMessage(speechBw) : null,
+            voiceSpectrum: speechBw && hasVoiceSpectrum(speechBw, state.bands) ? speechBw : null,
             rec: recDistance(state),
             viz: null,
             ctas: [{ ...goNext, primary: true }, retest()],

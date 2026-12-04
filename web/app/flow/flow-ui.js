@@ -27,6 +27,7 @@ import {
 } from "./flow-core.js";
 import { ic, STATE_ICON } from "./icons.js";
 import { phraseEntry } from "../phrase/phrase-ui.js";
+import { hasVoiceSpectrum, voiceSpectrumBlock } from "./voice-spectrum.js";
 
 /** 词条变量里 { word: 键 } 的值先翻译成当前语言的词，再交给 t。 */
 export const tv = (t, vars) =>
@@ -253,11 +254,27 @@ function connectPage(state, ctx) {
     const m = connectModel(state);
     const col = el("div", { class: "pn__col" });
     const viz = el("div", { class: "pn__viz" });
-    const panel = el("div", { class: "panel sc-glass", data: { part: "connect", mode: m.mode } }, col, viz);
     const heard = state.connect?.signalState === "ok";
-    const message = heard ? voiceBandwidthMessage(state.connect.bandwidth) : null;
+    const bw = heard ? state.connect.bandwidth : null;
+    const message = bw ? voiceBandwidthMessage(bw) : null;
+    const spectrum =
+        bw && hasVoiceSpectrum(bw, state.bands)
+            ? voiceSpectrumBlock(bw, state.bands, t, { width: 680, height: 102 })
+            : null;
+    const panel = el(
+        "div",
+        { class: "panel sc-glass", data: { part: "connect", mode: m.mode, spectrum: spectrum ? "1" : null } },
+        col,
+        viz,
+    );
     const result = () =>
-        el("p", { class: "pn__bandwidth", data: { part: "connect-bandwidth" }, text: message ? t(message.key) : "" });
+        el("p", {
+            class: "pn__bandwidth",
+            data: { part: "connect-bandwidth" },
+            text: message ? t(message.key, message.vars) : "",
+        });
+    // 有频谱图时把结论、频谱图和按钮铺成整行，避免三语长文案与 30 段频谱在窄栏里互相挤压。
+    const specRow = () => (spectrum ? el("div", { class: "pn__spec" }, result(), spectrum) : null);
     const sentence = () =>
         el("p", { class: "pn__sentence", data: { part: "connect-sentence" }, text: t("flow.cn.sentence") });
     const reread = () => ghostBtn(ctx, "flow.cn.reread", () => ctx.recheck(), "retry", null, "connect-reread");
@@ -280,9 +297,7 @@ function connectPage(state, ctx) {
         : { key: "flow.cn.cta", on: () => ctx.start("gain") };
     if (m.diag) {
         const d = m.diag;
-        add(
-            col,
-            eyebrow(state, ctx, "connect"),
+        const heading = [
             el("div", { class: "dg__ic", data: { tone: d.tone } }, ic(d.icon, 28)),
             el(
                 "div",
@@ -292,38 +307,44 @@ function connectPage(state, ctx) {
                     ? el("span", { class: "sc-chip", text: state.device.hostName })
                     : null,
             ),
+        ];
+        const cta = el(
+            "div",
+            { class: "pn__cta pn__cta--wrap" },
+            heard ? reread() : ghostBtn(ctx, "flow.btn.retry", () => ctx.recheck(), "retry"),
+            ctaBtn(ctx, forward.key, forward.on, {
+                disabled: m.blocked,
+                describedby: m.blocked ? "dg-why" : null,
+            }),
+            state.phrase?.hasReference ? phraseEntry(ctx) : null,
+            d.dismiss
+                ? el(
+                      "button",
+                      {
+                          type: "button",
+                          class: "sc-btn sc-btn--text",
+                          data: { glow: "1", part: "dismiss" },
+                          on: { click: () => ctx.dismiss() },
+                      },
+                      el("span", { text: t("flow.btn.nomore") }),
+                  )
+                : null,
+            m.blocked
+                ? el("p", {
+                      class: "pn__sub pn__why",
+                      id: "dg-why",
+                      text: t(m.redBlock ? "flow.dg.blocked" : "flow.bn.offline"),
+                  })
+                : null,
+        );
+        add(
+            col,
+            eyebrow(state, ctx, "connect"),
+            spectrum ? el("div", { class: "dg__head" }, heading) : heading,
             sentence(),
-            result(),
+            spectrum ? null : result(),
             el("p", { class: "pn__lead", role: "status", aria: { live: "polite" }, text: t(d.b, names) }),
-            el(
-                "div",
-                { class: "pn__cta pn__cta--wrap" },
-                heard ? reread() : ghostBtn(ctx, "flow.btn.retry", () => ctx.recheck(), "retry"),
-                ctaBtn(ctx, forward.key, forward.on, {
-                    disabled: m.blocked,
-                    describedby: m.blocked ? "dg-why" : null,
-                }),
-                state.phrase?.hasReference ? phraseEntry(ctx) : null,
-                d.dismiss
-                    ? el(
-                          "button",
-                          {
-                              type: "button",
-                              class: "sc-btn sc-btn--text",
-                              data: { glow: "1", part: "dismiss" },
-                              on: { click: () => ctx.dismiss() },
-                          },
-                          el("span", { text: t("flow.btn.nomore") }),
-                      )
-                    : null,
-                m.blocked
-                    ? el("p", {
-                          class: "pn__sub pn__why",
-                          id: "dg-why",
-                          text: t(m.redBlock ? "flow.dg.blocked" : "flow.bn.offline"),
-                      })
-                    : null,
-            ),
+            spectrum ? null : cta,
         );
         add(
             viz,
@@ -341,6 +362,7 @@ function connectPage(state, ctx) {
                 ),
             ),
         );
+        if (spectrum) add(panel, specRow(), cta);
         return panel;
     }
     if (!m.ok) {
@@ -389,28 +411,29 @@ function connectPage(state, ctx) {
         );
         return panel;
     }
+    const cta = el(
+        "div",
+        { class: "pn__cta pn__cta--wrap" },
+        ctaBtn(ctx, forward.key, forward.on, { disabled: m.blocked, describedby: m.blocked ? "cn-why" : null }),
+        reread(),
+        state.phrase?.hasReference ? phraseEntry(ctx) : null,
+        m.blocked ? el("p", { class: "pn__sub pn__why", id: "cn-why", text: t("flow.bn.offline") }) : null,
+    );
     add(
         col,
         eyebrow(state, ctx, "connect"),
         el("h2", { class: "pn__title", text: t("flow.cn.title.ok") }),
         sentence(),
-        result(),
+        spectrum ? null : result(),
         el("p", { class: "pn__lead", text: t(m.stereo ? "flow.cn.lead.ok.st" : "flow.cn.lead.ok") }),
         phones(),
-        el(
-            "div",
-            { class: "pn__cta pn__cta--wrap" },
-            ctaBtn(ctx, forward.key, forward.on, { disabled: m.blocked, describedby: m.blocked ? "cn-why" : null }),
-            reread(),
-            state.phrase?.hasReference ? phraseEntry(ctx) : null,
-            m.blocked ? el("p", { class: "pn__sub pn__why", id: "cn-why", text: t("flow.bn.offline") }) : null,
-        ),
+        spectrum ? null : cta,
     );
     const dev = state.device || {};
     const rows = m.stereo ? [["flow.dg.l.L"], ["flow.dg.l.R"]] : [["flow.dg.l.sig"]];
     add(
         viz,
-        ring("mic"),
+        spectrum ? null : ring("mic"),
         el(
             "div",
             { class: "pn__list" },
@@ -436,6 +459,7 @@ function connectPage(state, ctx) {
             ),
         ),
     );
+    if (spectrum) add(panel, specRow(), cta);
     return panel;
 }
 
@@ -848,8 +872,13 @@ function resultPage(state, id, m, ctx) {
         lead,
         acts,
         m.voiceBandwidth
-            ? el("p", { class: "pn__bandwidth", data: { part: "position-bandwidth" }, text: t(m.voiceBandwidth.key) })
+            ? el("p", {
+                  class: "pn__bandwidth",
+                  data: { part: "position-bandwidth" },
+                  text: t(m.voiceBandwidth.key, m.voiceBandwidth.vars),
+              })
             : null,
+        m.voiceSpectrum ? voiceSpectrumBlock(m.voiceSpectrum, state.bands, t, { width: 272, height: 92 }) : null,
         recDistLine(m.rec, ctx),
     );
     add(

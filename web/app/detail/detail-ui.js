@@ -12,6 +12,7 @@
 import { el } from "../../shared/dom.js";
 import { createModal } from "../../shared/modal.js";
 import { ctaBtn, radar, tv } from "../flow/flow-ui.js";
+import { voiceSpectrumBlock } from "../flow/voice-spectrum.js";
 import { ic } from "../flow/icons.js";
 import { cardsOf } from "../report/report-core.js";
 import { detailOf } from "./detail-core.js";
@@ -164,6 +165,7 @@ export function createDetail(o) {
             d.radar ? el("div", { class: "dt__radar" }, radar({ rel: d.radar.rel, names: d.radar.names }, ctx)) : null,
             table(d),
             ev ? ev.el : null,
+            d.voiceSpectrum ? voiceSpectrumBlock(d.voiceSpectrum, state.bands, t, { width: 560, height: 112 }) : null,
             d.notes.length
                 ? el(
                       "div",

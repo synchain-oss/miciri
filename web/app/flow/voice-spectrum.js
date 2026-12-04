@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// 人声频谱图（20 Hz–20 kHz，30 段 1/3 倍频程）：供连接页、距离结果页和报告详情共用。
+// 纵轴相对人声 200–1000 Hz 的最大值，让不同说话音量落在同一视觉区域；色带直接照原生端算好的
+// spectrumTone 上色，界面不重复判定阈值。
+
+import { el, svg } from "../../shared/dom.js";
+import { kHz } from "../../shared/numfmt.js";
+
+const MIN_HZ = 20;
+const MAX_HZ = 20000;
+const LOG_SPAN = Math.log(MAX_HZ / MIN_HZ);
+const TICKS = [
+    [20, "20"],
+    [50, "50"],
+    [100, "100"],
+    [200, "200"],
+    [500, "500"],
+    [1000, "1k"],
+    [2000, "2k"],
+    [5000, "5k"],
+    [10000, "10k"],
+    [20000, "20k"],
+];
+// 1/3 倍频程的半宽倍率（10^(1/20)），用于计算每段色带的左右频率边界。
+const HALF_BAND = 10 ** (1 / 20);
+// 纵轴相对人声 200–1000 Hz 最大值：上方留 6 dB 余量，下方到 −70 dB，更低的点贴底。
+const REF_LO_HZ = 200;
+const REF_HI_HZ = 1000;
+const TOP_DB = 6;
+const BOT_DB = -70;
+const LEGEND_ITEMS = [
+    ["voice", "flow.bw.spec.voice"],
+    ["noise", "flow.bw.spec.noise"],
+    ["ok", "flow.bw.spec.ok"],
+    ["missing", "flow.bw.spec.missing"],
+];
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/** 频谱图需要的字段齐全、未过期且至少有一个有效人声电平点时返回 true。 */
+export function hasVoiceSpectrum(bw, bands) {
+    if (!bw || bw.stale) return false;
+    const hz = bands?.voiceSpectrumHz;
+    const speech = bw.spectrumSpeechDb;
+    return (
+        Array.isArray(hz) &&
+        hz.length > 0 &&
+        hz.every((f) => Number.isFinite(f) && f > 0) &&
+        Array.isArray(speech) &&
+        speech.length === hz.length &&
+        speech.some(Number.isFinite)
+    );
+}
+
+/** 读屏一句话概括人声频谱图的状态。 */
+export function voiceSpectrumAria(bw) {
+    if (bw?.state === "ok") return { key: "flow.bw.spec.aria.ok" };
+    const cut = Number.isFinite(bw?.voiceCutoffHz) && bw.voiceCutoffHz > 0 ? bw.voiceCutoffHz : 0;
+    const from = Number.isFinite(bw?.lackingFromHz) && bw.lackingFromHz > 0 ? bw.lackingFromHz : 0;
+    const mark = cut || from;
+    if (mark > 0) return { key: "flow.bw.spec.aria.cutoff", vars: { khz: kHz(mark) } };
+    if (bw?.state === "lacking" || bw?.state === "cutoff") return { key: "flow.bw.spec.aria.missing" };
+    return { key: "flow.bw.spec.aria.unknown" };
+}
+
+/** 计算人声频谱图的数据模型；缺数据或过期返回 null。纯函数，可在 Node 测试。 */
+export function voiceSpectrumModel(bw, bands) {
+    if (!hasVoiceSpectrum(bw, bands)) return null;
+    const hz = bands.voiceSpectrumHz;
+    const speech = bw.spectrumSpeechDb;
+    const noise =
+        Array.isArray(bw.spectrumNoiseDb) && bw.spectrumNoiseDb.length === hz.length ? bw.spectrumNoiseDb : [];
+    const tone = Array.isArray(bw.spectrumTone) && bw.spectrumTone.length === hz.length ? bw.spectrumTone : [];
+    const mid = speech.filter((v, i) => Number.isFinite(v) && hz[i] >= REF_LO_HZ && hz[i] <= REF_HI_HZ);
+    const refDb = Math.max(...(mid.length ? mid : speech.filter(Number.isFinite)));
+    const cutoffHz = Number.isFinite(bw.voiceCutoffHz) && bw.voiceCutoffHz > 0 ? bw.voiceCutoffHz : 0;
+    return { hz, speech, noise, tone, refDb, cutoffHz, aria: voiceSpectrumAria(bw) };
+}
+
+/** 在 null / 非有限数处断开的折线路径，避免把超奈奎斯特或缺失段连成假线段。 */
+function curvePath(values, hz, xAt, yAt) {
+    let d = "";
+    let pen = false;
+    for (let i = 0; i < hz.length; i++) {
+        const v = values[i];
+        if (!Number.isFinite(v)) {
+            pen = false;
+            continue;
+        }
+        d += `${pen ? "L" : "M"}${xAt(hz[i]).toFixed(2)},${yAt(v).toFixed(2)}`;
+        pen = true;
+    }
+    return d;
+}
+
+/** 渲染人声频谱图与图例；无有效频谱或过期时返回 null。 */
+export function voiceSpectrumBlock(bw, bands, t, opts = {}) {
+    const m = voiceSpectrumModel(bw, bands);
+    if (!m) return null;
+    const width = opts.width ?? 680;
+    const height = opts.height ?? 102;
+    const left = 12;
+    const right = width - 12;
+    const top = 16;
+    const bottom = height - 18;
+    const xAt = (f) => left + ((right - left) * Math.log(f / MIN_HZ)) / LOG_SPAN;
+    const yAt = (db) => top + ((bottom - top) * (TOP_DB - clamp(db - m.refDb, BOT_DB, TOP_DB))) / (TOP_DB - BOT_DB);
+
+    const bandRects = m.hz.flatMap((f, i) => {
+        const tone = m.tone[i];
+        if (tone !== "ok" && tone !== "missing") return [];
+        const x0 = clamp(xAt(f / HALF_BAND), left, right);
+        const x1 = clamp(xAt(f * HALF_BAND), left, right);
+        return x1 > x0
+            ? [
+                  svg("rect", {
+                      class: "bw__band",
+                      data: { tone },
+                      x: x0.toFixed(2),
+                      y: top,
+                      width: (x1 - x0).toFixed(2),
+                      height: bottom - top,
+                  }),
+              ]
+            : [];
+    });
+
+    const noiseD = curvePath(m.noise, m.hz, xAt, yAt);
+    const speechD = curvePath(m.speech, m.hz, xAt, yAt);
+    const cutoffX = m.cutoffHz > 0 ? clamp(xAt(m.cutoffHz), left, right) : null;
+    const chart = svg(
+        "svg",
+        {
+            viewBox: `0 0 ${width} ${height}`,
+            role: "img",
+            "aria-label": t(m.aria.key, m.aria.vars),
+        },
+        bandRects,
+        // 0 dB 与 −35 dB 参考横线加上下边界，让曲线高低位置一眼可读。
+        [TOP_DB, 0, -35, BOT_DB].map((rel) => {
+            const y = yAt(m.refDb + rel).toFixed(2);
+            return svg("line", { class: "bw__grid", x1: left, x2: right, y1: y, y2: y });
+        }),
+        TICKS.map(([f, label]) => {
+            const tx = xAt(f).toFixed(2);
+            return [
+                svg("line", { class: "bw__grid", x1: tx, x2: tx, y1: top, y2: bottom }),
+                svg("text", { x: tx, y: height - 4, "text-anchor": "middle", text: label }),
+            ];
+        }),
+        noiseD ? svg("path", { class: "bw__noise", d: noiseD }) : null,
+        speechD ? svg("path", { class: "bw__voice", d: speechD }) : null,
+        cutoffX === null
+            ? null
+            : [
+                  svg("line", {
+                      class: "bw__mark bw__mark--dashed",
+                      x1: cutoffX.toFixed(2),
+                      x2: cutoffX.toFixed(2),
+                      y1: top,
+                      y2: bottom,
+                  }),
+                  svg("text", {
+                      class: "bw__label",
+                      x: clamp(cutoffX, left + 42, right - 42).toFixed(2),
+                      y: 11,
+                      "text-anchor": "middle",
+                      text: t("flow.bw.approx", { khz: kHz(m.cutoffHz) }),
+                  }),
+              ],
+    );
+
+    const legend = el(
+        "div",
+        { class: "bw__legend", data: { part: "voice-spectrum-legend" } },
+        LEGEND_ITEMS.map(([kind, key]) =>
+            el(
+                "span",
+                { class: "bw__key" },
+                el("i", { class: `bw__sw bw__sw--${kind}`, aria: { hidden: "true" } }),
+                el("span", { text: t(key) }),
+            ),
+        ),
+    );
+    return el("div", { class: "bw bw--voice", data: { part: "voice-spectrum" } }, chart, legend);
+}
