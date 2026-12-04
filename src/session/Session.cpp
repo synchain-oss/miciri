@@ -1160,6 +1160,8 @@ void Session::mergeBandwidth()
     }
     stale_[index(Section::Bandwidth)] = selected && selected->stale;
     combined = selected ? *selected->result : core::BandwidthResult{};
+    if (!selected)
+        combined->measures.levelDb.fill(core::dsp::powerToDb(0.0)); // 没有底噪读数：各带按契约为 -300 dBFS
     combined->measures.cutoffHz = cutoff && !noise.stale ? noise.result->measures.cutoffHz : 0.0;
     if (combined->verdict.state == BandwidthState::Lacking &&
         combined->verdict.cause == core::VoiceBandwidthCause::Unknown && cutoff && !noise.stale)
@@ -1280,7 +1282,7 @@ void Session::complete(StepId id, StepOutput&& out)
     live_.notice = core::FlowNotice::Success;
     bump();
     lock.unlock();
-    // 接通由界面自行发起，只有带宽的状态或原因改变才算工程改动。
+    // 接通由界面自行发起，只有带宽的状态、原因改变或过期的区段重新有效才算工程改动。
     if (id != StepId::Connect || bandwidthEdited)
         edited();
 }

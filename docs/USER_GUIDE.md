@@ -71,7 +71,7 @@ To remove it, delete the installed items. A macOS package has no uninstaller.
   it hears, so it cannot tell what you meant to set.
 - Leave the DAW playing or monitoring in real time while you test. Miciri does not run tests during an offline render.
 
-The window opens with a large level meter. Speak, and when the meter moves, the signal is arriving.
+The window opens with a large level meter. Read the sentence on screen. When the meter moves, the signal is arriving.
 
 ## The window
 
@@ -121,11 +121,18 @@ is not measured or stale, and purple is the current or next step.
 
 ### 1. Connect
 
-Choose your microphone type if you know it (or skip), and speak. Miciri starts listening as soon as the plug-in window opens;
+Choose your microphone type if you know it (or skip), then read the sentence on screen. Miciri starts listening as soon as the plug-in window opens;
 you do not need to press anything. Until the signal is fine it keeps listening, one round (about 6 seconds) after another, also
 while you are on another page, and the signal status at the top left follows it. Once you speak, the card changes to "Signal
 received" and "Next: Mic direction (optional)" becomes available (with the microphone type "headset" there is no mic direction step, and the button says "Start the gain test"). Closing the plug-in window stops the listening. This step also
 reports the sample rate and buffer size, and on a stereo track whether both channels carry sound.
+The high-frequency check uses your voice, both here and during the reading in the Distance step. It works with other words
+too. Press "Read it again" for another check. You can carry on while the result is pending. A sharp drop in the background
+noise spectrum can also indicate a cutoff in the signal path.
+
+The check only catches clear high-frequency loss or a signal-path cutoff. It misses gradual roll-off, as with most
+dynamic mics, speaking off-axis, or having something in front of the mic.
+
 If something looks wrong, the card says what it may be; see [If no signal arrives](#if-no-signal-arrives).
 
 ### 2. Mic direction (optional, about 25 seconds)

@@ -211,6 +211,24 @@
     max-width: 500px;
     text-wrap: pretty;
 }
+.pn__sentence {
+    margin: 0;
+    padding: var(--sp-10) var(--sp-12);
+    border-radius: var(--r-lg);
+    background: var(--sem-violet-surface);
+    color: var(--txt-1);
+    font-size: var(--fs-150);
+    font-weight: 600;
+}
+.pn__bandwidth {
+    margin: 0;
+    font-size: var(--fs-125);
+    line-height: 1.45;
+    color: var(--txt-1);
+}
+.pn__bandwidth:empty {
+    display: none;
+}
 .pn__steps {
     list-style: none;
     margin: var(--sp-4) 0;

@@ -122,8 +122,22 @@ const BODY = {
                     ? [
                           A("flow.bw.details", {
                               khz: kHz(bw.cutoffHz),
-                              source: { word: bw.source === "speech" ? "flow.bw.sourceSpeech" : "flow.bw.sourceNoise" },
+                              source: { word: "flow.bw.sourceNoise" },
                               margin: withUnit(fmtDb(bw.marginDb), "dB"),
+                          }),
+                      ]
+                    : []),
+                ...((bw?.source === "sentence" || bw?.source === "speech") &&
+                [bw.hfRatioDb, b?.voiceHfRatioLackingDb, bw.midOverNoiseDb, bw.sibilantFrames].every(Number.isFinite)
+                    ? [
+                          A(bw.hfRatioDb > 0 ? "flow.bw.details.voiceAbove" : "flow.bw.details.voice", {
+                              r: fmtDb(Math.abs(bw.hfRatioDb)),
+                              thr: fmtDb(-b.voiceHfRatioLackingDb), // 和 r 一样写成“低多少”的正数
+                              gq: fmtDb(bw.midOverNoiseDb),
+                              n: integer(bw.sibilantFrames),
+                              source: {
+                                  word: bw.source === "speech" ? "flow.bw.sourceSpeech" : "flow.bw.sourceSentence",
+                              },
                           }),
                       ]
                     : []),
