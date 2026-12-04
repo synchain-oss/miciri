@@ -40,9 +40,17 @@ Set-Location $Root
 if (-not $HarnessDir) { throw '需要 -HarnessDir 或环境变量 MICIRI_REAPER_HARNESS（reaper-harness 的单独克隆，不放进本仓）' }
 if (-not $CfgDir) { throw '需要 -CfgDir 或环境变量 MICIRI_REAPER_CFG（用 reaper-harness 的 doctor.ps1 -Init 建的私有配置目录，不是 REAPER 默认目录）' }
 if ($UpdateBaseline -and -not $Baseline) { throw '-UpdateBaseline 要和 -Baseline 一起给' }
+# 只跑一部分时全 PASS 也只覆盖了部分截图，拿它当基线会让下次整套跑把其余截图都报成新的
+if ($UpdateBaseline -and ($Only -or $Tags -or $Rerun)) { throw '-UpdateBaseline 只能用在整套运行上，不能和 -Only、-Tags、-Rerun 一起给' }
+# 截图只留在本机：基线目录放进仓库就可能被提交，开跑前就拒绝，免得跑完才发现
+if ($Baseline -and ($Baseline.TrimEnd('\', '/') -eq $Root -or $Baseline.StartsWith($Root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase))) {
+    throw '截图基线目录不能在仓库里（截图只留在本机，不进版本库）'
+}
 # 构建标签：本仓 HEAD 的 12 位提交号（工具要求 [0-9A-Za-z._-]{1,40}）
 $label = "$(git -C $Root rev-parse --short=12 HEAD)".Trim()
 if ($label -notmatch '^[0-9a-f]{12}$') { throw "取不到本仓的提交号：$label" }
+# 工作区有未提交的改动时，构建出的插件不等于这个提交，标签加 -dirty，免得结果被当成该提交的
+if ("$(git -C $Root status --porcelain)".Trim()) { $label += '-dirty'; Write-Host "工作区有未提交的改动，构建标签记为 $label" }
 
 # 1. 钉版：每次结果都要对应到产生它的工具版本
 $pin = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'reaper-harness.commit') -Raw).Trim()
