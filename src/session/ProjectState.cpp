@@ -490,6 +490,14 @@ void bandwidthLowCut(In& in, core::BandwidthResult& r)
     in(low.state, low.reason, low.lowCutHz, low.f0Hz);
     if (low.lowCutHz < 0.0 || low.f0Hz < 0.0)
         in.bad = true;
+    if (!in.newer)
+    {
+        const bool missing = low.state == core::LowCutState::LowCut;
+        const bool attributed = low.reason == core::LowCutReason::Path || low.reason == core::LowCutReason::Voice;
+        if (missing != attributed || (missing && low.lowCutHz <= 0.0) ||
+            (low.state == core::LowCutState::Ok && low.reason != core::LowCutReason::None))
+            in.bad = true;
+    }
 }
 
 template<class A>

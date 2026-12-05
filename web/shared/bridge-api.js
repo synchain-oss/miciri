@@ -457,6 +457,9 @@ export const ENUM_LOWCUT_REASON = [
     "high-f0",
     "noise-masked",
     "low-level",
+    "sample-rate",
+    "too-short",
+    "invalid-input",
 ];
 
 export const ENUM_PHRASE_CHECK_ITEM = ["level", "distance", "low", "high", "alpha", "pitch", "rate"];

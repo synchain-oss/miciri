@@ -21,12 +21,27 @@ namespace l = thr::lowcut;
 namespace b = thr::voice_bandwidth;
 
 constexpr std::size_t kBands = 33;
-constexpr std::size_t kMidFirst = 20;
-constexpr std::size_t kMidEnd = 29;
 constexpr double kBandsPerDecade = 20.0;
-constexpr double kFirstExponent = -28.0;
+constexpr int kFirstExponent = -28;
 constexpr double kMissing = std::numeric_limits<double>::quiet_NaN();
 using Curve = std::array<double, kBands>;
+
+constexpr std::size_t lowCutBandIndex(double hz)
+{
+    // 10^(0.5 / 20)：半个频段，用各段上边界把名义中心频率映射到原网格。
+    constexpr double halfBand = 1.0592537251772889;
+    double upperHz = 1000.0 * halfBand;
+    for (int i = kFirstExponent; i < 0; ++i)
+        upperHz /= halfBand * halfBand;
+    for (std::size_t i = 0; i < kBands; ++i, upperHz *= halfBand * halfBand)
+        if (hz < upperHz)
+            return i;
+    return kBands;
+}
+
+constexpr std::size_t kMidFirst = lowCutBandIndex(l::mid_ref_band_hz[0]);
+constexpr std::size_t kMidEnd = lowCutBandIndex(l::mid_ref_band_hz[1]) + 1;
+static_assert(kMidFirst < kMidEnd && kMidEnd <= kBands);
 
 double db(double power)
 {
@@ -545,15 +560,20 @@ bool trustsCleanNoise(const voice::Spectrogram& spec, const std::vector<std::siz
 
 VoiceLowCut analyseVoiceLowCut(const std::vector<double>& samples, double sampleRate)
 {
-    constexpr VoiceLowCut noPause{LowCutState::Unknown, LowCutReason::NoPause};
     if (!std::isfinite(sampleRate) || sampleRate < l::min_sample_rate_hz)
-        return noPause;
-    const std::size_t size = sampleRate >= l::large_fft_min_rate_hz ? 2 : sampleRate > l::small_fft_max_rate_hz ? 1 : 0;
+        return {LowCutState::Unknown, LowCutReason::SampleRate};
+    // 窗长与帧移同步翻倍，192 kHz 与 96 kHz 的帧间隔和频点间距相同。
+    const std::size_t size = sampleRate > l::large_fft_max_rate_hz    ? 3
+                             : sampleRate >= l::large_fft_min_rate_hz ? 2
+                             : sampleRate > l::small_fft_max_rate_hz  ? 1
+                                                                      : 0;
     const auto nfft = static_cast<std::size_t>(l::nfft[size]);
     const auto hop = static_cast<std::size_t>(l::hop[size]);
-    if (samples.size() < nfft + (static_cast<std::size_t>(l::min_frames) - 1) * hop ||
-        voice::hasNonFiniteSamples(samples))
-        return noPause;
+    if (samples.size() < nfft + (static_cast<std::size_t>(l::min_frames) - 1) * hop)
+        return {LowCutState::Unknown, LowCutReason::TooShort};
+    constexpr VoiceLowCut invalidInput{LowCutState::Unknown, LowCutReason::InvalidInput};
+    if (voice::hasNonFiniteSamples(samples))
+        return invalidInput;
 
     auto spec = voice::spectrogramSamples(samples, sampleRate, nfft, hop);
     const double maxHz = l::max_rate_fraction * sampleRate;
@@ -568,14 +588,15 @@ VoiceLowCut analyseVoiceLowCut(const std::vector<double>& samples, double sample
         {
             p *= scale;
             if (!std::isfinite(p))
-                return noPause;
+                return invalidInput;
         }
         const double power = widePower(row);
         if (!std::isfinite(power))
-            return noPause;
+            return invalidInput;
         wideDb.push_back(db(power));
     }
 
+    constexpr VoiceLowCut noPause{LowCutState::Unknown, LowCutReason::NoPause};
     const double activeGate = dsp::percentile(wideDb, l::active_pct) - l::active_within_db;
     const double quietGate = dsp::percentile(wideDb, l::quiet_pct);
     const auto minRun =

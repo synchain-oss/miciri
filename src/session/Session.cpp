@@ -1338,7 +1338,7 @@ void Session::complete(StepId id, StepOutput&& out)
                           (old.state != r.bandwidth->verdict.state || old.cause != r.bandwidth->verdict.cause ||
                            (wasStale && !stale_[index(Section::Bandwidth)]));
     }
-    else if (id == StepId::Connect && o.bandwidth &&
+    else if (id == StepId::Connect && o.bandwidth && bandwidth_.sentence.result &&
              (o.bandwidth->lowCut.state != core::LowCutState::Unknown ||
               (o.bandwidth->lowCut.reason != core::LowCutReason::None && !keptLowCut(bandwidth_.sentence))))
     {

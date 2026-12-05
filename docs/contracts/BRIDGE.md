@@ -25,32 +25,32 @@ status: frozen
 
 回执是 `{ok: true}` 或 `{ok: false, reason}`，`reason` 取 `BRIDGE_REASONS`。宿主此刻显示兜底面板时一律回 `not-ready`，不改任何状态。
 
-| 函数 | 参数 | 说明 |
-|---|---|---|
-| `requestInitialState` | 无 | 回快照。页面首次装载、编辑器重建后都要调一次；桥不代调、不缓存 |
-| `setLang` | `"zh"`、`"en"` 或 `"fr"` | 追加 `"fr"`（法语）。不认识回 `bad-lang`；大小写与地区后缀（`"fr-FR"`）不归一，按不认识处理 |
-| `setUiScale` / `commitUiScale` | 缩放档位 / 无 | 窗口缩放的 10 秒确认回退：先设置，确认才提交；没有待确认项回 `no-pending` |
-| `setGuideSeen` | 布尔 | 指南已看 |
-| `setMicType` | `ENUM_MIC_TYPE` 之一 | 影响“增益偏低”是否算问题、耳机麦是否做方向测试 |
-| `startStep` | `ENUM_STEP_ID` 之一 | 开始或重测一步；步骤正忙回 `busy`，不认识回 `bad-step`，此刻不能测试回 `disabled` |
-| `cancelStep` | 无 | 放弃当前步：这一步回到开始前的状态，旧结果不动 |
-| `reportChange` | `ENUM_CHANGE_KIND` 之一 | 用户说“我动过了”：对应结果按过期规则标 `stale` |
-| `dismissChannelPrompt` | 无 | “两路是同一个声音”的“不再提醒” |
-| `openExternal` | 链接 | 交给系统浏览器，页面不自己打开外链 |
-| `showLicense` | 无 | 打开许可证 |
-| `clearClipLatch` | 无 | 用户点削波灯：立即熄灯，单声道和立体声都清；已经发生的削波不会再把灯点亮，之后的新削波会 |
-| `getEvidence` | `ENUM_STEP_ID` 之一 | 追加。回 `{ok: true, evidence}`，`evidence` 是这一步最近一次做完时的证据波形（见下文“证据波形”）；不认识回 `bad-step`，这一步没做完过回 `no-evidence`。只读，不改状态、不推快照 |
-| `startPhase` | 无 | 追加。开始正在等开始（`live.waiting`）的那一段；没有这样的一段回 `no-phase`。见下文“一段的开始与结束” |
-| `endPhase` | 无 | 追加。结束正在进行、已收够最低量（`live.canEnd`）的那一段；还没收够回 `not-enough`，没有正在进行、可以手动结束的一段回 `no-phase` |
-| `backPhase` | 无 | 版本 4。回到上一段（`live.canBack`）：正在收的这一段（待开始或收到一半）和上一段收到的都丢掉，回到上一段的待开始；不能回时回 `no-phase`。见下文“回到上一段与收完停住” |
-| `redoPhase` | 无 | 版本 4。收完停住时（`live.held`）丢掉最后一段，回到它的待开始；没有停住回 `no-phase` |
-| `finishPhase` | 无 | 版本 4。收完停住时完成这一阶段：做这一阶段的分析，往下走或收完这一步；没有停住回 `no-phase` |
-| `setNav` | 对象 `{page, retest, queue, armed}`（`SNAPSHOT_NAV`） | 追加。页面每次换了页、或“从报告发起的重测”的去处变了，就把现在的位置报给处理器，窗口关了也留着。只记下，不推快照；不认识的页面、超长的字符串、类型不符、字段互相矛盾回 `bad-arg`，不改已记着的。见下文“重开窗口回到上次的页面” |
-| `startPhraseRef` | 无 | 追加。开始参考句建参考（两遍朗读，两遍互比对齐且期间未报改动才保存特征并清掉旧的对照结果）；正忙回 `busy`，此刻不能测试回 `disabled` |
-| `startPhraseCheck` | 无 | 追加。开始参考句循环对照（每遍朗读，出一次 `results.phrase` 后继续下一遍）；正忙回 `busy`，此刻不能测试回 `disabled`，没有参考回 `no-reference` |
-| `stopPhraseLoop` | 无 | 追加。结束参考句循环对照并保留最近一遍已出的对照结果；没有循环对照在跑回 `no-phase` |
-| `deletePhraseRef` | 无 | 追加。删除已存的参考句特征（同时清掉对照结果）；参考句运行中回 `busy` |
-| `setPhraseChecks` | 非空数组，元素为 `ENUM_PHRASE_CHECK_ITEM` 中不重复的名字 | 保存勾选，立即重判已有对照结果并推送快照。空数组、类型不符、重复或未知项回 `bad-arg`。采集步骤或参考句运行中回 `busy` |
+| 函数                           | 参数                                                     | 说明                                                                                                                                                                                                                           |
+| ------------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `requestInitialState`          | 无                                                       | 回快照。页面首次装载、编辑器重建后都要调一次；桥不代调、不缓存                                                                                                                                                                 |
+| `setLang`                      | `"zh"`、`"en"` 或 `"fr"`                                 | 追加 `"fr"`（法语）。不认识回 `bad-lang`；大小写与地区后缀（`"fr-FR"`）不归一，按不认识处理                                                                                                                                    |
+| `setUiScale` / `commitUiScale` | 缩放档位 / 无                                            | 窗口缩放的 10 秒确认回退：先设置，确认才提交；没有待确认项回 `no-pending`                                                                                                                                                      |
+| `setGuideSeen`                 | 布尔                                                     | 指南已看                                                                                                                                                                                                                       |
+| `setMicType`                   | `ENUM_MIC_TYPE` 之一                                     | 影响“增益偏低”是否算问题、耳机麦是否做方向测试                                                                                                                                                                                 |
+| `startStep`                    | `ENUM_STEP_ID` 之一                                      | 开始或重测一步；步骤正忙回 `busy`，不认识回 `bad-step`，此刻不能测试回 `disabled`                                                                                                                                              |
+| `cancelStep`                   | 无                                                       | 放弃当前步：这一步回到开始前的状态，旧结果不动                                                                                                                                                                                 |
+| `reportChange`                 | `ENUM_CHANGE_KIND` 之一                                  | 用户说“我动过了”：对应结果按过期规则标 `stale`                                                                                                                                                                                 |
+| `dismissChannelPrompt`         | 无                                                       | “两路是同一个声音”的“不再提醒”                                                                                                                                                                                                 |
+| `openExternal`                 | 链接                                                     | 交给系统浏览器，页面不自己打开外链                                                                                                                                                                                             |
+| `showLicense`                  | 无                                                       | 打开许可证                                                                                                                                                                                                                     |
+| `clearClipLatch`               | 无                                                       | 用户点削波灯：立即熄灯，单声道和立体声都清；已经发生的削波不会再把灯点亮，之后的新削波会                                                                                                                                       |
+| `getEvidence`                  | `ENUM_STEP_ID` 之一                                      | 追加。回 `{ok: true, evidence}`，`evidence` 是这一步最近一次做完时的证据波形（见下文“证据波形”）；不认识回 `bad-step`，这一步没做完过回 `no-evidence`。只读，不改状态、不推快照                                                |
+| `startPhase`                   | 无                                                       | 追加。开始正在等开始（`live.waiting`）的那一段；没有这样的一段回 `no-phase`。见下文“一段的开始与结束”                                                                                                                          |
+| `endPhase`                     | 无                                                       | 追加。结束正在进行、已收够最低量（`live.canEnd`）的那一段；还没收够回 `not-enough`，没有正在进行、可以手动结束的一段回 `no-phase`                                                                                              |
+| `backPhase`                    | 无                                                       | 版本 4。回到上一段（`live.canBack`）：正在收的这一段（待开始或收到一半）和上一段收到的都丢掉，回到上一段的待开始；不能回时回 `no-phase`。见下文“回到上一段与收完停住”                                                          |
+| `redoPhase`                    | 无                                                       | 版本 4。收完停住时（`live.held`）丢掉最后一段，回到它的待开始；没有停住回 `no-phase`                                                                                                                                           |
+| `finishPhase`                  | 无                                                       | 版本 4。收完停住时完成这一阶段：做这一阶段的分析，往下走或收完这一步；没有停住回 `no-phase`                                                                                                                                    |
+| `setNav`                       | 对象 `{page, retest, queue, armed}`（`SNAPSHOT_NAV`）    | 追加。页面每次换了页、或“从报告发起的重测”的去处变了，就把现在的位置报给处理器，窗口关了也留着。只记下，不推快照；不认识的页面、超长的字符串、类型不符、字段互相矛盾回 `bad-arg`，不改已记着的。见下文“重开窗口回到上次的页面” |
+| `startPhraseRef`               | 无                                                       | 追加。开始参考句建参考（两遍朗读，两遍互比对齐且期间未报改动才保存特征并清掉旧的对照结果）；正忙回 `busy`，此刻不能测试回 `disabled`                                                                                           |
+| `startPhraseCheck`             | 无                                                       | 追加。开始参考句循环对照（每遍朗读，出一次 `results.phrase` 后继续下一遍）；正忙回 `busy`，此刻不能测试回 `disabled`，没有参考回 `no-reference`                                                                                |
+| `stopPhraseLoop`               | 无                                                       | 追加。结束参考句循环对照并保留最近一遍已出的对照结果；没有循环对照在跑回 `no-phase`                                                                                                                                            |
+| `deletePhraseRef`              | 无                                                       | 追加。删除已存的参考句特征（同时清掉对照结果）；参考句运行中回 `busy`                                                                                                                                                          |
+| `setPhraseChecks`              | 非空数组，元素为 `ENUM_PHRASE_CHECK_ITEM` 中不重复的名字 | 保存勾选，立即重判已有对照结果并推送快照。空数组、类型不符、重复或未知项回 `bad-arg`。采集步骤或参考句运行中回 `busy`                                                                                                          |
 
 失败原因（`BRIDGE_REASONS`）：`bad-lang` 语言不认识；`bad-scale` 缩放档位越界；`bad-step` 步骤名不认识；`bad-arg` 其他参数类型不符；
 `no-pending` 没有待确认的缩放；`scale-locked` 此时不允许改缩放；`not-ready` 宿主在显示兜底面板；`busy` 当前步骤正忙；
@@ -65,11 +65,11 @@ status: frozen
 
 纯下行，界面只订阅。
 
-| 事件 | 载荷 | 说明 |
-|---|---|---|
-| `miciri.state` | 完整快照 | 状态变化时推送，节流在 C++ 侧；界面按整体替换，不做 diff |
+| 事件            | 载荷           | 说明                                                                                                                                                                                                                                                                                                        |
+| --------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `miciri.state`  | 完整快照       | 状态变化时推送，节流在 C++ 侧；界面按整体替换，不做 diff                                                                                                                                                                                                                                                    |
 | `miciri.meters` | `METER_FIELDS` | 电平，dBFS；单声道只用 L 一路；高频事件，和快照分开。`peakDbfs*` 是两次读取之间的真峰值（4 倍插值，采样率高于 96 kHz 时 2 倍，与增益步同一个核），`levelDbfs*` 是同一段的均方根；`clipLatch*` 的字段名沿用，意思是“削波灯亮着”：最后一次削波之后 5 秒内为真，点灯清除后为假（原生侧按墙钟计时，界面只照画） |
-| `miciri.error` | `{reason}` | 带外错误，`reason` 取 `BRIDGE_REASONS` |
+| `miciri.error`  | `{reason}`     | 带外错误，`reason` 取 `BRIDGE_REASONS`                                                                                                                                                                                                                                                                      |
 
 ## 快照
 
@@ -107,7 +107,8 @@ status: frozen
   再追加 `voiceCutoffHz`（人声分析检出的截止频率 Hz，未检出为 0）、`lackingFromHz`（缺失高频起点 Hz，无缺失为 0）、
   `spectrumSpeechDb`、`spectrumNoiseDb`（30 段 1/3 倍频程人声与底噪频谱 dBFS，超出有效频率范围为 null）与
   `spectrumTone`（30 段色调，`ENUM_SPECTRUM_TONE`：`none`、`ok`、`missing`）；没有人声读数时频率与频谱电平均为 null。色调可单独承载低频缺失，两个分析都没有可用色调时按原有人声读数规则给数组或 null。
-  末尾再追加 `lowCutState`（`ENUM_LOWCUT_STATE`：`unknown`、`ok`、`lowcut`）、`lowCutReason`（`ENUM_LOWCUT_REASON`：`none`、`path`、`voice`、`no-pause`、`no-voiced`、`high-f0`、`noise-masked`、`low-level`），以及 `lowCutHz` 与 `f0Hz`（Hz，缺测为 null）。旧工程与纯底噪测量默认 `unknown / none`。
+  末尾再追加 `lowCutState`（`ENUM_LOWCUT_STATE`：`unknown`、`ok`、`lowcut`）、`lowCutReason`（`ENUM_LOWCUT_REASON`：`none`、`path`、`voice`、`no-pause`、`no-voiced`、`high-f0`、`noise-masked`、`low-level`、`sample-rate`、`too-short`、`invalid-input`），以及 `lowCutHz` 与 `f0Hz`（Hz，缺测为 null）。旧工程与纯底噪测量默认 `unknown / none`。
+  快照里的低频结论只来自未过期的低频分析，不受带宽区段 `stale` 影响。带宽区段过期只说明高频结论过期。
   安静步频带曲线从 1 kHz 起，每倍频程 6 带。
   再追加 `phrase`（`RESULT_PHRASE`）：依次为 `state`（`ENUM_PHRASE_STATE`：`unknown`、`rejected`、`consistent`、`different`）、
   `unknownReason`（`ENUM_PHRASE_UNKNOWN_REASON`：`none`、`insufficient-points`、`missing-measures`）、`hint`（`ENUM_PHRASE_HINT`：`none`、`gain-changed`（已停用占位，不再产出）、`closer`、`farther`）、
@@ -133,29 +134,29 @@ status: frozen
   目标区（电平管上的绿区）是 `tpQuietDbfs` 到 `tpLoudDbfs`。
 - `live`（`SNAPSHOT_LIVE`）：正在进行的那一步的实时信息。同一时刻只有一步在跑（`startStep` 在忙时回 `busy`），所以不按步骤分键；
   没有步骤在跑时 `phase` 是 `none`，`claps` 是空数组，`clapsNeeded`、`clapsMax` 仍有值（准备页要写“凑够几下、最多几下”）。
-  - `phase`（`ENUM_STEP_PHASE`）：位置步依次是 `soft-clap`、`plosive`、`sibilant`、`natural`；方向步是 `direction` 与 `confirm`；
-    参考句对照只有 `phrase-speech`（版本 6 起去掉了前置安静段 `phrase-silence`）；其余步骤只有 `none`。界面只认枚举名，不认顺序：哪几个阶段、第几部分由界面的步骤表决定，阶段增减不改契约。
-  - `round`、`rounds`：当前阶段里第几遍或第几下（从 1 起）和总数；`phaseElapsedSec`、`phaseDurationSec`：当前这一遍（这一下）
-    已用和总时长（采样计数）。只有一遍的阶段（包括 `none`）就是整个阶段。
-  - `claps`：房间步到目前为止每一下拍手的判定（`ENUM_CLAP_STATE`，按拍的先后），尾巴还没收完的那一下先不报，没拍的不在数组里；
-    报出的几下不再收回、不改判定，新的一下接在后面（`clapDetails`、`taps` 也一样）；
-    `clapsNeeded`、`clapsMax`：凑够几下有效、最多拍几下。`valid` 是 500 Hz 与 1 kHz 都量出了衰减；`truncated` 是其中一个频带的尾巴被门限切掉，
-    只作废这一下；门限作废的太多、主指标给不出时整组作废，这时 `notice` 是 `gated`。房间步结束后 `claps` 保留到下一次开始这一步，失败页要用它画每一下的判定。
-  - `directionIndex`：方向步当前是第几个方向（0 起，0 是开始时面对的方向）。`confirm` 阶段两遍，第 1 遍是 0，第 2 遍是那个更响的方向。
-  - `notice`（`ENUM_FLOW_NOTICE`）、`noticeSec`：测试中的提示。`success` 是这一步完成；`spoiled` 安静时检测到声音；`clap-clipped` 轻拍削波了；
-    `too-quiet` 念得太轻；`gated` 设备的降噪或噪声门让这组拍手作废；`redo` 其他需要重来的情况。除 `success` 外都表示这一阶段要重来：
-    自动推进时将在 `noticeSec` 秒后自动重新开始；手动开始时（追加）这一阶段已退回待开始（`waiting` 为真），`noticeSec` 为 0，
-    提示一直留着，用户开始这一段时清掉。
-  - `clapDetails`（追加，每项是 `SNAPSHOT_CLAP_DETAIL`）：与 `claps` 一一对应的明细。`timeSec` 这一下在本步里的时刻，`peakDbfs` 峰值，
-    `clipped` 是否削波，`bandStatus`（`ENUM_CLAP_BAND_STATUS`）与 `t20Sec` 按 `bands.t20BandsHz` 的顺序给各频带的状态与 T20（拟合不出为 0）。
-    房间步结束后与 `claps` 一起保留。
-  - `taps`、`tapsNeeded`（追加）：手动开始时位置步轻拍每一下的判定（`ENUM_TAP_STATE`，按拍的先后），尾巴还没收完的那一下先不报。
-    `valid` 没削波、量得出直达声，算进 D/R；`clipped` 削波了，`unmeasured` 没削波但量不出，这两种都不算数。轻拍阶段之外、自动推进时
-    与没有步骤在跑时 `taps` 是空数组；`tapsNeeded` 一直有值，是凑够几下有效就自己结束（`session.soft_claps`）。
-  - `waiting`、`canEnd`、`need`、`needLeft`、`heard`（追加）：一段的开始与结束，见下一节。自动推进或没有步骤在跑时
-    `waiting`、`canEnd` 为假，`need` 是 `none`，两个数是 0。
-  - `held`、`canBack`、`again`（版本 4）：回到上一段与收完停住，见“回到上一段与收完停住”。自动推进或没有步骤在跑时
-    两个布尔为假，`again` 是 `none`。
+    - `phase`（`ENUM_STEP_PHASE`）：位置步依次是 `soft-clap`、`plosive`、`sibilant`、`natural`；方向步是 `direction` 与 `confirm`；
+      参考句对照只有 `phrase-speech`（版本 6 起去掉了前置安静段 `phrase-silence`）；其余步骤只有 `none`。界面只认枚举名，不认顺序：哪几个阶段、第几部分由界面的步骤表决定，阶段增减不改契约。
+    - `round`、`rounds`：当前阶段里第几遍或第几下（从 1 起）和总数；`phaseElapsedSec`、`phaseDurationSec`：当前这一遍（这一下）
+      已用和总时长（采样计数）。只有一遍的阶段（包括 `none`）就是整个阶段。
+    - `claps`：房间步到目前为止每一下拍手的判定（`ENUM_CLAP_STATE`，按拍的先后），尾巴还没收完的那一下先不报，没拍的不在数组里；
+      报出的几下不再收回、不改判定，新的一下接在后面（`clapDetails`、`taps` 也一样）；
+      `clapsNeeded`、`clapsMax`：凑够几下有效、最多拍几下。`valid` 是 500 Hz 与 1 kHz 都量出了衰减；`truncated` 是其中一个频带的尾巴被门限切掉，
+      只作废这一下；门限作废的太多、主指标给不出时整组作废，这时 `notice` 是 `gated`。房间步结束后 `claps` 保留到下一次开始这一步，失败页要用它画每一下的判定。
+    - `directionIndex`：方向步当前是第几个方向（0 起，0 是开始时面对的方向）。`confirm` 阶段两遍，第 1 遍是 0，第 2 遍是那个更响的方向。
+    - `notice`（`ENUM_FLOW_NOTICE`）、`noticeSec`：测试中的提示。`success` 是这一步完成；`spoiled` 安静时检测到声音；`clap-clipped` 轻拍削波了；
+      `too-quiet` 念得太轻；`gated` 设备的降噪或噪声门让这组拍手作废；`redo` 其他需要重来的情况。除 `success` 外都表示这一阶段要重来：
+      自动推进时将在 `noticeSec` 秒后自动重新开始；手动开始时（追加）这一阶段已退回待开始（`waiting` 为真），`noticeSec` 为 0，
+      提示一直留着，用户开始这一段时清掉。
+    - `clapDetails`（追加，每项是 `SNAPSHOT_CLAP_DETAIL`）：与 `claps` 一一对应的明细。`timeSec` 这一下在本步里的时刻，`peakDbfs` 峰值，
+      `clipped` 是否削波，`bandStatus`（`ENUM_CLAP_BAND_STATUS`）与 `t20Sec` 按 `bands.t20BandsHz` 的顺序给各频带的状态与 T20（拟合不出为 0）。
+      房间步结束后与 `claps` 一起保留。
+    - `taps`、`tapsNeeded`（追加）：手动开始时位置步轻拍每一下的判定（`ENUM_TAP_STATE`，按拍的先后），尾巴还没收完的那一下先不报。
+      `valid` 没削波、量得出直达声，算进 D/R；`clipped` 削波了，`unmeasured` 没削波但量不出，这两种都不算数。轻拍阶段之外、自动推进时
+      与没有步骤在跑时 `taps` 是空数组；`tapsNeeded` 一直有值，是凑够几下有效就自己结束（`session.soft_claps`）。
+    - `waiting`、`canEnd`、`need`、`needLeft`、`heard`（追加）：一段的开始与结束，见下一节。自动推进或没有步骤在跑时
+      `waiting`、`canEnd` 为假，`need` 是 `none`，两个数是 0。
+    - `held`、`canBack`、`again`（版本 4）：回到上一段与收完停住，见“回到上一段与收完停住”。自动推进或没有步骤在跑时
+      两个布尔为假，`again` 是 `none`。
 - `steps.<id>.durationSec` 在 `idle` 时也给出这一步的计划时长（准备页写“约 N 秒”）。
 - `steps.<id>.evidenceRev`、`steps.<id>.runs`（追加）：见下文“证据波形”。
 - `steps.<id>.doneAtMs`（追加）：这一步最近一次做完的墙钟时刻（Unix 毫秒，工作线程上取），没做完过为 0；作废、取消不动它。
@@ -186,7 +187,7 @@ status: frozen
   `syllables` 字表里听到的音节数（就是各自分析找到的事件）。`needLeft` 是还差多少（够了是 0），`heard` 是这一段已收到多少，单位同 `need`；
   待开始时给的是下一段的量。一段里够了之后 `canEnd` 一直为真，后面的音频不会把它收回去；`heard` 也停在够了的那一刻、不再增长
   （够了就不再数，有声秒数每数一次都要重算全部帧），按时间结束的段界面这时说“够了”；凑够数就自己结束的房间拍手与轻拍不倒数、
-不说“够了”，差一下时说“再拍一下就自动结束（继续）”。这一段的进度看 `phaseElapsedSec`。各段的最低量见 `thresholds.json` 的 `session` 组。
+  不说“够了”，差一下时说“再拍一下就自动结束（继续）”。这一段的进度看 `phaseElapsedSec`。各段的最低量见 `thresholds.json` 的 `session` 组。
 - 意图在原生的工作线程上、喂下一块音频之前执行，计时仍按采样计数；回执 `ok` 只表示已收下，状态随后面的快照变化。
   收下时那一段已经到了上限、换成了下一段，这个意图就不起作用。
 
@@ -254,9 +255,9 @@ status: frozen
   所以 `hopSec` ≥ max(`evidence_hop_min_s`, `durationSec` / `evidence_cells_max`)，多出的不到一个基础格。
 - `events`（每项是 `EVIDENCE_EVENT`）：这一步各结果的证据标记里只取三种，`kind` 取 `EVIDENCE_EVENT_KINDS`，其余种类不输出。按 `timeSec` 排序，
   最多 `session.evidence_events_max`（现为 200）个，超出时留最早的。`timeSec` 是起点，`durSec` 是长度。`levelDb` 的口径随种类：
-  - `plosive`：起音段低频峰值相对同音节元音稳态低频电平，dB（相对值）；
-  - `sibilance`：这个擦音 6–12 kHz 减底噪后的均方电平，dBFS；高频项关闭（`highBandDisabled`）时是 3–6 kHz；
-  - `mouth`（口水音）：约 `click.highpass_hz` 高通之后的峰值，dBFS，与 `click.loudestDbfs` 同口径。
+    - `plosive`：起音段低频峰值相对同音节元音稳态低频电平，dB（相对值）；
+    - `sibilance`：这个擦音 6–12 kHz 减底噪后的均方电平，dBFS；高频项关闭（`highBandDisabled`）时是 3–6 kHz；
+    - `mouth`（口水音）：约 `click.highpass_hz` 高通之后的峰值，dBFS，与 `click.loudestDbfs` 同口径。
 - 隐私：包络是由录到的音频派生的数据：每格只有最小、最大两个千分之一满刻度的整数，听不出说了什么，但格很细（接通、增益、安静
   几步约 2 ms 一格），从中能看出响度、节奏，粗略估得出音高的起伏。它跟着结果存进插件 state，
   也就是宿主的工程文件里（`STATE.md`），这是维护者的决定：重开工程后详情里的证据图还在。除此之外不写盘（宿主测试探针的
@@ -270,10 +271,10 @@ status: frozen
 `queue` 为空），没存、读不出、不认得的是接通页；窗口开着时宿主给状态，`nav` 不变。
 
 - `nav`（`SNAPSHOT_NAV`）与 `setNav` 的参数同形：
-  - `page`（`ENUM_NAV_PAGE`）：停在哪一页，步骤条上的六页（`connect`、`gain`、`quiet`、`room`、`position`、`direction`）、`report` 或独立页 `phrase`（`phrase` 同样不允许 `retest: true`）。
-  - `retest`：这一轮重测是从报告发起的（顶部卡的“重测这几项”、卡角的重测图标、详情里的重测按钮），做完回报告。
-  - `queue`：这一轮之后还要做的几步（步骤名，按顺序，不含当前页；“重测增益和安静”停在增益时是 `["quiet"]`）。
-  - `armed`：正停在这一页的准备页等用户点开始（队列的下一步，或方向：要先摆好话筒）。
+    - `page`（`ENUM_NAV_PAGE`）：停在哪一页，步骤条上的六页（`connect`、`gain`、`quiet`、`room`、`position`、`direction`）、`report` 或独立页 `phrase`（`phrase` 同样不允许 `retest: true`）。
+    - `retest`：这一轮重测是从报告发起的（顶部卡的“重测这几项”、卡角的重测图标、详情里的重测按钮），做完回报告。
+    - `queue`：这一轮之后还要做的几步（步骤名，按顺序，不含当前页；“重测增益和安静”停在增益时是 `["quiet"]`）。
+    - `armed`：正停在这一页的准备页等用户点开始（队列的下一步，或方向：要先摆好话筒）。
 - 只记页面级位置。详情弹窗、远距离大字模式、成功屏、指南气泡这类瞬时状态不恢复；指南首次启动的自动打开不受影响。
 - 校验（`setNav` 回 `bad-arg`，处理器侧的存取一律经同一套校验）：`page` 必填，必须是 `ENUM_NAV_PAGE` 里的名字，长度不超过 16 个字符；
   `retest`、`armed` 给了就必须是布尔（缺省为假）；`queue` 给了就必须是步骤名数组（缺省为空，最多 `ENUM_STEP_ID` 的个数项，名字同样不超过 16 个字符）；
@@ -281,12 +282,12 @@ status: frozen
   处理器的 `setNavState` 存之前过同一套校验，不合格的（页面下标越界、字段互相矛盾）存成接通页、没有重测，不会存下之后出快照时越界读页面名表的状态。
   工程里读出来的页面同样不可信：校验不过的一律当作接通页、没有重测（`NavState.h` 的 `fromSavedPage` 经 `sanitised`）。
 - 页面怎么用（界面的约定，不是原生的行为）：
-  - 首屏取 `nav.page`；`page` 不认识、这一页此刻没有（耳机麦没有方向步）或 `nav` 不是对象，回到接通页，`retest`、`queue`、`armed` 一并作废（它们是按原来那一页记的）；快照里没有 `nav` 这个字段（旧的原生端）时照旧按结果挑首屏。
-  - 窗口关着时有一步在跑：首屏是这一步（接通观察不算）。它就是 `nav.page` 时，`retest` 与 `queue` 接着算，做完照样“下一步：回到报告”并回报告。
-  - 窗口关着时这一步在后台做完了：`armed` 的页回到那一页的准备页；否则按“做完”往下走，去 `queue` 的下一步的准备页，没有了回报告；作废了的停在这一页、不再算重测。
-  - 回到报告页时此刻没有信号：仍回报告，左栏的信号状态与各步“开始”的锁照常（接通观察停在哪一页都在听）。
-  - 上报的时机：页面在点了报告里的重测时就把 `{page: 第一步, retest: true, queue}` 报上去，不等第一份“在跑”的快照，这之间关窗也接得上；开始被拒就撤回、报回报告页。
-    页面被强制换页（话筒改成耳机麦、方向步没了）时，重测的去处跟着作废，报的是页面落脚的那一页、没有重测。
+    - 首屏取 `nav.page`；`page` 不认识、这一页此刻没有（耳机麦没有方向步）或 `nav` 不是对象，回到接通页，`retest`、`queue`、`armed` 一并作废（它们是按原来那一页记的）；快照里没有 `nav` 这个字段（旧的原生端）时照旧按结果挑首屏。
+    - 窗口关着时有一步在跑：首屏是这一步（接通观察不算）。它就是 `nav.page` 时，`retest` 与 `queue` 接着算，做完照样“下一步：回到报告”并回报告。
+    - 窗口关着时这一步在后台做完了：`armed` 的页回到那一页的准备页；否则按“做完”往下走，去 `queue` 的下一步的准备页，没有了回报告；作废了的停在这一页、不再算重测。
+    - 回到报告页时此刻没有信号：仍回报告，左栏的信号状态与各步“开始”的锁照常（接通观察停在哪一页都在听）。
+    - 上报的时机：页面在点了报告里的重测时就把 `{page: 第一步, retest: true, queue}` 报上去，不等第一份“在跑”的快照，这之间关窗也接得上；开始被拒就撤回、报回报告页。
+      页面被强制换页（话筒改成耳机麦、方向步没了）时，重测的去处跟着作废，报的是页面落脚的那一页、没有重测。
 - 隐私：只有页面 id 与步骤名，不含音频、不含路径。存进工程的只有页面 id。
 
 ## 参考句对照（追加：`startPhraseRef`、`startPhraseCheck`、`stopPhraseLoop`、`deletePhraseRef`、`setPhraseChecks`、根上的 `phrase`、`results.phrase`）
@@ -294,16 +295,16 @@ status: frozen
 参考句对照是独立页面，不进六步流程，步骤条与报告的“全部测完”判定都不包含它；与常规步骤共用采集与工作线程、互斥运行。
 
 - 根上的 `phrase`（`SNAPSHOT_PHRASE`）：
-  - `mode`（`ENUM_PHRASE_MODE`）：`none`、`reference`（建参考中）、`compare`（循环对照中）。
-  - `status`（`ENUM_STEP_STATUS`）：`idle`、`running`、`done`、`invalid`。
-  - `invalidReason`（`ENUM_RETEST_REASON`）：采集作废原因（`offline-render`、`overflow`、`callback-gap`、`rate-changed`、`layout-changed` 等）。
-  - `hasReference`（布尔）：是否已有保存的两遍参考特征。
-  - `refCreatedAtMs`（整数，Unix 毫秒）：有参考时为建立时刻，无参考为 0。
-  - `refSampleRate`（数字，Hz）：有参考时为建立参考时的采样率，无参考为 0。
-  - `refError`（`ENUM_PHRASE_REF_ERROR`）：`none`、`mismatch`（两遍不是同一句）、`insufficient-points`（干净活跃点不够）、`changed-during`（本次建参考期间报过任何改动）；建参考失败时填，原参考不被覆盖。
-  - `takeIndex`（整数）：最近一遍完成的对照编号（从 1 起，无对照结果时为 0）。
-  - `loopSeq`（整数）：当前 `results.phrase` 所属对照循环的序号（会话内单调递增，无对照结果时为 0）；与 `takeIndex` 一起区分新一轮循环的第 1 遍和旧循环的第 1 遍。
-  - `checks`：当前勾选项数组，按 `ENUM_PHRASE_CHECK_ITEM` 顺序返回。
+    - `mode`（`ENUM_PHRASE_MODE`）：`none`、`reference`（建参考中）、`compare`（循环对照中）。
+    - `status`（`ENUM_STEP_STATUS`）：`idle`、`running`、`done`、`invalid`。
+    - `invalidReason`（`ENUM_RETEST_REASON`）：采集作废原因（`offline-render`、`overflow`、`callback-gap`、`rate-changed`、`layout-changed` 等）。
+    - `hasReference`（布尔）：是否已有保存的两遍参考特征。
+    - `refCreatedAtMs`（整数，Unix 毫秒）：有参考时为建立时刻，无参考为 0。
+    - `refSampleRate`（数字，Hz）：有参考时为建立参考时的采样率，无参考为 0。
+    - `refError`（`ENUM_PHRASE_REF_ERROR`）：`none`、`mismatch`（两遍不是同一句）、`insufficient-points`（干净活跃点不够）、`changed-during`（本次建参考期间报过任何改动）；建参考失败时填，原参考不被覆盖。
+    - `takeIndex`（整数）：最近一遍完成的对照编号（从 1 起，无对照结果时为 0）。
+    - `loopSeq`（整数）：当前 `results.phrase` 所属对照循环的序号（会话内单调递增，无对照结果时为 0）；与 `takeIndex` 一起区分新一轮循环的第 1 遍和旧循环的第 1 遍。
+    - `checks`：当前勾选项数组，按 `ENUM_PHRASE_CHECK_ITEM` 顺序返回。
 - `ENUM_PHRASE_CHECK_ITEM` 顺序为 `level`、`distance`、`low`、`high`、`alpha`、`pitch`、`rate`。
   `ENUM_PHRASE_CHECK_STATUS` 顺序为 `unchecked`、`pass`、`fail`、`unknown`。
 - `setPhraseChecks` 保留两遍参考、最近对照遍数和过期标记。说话为新工程和旧工程的默认勾选，包含除 `rate` 外的六项。唱歌勾选 `distance`、`high`。

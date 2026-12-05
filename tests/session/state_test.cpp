@@ -530,6 +530,36 @@ TEST_CASE("不含末尾频谱扩展的旧人声带宽块可正常读回，新字
     CHECK(spectrumResult->lowCut.reason == core::LowCutReason::None);
 }
 
+TEST_CASE("低频扩展拒绝结论、理由或截止频率不一致的工程字节", "[bandwidth-merge]")
+{
+    using core::LowCutReason;
+    using core::LowCutState;
+    session::SavedState original;
+    auto& result = original.previous.bandwidth.emplace();
+    result.lowCut = {LowCutState::LowCut, LowCutReason::Path, 311.0, 120.0};
+    const auto bytes = session::state::encode(original);
+    session::SavedState read;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), read) == session::state::Read::Loaded);
+
+    // 上次带宽结果以低频字段收尾，替换这 18 字节以模拟损坏。
+    const core::VoiceLowCut invalid[] = {
+        {LowCutState::LowCut, LowCutReason::None, 311.0, 120.0}, {LowCutState::LowCut, LowCutReason::Path, 0.0, 120.0},
+        {LowCutState::Ok, LowCutReason::Path, 0.0, 120.0},       {LowCutState::Ok, LowCutReason::NoPause, 0.0, 0.0},
+        {LowCutState::Unknown, LowCutReason::Voice, 0.0, 120.0},
+    };
+    for (const auto& low : invalid)
+    {
+        CAPTURE(core::toString(low.state), core::toString(low.reason), low.lowCutHz);
+        auto bad = bytes;
+        bad.resize(bad.size() - 18);
+        bad.push_back(static_cast<std::uint8_t>(low.state));
+        bad.push_back(static_cast<std::uint8_t>(low.reason));
+        appendF64(bad, low.lowCutHz);
+        appendF64(bad, low.f0Hz);
+        CHECK(session::state::decode(bad.data(), bad.size(), read) == session::state::Read::Blank);
+    }
+}
+
 TEST_CASE("低频缺失独立于高频结果并随工程读回", "[bandwidth-merge]")
 {
     session::Session s;
