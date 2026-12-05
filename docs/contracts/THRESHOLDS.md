@@ -95,18 +95,16 @@ double w = miciri::thr::noise::frame_ms;  // 数值一律 double
 
 ## 追加分组
 
-`phrase` 用于参考句对照，覆盖安静段目标时长、朗读分帧、频带、基频与削波、对齐带宽与门限、词尾能量窗、容差和提示条件。
+`phrase` 用于参考句对照，覆盖朗读分帧、频带、基频与削波、对齐带宽与门限、词尾能量窗、容差、远近提示条件与朗读段首尾点击保护。
 全部为 `pending`，来自规格和合成信号与几条真实话筒链路的验证。语速只记录比值，不设容差。
 见 [算法说明](../ALGORITHMS.md#参考句对照)。
 
-`phrase.min_clean_points` 按两边均活跃且未削波的对齐点计数，基频另用两边均有估计的点。增益提示的频带比容差只检查可测项。
+`phrase.min_clean_points` 按两边均活跃且未削波的对齐点计数，基频另用两边均有估计的点。不再采集前置安静段：活跃帧阈值取朗读电平第 95 百分位减 `activity_below_level_db` 与 `speech_vad_floor_dbfs` 的较大者；第 95 与第 `activity_noise_percentile` 百分位相差至少 `activity_over_noise_db` 时，再与“低百分位加 `activity_over_noise_db`（相差不到两倍时取正中）”取大；相差不够时，有基频的帧不足 `min_clean_points` 按点数不足处理。数字静音的帧不参与这些百分位，也不更新会话的最安静一窗；这一遍出现过数字静音窗、而非零的窗之间相差不到 `speech_vad_over_floor_db` 时，会话门限取最响一窗减两倍 `speech_vad_over_floor_db`。会话判断“说完后的安静”时，最响与最安静一窗相差不到 `speech_vad_over_floor_db` 不算有声；相差够了，门限取最安静一窗加 `speech_vad_over_floor_db`，相差不到两倍时取两者正中，以 `speech_vad_floor_dbfs` 托底，门限变了按新门限重判这一遍已收的窗。
 
-`phrase` 的总判使用朗读电平、安静段电平及三个谱比的容差。两遍参考差值的绝对值乘 `variation_factor` 后，与对应下限取较大值。
-保留基频和房间量的下限键，当前只报差值，结果中的对应容差为 NaN。安静段可靠性用 `silence_min_effective_s` 和 `silence_max_iqr_db` 判定。
-增益与距离提示要求三遍安静段均可靠。距离提示另外使用 `distance_low_support_db` 与 `distance_high_support_db` 检查沿电平变化方向的谱比证据。
+`phrase` 的总判使用朗读电平及三个谱比（低频、高频、alpha）的容差。两遍参考差值的绝对值乘 `variation_factor` 后，与对应下限取较大值。
+保留基频和房间量的下限键，当前只报差值，结果中的对应容差为 NaN。距离提示不再要求安静段，直接检查电平变化达到 `distance_level_min_db` 且 `distance_low_support_db` 或 `distance_high_support_db` 给出沿电平变化方向的谱比证据（只改增益不改变高低频平衡，会被频带护栏挡住）。
 
 参考互比缺测时，该项容差为 NaN。总判只用差值与容差均有限的项。任一可测项超限时判为不一致，其余情况若朗读电平或任一谱比缺测，则判为测不出。
-安静段缺测时，其余四项仍可给出判定，安静段标为不可靠。
 
 `voice_bandwidth` 用于接通与位置步的人声高频分析。分帧、频带、擦音、停顿与停顿防护、档界、归因、路径截断与 1/12 倍频程上端截止检测、30 段频谱（含人声参考段 `spectrum_ref_band_hz`）与每段色调的阈值全部记录在该组。
 其中原有谱比与归因阈值状态为 `synthetic`，截断、上端截止、停顿防护、缺失起点与频谱色调阈值按公开语料与合成验证定的起始值记录，状态同样为 `synthetic`，仍待实录复核。

@@ -25,6 +25,7 @@ struct PhraseTake
     std::vector<std::uint8_t> voiced;
     std::vector<std::uint8_t> clipped;
     double f0MedianSemitones = std::numeric_limits<double>::quiet_NaN();
+    // 去掉安静段后不再写入以下三项，保留为默认 NaN/0 以兼容已保存工程里的旧参考。
     double silenceLevelDb = std::numeric_limits<double>::quiet_NaN();
     double bandTopHz = thr::phrase::band_max_hz;
     // 键是裁剪后的最后活跃帧，下标可用于对齐。值是词尾后与词尾前的 K 能量比（dB）。
@@ -35,7 +36,7 @@ struct PhraseTake
     double silenceIqrDb = std::numeric_limits<double>::quiet_NaN();
 };
 
-PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vector<double>& speech, double sampleRate);
+PhraseTake analysePhraseTake(const std::vector<double>& speech, double sampleRate);
 
 enum class PhraseMatch
 {
@@ -60,15 +61,12 @@ PhraseAlignment alignPhrase(const PhraseTake& reference, const PhraseTake& take)
 struct PhraseMeasures
 {
     double levelDb = std::numeric_limits<double>::quiet_NaN();
-    double silenceDb = std::numeric_limits<double>::quiet_NaN();
     double lowDb = std::numeric_limits<double>::quiet_NaN();
     double highDb = std::numeric_limits<double>::quiet_NaN();
     double alphaDb = std::numeric_limits<double>::quiet_NaN();
     double f0Semitones = std::numeric_limits<double>::quiet_NaN();
     double roomDb = std::numeric_limits<double>::quiet_NaN();
     double rate = std::numeric_limits<double>::quiet_NaN();
-    // 差值两边的安静段都够长且平稳时为 true。电平差可独立于此标志读出。
-    bool silenceReliable = false;
 };
 
 PhraseMeasures comparePhrase(const PhraseTake& reference, const PhraseTake& take, const PhraseAlignment& alignment);
@@ -79,7 +77,6 @@ struct PhraseCheck
     PhraseMeasures delta;
     PhraseMeasures limit; // 基频、房间和语速仅供观察，容差为 NaN。
     PhraseHint hint = PhraseHint::None;
-    double gainDb = std::numeric_limits<double>::quiet_NaN();
     PhraseUnknownReason unknownReason = PhraseUnknownReason::InsufficientPoints;
 };
 

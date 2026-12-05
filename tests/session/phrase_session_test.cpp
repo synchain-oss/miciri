@@ -45,7 +45,7 @@ std::vector<double> quietAudio(double fs, double seconds = 3.0)
     return whiteNoise(static_cast<std::size_t>(std::llround(seconds * fs)), 0.00004, 12);
 }
 
-std::vector<double> sentenceAudio(double fs, bool other = false, double rate = 1.0, double lead = 0.2,
+std::vector<double> sentenceAudio(double fs, bool other = false, double rate = 1.0, double lead = 0.5,
                                   double tail = 1.2)
 {
     constexpr std::array<double, 4> pitch{120, 160, 140, 180};
@@ -275,16 +275,17 @@ TEST_CASE("phrase reference script builds reference in two rounds with trailing-
     session::StepContext ctx;
     ctx.sampleRate = kFs;
     auto script = session::makePhraseReferenceScript(ctx, nullptr);
-    const auto take1 = concat({quietAudio(kFs, 3.0), sentenceAudio(kFs, false, 1.0, 0.2, 1.3)});
-    const auto take2 = concat({quietAudio(kFs, 3.0), sentenceAudio(kFs, false, 1.03, 0.2, 1.3)});
+    const auto take1 = sentenceAudio(kFs, false, 1.0, 0.5, 1.3);
+    const auto take2 = sentenceAudio(kFs, false, 1.03, 0.5, 1.3);
 
-    // 第 1 遍：安静 3 s + 朗读自动在尾部 1 s 安静后结束（远早于 15 s 上限）
+    // 第 1 遍：直接进入朗读段，自动在尾部 1 s 安静后结束（远早于 15 s 上限）
+    CHECK(script->live().phase == StepPhase::PhraseSpeech);
     feedBlocks(*script, take1);
     CHECK_FALSE(script->done());
     CHECK(script->live().round == 2);
     CHECK(script->live().rounds == 2);
-    CHECK(script->live().phase == StepPhase::PhraseSilence);
-    CHECK(script->progressSec() < 8.0);
+    CHECK(script->live().phase == StepPhase::PhraseSpeech);
+    CHECK(script->progressSec() < 6.0);
 
     // 第 2 遍
     feedBlocks(*script, take2);
@@ -305,8 +306,8 @@ TEST_CASE("phrase reference script rejects mismatched second take and insufficie
     SECTION("different second sentence is not saved and reports mismatch")
     {
         auto script = session::makePhraseReferenceScript(ctx, nullptr);
-        feedBlocks(*script, concat({quietAudio(kFs, 3.0), sentenceAudio(kFs, false, 1.0, 0.2, 1.3)}));
-        feedBlocks(*script, concat({quietAudio(kFs, 3.0), sentenceAudio(kFs, true, 1.0, 0.2, 1.3)}));
+        feedBlocks(*script, sentenceAudio(kFs, false, 1.0, 0.5, 1.3));
+        feedBlocks(*script, sentenceAudio(kFs, true, 1.0, 0.5, 1.3));
         REQUIRE(script->done());
         const auto out = script->finish();
         CHECK_FALSE(out.phraseRef.has_value());
@@ -316,8 +317,8 @@ TEST_CASE("phrase reference script rejects mismatched second take and insufficie
     SECTION("quiet speech without enough clean points reports insufficient-points")
     {
         auto script = session::makePhraseReferenceScript(ctx, nullptr);
-        feedBlocks(*script, concat({quietAudio(kFs, 3.0), quietAudio(kFs, 15.0)}));
-        feedBlocks(*script, concat({quietAudio(kFs, 3.0), quietAudio(kFs, 15.0)}));
+        feedBlocks(*script, quietAudio(kFs, 15.0));
+        feedBlocks(*script, quietAudio(kFs, 15.0));
         REQUIRE(script->done());
         const auto out = script->finish();
         CHECK_FALSE(out.phraseRef.has_value());
@@ -325,40 +326,49 @@ TEST_CASE("phrase reference script rejects mismatched second take and insufficie
     }
 }
 
-TEST_CASE("phrase speech allows manual end after minimum 1 s past click guard and blocks early end during silence")
+TEST_CASE("phrase speech drops leading click guard and allows manual end after minimum 1 s past both guards")
 {
     session::StepContext ctx;
     ctx.sampleRate = kFs;
-    auto script = session::makePhraseReferenceScript(ctx, nullptr);
 
-    // 安静段不可手动结束
-    feedBlocks(*script, quietAudio(kFs, 1.5));
-    CHECK(script->live().phase == StepPhase::PhraseSilence);
-    CHECK_FALSE(script->live().canEnd);
-    CHECK_FALSE(script->end());
+    SECTION("manual end requires silence_drop_s + speech_min_s + click_guard_s")
+    {
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        CHECK(script->live().phase == StepPhase::PhraseSpeech);
 
-    // 进朗读段，不足 1 s + click_guard_s (1.3 s) 时不可手动结束
-    feedBlocks(*script, quietAudio(kFs, 1.5));
-    CHECK(script->live().phase == StepPhase::PhraseSpeech);
-    const auto speech = sentenceAudio(kFs, false, 1.0, 0.1, 0.4);
-    const std::size_t oneSec = static_cast<std::size_t>(std::llround(thr::phrase::speech_min_s * kFs));
-    const std::size_t justBefore =
-        static_cast<std::size_t>(std::llround((thr::phrase::speech_min_s + thr::session::click_guard_s - 0.05) * kFs));
-    const std::size_t atThreshold =
-        static_cast<std::size_t>(std::llround((thr::phrase::speech_min_s + thr::session::click_guard_s) * kFs));
-    script->feed(speech.data(), nullptr, oneSec);
-    CHECK_FALSE(script->live().canEnd);
-    CHECK_FALSE(script->end());
-    script->feed(speech.data() + oneSec, nullptr, justBefore - oneSec);
-    CHECK_FALSE(script->live().canEnd);
-    CHECK_FALSE(script->end());
+        const auto speech = sentenceAudio(kFs, false, 1.0, 0.5, 0.4);
+        const std::size_t oneSec = static_cast<std::size_t>(std::llround(thr::phrase::speech_min_s * kFs));
+        const double needSec = thr::phrase::silence_drop_s + thr::phrase::speech_min_s + thr::session::click_guard_s;
+        const std::size_t justBefore = static_cast<std::size_t>(std::llround((needSec - 0.05) * kFs));
+        const std::size_t atThreshold = static_cast<std::size_t>(std::llround(needSec * kFs));
+        script->feed(speech.data(), nullptr, oneSec);
+        CHECK_FALSE(script->live().canEnd);
+        CHECK_FALSE(script->end());
+        script->feed(speech.data() + oneSec, nullptr, justBefore - oneSec);
+        CHECK_FALSE(script->live().canEnd);
+        CHECK_FALSE(script->end());
 
-    // 丢掉 click_guard_s 后满 1 s，允许手动结束并进入第 2 遍安静段
-    script->feed(speech.data() + justBefore, nullptr, atThreshold - justBefore);
-    CHECK(script->live().canEnd);
-    CHECK(script->end());
-    CHECK(script->live().round == 2);
-    CHECK(script->live().phase == StepPhase::PhraseSilence);
+        // 扣除开头 silence_drop_s 和结尾 click_guard_s 后满 1 s，允许手动结束并进入第 2 遍朗读段
+        script->feed(speech.data() + justBefore, nullptr, atThreshold - justBefore);
+        CHECK(script->live().canEnd);
+        CHECK(script->end());
+        CHECK(script->live().round == 2);
+        CHECK(script->live().phase == StepPhase::PhraseSpeech);
+    }
+
+    SECTION("leading click inside silence_drop_s is discarded before analysis")
+    {
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        auto take1 = sentenceAudio(kFs, false, 1.0, 0.5, 1.3);
+        addTick(take1, kFs, 0.1, 1.5);
+        const auto take2 = sentenceAudio(kFs, false, 1.0, 0.5, 1.3);
+        feedBlocks(*script, take1);
+        feedBlocks(*script, take2);
+        REQUIRE(script->done());
+        const auto out = script->finish();
+        REQUIRE(out.phraseRef.has_value());
+        CHECK(std::count(out.phraseRef->takeA.clipped.begin(), out.phraseRef->takeA.clipped.end(), 1) == 0);
+    }
 }
 
 TEST_CASE("phrase auto-end requires continuous voice and full 1 s trailing silence")
@@ -369,8 +379,8 @@ TEST_CASE("phrase auto-end requires continuous voice and full 1 s trailing silen
     SECTION("short noise bursts plus silence do not trigger auto-end")
     {
         auto script = session::makePhraseReferenceScript(ctx, nullptr);
-        feedBlocks(*script, quietAudio(kFs, 3.0));
         REQUIRE(script->live().phase == StepPhase::PhraseSpeech);
+        feedBlocks(*script, quietAudio(kFs, thr::phrase::silence_drop_s));
 
         // 两段各 0.35 s 的短促噪声（累计 0.7 s > 0.6 s，但均不连续），每段后跟 1.2 s 安静：不应提前结束
         auto burst = quietAudio(kFs, 0.35);
@@ -383,8 +393,8 @@ TEST_CASE("phrase auto-end requires continuous voice and full 1 s trailing silen
     SECTION("pause shorter than 1 s after continuous speech does not end; 1 s trailing silence ends")
     {
         auto script = session::makePhraseReferenceScript(ctx, nullptr);
-        feedBlocks(*script, quietAudio(kFs, 3.0));
         REQUIRE(script->live().phase == StepPhase::PhraseSpeech);
+        feedBlocks(*script, quietAudio(kFs, thr::phrase::silence_drop_s));
 
         auto spoken = quietAudio(kFs, 0.75);
         addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.15);
@@ -401,20 +411,154 @@ TEST_CASE("phrase auto-end requires continuous voice and full 1 s trailing silen
         CHECK(script->live().round == 1);
         CHECK(script->live().phase == StepPhase::PhraseSpeech);
 
-        // 补足到满 1 s 连续安静：自动结束进入第 2 遍
+        // 补足到满 1 s 连续安静：自动结束进入第 2 遍朗读段
         feedBlocks(*script, quietAudio(kFs, 0.35));
         CHECK(script->live().round == 2);
-        CHECK(script->live().phase == StepPhase::PhraseSilence);
+        CHECK(script->live().phase == StepPhase::PhraseSpeech);
+    }
+
+    SECTION("noise floor above the absolute VAD floor still ends after 1 s of trailing quiet")
+    {
+        // 底噪约 -55 dBFS，高于 speech_vad_floor_dbfs：门限要跟着最安静的一窗抬起来，否则等不到安静
+        const auto noisy = [](double seconds, unsigned seed) {
+            return whiteNoise(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0018, seed);
+        };
+        REQUIRE(20.0 * std::log10(0.0018) > thr::phrase::speech_vad_floor_dbfs);
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        REQUIRE(script->live().phase == StepPhase::PhraseSpeech);
+        feedBlocks(*script, noisy(thr::phrase::silence_drop_s + 0.5, 21));
+
+        auto spoken = noisy(0.75, 22);
+        addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.15);
+        feedBlocks(*script, concat({spoken, noisy(0.75, 23)}));
+        CHECK(script->live().round == 1);
+
+        feedBlocks(*script, noisy(0.35, 24));
+        CHECK(script->live().round == 2);
+        CHECK(script->live().phase == StepPhase::PhraseSpeech);
+    }
+
+    SECTION("raised noise floor plus a short cough does not end the take early")
+    {
+        // 底噪约 -55 dBFS 时还没开口：底噪不能算成“说过话”，否则一声清嗓再安静 1 s 就提前结束
+        const auto noisy = [](double seconds, unsigned seed) {
+            return whiteNoise(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0018, seed);
+        };
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        feedBlocks(*script, noisy(thr::phrase::silence_drop_s + 1.0, 31));
+        auto cough = noisy(0.25, 32);
+        addVowel(cough, kFs, 0.0, 0.25, 180.0, 0.15);
+        feedBlocks(*script, concat({cough, noisy(1.5, 33)}));
+        CHECK(script->live().round == 1);
+
+        // 真正读完一句再安静 1 s 才结束
+        auto spoken = noisy(0.75, 34);
+        addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.15);
+        feedBlocks(*script, concat({spoken, noisy(0.75, 35)}));
+        CHECK(script->live().round == 1);
+        feedBlocks(*script, noisy(0.35, 36));
+        CHECK(script->live().round == 2);
+    }
+
+    SECTION("speaking right after the dropped start still counts once the trailing quiet arrives")
+    {
+        // 丢弃段一结束就开口：开口前没有安静窗，要等说完后的安静出现、门限落下来，再把前面的窗重判成有声
+        for (const double rms : {0.00004, 0.0018})
+        {
+            CAPTURE(rms);
+            const auto noisy = [rms](double seconds, unsigned seed) {
+                return whiteNoise(static_cast<std::size_t>(std::llround(seconds * kFs)), rms, seed);
+            };
+            auto script = session::makePhraseReferenceScript(ctx, nullptr);
+            feedBlocks(*script, noisy(thr::phrase::silence_drop_s, 51));
+            auto spoken = noisy(0.75, 52);
+            addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.15);
+            feedBlocks(*script, concat({spoken, noisy(0.75, 53)}));
+            CHECK(script->live().round == 1);
+            feedBlocks(*script, noisy(0.35, 54));
+            CHECK(script->live().round == 2);
+        }
+    }
+
+    SECTION("a stretch of digital silence does not pin the gate to the absolute floor")
+    {
+        // 底噪约 -55 dBFS，中途有一段宿主送零：零不能当成最安静一窗，否则底噪之后都算有声，说完也不结束
+        const auto noisy = [](double seconds, unsigned seed) {
+            return whiteNoise(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0018, seed);
+        };
+        const auto zeros = [](double seconds) {
+            return std::vector<double>(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0);
+        };
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        feedBlocks(*script, concat({noisy(thr::phrase::silence_drop_s, 61), zeros(0.3), noisy(0.5, 62)}));
+        auto spoken = noisy(0.75, 63);
+        addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.15);
+        feedBlocks(*script, concat({spoken, noisy(0.75, 64)}));
+        CHECK(script->live().round == 1);
+        feedBlocks(*script, noisy(0.35, 65));
+        CHECK(script->live().round == 2);
+    }
+
+    SECTION("pauses gated to exact zeros by an upstream noise gate still end the take")
+    {
+        // 上游噪声门：开口前、两个词之间和说完后都是精确的零，非零的只有平稳的人声
+        const auto zeros = [](double seconds) {
+            return std::vector<double>(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0);
+        };
+        const auto word = [](double seconds, double hz) {
+            std::vector<double> x(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0);
+            addVowel(x, kFs, 0.0, seconds, hz, 0.15);
+            return x;
+        };
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        feedBlocks(*script, concat({zeros(thr::phrase::silence_drop_s + 0.3), word(0.75, 150.0), zeros(0.15),
+                                    word(0.75, 170.0), zeros(0.75)}));
+        CHECK(script->live().round == 1);
+        feedBlocks(*script, zeros(0.35));
+        CHECK(script->live().round == 2);
+    }
+
+    SECTION("one window of digital silence does not stop a low-SNR take from ending")
+    {
+        // 底噪约 -55 dBFS、人声约 -35 dBFS，开口前宿主送了一小段零：非零窗拉得开，照常按最安静一窗判
+        const auto noisy = [](double seconds, unsigned seed) {
+            return whiteNoise(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0018, seed);
+        };
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        feedBlocks(*script, concat({noisy(thr::phrase::silence_drop_s + 0.3, 71),
+                                    std::vector<double>(static_cast<std::size_t>(std::llround(0.06 * kFs)), 0.0),
+                                    noisy(0.3, 72)}));
+        auto spoken = noisy(0.75, 73);
+        addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.04);
+        feedBlocks(*script, concat({spoken, noisy(0.75, 74)}));
+        CHECK(script->live().round == 1);
+        feedBlocks(*script, noisy(0.35, 75));
+        CHECK(script->live().round == 2);
+    }
+
+    SECTION("speech only about 20 dB above a raised noise floor still ends after trailing quiet")
+    {
+        // 人声约 -35 dBFS、底噪约 -55 dBFS：门限取两者正中，底噪不算有声，说完后仍等得到安静
+        const auto noisy = [](double seconds, unsigned seed) {
+            return whiteNoise(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0018, seed);
+        };
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        feedBlocks(*script, noisy(thr::phrase::silence_drop_s + 0.5, 41));
+        auto spoken = noisy(0.75, 42);
+        addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.04);
+        feedBlocks(*script, concat({spoken, noisy(0.75, 43)}));
+        CHECK(script->live().round == 1);
+        feedBlocks(*script, noisy(0.35, 44));
+        CHECK(script->live().round == 2);
     }
 }
 
-TEST_CASE("phrase compare script loops continuously across three takes and emits each take")
+TEST_CASE("phrase compare script loops continuously across takes and emits each take")
 {
-    const auto sil = quietAudio(kFs, 2.7);
     const auto sp = sentenceAudio(kFs, false, 1.0, 0.2, 0.3);
     session::PhraseReference ref;
-    ref.takeA = analysePhraseTake(sil, sp, kFs);
-    ref.takeB = analysePhraseTake(sil, sentenceAudio(kFs, false, 1.02, 0.2, 0.3), kFs);
+    ref.takeA = analysePhraseTake(sp, kFs);
+    ref.takeB = analysePhraseTake(sentenceAudio(kFs, false, 1.02, 0.2, 0.3), kFs);
     ref.createdAtMs = 1796284800000;
     ref.sampleRate = kFs;
 
@@ -422,10 +566,12 @@ TEST_CASE("phrase compare script loops continuously across three takes and emits
     ctx.sampleRate = kFs;
     auto script = session::makePhraseCompareScript(ctx, ref, nullptr);
 
-    const std::array<std::vector<double>, 3> rounds{
-        concat({quietAudio(kFs, 3.0), sentenceAudio(kFs, false, 1.0, 0.2, 1.3)}),
-        concat({scaled(quietAudio(kFs, 3.0), 6.0), scaled(sentenceAudio(kFs, false, 1.0, 0.2, 1.3), 6.0)}),
-        concat({quietAudio(kFs, 3.0), sentenceAudio(kFs, true, 1.0, 0.2, 1.3)}),
+    const auto base = sentenceAudio(kFs, false, 1.0, 0.5, 1.3);
+    const std::array<std::vector<double>, 4> rounds{
+        base,
+        scaled(base, 6.0),
+        scaled(highShelf(base, kFs, -2.0, 350.0), 8.0),
+        sentenceAudio(kFs, true, 1.0, 0.5, 1.3),
     };
     std::vector<PhraseResult> results;
     for (std::size_t i = 0; i < rounds.size(); ++i)
@@ -441,16 +587,16 @@ TEST_CASE("phrase compare script loops continuously across three takes and emits
     }
     CHECK(results[0].verdict.state == PhraseState::Consistent);
     CHECK(results[1].verdict.state == PhraseState::Different);
-    CHECK(results[1].verdict.hint == PhraseHint::GainChanged);
-    CHECK(results[2].verdict.state == PhraseState::Rejected);
+    CHECK(results[1].verdict.hint == PhraseHint::None);
+    CHECK(results[2].verdict.state == PhraseState::Different);
+    CHECK(results[2].verdict.hint == PhraseHint::Closer);
+    CHECK(results[3].verdict.state == PhraseState::Rejected);
 }
 
 TEST_CASE("session phrase change after the next take starts capture expires both overlapping takes")
 {
     constexpr double fs = 16000.0;
-    const auto silence = quietAudio(fs);
-    const auto speech = sentenceAudio(fs, false, 1.0, 0.2, 1.25);
-    auto audio = concat({silence, speech});
+    auto audio = sentenceAudio(fs, false, 1.0, 0.5, 1.25);
     // 和 AudioTap 一样把样本转成 float，定位自动收尾所在的帧。
     for (double& sample : audio)
         sample = static_cast<float>(sample);
@@ -459,8 +605,8 @@ TEST_CASE("session phrase change after the next take starts capture expires both
     seed.sampleRate = fs;
     seed.channels = 1;
     seed.phraseRef = session::PhraseReference{
-        analysePhraseTake(silence, speech, fs),
-        analysePhraseTake(silence, sentenceAudio(fs, false, 1.02, 0.2, 1.25), fs),
+        analysePhraseTake(audio, fs),
+        analysePhraseTake(sentenceAudio(fs, false, 1.02, 0.5, 1.25), fs),
         1796284800000,
         fs,
     };
@@ -469,14 +615,14 @@ TEST_CASE("session phrase change after the next take starts capture expires both
     auto script = session::makePhraseCompareScript(ctx, *seed.phraseRef, nullptr);
     feedBlocks(*script, audio);
     REQUIRE(script->live().round == 2);
-    REQUIRE(script->live().phase == StepPhase::PhraseSilence);
-    const auto nextSilence = static_cast<std::size_t>(std::llround(script->live().phaseElapsedSec * fs));
-    const auto boundary = audio.size() - nextSilence;
+    REQUIRE(script->live().phase == StepPhase::PhraseSpeech);
+    const auto nextSpeech = static_cast<std::size_t>(std::llround(script->live().phaseElapsedSec * fs));
+    const auto boundary = audio.size() - nextSpeech;
     REQUIRE(boundary > 0);
 
     static session::Session* reportDuringAnalysis = nullptr;
     session::Session s([]() noexcept {
-        // 首遍收尾分析时，宿主已送来下一遍开头的安静样本，首遍仍未发布。
+        // 首遍收尾分析时，宿主已送来下一遍开头的样本，首遍仍未发布。
         if (auto* pending = reportDuringAnalysis)
         {
             reportDuringAnalysis = nullptr;
@@ -499,8 +645,8 @@ TEST_CASE("session phrase change after the next take starts capture expires both
     REQUIRE(waitFor([&] { return s.view().phrase.takeIndex == 1; }));
     CHECK(s.view().stale[phraseSection]);
 
-    const auto restOfSilence = std::vector<double>(silence.begin() + overlapFrames, silence.end());
-    pump(s.tap(), concat({restOfSilence, speech}), 1, fs, 1.3);
+    const auto restOfTake = std::vector<double>(audio.begin() + overlapFrames, audio.end());
+    pump(s.tap(), restOfTake, 1, fs, 1.3);
     REQUIRE(waitFor([&] { return s.view().phrase.takeIndex == 2; }));
     CHECK(s.view().stale[phraseSection]);
     pump(s.tap(), audio, 1, fs, 1.3);
@@ -539,14 +685,13 @@ TEST_CASE("session phrase lifecycle: cancel rolls back real take, loop updates e
     s.cancelStep();
 
     // 放入参考与旧对照结果
-    const auto sil = quietAudio(fs, 2.7);
     const auto sp = sentenceAudio(fs, false, 1.0, 0.2, 0.3);
     session::SavedState seed;
     seed.sampleRate = fs;
     seed.channels = 1;
     seed.phraseRef = session::PhraseReference{
-        analysePhraseTake(sil, sp, fs),
-        analysePhraseTake(sil, sentenceAudio(fs, false, 1.02, 0.2, 0.3), fs),
+        analysePhraseTake(sp, fs),
+        analysePhraseTake(sentenceAudio(fs, false, 1.02, 0.2, 0.3), fs),
         1796284800000,
         fs,
     };
@@ -562,7 +707,7 @@ TEST_CASE("session phrase lifecycle: cancel rolls back real take, loop updates e
     // 开始对照，经 tap 真正送音频发布第 1 遍结果（覆盖旧结果），再取消：必须回滚回旧结果
     REQUIRE(waitFor([&] { return s.startPhraseCheck() == session::Session::Start::Ok; }, 5.0));
     CHECK(s.startStep(StepId::Gain) == session::Session::Start::Busy);
-    const auto oneTake = concat({quietAudio(fs, 3.0), sentenceAudio(fs, false, 1.0, 0.2, 1.25)});
+    const auto oneTake = sentenceAudio(fs, false, 1.0, 0.5, 1.25);
     pump(s.tap(), oneTake, 1, fs, 1.3);
     REQUIRE(waitFor([&] {
         const auto v = s.view();
@@ -574,12 +719,12 @@ TEST_CASE("session phrase lifecycle: cancel rolls back real take, loop updates e
     const auto phraseSection = static_cast<std::size_t>(session::Section::Phrase);
     CHECK_FALSE(s.view().stale[phraseSection]);
     // 第 2 遍朗读期间报改动，第 3 遍不受影响。
-    const auto silence = quietAudio(fs, 3.0);
-    const auto speech = sentenceAudio(fs, false, 1.0, 0.2, 1.25);
-    pump(s.tap(), silence, 1, fs, 1.3);
-    REQUIRE(waitFor([&] { return s.view().live.phase == StepPhase::PhraseSpeech; }, 1.0));
+    const auto leadIn = quietAudio(fs, 0.5);
+    const auto speechBody = sentenceAudio(fs, false, 1.0, 0.0, 1.25);
+    pump(s.tap(), leadIn, 1, fs, 1.3);
+    REQUIRE(waitFor([&] { return s.view().live.round == 2 && s.view().live.phase == StepPhase::PhraseSpeech; }, 1.0));
     s.reportChange(ChangeKind::Room);
-    pump(s.tap(), speech, 1, fs, 1.3);
+    pump(s.tap(), speechBody, 1, fs, 1.3);
     REQUIRE(waitFor([&] { return s.view().phrase.takeIndex == 2; }));
     CHECK(s.view().stale[phraseSection]);
     pump(s.tap(), oneTake, 1, fs, 1.3);
@@ -603,16 +748,15 @@ TEST_CASE("session phrase lifecycle: cancel rolls back real take, loop updates e
     }));
     // 新一轮的第 1 遍和上一轮的第 1 遍序号不同
     CHECK(s.view().phrase.loopSeq > firstLoop);
-    const auto louderSilence = scaled(silence, 6.0);
-    const auto louderSpeech = scaled(speech, 6.0);
-    pump(s.tap(), louderSilence, 1, fs, 1.3);
-    REQUIRE(waitFor([&] { return s.view().live.phase == StepPhase::PhraseSpeech; }, 1.0));
-    s.reportChange(ChangeKind::Gain);
-    pump(s.tap(), louderSpeech, 1, fs, 1.3);
+    const auto closerBody = scaled(highShelf(speechBody, fs, -2.0, 350.0), 8.0);
+    pump(s.tap(), leadIn, 1, fs, 1.3);
+    REQUIRE(waitFor([&] { return s.view().live.round == 2 && s.view().live.phase == StepPhase::PhraseSpeech; }, 1.0));
+    s.reportChange(ChangeKind::Position);
+    pump(s.tap(), closerBody, 1, fs, 1.3);
     REQUIRE(waitFor([&] {
         const auto v = s.view();
         return v.results.phrase && v.results.phrase->measures.takeIndex == 2 && v.phrase.takeIndex == 2 &&
-               v.results.phrase->verdict.hint == PhraseHint::GainChanged;
+               v.results.phrase->verdict.hint == PhraseHint::Closer;
     }));
     CHECK(s.view().stale[phraseSection]);
     CHECK(s.stopPhraseLoop() == session::Session::Phase::Ok);
@@ -622,7 +766,7 @@ TEST_CASE("session phrase lifecycle: cancel rolls back real take, loop updates e
     CHECK(s.view().live.notice == FlowNotice::Success);
     REQUIRE(s.view().results.phrase.has_value());
     CHECK(s.view().results.phrase->measures.takeIndex == 2);
-    CHECK(s.view().results.phrase->verdict.hint == PhraseHint::GainChanged);
+    CHECK(s.view().results.phrase->verdict.hint == PhraseHint::Closer);
 
     // prepare() 改变采样率或声道布局时，进行中的对照循环作废
     REQUIRE(waitFor([&] { return s.startPhraseCheck() == session::Session::Start::Ok; }, 5.0));
@@ -683,12 +827,11 @@ TEST_CASE("session building reference succeeds and clears previous phrase compar
     constexpr double fs = 16000.0;
     session::Session s;
     s.prepare(fs, 1);
-    const auto sil = quietAudio(fs, 2.7);
     const auto sp = sentenceAudio(fs, false, 1.0, 0.2, 0.3);
     session::SavedState seed;
     seed.sampleRate = fs;
     seed.channels = 1;
-    seed.phraseRef = session::PhraseReference{analysePhraseTake(sil, sp, fs), analysePhraseTake(sil, sp, fs), 1000, fs};
+    seed.phraseRef = session::PhraseReference{analysePhraseTake(sp, fs), analysePhraseTake(sp, fs), 1000, fs};
     seed.results.phrase = PhraseResult{};
     seed.results.phrase->measures.takeIndex = 4;
     seed.stale[static_cast<std::size_t>(session::Section::Phrase)] = true;
@@ -696,8 +839,8 @@ TEST_CASE("session building reference succeeds and clears previous phrase compar
     REQUIRE(s.view().results.phrase.has_value());
 
     REQUIRE(s.startPhraseRef() == session::Session::Start::Ok);
-    const auto bothTakes = concat({quietAudio(fs, 3.0), sentenceAudio(fs, false, 1.0, 0.2, 1.25), quietAudio(fs, 3.0),
-                                   sentenceAudio(fs, false, 1.02, 0.2, 1.25)});
+    const auto bothTakes =
+        concat({sentenceAudio(fs, false, 1.0, 0.5, 1.25), sentenceAudio(fs, false, 1.02, 0.5, 1.25)});
     pump(s.tap(), bothTakes, 1, fs, 1.3);
     REQUIRE(waitFor([&] { return !s.running(); }, 10.0));
     const auto v = s.view();
@@ -715,12 +858,13 @@ TEST_CASE("session building reference refuses to save after a reported change")
     session::Session s;
     s.prepare(fs, 1);
     REQUIRE(s.startPhraseRef() == session::Session::Start::Ok);
-    const auto silence = quietAudio(fs, 3.0);
-    const auto speech = sentenceAudio(fs, false, 1.0, 0.2, 1.25);
-    pump(s.tap(), silence, 1, fs, 1.3);
+    const auto leadIn = quietAudio(fs, 0.5);
+    const auto speechBody = sentenceAudio(fs, false, 1.0, 0.0, 1.25);
+    const auto take2 = sentenceAudio(fs, false, 1.0, 0.5, 1.25);
+    pump(s.tap(), leadIn, 1, fs, 1.3);
     REQUIRE(waitFor([&] { return s.view().live.phase == StepPhase::PhraseSpeech; }, 1.0));
     s.reportChange(ChangeKind::Position);
-    pump(s.tap(), concat({speech, silence, speech}), 1, fs, 1.3);
+    pump(s.tap(), concat({speechBody, take2}), 1, fs, 1.3);
     REQUIRE(waitFor([&] { return !s.running(); }, 10.0));
     const auto v = s.view();
     CHECK_FALSE(v.phrase.hasReference);
@@ -730,11 +874,10 @@ TEST_CASE("session building reference refuses to save after a reported change")
 
 TEST_CASE("PHRF and RSLT phrase round-trip matches checkPhrase within 0.05 dB and keeps NaN")
 {
-    const auto sil = quietAudio(kFs, 2.7);
     const auto spA = sentenceAudio(kFs, false, 1.0, 0.2, 0.3);
     const auto spB = sentenceAudio(kFs, false, 1.02, 0.2, 0.3);
-    const auto takeA = analysePhraseTake(sil, spA, kFs);
-    const auto takeB = analysePhraseTake(sil, spB, kFs);
+    const auto takeA = analysePhraseTake(spA, kFs);
+    const auto takeB = analysePhraseTake(spB, kFs);
 
     session::SavedState in;
     in.sampleRate = kFs;
@@ -744,21 +887,17 @@ TEST_CASE("PHRF and RSLT phrase round-trip matches checkPhrase within 0.05 dB an
     PhraseResult pr;
     pr.verdict.state = PhraseState::Different;
     pr.verdict.unknownReason = PhraseUnknownReason::None;
-    pr.verdict.hint = PhraseHint::GainChanged;
-    pr.measures.gainDb = 6.0;
+    pr.verdict.hint = PhraseHint::Closer;
     pr.measures.levelDeltaDb = 5.9;
-    pr.measures.silenceDeltaDb = 6.0;
-    pr.measures.lowDeltaDb = 0.1;
-    pr.measures.highDeltaDb = -0.1;
-    pr.measures.alphaDeltaDb = 0.05;
+    pr.measures.lowDeltaDb = 2.1;
+    pr.measures.highDeltaDb = 0.2;
+    pr.measures.alphaDeltaDb = -1.8;
     // 故意留 f0DeltaSemitones 与 roomDeltaDb 为 NaN 验证缺测往返
     pr.measures.rate = 1.0;
     pr.measures.levelLimitDb = 2.5;
-    pr.measures.silenceLimitDb = 2.5;
     pr.measures.lowLimitDb = 2.5;
     pr.measures.highLimitDb = 2.5;
     pr.measures.alphaLimitDb = 3.0;
-    pr.measures.silenceReliable = true;
     pr.measures.takeIndex = 3;
     in.results.phrase = pr;
 
@@ -771,20 +910,19 @@ TEST_CASE("PHRF and RSLT phrase round-trip matches checkPhrase within 0.05 dB an
 
     REQUIRE(out.results.phrase.has_value());
     CHECK(out.results.phrase->verdict.state == PhraseState::Different);
-    CHECK(out.results.phrase->verdict.hint == PhraseHint::GainChanged);
-    CHECK(out.results.phrase->measures.gainDb == Catch::Approx(6.0));
+    CHECK(out.results.phrase->verdict.hint == PhraseHint::Closer);
+    CHECK(out.results.phrase->measures.levelDeltaDb == Catch::Approx(5.9));
     CHECK(out.results.phrase->measures.takeIndex == 3);
-    CHECK(out.results.phrase->measures.silenceReliable);
     CHECK(std::isnan(out.results.phrase->measures.f0DeltaSemitones));
     CHECK(std::isnan(out.results.phrase->measures.roomDeltaDb));
 
     // 对多种对照场景，量化后 checkPhrase 结果与量化前一致且差值在 0.05 dB 内
     const std::vector<PhraseTake> probes{
-        analysePhraseTake(sil, spA, kFs),
-        analysePhraseTake(scaled(sil, 6.0), scaled(spA, 6.0), kFs),
-        analysePhraseTake(sil, scaled(highShelf(spA, kFs, -2.0, 350.0), 8.0), kFs),
-        analysePhraseTake(sil, scaled(highShelf(spA, kFs, 2.0, 350.0), -8.0), kFs),
-        analysePhraseTake(sil, sentenceAudio(kFs, true, 1.0, 0.2, 0.3), kFs),
+        analysePhraseTake(spA, kFs),
+        analysePhraseTake(scaled(spA, 6.0), kFs),
+        analysePhraseTake(scaled(highShelf(spA, kFs, -2.0, 350.0), 8.0), kFs),
+        analysePhraseTake(scaled(highShelf(spA, kFs, 2.0, 350.0), -8.0), kFs),
+        analysePhraseTake(sentenceAudio(kFs, true, 1.0, 0.2, 0.3), kFs),
     };
     auto nearOrBothNaN = [](double a, double b, double tol) {
         if (std::isnan(a) && std::isnan(b))
@@ -798,33 +936,56 @@ TEST_CASE("PHRF and RSLT phrase round-trip matches checkPhrase within 0.05 dB an
         CHECK(rt.state == orig.state);
         CHECK(rt.hint == orig.hint);
         CHECK(rt.unknownReason == orig.unknownReason);
-        CHECK(rt.delta.silenceReliable == orig.delta.silenceReliable);
-        CHECK(nearOrBothNaN(rt.gainDb, orig.gainDb, 0.05));
         CHECK(nearOrBothNaN(rt.delta.levelDb, orig.delta.levelDb, 0.05));
-        CHECK(nearOrBothNaN(rt.delta.silenceDb, orig.delta.silenceDb, 0.05));
         CHECK(nearOrBothNaN(rt.delta.lowDb, orig.delta.lowDb, 0.05));
         CHECK(nearOrBothNaN(rt.delta.highDb, orig.delta.highDb, 0.05));
         CHECK(nearOrBothNaN(rt.delta.alphaDb, orig.delta.alphaDb, 0.05));
         CHECK(nearOrBothNaN(rt.delta.f0Semitones, orig.delta.f0Semitones, 0.05));
         CHECK(nearOrBothNaN(rt.delta.roomDb, orig.delta.roomDb, 0.05));
         CHECK(nearOrBothNaN(rt.limit.levelDb, orig.limit.levelDb, 0.05));
-        CHECK(nearOrBothNaN(rt.limit.silenceDb, orig.limit.silenceDb, 0.05));
         CHECK(nearOrBothNaN(rt.limit.lowDb, orig.limit.lowDb, 0.05));
         CHECK(nearOrBothNaN(rt.limit.highDb, orig.limit.highDb, 0.05));
         CHECK(nearOrBothNaN(rt.limit.alphaDb, orig.limit.alphaDb, 0.05));
     }
+
+    // 兼容旧工程：带历史安静段字段的 PHRF 与带 GainChanged/安静段字段的 RSLT-14 仍可正常读入和对照
+    auto legacyIn = in;
+    legacyIn.phraseRef->takeA.silenceLevelDb = -70.0;
+    legacyIn.phraseRef->takeA.silenceEffectiveSec = 2.7;
+    legacyIn.phraseRef->takeA.silenceIqrDb = 1.1;
+    legacyIn.phraseRef->takeB.silenceLevelDb = -70.2;
+    legacyIn.phraseRef->takeB.silenceEffectiveSec = 2.7;
+    legacyIn.phraseRef->takeB.silenceIqrDb = 1.0;
+    auto legacyBytes = session::state::encode(legacyIn);
+    auto isPhraseRslt = [](const std::uint8_t* data, std::size_t len) {
+        return len >= 2 && data[0] == 0 && data[1] == static_cast<std::uint8_t>(session::Section::Phrase);
+    };
+    auto rslt = extractChunk(legacyBytes, "RSLT", isPhraseRslt);
+    // 写入旧版 GainChanged(1) 与 silenceReliable(1)，并置位 gainDb/silenceDeltaDb/silenceLimitDb 掩码
+    REQUIRE(rslt.size() >= 19);
+    rslt[7] = static_cast<std::uint8_t>(PhraseHint::GainChanged);
+    rslt[8] = 1u;
+    rslt[17] |= 0x05u; // bit 0 (gainDb) & bit 2 (silenceDeltaDb)
+    rslt[18] |= 0x04u; // bit 10 (silenceLimitDb)
+    legacyBytes = replaceChunkMatching(legacyBytes, "RSLT", isPhraseRslt, rslt);
+    session::SavedState legacyOut;
+    REQUIRE(session::state::decode(legacyBytes.data(), legacyBytes.size(), legacyOut) == session::state::Read::Loaded);
+    REQUIRE(legacyOut.phraseRef.has_value());
+    REQUIRE(legacyOut.results.phrase.has_value());
+    CHECK(legacyOut.results.phrase->verdict.hint == PhraseHint::None);
+    CHECK(legacyOut.results.phrase->measures.levelDeltaDb == Catch::Approx(5.9));
+    CHECK(checkPhrase(legacyOut.phraseRef->takeA, legacyOut.phraseRef->takeB, analysePhraseTake(spA, kFs)).state ==
+          PhraseState::Consistent);
 }
 
 TEST_CASE("PHRF bad data, version handling, duplicates, and RSLT-14 mask validation")
 {
-    const auto sil = quietAudio(kFs, 2.7);
     const auto sp = sentenceAudio(kFs, false, 1.0, 0.2, 0.3);
     session::SavedState in;
     in.sampleRate = kFs;
     in.channels = 1;
     in.results.gain = GainResult{};
-    in.phraseRef =
-        session::PhraseReference{analysePhraseTake(sil, sp, kFs), analysePhraseTake(sil, sp, kFs), 1796284800000, kFs};
+    in.phraseRef = session::PhraseReference{analysePhraseTake(sp, kFs), analysePhraseTake(sp, kFs), 1796284800000, kFs};
     PhraseResult pr;
     pr.verdict.state = PhraseState::Consistent;
     pr.measures.takeIndex = 1;
@@ -1042,8 +1203,8 @@ TEST_CASE("phrase reference, compare loop, and PHRF round-trip work at 44.1 kHz"
     session::StepContext ctx;
     ctx.sampleRate = fs;
     auto refScript = session::makePhraseReferenceScript(ctx, nullptr);
-    feedBlocks(*refScript, concat({quietAudio(fs, 3.0), sentenceAudio(fs, false, 1.0, 0.2, 1.3)}));
-    feedBlocks(*refScript, concat({quietAudio(fs, 3.0), sentenceAudio(fs, false, 1.02, 0.2, 1.3)}));
+    feedBlocks(*refScript, sentenceAudio(fs, false, 1.0, 0.5, 1.3));
+    feedBlocks(*refScript, sentenceAudio(fs, false, 1.02, 0.5, 1.3));
     REQUIRE(refScript->done());
     const auto out = refScript->finish();
     REQUIRE(out.phraseRef.has_value());
@@ -1059,18 +1220,18 @@ TEST_CASE("phrase reference, compare loop, and PHRF round-trip work at 44.1 kHz"
     REQUIRE(restored.phraseRef.has_value());
 
     auto cmpScript = session::makePhraseCompareScript(ctx, *restored.phraseRef, nullptr);
-    feedBlocks(*cmpScript, concat({quietAudio(fs, 3.0), sentenceAudio(fs, false, 1.0, 0.2, 1.3)}));
+    const auto base = sentenceAudio(fs, false, 1.0, 0.5, 1.3);
+    feedBlocks(*cmpScript, base);
     const auto r1 = cmpScript->takeIntermediatePhraseResult();
     REQUIRE(r1.has_value());
     CHECK(r1->result.verdict.state == PhraseState::Consistent);
     CHECK(r1->result.measures.takeIndex == 1);
 
-    feedBlocks(*cmpScript,
-               concat({scaled(quietAudio(fs, 3.0), 6.0), scaled(sentenceAudio(fs, false, 1.0, 0.2, 1.3), 6.0)}));
+    feedBlocks(*cmpScript, scaled(highShelf(base, fs, -2.0, 350.0), 8.0));
     const auto r2 = cmpScript->takeIntermediatePhraseResult();
     REQUIRE(r2.has_value());
     CHECK(r2->result.verdict.state == PhraseState::Different);
-    CHECK(r2->result.verdict.hint == PhraseHint::GainChanged);
+    CHECK(r2->result.verdict.hint == PhraseHint::Closer);
     CHECK(r2->result.measures.takeIndex == 2);
 }
 
@@ -1092,7 +1253,6 @@ TEST_CASE("snapshot JSON encodes phrase root and results.phrase keys in contract
     CHECK(root["phrase"]["refSampleRate"].number == Catch::Approx(kFs));
     CHECK(root["phrase"]["loopSeq"].number == Catch::Approx(3.0));
     CHECK(root["results"]["phrase"].keys() == withCommon(bridge::kResultPhrase));
-    CHECK(root["results"]["phrase"]["gainDb"].kind == JsonNode::Kind::Null);
     CHECK(root["results"]["phrase"]["levelDeltaDb"].kind == JsonNode::Kind::Null);
     CHECK(root["results"]["phrase"]["takeIndex"].number == Catch::Approx(2.0));
 }

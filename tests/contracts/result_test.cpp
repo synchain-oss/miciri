@@ -182,7 +182,7 @@ TEST_CASE("result contract: names, plain measures and tone mapping")
     CHECK(toneOf(DirectionVerdict{DirectionCase::Uncertain}) == Tone::None);
     CHECK(toneOf(PhraseResultVerdict{PhraseState::Consistent, PhraseUnknownReason::None, PhraseHint::None}) ==
           Tone::Green);
-    CHECK(toneOf(PhraseResultVerdict{PhraseState::Different, PhraseUnknownReason::None, PhraseHint::GainChanged}) ==
+    CHECK(toneOf(PhraseResultVerdict{PhraseState::Different, PhraseUnknownReason::None, PhraseHint::Closer}) ==
           Tone::Amber);
     CHECK(toneOf(PhraseResultVerdict{PhraseState::Rejected, PhraseUnknownReason::None, PhraseHint::None}) == Tone::Red);
     CHECK(toneOf(PhraseResultVerdict{PhraseState::Unknown, PhraseUnknownReason::InsufficientPoints,

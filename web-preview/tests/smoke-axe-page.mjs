@@ -211,11 +211,14 @@ try {
             `${lang}：页顶那一行是用 ${lang} 写的`,
         );
         await audit("报告页（工程里存的上次结果）");
-        for (const scene of ["noRef", "gainChanged", "rejected"]) {
+        for (const scene of ["noRef", "different", "rejected", "buildingRefRound1", "loopTake3"]) {
             await page.goto(`${server.url}/web-preview/index.html?lang=${lang}&scene=${scene}`);
             const phraseFrame = page.frame({ url: /\/web\/app\/shell\/index\.html$/ });
-            await phraseFrame.waitForSelector('[data-part="phrase-page"]');
-            if (scene === "gainChanged") {
+            const running = scene === "buildingRefRound1" || scene === "loopTake3";
+            await phraseFrame.waitForSelector(
+                running ? '#remote .rm[data-step="phrase"]' : '[data-part="phrase-page"]',
+            );
+            if (scene === "different") {
                 const rate = phraseFrame.locator('[data-part="phrase-details"] dl > div:last-child dd');
                 run.eq(await rate.textContent(), lang === "fr" ? "100\u00a0%" : "100%", `${lang}：语速百分比`);
             }

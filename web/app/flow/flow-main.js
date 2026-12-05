@@ -43,8 +43,8 @@ import { renderReport } from "../report/report-ui.js";
 import reportStrings from "../report/report-strings.js";
 import { createGuide } from "../guide/guide-ui.js";
 import guideStrings from "../guide/guide-strings.js";
-import { phraseProgress } from "../phrase/phrase-core.js";
-import { phraseCountdown, renderPhrase } from "../phrase/phrase-ui.js";
+import { phraseResult } from "../phrase/phrase-core.js";
+import { renderPhrase } from "../phrase/phrase-ui.js";
 import phraseStrings from "../phrase/phrase-strings.js";
 
 /** 成功屏停留的时间（ms）；叠卡一格的高度（设计 px，与 flow.css 里主区的分配一致）。 */
@@ -88,6 +88,7 @@ function start(shell) {
     let finished = null;
     let successTimer = 0;
     let prevRunning = null;
+    let prevPhraseRunning = false;
     let animFrom = 0;
     let focusCur = false;
     let lastSig = "";
@@ -179,6 +180,7 @@ function start(shell) {
         t,
         getLang: () => shell.getLang(),
         onCancel: () => {
+            if (phraseRunning()) return phraseCommand("cancelStep");
             if (connectStarting) {
                 connectStarting = false;
                 connectAttempt++;
@@ -199,10 +201,11 @@ function start(shell) {
                 });
         },
         onStart: () => phase(() => bridge.startPhase()),
-        onEnd: () => phase(() => bridge.endPhase()),
+        onEnd: () => (phraseRunning() ? phraseCommand("endPhase") : phase(() => bridge.endPhase())),
         onBack: () => phase(() => bridge.backPhase()),
         onRedo: () => phase(() => bridge.redoPhase()),
         onFinish: () => phase(() => bridge.finishPhase()),
+        onStop: () => phraseCommand("stopPhraseLoop"),
     });
     bridge.on("miciri.meters", (m) => remote.setMeter(m));
 
@@ -241,6 +244,7 @@ function start(shell) {
         const start = name === "startPhraseRef" || name === "startPhraseCheck";
         if (start && (phraseBlocked() || phraseRunning())) return;
         if (name === "startPhraseCheck") singleTakeFrom = phraseLoop ? null : (state.phrase?.loopSeq ?? 0);
+        if (name === "cancelStep") singleTakeFrom = null;
         if (name === "stopPhraseLoop") {
             singleTakeFrom = null;
             phraseStopping = true;
@@ -530,7 +534,6 @@ function start(shell) {
             view === PHRASE
                 ? [
                       state.phrase,
-                      without(phraseProgress(state.live), ["seconds"]),
                       phraseLoop,
                       phrasePending,
                       phraseConfirm,
@@ -551,7 +554,18 @@ function start(shell) {
             view = initialView(state);
         }
         syncNav();
-        const model = remoteModel(state, { justFinished: finished, after, connectStarting });
+        const phraseRes = view === PHRASE && state.results?.phrase;
+        const phraseHeading = phraseRes ? t(`phrase.result.${phraseResult(phraseRes).conclusion}`) : "";
+        const announcement = phraseRes
+            ? JSON.stringify([state.phrase?.loopSeq, phraseRes.takeIndex, phraseHeading])
+            : "";
+        if (announcement !== announced) {
+            announced = announcement;
+            phraseLive.textContent = phraseRes
+                ? `${t("phrase.round", { n: phraseRes.takeIndex })} · ${phraseHeading}`
+                : "";
+        }
+        const model = remoteModel(state, { justFinished: finished, after, connectStarting, phraseStopping });
         shell.root.setAttribute("data-remote", model ? "1" : "0");
         remote.render(model, state.bands);
         if (model) {
@@ -559,14 +573,7 @@ function start(shell) {
             return;
         }
         const sig = signature();
-        if (!pagePending && sig === lastSig) {
-            const countdown = view === PHRASE && shell.regions.main.querySelector("[data-part='phrase-countdown']");
-            if (countdown) {
-                const text = phraseCountdown(t, phraseProgress(state.live).seconds);
-                if (countdown.textContent !== text) countdown.firstChild.data = text;
-            }
-            return;
-        }
+        if (!pagePending && sig === lastSig) return;
         pagePending = false;
         lastSig = sig;
         const active = document.activeElement;
@@ -579,17 +586,6 @@ function start(shell) {
         const bandwidth =
             view === "connect" ? (cur.querySelector('[data-part="connect-bandwidth"]')?.textContent ?? "") : "";
         if (connectLive.textContent !== bandwidth) connectLive.textContent = bandwidth;
-        const result = view === PHRASE && state.results?.phrase;
-        const resultHeading = result && cur.querySelector("[data-part='phrase-result'] h3");
-        const announcement = resultHeading
-            ? JSON.stringify([state.phrase?.loopSeq, result.takeIndex, resultHeading.textContent])
-            : "";
-        if (announcement !== announced) {
-            announced = announcement;
-            phraseLive.textContent = resultHeading
-                ? `${t("phrase.round", { n: result.takeIndex })} · ${resultHeading.textContent}`
-                : "";
-        }
         animFrom = 0;
         if (focusCur) {
             focusCur = false;
@@ -681,7 +677,18 @@ function start(shell) {
                 dropRetest();
             }
         }
+        const isPhraseRunning = s.phrase?.status === "running";
+        if (isPhraseRunning) {
+            clearTimeout(successTimer);
+            finished = null;
+            after = null;
+            view = PHRASE;
+        } else if (prevPhraseRunning) {
+            // 参考句结束、停止或取消：仍在录音页时聚焦页顶（不插流程步骤的成功屏）；已离页触发取消则留在目标页
+            if (view === PHRASE) focusCur = true;
+        }
         prevRunning = running;
+        prevPhraseRunning = isPhraseRunning;
         stopAfterSingleTake();
         renderAll();
     });

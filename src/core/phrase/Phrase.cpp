@@ -128,17 +128,37 @@ Frames frameLevels(const std::vector<double>& x, double rate, std::size_t win, s
     return out;
 }
 
-double activityThreshold(const std::vector<double>& levels, const std::vector<std::uint8_t>& clipped, double silenceDb)
+struct ActivityCutoff
+{
+    double db = p::speech_vad_floor_dbfs;
+    bool floorVisible = false; // 这一遍里看得出底噪（最响与最安静的帧拉得开）
+};
+
+ActivityCutoff activityThreshold(const std::vector<double>& levels, const std::vector<std::uint8_t>& clipped)
 {
     std::vector<double> clean;
     clean.reserve(levels.size());
+    // 数字静音的帧（宿主送零、上游噪声门）既不是朗读也不是底噪：一遍里有 5% 是零，底噪就会估到 -300 dB
+    const double silentDb = dsp::powerToDb(dsp::kPowerFloor);
     for (std::size_t i = 0; i < levels.size(); ++i)
-        if (!clipped[i] && std::isfinite(levels[i]))
+        if (!clipped[i] && std::isfinite(levels[i]) && levels[i] > silentDb)
             clean.push_back(levels[i]);
-    const double cutoff = (std::isfinite(silenceDb) ? silenceDb : dsp::powerToDb(0.0)) + p::activity_over_silence_db;
-    return clean.empty() ? cutoff
-                         : std::max(cutoff, dsp::percentile(std::move(clean), p::activity_level_percentile) -
-                                                p::activity_below_level_db);
+    if (clean.empty())
+        return {};
+    // 不再采集前置安静段，底噪改从这一遍自己的低百分位帧估：朗读前后和词间停顿里只有底噪。
+    // 阈值取最大：朗读电平百分位往下的余量、绝对下限，以及看得出底噪时底噪往上的余量。
+    // 只靠前两项时，底噪高于绝对下限（如 -55 dBFS）的停顿也会判成活跃，裁剪和电平差都受影响。
+    // 底噪项与会话的有声门限同一规则：拉开不到一倍余量时看不出底噪（一直在响的声音或只有底噪），不用这一项；
+    // 拉开不到两倍余量时取两者正中，免得信噪比偏低时把朗读本身也压掉。
+    const double noiseDb = dsp::percentile(clean, p::activity_noise_percentile);
+    const double speechDb = dsp::percentile(std::move(clean), p::activity_level_percentile);
+    const double spanDb = speechDb - noiseDb;
+    ActivityCutoff out;
+    out.db = std::max(p::speech_vad_floor_dbfs, speechDb - p::activity_below_level_db);
+    out.floorVisible = spanDb >= p::activity_over_noise_db;
+    if (out.floorVisible)
+        out.db = std::max(out.db, noiseDb + std::min(p::activity_over_noise_db, spanDb / 2.0));
+    return out;
 }
 
 std::vector<double> pitchSignal(const std::vector<double>& x, double fs, dsp::Decimator& decimator)
@@ -248,15 +268,9 @@ bool enoughActivity(const PhraseTake& x)
     return false;
 }
 
-bool reliableSilence(const PhraseTake& x)
-{
-    return std::isfinite(x.silenceLevelDb) && std::isfinite(x.silenceEffectiveSec) &&
-           x.silenceEffectiveSec >= p::silence_min_effective_s && std::isfinite(x.silenceIqrDb) &&
-           x.silenceIqrDb <= p::silence_max_iqr_db;
-}
 } // namespace
 
-PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vector<double>& speech, double sampleRate)
+PhraseTake analysePhraseTake(const std::vector<double>& speech, double sampleRate)
 {
     PhraseTake out;
     if (!std::isfinite(sampleRate) || sampleRate < p::sample_rate_hz[0] || sampleRate > p::sample_rate_hz[1])
@@ -266,36 +280,13 @@ PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vect
     const auto pad = samplesFor(p::pitch_pad_ms, sampleRate);
     out.hopSec = static_cast<double>(hop) / sampleRate;
     out.bandTopHz = std::min(p::band_max_hz, p::band_nyquist_frac * sampleRate / 2.0);
-    const auto quiet = frameLevels(silence, sampleRate, win, hop, 0);
-    double levelSum = 0.0;
-    std::vector<double> silenceLevels;
-    silenceLevels.reserve(quiet.power.size());
-    for (std::size_t i = 0; i < quiet.power.size(); ++i)
-    {
-        if (quiet.clipped[i])
-            continue;
-        levelSum += quiet.power[i];
-        silenceLevels.push_back(dsp::powerToDb(quiet.power[i]));
-    }
-    if (!silenceLevels.empty())
-    {
-        const double n = static_cast<double>(silenceLevels.size());
-        out.silenceLevelDb = dsp::powerToDb(levelSum / n);
-        // 按未削波帧的比例折算，重叠窗不会重复累计时长。
-        out.silenceEffectiveSec =
-            (static_cast<double>(silence.size()) / sampleRate) * (n / static_cast<double>(quiet.power.size()));
-        // 四分位距定义为上四分位数减去下四分位数。
-        constexpr double lowerQuartilePct = 25.0, upperQuartilePct = 75.0;
-        const double lowerQuartile = dsp::percentile(silenceLevels, lowerQuartilePct);
-        out.silenceIqrDb = dsp::percentile(std::move(silenceLevels), upperQuartilePct) - lowerQuartile;
-    }
 
     const auto frames = frameLevels(speech, sampleRate, win, hop, pad);
     std::vector<double> levels(frames.power.size());
     std::transform(frames.power.begin(), frames.power.end(), levels.begin(), dsp::powerToDb);
-    const double cutoff = activityThreshold(levels, frames.clipped, out.silenceLevelDb);
+    const auto cutoff = activityThreshold(levels, frames.clipped);
     std::vector<std::uint8_t> active(levels.size());
-    std::transform(levels.begin(), levels.end(), active.begin(), [cutoff](double db) { return db >= cutoff; });
+    std::transform(levels.begin(), levels.end(), active.begin(), [db = cutoff.db](double x) { return x >= db; });
     std::size_t first = 0, end = active.size();
     while (first < end && (!active[first] || frames.clipped[first]))
         ++first;
@@ -325,6 +316,14 @@ PhraseTake analysePhraseTake(const std::vector<double>& silence, const std::vect
             out.f0Semitones[i - first] = f0;
             pitches.push_back(f0);
         }
+    }
+    // 看不出底噪时分不清“一直在响的人声”和“只有底噪”，就看有没有基频：人声的帧大多有基频，
+    // 风扇、底噪没有。有基频的帧不够对齐所需的点数时按点数不足处理，免得用一段底噪建成参考。
+    if (!cutoff.floorVisible && pitches.size() < minPoints)
+    {
+        out.voiced.clear();
+        out.f0Semitones.clear();
+        return out;
     }
     out.f0MedianSemitones = median(std::move(pitches));
     const auto beginOffset = static_cast<std::ptrdiff_t>(first), endOffset = static_cast<std::ptrdiff_t>(end);
@@ -627,8 +626,6 @@ PhraseMeasures comparePhrase(const PhraseTake& a, const PhraseTake& b, const Phr
     out.lowDb = median(std::move(deltas[1]));
     out.highDb = median(std::move(deltas[2]));
     out.alphaDb = median(std::move(deltas[3]));
-    out.silenceDb = difference(a.silenceLevelDb, b.silenceLevelDb);
-    out.silenceReliable = reliableSilence(a) && reliableSilence(b);
     out.f0Semitones = difference(median(std::move(pitchesA)), median(std::move(pitchesB)));
     out.roomDb = roomDelta(a, b, alignment.path);
 
@@ -662,10 +659,10 @@ PhraseCheck checkPhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTa
 
     const auto check = comparePhrase(a, b, ab);
     const auto da = comparePhrase(a, take, ax), db = comparePhrase(b, take, bx);
-    constexpr std::array members{&PhraseMeasures::levelDb, &PhraseMeasures::silenceDb, &PhraseMeasures::lowDb,
-                                 &PhraseMeasures::highDb, &PhraseMeasures::alphaDb};
-    constexpr std::array floors{p::level_limit_min_db, p::silence_limit_min_db, p::low_limit_min_db,
-                                p::high_limit_min_db, p::alpha_limit_min_db};
+    constexpr std::array members{&PhraseMeasures::levelDb, &PhraseMeasures::lowDb, &PhraseMeasures::highDb,
+                                 &PhraseMeasures::alphaDb};
+    constexpr std::array floors{p::level_limit_min_db, p::low_limit_min_db, p::high_limit_min_db,
+                                p::alpha_limit_min_db};
     const auto average = [](double x, double y) { return x / 2.0 + y / 2.0; };
     const auto measured = [](double delta, double limit) { return std::isfinite(delta) && std::isfinite(limit); };
     const auto overLimit = [measured](double delta, double limit) {
@@ -679,7 +676,7 @@ PhraseCheck checkPhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTa
         if (std::isfinite(variation))
             out.limit.*m = std::max(floors[i], variation);
         out.delta.*m = average(da.*m, db.*m);
-        missingRequired |= m != &PhraseMeasures::silenceDb && !measured(out.delta.*m, out.limit.*m);
+        missingRequired |= !measured(out.delta.*m, out.limit.*m);
         different |= overLimit(out.delta.*m, out.limit.*m);
     }
     out.state = different ? PhraseState::Different : (missingRequired ? PhraseState::Unknown : PhraseState::Consistent);
@@ -688,28 +685,18 @@ PhraseCheck checkPhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTa
     out.delta.f0Semitones = average(da.f0Semitones, db.f0Semitones);
     out.delta.roomDb = average(da.roomDb, db.roomDb);
     out.delta.rate = average(da.rate, db.rate);
-    out.delta.silenceReliable =
-        da.silenceReliable && db.silenceReliable && measured(out.delta.silenceDb, out.limit.silenceDb);
 
     const auto& d = out.delta;
     const auto& t = out.limit;
-    if (out.state == PhraseState::Different && d.silenceReliable)
+    if (out.state == PhraseState::Different && std::isfinite(d.levelDb) && std::isfinite(t.levelDb) &&
+        std::abs(d.levelDb) >= std::max(t.levelDb, p::distance_level_min_db))
     {
-        if (d.levelDb * d.silenceDb > 0.0 && std::abs(d.silenceDb) > t.silenceDb &&
-            std::abs(d.levelDb - d.silenceDb) <= p::gain_agreement_db &&
-            !(overLimit(d.lowDb, t.lowDb) || overLimit(d.highDb, t.highDb) || overLimit(d.alphaDb, t.alphaDb)))
-        {
-            out.hint = PhraseHint::GainChanged;
-            out.gainDb = d.silenceDb;
-        }
-        else if (std::abs(d.silenceDb) <= t.silenceDb &&
-                 std::abs(d.levelDb) >= std::max(t.levelDb, p::distance_level_min_db))
-        {
-            const double direction = std::copysign(1.0, d.levelDb);
-            // 低频护栏依赖指向性话筒的近讲效应，全指向话筒需另验。
-            if (direction * d.lowDb > p::distance_low_support_db || direction * d.highDb > p::distance_high_support_db)
-                out.hint = d.levelDb > 0.0 ? PhraseHint::Closer : PhraseHint::Farther;
-        }
+        const double direction = std::copysign(1.0, d.levelDb);
+        // 只改增益会整体平移电平、不改变高低频平衡，因此低频、高频护栏能挡住把改增益误判成远近；
+        // 其中低频护栏依赖指向性话筒的近讲效应，全指向话筒需另验。
+        if ((std::isfinite(d.lowDb) && direction * d.lowDb > p::distance_low_support_db) ||
+            (std::isfinite(d.highDb) && direction * d.highDb > p::distance_high_support_db))
+            out.hint = d.levelDb > 0.0 ? PhraseHint::Closer : PhraseHint::Farther;
     }
     return out;
 }

@@ -351,9 +351,7 @@ struct BandwidthResult : Result<BandwidthMeasures, BandwidthVerdict>
 // ---- 参考句对照：不进七步流程，各项缺测保留 NaN（快照写 null）----
 struct PhraseResultMeasures
 {
-    double gainDb = std::numeric_limits<double>::quiet_NaN();
     double levelDeltaDb = std::numeric_limits<double>::quiet_NaN();
-    double silenceDeltaDb = std::numeric_limits<double>::quiet_NaN();
     double lowDeltaDb = std::numeric_limits<double>::quiet_NaN();
     double highDeltaDb = std::numeric_limits<double>::quiet_NaN();
     double alphaDeltaDb = std::numeric_limits<double>::quiet_NaN();
@@ -361,11 +359,9 @@ struct PhraseResultMeasures
     double roomDeltaDb = std::numeric_limits<double>::quiet_NaN();
     double rate = std::numeric_limits<double>::quiet_NaN();
     double levelLimitDb = std::numeric_limits<double>::quiet_NaN();
-    double silenceLimitDb = std::numeric_limits<double>::quiet_NaN();
     double lowLimitDb = std::numeric_limits<double>::quiet_NaN();
     double highLimitDb = std::numeric_limits<double>::quiet_NaN();
     double alphaLimitDb = std::numeric_limits<double>::quiet_NaN();
-    bool silenceReliable = false;
     std::int64_t takeIndex = 0; // 这次对照是第几遍（1 起）
 };
 struct PhraseResultVerdict

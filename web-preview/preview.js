@@ -57,12 +57,8 @@ if (Object.hasOwn(PHRASE_SCENES, scene)) {
         // 先把模拟器推进到这段，再换上夹具的结果与读数，让运行中的预览也能操作。
         mock.mutate((s) => Object.assign(s.phrase, { hasReference, refCreatedAtMs, refSampleRate }));
         mock.sim.startPhrase(mode);
-        const { phase, round, phaseElapsedSec } = snapshot.live;
-        for (let prior = 1; prior < round; prior++) {
-            mock.sim.advance(Infinity);
-            mock.sim.advance(Infinity);
-        }
-        if (phase === "phrase-speech") mock.sim.advance(Infinity);
+        const { round, phaseElapsedSec } = snapshot.live;
+        for (let prior = 1; prior < round; prior++) mock.sim.advance(Infinity);
         mock.sim.advance(phaseElapsedSec);
     }
     mock.mutate((s) => Object.assign(s, snapshot, { lang, uiScale, guideSeen: s.guideSeen }));

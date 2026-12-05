@@ -103,7 +103,7 @@ struct StepOutput
 struct IntermediatePhraseResult
 {
     core::PhraseResult result;
-    // 这一遍安静段第一个样本在本次采集里的帧号，从 0 起算，取自脚本已送去分析的帧数。
+    // 这一遍朗读段第一个样本在本次采集里的帧号，从 0 起算，取自脚本已送去分析的帧数。
     // 对照循环没有倒数、待开始、点击保护和阶段重来，采集环一溢出整步就判失败，所以它和
     // AudioTap::framesArrived() 在同一条时间轴上，会话可以直接比较。以后给循环加上丢帧或回退，要改用采集环的帧号。
     std::uint64_t startFrame = 0;
@@ -160,7 +160,7 @@ protected:
     // 字表这类“念几遍”的阶段：Auto 下同 addPhase；Manual 下几遍合成一段，上限是总时长
     void addPasses(core::StepPhase phase, int passes, double secondsEach);
     bool manual() const { return ctx_.control == PhaseControl::Manual; }
-    // 关闭 StepScript 公共的点击保护延迟（由子类自己处理安静段丢开头与手动结束丢结尾）
+    // 关闭 StepScript 公共的点击保护延迟（由子类自己处理朗读段丢开头与手动结束丢结尾）
     void disableInputGuard();
     // Manual 下第一段不随这一步开始，和后面各段一样等用户点“开始”（用户要先摆好话筒）；计划排好之后调。Auto 下不起作用
     void waitForStart();

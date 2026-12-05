@@ -42,7 +42,6 @@
     text-wrap: balance;
 }
 .phr__controls,
-.phr__progress,
 .phr__manage {
     display: flex;
     flex-wrap: wrap;
@@ -60,11 +59,6 @@
     white-space: nowrap;
     color: var(--txt-label);
     font-size: var(--fs-125);
-}
-.phr__progress .phr__round {
-    padding: var(--sp-4) var(--sp-8);
-    border-radius: var(--r-lg);
-    background: var(--glass-bg);
 }
 .phr .phr__notice {
     color: var(--txt-1);

@@ -25,9 +25,9 @@ import { ENUM_STEP_ID } from "../../web/shared/bridge-api.js";
 import { idlePhrase, idleLive } from "./snapshot.js";
 import { markStale, resultsFor, withResult } from "./results.js";
 
-const PHRASE_SILENCE_SEC = 3;
 const PHRASE_SPEECH_MAX_SEC = 15;
 const PHRASE_SPEECH_MIN_SEC = 1;
+const PHRASE_LEAD_DROP_SEC = 0.3;
 const PHRASE_CLICK_GUARD_SEC = 0.3;
 const PHRASE_REF_ROUNDS = 2;
 
@@ -130,37 +130,29 @@ export function createFlowSim(snap, io, o = {}) {
     let currentPhraseLoopSeq = 0;
 
     const showPhraseLive = () => {
-        const isSpeech = phrasePhase === "phrase-speech";
         const rounds = phraseMode === "reference" ? PHRASE_REF_ROUNDS : 0;
-        const duration = isSpeech ? PHRASE_SPEECH_MAX_SEC : PHRASE_SILENCE_SEC;
-        const usable = Math.max(0, phraseInSeg - PHRASE_CLICK_GUARD_SEC);
-        const reachedSpeech = isSpeech && usable >= PHRASE_SPEECH_MIN_SEC;
+        const usable = Math.max(0, phraseInSeg - PHRASE_LEAD_DROP_SEC - PHRASE_CLICK_GUARD_SEC);
+        const reachedSpeech = usable >= PHRASE_SPEECH_MIN_SEC;
         snap.live = {
             ...idleLive(),
-            phase: phrasePhase,
+            phase: "phrase-speech",
             round: phraseRound,
             rounds,
             phaseElapsedSec: phraseInSeg,
-            phaseDurationSec: duration,
+            phaseDurationSec: PHRASE_SPEECH_MAX_SEC,
             waiting: false,
             canEnd: reachedSpeech,
-            need: isSpeech ? "seconds" : "none",
-            needLeft: isSpeech ? Math.max(0, PHRASE_SPEECH_MIN_SEC - usable) : 0,
-            heard: isSpeech ? usable : 0,
+            need: "seconds",
+            needLeft: Math.max(0, PHRASE_SPEECH_MIN_SEC - usable),
+            heard: usable,
         };
     };
 
     const closePhraseSegment = () => {
-        if (phrasePhase === "phrase-silence") {
-            phrasePhase = "phrase-speech";
-            phraseInSeg = 0;
-            showPhraseLive();
-            return;
-        }
         if (phraseMode === "reference") {
             if (phraseRound < PHRASE_REF_ROUNDS) {
                 phraseRound += 1;
-                phrasePhase = "phrase-silence";
+                phrasePhase = "phrase-speech";
                 phraseInSeg = 0;
                 showPhraseLive();
                 return;
@@ -190,16 +182,16 @@ export function createFlowSim(snap, io, o = {}) {
         snap.phrase.takeIndex = phraseTakeIndex;
         snap.phrase.loopSeq = currentPhraseLoopSeq;
         phraseRound = phraseTakeIndex + 1;
-        phrasePhase = "phrase-silence";
+        phrasePhase = "phrase-speech";
         phraseInSeg = 0;
         showPhraseLive();
     };
 
     const advancePhrase = (sec) => {
-        const duration = phrasePhase === "phrase-speech" ? PHRASE_SPEECH_MAX_SEC : PHRASE_SILENCE_SEC;
-        const step = sec === Infinity ? duration - phraseInSeg : Math.min(sec, duration - phraseInSeg);
+        const step =
+            sec === Infinity ? PHRASE_SPEECH_MAX_SEC - phraseInSeg : Math.min(sec, PHRASE_SPEECH_MAX_SEC - phraseInSeg);
         phraseInSeg += step;
-        if (phraseInSeg >= duration) {
+        if (phraseInSeg >= PHRASE_SPEECH_MAX_SEC) {
             closePhraseSegment();
             return;
         }
@@ -441,7 +433,7 @@ export function createFlowSim(snap, io, o = {}) {
             phraseChangedInRun = false;
             phraseChangedInTake = false;
             phraseRound = 1;
-            phrasePhase = "phrase-silence";
+            phrasePhase = "phrase-speech";
             phraseInSeg = 0;
             phraseTakeIndex = 0;
             if (mode === "compare") currentPhraseLoopSeq = ++phraseLoopSeqCounter;
@@ -486,7 +478,8 @@ export function createFlowSim(snap, io, o = {}) {
         endPhase() {
             if (phraseMode) {
                 if (phrasePhase !== "phrase-speech") return "no-phase";
-                if (phraseInSeg - PHRASE_CLICK_GUARD_SEC < PHRASE_SPEECH_MIN_SEC) return "not-enough";
+                if (phraseInSeg - PHRASE_LEAD_DROP_SEC - PHRASE_CLICK_GUARD_SEC < PHRASE_SPEECH_MIN_SEC)
+                    return "not-enough";
                 closePhraseSegment();
                 io.push();
                 return "ok";

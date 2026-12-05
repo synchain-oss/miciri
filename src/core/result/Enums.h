@@ -173,7 +173,6 @@ MICIRI_DEFINE_ENUM(ChangeKind, MICIRI_ENUM_ChangeKind)
     X(Natural, "natural")            \
     X(Direction, "direction")        \
     X(Confirm, "confirm")            \
-    X(PhraseSilence, "phrase-silence") \
     X(PhraseSpeech, "phrase-speech")
 MICIRI_DEFINE_ENUM(StepPhase, MICIRI_ENUM_StepPhase)
 #define MICIRI_ENUM_ClapState(X) X(Valid, "valid") X(TooSoft, "too-soft") X(Noisy, "noisy") X(Truncated, "truncated")
@@ -272,6 +271,7 @@ MICIRI_DEFINE_ENUM(VoiceBandwidthUnknown, MICIRI_ENUM_VoiceBandwidthUnknown)
 #define MICIRI_ENUM_PhraseState(X) \
     X(Unknown, "unknown") X(Rejected, "rejected") X(Consistent, "consistent") X(Different, "different")
 MICIRI_DEFINE_ENUM(PhraseState, MICIRI_ENUM_PhraseState)
+// GainChanged 已停用、不再产出；保留占位以维持已存工程 RSLT 参考句段里的枚举下标兼容。
 #define MICIRI_ENUM_PhraseHint(X) \
     X(None, "none") X(GainChanged, "gain-changed") X(Closer, "closer") X(Farther, "farther")
 MICIRI_DEFINE_ENUM(PhraseHint, MICIRI_ENUM_PhraseHint)

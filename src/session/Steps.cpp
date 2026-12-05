@@ -1137,10 +1137,8 @@ public:
           vadFrames_(std::max<std::size_t>(1, framesFor(phrase::frame_ms / 1000.0)))
     {
         disableInputGuard();
-        const auto silenceFrames = std::max<std::size_t>(1, framesFor(phrase::silence_s));
-        const auto silenceDrop = framesFor(phrase::silence_drop_s);
-        silence_.reserve(silenceFrames > silenceDrop ? silenceFrames - silenceDrop : 0);
         speech_.reserve(std::max<std::size_t>(1, framesFor(phrase::speech_max_s)));
+        windowsDb_.reserve(framesFor(phrase::speech_max_s) / vadFrames_ + 1);
         addRound(1);
         if (!compare_)
             addRound(kReferenceRounds);
@@ -1189,18 +1187,14 @@ private:
     void addRound(int round)
     {
         const int rounds = compare_ ? 0 : kReferenceRounds;
-        addSegment(StepPhase::PhraseSilence, round, rounds, phrase::silence_s);
         addSegment(StepPhase::PhraseSpeech, round, rounds, phrase::speech_max_s);
     }
 
     bool waitsBeforeSegment(const Segment&) const override { return false; }
 
-    Need need(const Segment& seg) const override
+    Need need(const Segment&) const override
     {
-        const double elapsed = segmentSeconds();
-        if (seg.phase == StepPhase::PhraseSilence)
-            return {core::PhaseNeed::None, phrase::silence_s - elapsed, elapsed};
-        // 手动结束会丢掉结尾点击保护，最低有效时长按丢掉之后剩下的算
+        // 开头已丢掉 silence_drop_s，手动结束还会丢掉结尾点击保护，最低有效时长按两边都扣除后剩下的算
         const auto drop = framesFor(thr::session::click_guard_s);
         const auto kept = speech_.size() > drop ? speech_.size() - drop : 0;
         const double usable = static_cast<double>(kept) / ctx_.sampleRate;
@@ -1209,7 +1203,9 @@ private:
 
     std::size_t segmentFeedLimit() const override
     {
-        return live_.phase == StepPhase::PhraseSpeech ? vadFrames_ - vadUsed_ : StepScript::segmentFeedLimit();
+        const auto elapsed = framesFor(segmentSeconds());
+        const auto drop = framesFor(phrase::silence_drop_s);
+        return elapsed < drop ? drop - elapsed : vadFrames_ - vadUsed_;
     }
 
     static double samplePower(double sample)
@@ -1218,78 +1214,104 @@ private:
         return x * x;
     }
 
-    void take(const Segment& seg, const double* left, const double* right, std::size_t frames) override
+    void take(const Segment&, const double* left, const double* right, std::size_t frames) override
     {
         const double* samples = pick(left, right);
-        if (seg.phase == StepPhase::PhraseSilence)
-        {
-            const auto elapsed = framesFor(segmentSeconds());
-            const auto drop = framesFor(phrase::silence_drop_s);
-            const auto skip = elapsed < drop ? std::min(frames, drop - elapsed) : 0;
-            append(silence_, samples + skip, frames - skip);
+        const auto elapsed = framesFor(segmentSeconds());
+        const auto drop = framesFor(phrase::silence_drop_s);
+        // 去掉前置安静段后，改在每遍朗读段开头丢掉 silence_drop_s，避开点开始时的点击声。
+        const auto skip = elapsed < drop ? std::min(frames, drop - elapsed) : 0;
+        const auto kept = frames - skip;
+        if (kept == 0)
             return;
-        }
-        append(speech_, samples, frames);
-        for (std::size_t i = 0; i < frames; ++i)
-            vadPower_ += samplePower(samples[i]);
-        vadUsed_ += frames;
+        const double* keptSamples = samples + skip;
+        append(speech_, keptSamples, kept);
+        for (std::size_t i = 0; i < kept; ++i)
+            vadPower_ += samplePower(keptSamples[i]);
+        vadUsed_ += kept;
         if (vadUsed_ == vadFrames_)
         {
-            const bool active = core::dsp::powerToDb(vadPower_ / static_cast<double>(vadUsed_)) >= vadGateDb_;
-            if (active)
+            const double windowPower = vadPower_ / static_cast<double>(vadUsed_);
+            const double windowDb = core::dsp::powerToDb(windowPower);
+            // 数字静音的窗（宿主送零、上游噪声门、被归零的 NaN）不更新最安静一窗，否则门限会一直落在绝对下限，
+            // 底噪高于绝对下限时之后每一遍都等不到安静。它仍按安静窗计入。
+            if (windowPower > core::dsp::kPowerFloor)
+                quietestVadDb_ = std::min(quietestVadDb_, windowDb);
+            else
+                sawDigitalSilence_ = true;
+            loudestVadDb_ = std::max(loudestVadDb_, windowDb);
+            windowsDb_.push_back(windowDb);
+            vadPower_ = 0.0;
+            vadUsed_ = 0;
+            classifyWindows();
+        }
+    }
+
+    // 没有前置安静段，底噪只能从这次运行里最安静的一窗估，门限也就会随着录到的声音变：
+    // - 最响和最安静的窗拉开 speech_vad_over_floor_db 以上之前，门限在所有窗之上，什么都不算有声。
+    //   纯底噪（即使高于绝对下限）不会被当成说过话，之后一声清嗓再安静也不会提前结束。
+    // - 拉开之后门限取最安静一窗往上 speech_vad_over_floor_db，信噪比不够两倍余量时取两者正中，
+    //   这样信噪比只有约 20 dB 时底噪也不会被当成有声，说完后仍能等到安静。
+    // - 绝对下限 speech_vad_floor_dbfs 托底。
+    // 门限一变就按新门限把这一遍已收的窗整体重判，一开口就说话、还没录到安静窗时的那段话也照样算数。
+    void classifyWindows()
+    {
+        const double spanDb = loudestVadDb_ - quietestVadDb_;
+        const double over = phrase::speech_vad_over_floor_db;
+        double gateDb = quietestVadDb_ + (spanDb >= over ? std::min(over, spanDb / 2.0) : over);
+        // 这一遍出现过数字静音窗、而非零的窗之间又拉不开时，停顿多半是上游噪声门给的零：
+        // 非零的只剩人声和门开关的过渡，按上面的规则什么都不算有声。这时离最响一窗两倍余量以内的非零窗都算有声。
+        // 拉得开时照常按最安静一窗判：宿主中途送零而底噪一直在，底噪窗仍落在门限下面。
+        if (sawDigitalSilence_ && spanDb < over)
+            gateDb = loudestVadDb_ - 2.0 * over;
+        gateDb = std::max(phrase::speech_vad_floor_dbfs, gateDb);
+        const auto minRun = framesFor(phrase::speech_vad_min_voice_s);
+        std::size_t run = 0;
+        hasSpoken_ = false;
+        quietFrames_ = 0;
+        for (const double db : windowsDb_)
+        {
+            if (db >= gateDb)
             {
-                voicedRunFrames_ += vadUsed_;
-                if (voicedRunFrames_ >= framesFor(phrase::speech_vad_min_voice_s))
-                    hasSpoken_ = true;
+                run += vadFrames_;
+                hasSpoken_ = hasSpoken_ || run >= minRun;
                 quietFrames_ = 0;
             }
             else
             {
-                voicedRunFrames_ = 0;
-                quietFrames_ += vadUsed_;
+                run = 0;
+                quietFrames_ += vadFrames_;
             }
-            vadPower_ = 0.0;
-            vadUsed_ = 0;
         }
     }
 
     bool segmentFilled(const Segment& seg) const override
     {
-        return seg.phase == StepPhase::PhraseSpeech && segmentSeconds() >= phrase::speech_min_s && hasSpoken_ &&
-               quietFrames_ >= framesFor(phrase::speech_end_silence_s);
+        return seg.phase == StepPhase::PhraseSpeech && speech_.size() >= framesFor(phrase::speech_min_s) &&
+               hasSpoken_ && quietFrames_ >= framesFor(phrase::speech_end_silence_s);
     }
 
-    // 新一遍从安静段开始收音：记下起点，这一遍的结果发布时据此判过期（第一遍从 0 开始）
+    // 新一遍从朗读段开始收音：记下起点，这一遍的结果发布时据此判过期（第一遍从 0 开始）
     void segmentBegins(const Segment& seg) override
     {
-        if (seg.phase == StepPhase::PhraseSilence)
+        if (seg.phase == StepPhase::PhraseSpeech)
             takeStartFrame_ = heardFrames();
     }
 
     void segmentClosed(const Segment& seg, bool manualEnd) override
     {
-        if (seg.phase == StepPhase::PhraseSilence)
-        {
-            double power = 0.0;
-            for (const double x : silence_)
-                power += samplePower(x);
-            const double floorDb = silence_.empty()
-                                       ? phrase::speech_vad_floor_dbfs
-                                       : core::dsp::powerToDb(power / static_cast<double>(silence_.size()));
-            vadGateDb_ = std::max(phrase::speech_vad_floor_dbfs, floorDb + phrase::activity_over_silence_db);
-            return;
-        }
         if (manualEnd)
         {
             const auto drop = framesFor(thr::session::click_guard_s);
             speech_.resize(speech_.size() - std::min(speech_.size(), drop));
         }
         analysed();
-        auto take = core::analysePhraseTake(silence_, speech_, ctx_.sampleRate);
-        silence_.clear();
+        auto take = core::analysePhraseTake(speech_, ctx_.sampleRate);
         speech_.clear();
         vadPower_ = 0.0;
-        vadUsed_ = voicedRunFrames_ = quietFrames_ = 0;
+        vadUsed_ = quietFrames_ = 0;
+        windowsDb_.clear();
+        sawDigitalSilence_ = false;
         hasSpoken_ = false;
 
         if (compare_)
@@ -1299,9 +1321,8 @@ private:
             const auto& l = check.limit;
             core::PhraseResult result;
             result.verdict = {check.state, check.unknownReason, check.hint};
-            result.measures = {
-                check.gainDb, d.levelDb, d.silenceDb, d.lowDb, d.highDb, d.alphaDb, d.f0Semitones,     d.roomDb,
-                d.rate,       l.levelDb, l.silenceDb, l.lowDb, l.highDb, l.alphaDb, d.silenceReliable, seg.round};
+            result.measures = {d.levelDb, d.lowDb,   d.highDb, d.alphaDb, d.f0Semitones, d.roomDb,
+                               d.rate,    l.levelDb, l.lowDb,  l.highDb,  l.alphaDb,     seg.round};
             results_.push_back({std::move(result), takeStartFrame_});
             addRound(seg.round < std::numeric_limits<int>::max() ? seg.round + 1 : seg.round);
         }
@@ -1314,13 +1335,16 @@ private:
     PhraseReference reference_;
     bool compare_;
     std::size_t vadFrames_;
-    std::vector<double> silence_, speech_;
+    std::vector<double> speech_;
     std::deque<IntermediatePhraseResult> results_;
     std::uint64_t takeStartFrame_ = 0;
-    double vadGateDb_ = phrase::speech_vad_floor_dbfs;
     double vadPower_ = 0.0;
+    // 跨遍保留：同一次运行里底噪不变，前几遍的停顿也能帮后面的遍定门限
+    double quietestVadDb_ = std::numeric_limits<double>::infinity();
+    double loudestVadDb_ = -std::numeric_limits<double>::infinity();
+    std::vector<double> windowsDb_; // 这一遍每个 VAD 窗的电平，门限变了就整体重判
+    bool sawDigitalSilence_ = false; // 这一遍出现过数字静音窗
     std::size_t vadUsed_ = 0;
-    std::size_t voicedRunFrames_ = 0;
     std::size_t quietFrames_ = 0;
     bool hasSpoken_ = false;
 };

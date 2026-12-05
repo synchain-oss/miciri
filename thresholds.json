@@ -1395,13 +1395,6 @@
       "date": null,
       "note": "帧移"
     },
-    "silence_s": {
-      "value": 3,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "调用方采集安静段的目标时长，分析使用传入的完整帧"
-    },
     "sample_rate_hz": {
       "value": [8000, 768000],
       "state": "pending",
@@ -1451,12 +1444,19 @@
       "date": null,
       "note": "FFT 长度至少为帧长的倍数"
     },
-    "activity_over_silence_db": {
+    "activity_noise_percentile": {
+      "value": 5,
+      "state": "pending",
+      "source": "工程起始值：合成信号验证，待实录标定",
+      "date": null,
+      "note": "估这一遍底噪用的未削波帧电平百分位（朗读前后与词间停顿里只有底噪的帧）"
+    },
+    "activity_over_noise_db": {
       "value": 12,
       "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "source": "工程起始值：沿用原安静段余量，待实录标定",
       "date": null,
-      "note": "活跃帧需高于独立安静段的电平余量"
+      "note": "第 95 与低百分位相差至少这么多才算看得出底噪；看得出时活跃帧需高于底噪估计这么多（相差不到两倍取正中），看不出时改看有基频的帧数"
     },
     "activity_level_percentile": {
       "value": 95,
@@ -1647,13 +1647,6 @@
       "date": null,
       "note": "K 加权电平容差下限"
     },
-    "silence_limit_min_db": {
-      "value": 2.5,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "安静段电平容差下限"
-    },
     "low_limit_min_db": {
       "value": 2.5,
       "state": "pending",
@@ -1689,33 +1682,12 @@
       "date": null,
       "note": "保留的词尾能量比容差下限，当前房间量只读数"
     },
-    "gain_agreement_db": {
-      "value": 3,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "给出增益提示时朗读与安静段变化的最大差"
-    },
     "distance_level_min_db": {
       "value": 4,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
       "note": "给出距离方向提示的最小绝对电平差"
-    },
-    "silence_min_effective_s": {
-      "value": 2,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "安静段可靠所需的最短有效时长"
-    },
-    "silence_max_iqr_db": {
-      "value": 4,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "安静段可靠所允许的帧电平四分位距上限"
     },
     "distance_low_support_db": {
       "value": 1,
@@ -1743,14 +1715,14 @@
       "state": "pending",
       "source": "规格起始值",
       "date": null,
-      "note": "安静段丢掉开头的时长，避开开始点击声"
+      "note": "朗读段丢掉开头的时长，避开开始点击声"
     },
     "speech_min_s": {
       "value": 1.0,
       "state": "pending",
       "source": "规格起始值",
       "date": null,
-      "note": "朗读段最短有效时长；手动结束按丢掉 session.click_guard_s 后计，自动结束按整段时长计"
+      "note": "朗读段最短有效时长（扣除开头 silence_drop_s 后计）；手动结束再扣除结尾 session.click_guard_s 后计"
     },
     "speech_max_s": {
       "value": 15.0,
@@ -1778,7 +1750,14 @@
       "state": "pending",
       "source": "规格起始值",
       "date": null,
-      "note": "朗读段有声帧判定的绝对电平下限（安静段接近数字零时托底）"
+      "note": "朗读段有声帧与活跃帧判定的绝对电平下限（无安静段时托底，防止纯底噪被判成朗读）"
+    },
+    "speech_vad_over_floor_db": {
+      "value": 12,
+      "state": "pending",
+      "source": "工程起始值：沿用原安静段余量，待实录标定",
+      "date": null,
+      "note": "会话有声门限高于本次运行最安静一窗的余量；最响与最安静一窗相差不到两倍余量时取两者正中，相差不到一倍余量时不算有声（与绝对下限取大）"
     },
     "reference_rounds": {
       "value": 2,

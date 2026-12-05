@@ -675,6 +675,9 @@
     color: var(--txt-1);
     margin-left: var(--sp-24);
 }
+.rm__aux:first-child {
+    margin-left: 0;
+}
 .rm__dots {
     display: flex;
     gap: var(--sp-18);
