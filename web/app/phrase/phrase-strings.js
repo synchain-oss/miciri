@@ -4,7 +4,7 @@ export default {
     zh: {
         "phrase.title": "参考句对照",
         "phrase.back": "返回报告",
-        "phrase.report-hint": "建议先按报告改好再建参考。",
+        "phrase.report-hint": "建议先按报告调整后再建立参考。",
         "phrase.sentence": "她拍拍手，悄悄说：四十只兔子跑上山坡。",
         "phrase.build-help": "请朗读两遍例句。两遍尽量保持一致：同样的距离、朝向、音量和读法，不要动增益旋钮。",
         "phrase.check-help": "用建参考时的方式朗读完整例句：同样的距离、朝向、音量和读法，不要动增益旋钮。",
@@ -66,7 +66,7 @@ export default {
     en: {
         "phrase.title": "Reference phrase",
         "phrase.back": "Back to report",
-        "phrase.report-hint": "It is best to fix the items in the report before building a reference.",
+        "phrase.report-hint": "It is best to make the adjustments in the report before building a reference.",
         "phrase.sentence": "She claps her hands and whispers: forty rabbits run up the hill.",
         "phrase.build-help":
             "Read the example twice. Keep both takes as consistent as possible: same distance, angle, volume, and delivery, and do not touch the gain knob.",
@@ -135,7 +135,8 @@ export default {
     fr: {
         "phrase.title": "Phrase de référence",
         "phrase.back": "Retour au rapport",
-        "phrase.report-hint": "Il est conseillé de suivre d’abord le rapport avant de créer la référence.",
+        "phrase.report-hint":
+            "Il est conseillé d’effectuer d’abord les réglages indiqués dans le rapport avant de créer la référence.",
         "phrase.sentence": "Elle tape dans ses mains et chuchote\u202f: quarante lapins montent la colline.",
         "phrase.build-help":
             "Lisez l’exemple deux fois. Gardez les deux prises aussi constantes que possible\u202f: même distance, orientation, volume et façon de lire, et ne touchez pas au bouton de gain.",
