@@ -99,7 +99,7 @@ double w = miciri::thr::noise::frame_ms;  // 数值一律 double
 全部为 `pending`，来自规格和合成信号与几条真实话筒链路的验证。语速只记录比值，不设容差。
 见 [算法说明](../ALGORITHMS.md#参考句对照)。
 
-`phrase.min_clean_points` 按两边均活跃且未削波的对齐点计数，基频另用两边均有估计的点。不再采集前置安静段：活跃帧阈值取朗读电平第 95 百分位减 `activity_below_level_db` 与 `speech_vad_floor_dbfs` 的较大者；第 95 与第 `activity_noise_percentile` 百分位相差至少 `activity_over_noise_db` 时，再与“低百分位加 `activity_over_noise_db`（相差不到两倍时取正中）”取大；相差不够时，有基频的帧不足 `min_clean_points` 按点数不足处理。数字静音的帧不参与这些百分位，也不更新会话的最安静一窗。会话判断“说完后的安静”时，最响与最安静一窗相差不到 `speech_vad_over_floor_db` 不算有声；相差够了，门限取最安静一窗加 `speech_vad_over_floor_db`，相差不到两倍时取两者正中，以 `speech_vad_floor_dbfs` 托底，门限变了按新门限重判这一遍已收的窗。
+`phrase.min_clean_points` 按两边均活跃且未削波的对齐点计数，基频另用两边均有估计的点。不再采集前置安静段：活跃帧阈值取朗读电平第 95 百分位减 `activity_below_level_db` 与 `speech_vad_floor_dbfs` 的较大者；第 95 与第 `activity_noise_percentile` 百分位相差至少 `activity_over_noise_db` 时，再与“低百分位加 `activity_over_noise_db`（相差不到两倍时取正中）”取大；相差不够时，有基频的帧不足 `min_clean_points` 按点数不足处理。数字静音的帧不参与这些百分位，也不更新会话的最安静一窗；这一遍出现过数字静音窗时，会话门限再不高于最响一窗减两倍 `speech_vad_over_floor_db`。会话判断“说完后的安静”时，最响与最安静一窗相差不到 `speech_vad_over_floor_db` 不算有声；相差够了，门限取最安静一窗加 `speech_vad_over_floor_db`，相差不到两倍时取两者正中，以 `speech_vad_floor_dbfs` 托底，门限变了按新门限重判这一遍已收的窗。
 
 `phrase` 的总判使用朗读电平及三个谱比（低频、高频、alpha）的容差。两遍参考差值的绝对值乘 `variation_factor` 后，与对应下限取较大值。
 保留基频和房间量的下限键，当前只报差值，结果中的对应容差为 NaN。距离提示不再要求安静段，直接检查电平变化达到 `distance_level_min_db` 且 `distance_low_support_db` 或 `distance_high_support_db` 给出沿电平变化方向的谱比证据（只改增益不改变高低频平衡，会被频带护栏挡住）。

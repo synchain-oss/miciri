@@ -361,6 +361,32 @@ TEST_CASE("参考句底噪高于绝对下限时纯底噪建不成参考，底噪
         CHECK(alignPhrase(a, b).match == PhraseMatch::InsufficientPoints);
     }
 
+    SECTION("reading with pauses gated to exact zeros by an upstream noise gate stays consistent")
+    {
+        // 上游噪声门：10 ms 一块，低于门限的块整块置零，停顿和朗读前后都是精确的零
+        const auto gated = [&](double rate) {
+            auto x = sentence(fs, false, rate, 0.5, 0.5);
+            const auto block = static_cast<std::size_t>(0.01 * fs);
+            for (std::size_t start = 0; start < x.size(); start += block)
+            {
+                const auto stop = std::min(x.size(), start + block);
+                double power = 0.0;
+                for (auto i = start; i < stop; ++i)
+                    power += x[i] * x[i];
+                if (power / static_cast<double>(stop - start) < 1e-6)
+                    std::fill(x.begin() + static_cast<std::ptrdiff_t>(start),
+                              x.begin() + static_cast<std::ptrdiff_t>(stop), 0.0);
+            }
+            return x;
+        };
+        const auto a = analysePhraseTake(gated(1.0), fs);
+        const auto b = analysePhraseTake(gated(1.03), fs);
+        REQUIRE(alignPhrase(a, b).sameSentence);
+        const auto check = checkPhrase(a, b, analysePhraseTake(gated(0.98), fs));
+        CHECK(check.unknownReason != PhraseUnknownReason::InsufficientPoints);
+        CHECK(check.state == PhraseState::Consistent);
+    }
+
     SECTION("reading inside the raised noise floor with 1 s of noise in front stays consistent")
     {
         const auto noisySentence = [&](double rate, std::uint64_t seed) {

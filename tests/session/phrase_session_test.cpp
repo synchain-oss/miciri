@@ -499,6 +499,25 @@ TEST_CASE("phrase auto-end requires continuous voice and full 1 s trailing silen
         CHECK(script->live().round == 2);
     }
 
+    SECTION("pauses gated to exact zeros by an upstream noise gate still end the take")
+    {
+        // 上游噪声门：开口前、两个词之间和说完后都是精确的零，非零的只有平稳的人声
+        const auto zeros = [](double seconds) {
+            return std::vector<double>(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0);
+        };
+        const auto word = [](double seconds, double hz) {
+            std::vector<double> x(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0);
+            addVowel(x, kFs, 0.0, seconds, hz, 0.15);
+            return x;
+        };
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        feedBlocks(*script, concat({zeros(thr::phrase::silence_drop_s + 0.3), word(0.75, 150.0), zeros(0.15),
+                                    word(0.75, 170.0), zeros(0.75)}));
+        CHECK(script->live().round == 1);
+        feedBlocks(*script, zeros(0.35));
+        CHECK(script->live().round == 2);
+    }
+
     SECTION("speech only about 20 dB above a raised noise floor still ends after trailing quiet")
     {
         // 人声约 -35 dBFS、底噪约 -55 dBFS：门限取两者正中，底噪不算有声，说完后仍等得到安静
