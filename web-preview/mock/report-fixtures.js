@@ -4,10 +4,9 @@
 // fixes 与 advice 是原生侧算出来的，这里按 BRIDGE 契约里写的决策表直接给，不在预览里重算。
 
 import {
-    STALE_SECTIONS,
     STEP_SECTIONS,
     bandwidthLevels,
-    markStale,
+    expireResults,
     resultsFor,
     voiceSpectrumNoise,
     voiceSpectrumSpeech,
@@ -46,8 +45,7 @@ export function withSection(snap, name, patch) {
 /** 按过期规则标过期（与假桥的 reportChange 一致），返回新快照。 */
 export function staled(snap, kind) {
     const out = structuredClone(snap);
-    for (const name of STALE_SECTIONS[kind]) if (out.results[name]) out.results[name].stale = true;
-    for (const id of Object.keys(STEP_SECTIONS)) markStale(out, id);
+    expireResults(out, kind);
     return out;
 }
 

@@ -40,30 +40,23 @@ const LEGEND_ITEMS = [
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-/** 过期、缺测和旧快照都没有可显示的低频截止。 */
+/** 快照只给未过期的低频结论；stale 只属于高频。 */
 export function lowCutFrequency(bw) {
-    return !bw?.stale && bw?.lowCutState === "lowcut" && Number.isFinite(bw.lowCutHz) && bw.lowCutHz > 0
-        ? bw.lowCutHz
-        : null;
+    return bw?.lowCutState === "lowcut" && Number.isFinite(bw.lowCutHz) && bw.lowCutHz > 0 ? bw.lowCutHz : null;
 }
 
-/** 频谱图需要的字段齐全、未过期且至少有一个有效人声电平点时返回 true。 */
+/** 有频段坐标时，可画低频截止或带有效人声电平的未过期高频结果。 */
 export function hasVoiceSpectrum(bw, bands) {
-    if (!bw || bw.stale) return false;
     const hz = bands?.voiceSpectrumHz;
+    if (!bw || !Array.isArray(hz) || !hz.length || !hz.every((f) => Number.isFinite(f) && f > 0)) return false;
+    if (lowCutFrequency(bw) !== null) return true;
     const speech = bw.spectrumSpeechDb;
-    return (
-        Array.isArray(hz) &&
-        hz.length > 0 &&
-        hz.every((f) => Number.isFinite(f) && f > 0) &&
-        Array.isArray(speech) &&
-        speech.length === hz.length &&
-        speech.some(Number.isFinite)
-    );
+    return !bw.stale && Array.isArray(speech) && speech.length === hz.length && speech.some(Number.isFinite);
 }
 
 /** 读屏一句话概括人声频谱图的状态。 */
 export function voiceSpectrumAria(bw) {
+    if (bw?.stale) return null;
     if (bw?.state === "ok") return { key: "flow.bw.spec.aria.ok" };
     // 只有已判定缺高频（lacking / cutoff）才读截止频率；unknown 即使带着 lackingFromHz 也不能读成确定结论。
     if (bw?.state !== "lacking" && bw?.state !== "cutoff") return { key: "flow.bw.spec.aria.unknown" };
@@ -74,17 +67,19 @@ export function voiceSpectrumAria(bw) {
     return { key: "flow.bw.spec.aria.missing" };
 }
 
-/** 计算人声频谱图的数据模型；缺数据或过期返回 null。纯函数，可在 Node 测试。 */
+/** 计算人声频谱图的数据模型。纯函数，可在 Node 测试。 */
 export function voiceSpectrumModel(bw, bands) {
     if (!hasVoiceSpectrum(bw, bands)) return null;
     const hz = bands.voiceSpectrumHz;
-    const speech = bw.spectrumSpeechDb;
+    const speech =
+        Array.isArray(bw.spectrumSpeechDb) && bw.spectrumSpeechDb.length === hz.length ? bw.spectrumSpeechDb : [];
     const noise =
         Array.isArray(bw.spectrumNoiseDb) && bw.spectrumNoiseDb.length === hz.length ? bw.spectrumNoiseDb : [];
     const tone = Array.isArray(bw.spectrumTone) && bw.spectrumTone.length === hz.length ? bw.spectrumTone : [];
     const mid = speech.filter((v, i) => Number.isFinite(v) && hz[i] >= REF_LO_HZ && hz[i] <= REF_HI_HZ);
-    const refDb = Math.max(...(mid.length ? mid : speech.filter(Number.isFinite)));
-    const cutoffHz = Number.isFinite(bw.voiceCutoffHz) && bw.voiceCutoffHz > 0 ? bw.voiceCutoffHz : 0;
+    const reference = mid.length ? mid : speech.filter(Number.isFinite);
+    const refDb = reference.length ? Math.max(...reference) : 0;
+    const cutoffHz = !bw.stale && Number.isFinite(bw.voiceCutoffHz) && bw.voiceCutoffHz > 0 ? bw.voiceCutoffHz : 0;
     return { hz, speech, noise, tone, refDb, cutoffHz, lowCutHz: lowCutFrequency(bw), aria: voiceSpectrumAria(bw) };
 }
 
@@ -149,7 +144,7 @@ export function voiceSpectrumBlock(bw, bands, t, opts = {}) {
     const noiseD = curvePath(m.noise, m.hz, xAt, yAt);
     const speechD = curvePath(m.speech, m.hz, xAt, yAt);
     const aria = [
-        t(m.aria.key, m.aria.vars),
+        m.aria ? t(m.aria.key, m.aria.vars) : null,
         m.lowCutHz ? t("flow.bw.spec.aria.lowcut", { hz: integer(m.lowCutHz) }) : null,
     ].filter(Boolean);
     const chart = svg(

@@ -240,6 +240,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Fixed
 
+- Keep report cards readable with low-frequency guidance in Chinese, English, and French. A fresh low-frequency warning stays visible when the high-frequency result expires.
+
 - Voice high-frequency analysis: short, continuous readings without a real pause no longer mistake trailing voice for an
   audio-path cutoff or falsely report that the recording level is too low.
 - The report no longer says the recording position moved after a gain-only or channel-layout change.

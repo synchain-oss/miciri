@@ -113,10 +113,10 @@ try {
         for (const n of skip.includes("top") ? [] : ${qa(".rp .fix, .rp .dist")}) {
             if (n.getBoundingClientRect().bottom > top.bottom + 1) bad.push(n.className + " 超出顶部一行");
         }
-        for (const n of ${qa(".rp .rc, .rp .fix, .rp .dist, .rp .chg, .rp__restored")}) {
+        for (const n of ${qa(".rp .rc, .rp .fix, .rp .dist, .rp .chg, .rp__restored, .rp__bandwidth, .rp__bandwidth > span")}) {
             const r = n.getBoundingClientRect();
             if (r.left < main.left - 1 || r.right > main.right + 1 || r.top < main.top - 1 || r.bottom > main.bottom + 1) bad.push(n.className + " 超出主区");
-            if (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1) bad.push(n.className + " 内容溢出");
+            if (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1) bad.push((n.dataset.card || n.className || n.localName) + " 内容溢出");
         }
         // 卡角的重测图标叠在卡上：整个在卡内，不压住卡名、词和数字
         for (const b of skip.includes("icon") ? [] : ${qa(".rp .rc-slot__retest")}) {
@@ -979,6 +979,15 @@ try {
                 run.eq(await fitReport(), [], `${label}：报告卡片都在主区内、内容不溢出`);
                 run.eq(await pageLayoutProblems(page, FD, win), [], `${label}：不裁字、不压住别的字`);
             }
+        }
+    }
+
+    // 带宽提示占用主区高度。逐张量卡片本身，避免只检查窗口时漏掉卡底的内容。
+    for (const lang of ["zh", "en", "fr"]) {
+        for (const scene of Object.keys(SCENES).filter((name) => name.startsWith("bandwidth"))) {
+            await load(`?lang=${lang}&scale=1`, scene);
+            await page.eval(`${FD}.fonts.ready.then(() => 1)`);
+            run.eq(await fitReport(["icon"]), [], `${lang} ${scene}：报告卡片和整段带宽提示都可见`);
         }
     }
 

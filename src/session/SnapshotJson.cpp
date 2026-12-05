@@ -323,6 +323,8 @@ void put(Json& j, const BandwidthResult& r, bool stale)
     if (r.voice || r.lowCut.state == LowCutState::LowCut)
     {
         auto tones = voice.spectrumTone;
+        if (stale && r.lowCut.state == LowCutState::LowCut)
+            tones.fill(SpectrumTone::None);
         tintVoiceLowCut(r.lowCut, tones);
         j.openArray();
         for (const SpectrumTone t : tones)

@@ -309,6 +309,26 @@ export const STEP_SECTIONS = {
     direction: ["direction"],
 };
 
+/** 报告改动时使对应区段过期，同时清掉快照里的低频结论。 */
+export function expireResults(snap, kind) {
+    for (const name of STALE_SECTIONS[kind]) {
+        const result = snap.results[name];
+        if (result) result.stale = true;
+        if (name !== "bandwidth") continue;
+        for (const bw of [result, snap.connect.bandwidth, snap.quietBandwidth]) {
+            if (bw)
+                Object.assign(bw, {
+                    stale: true,
+                    lowCutState: "unknown",
+                    lowCutReason: "none",
+                    lowCutHz: null,
+                    f0Hz: null,
+                });
+        }
+    }
+    for (const id of Object.keys(STEP_SECTIONS)) markStale(snap, id);
+}
+
 /**
  * 过期按区段算（桥契约）：做完的一步只要它产出的某一个区段过期，status 就是 stale。原地改 snap.steps[id]。
  * 进行中的步骤不改；假桥的 reportChange、取消一轮后恢复的状态、报告夹具都用这一条，免得三处各写一份。

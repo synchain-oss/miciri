@@ -320,7 +320,7 @@ try {
             await click(part("detail-close"));
         }
 
-        // 低频归因、过期和旧快照都用正常高频验证，避免高频本身的警告掩盖低频误报。
+        // 声音归因与截止频率取整。
         await open(lang, "bandwidthLowCut");
         await page.eval(`${mock}.mutate(s => {
             s.connect.bandwidth.lowCutReason = "voice";
@@ -331,9 +331,46 @@ try {
             (await read(`${spec} .bw__label`))?.replace(/\s+/g, " ") === copy.lowLabel,
             `${lang}：低频截止四舍五入`,
         );
+
+        await open(lang, "bandwidthPhone");
+        await page.eval(`${mock}.mutate(s => {
+            for (const bw of [s.connect.bandwidth, s.results.bandwidth]) bw.stale = true;
+        })`);
+        const checkOnlyLow = (message, place) =>
+            run.check(
+                message?.includes(copy.lowPath) && !message.includes(copy.phoneHigh),
+                `${lang} ${place}：只显示新低频`,
+            );
+        checkOnlyLow(await read(line), "连接页");
+        if (await count(`${spec} svg`)) await checkMarks([300]);
+        else run.check(false, `${lang}：高频过期时仍有低频频谱图`);
+        await go("position");
+        await page.waitFor(`${q(part("result"))}?.dataset.step === "position"`);
+        checkOnlyLow(await read(part("position-bandwidth")), "距离页");
+        await go("report");
+        await page.waitFor(`!!${q(part("report-page"))}`);
+        checkOnlyLow(await read(notice), "报告");
+        checkOnlyLow(await page.eval(`${q(pill)}.title.replace(/\\s+/g, " ")`), "电平卡");
+        run.eq(await read(pill), copy.pillLow, `${lang}：电平卡显示新低频标签`);
+        run.eq(await page.eval(`${q(pill)}.dataset.tone`), "amber", `${lang}：新低频标签仍为琥珀色`);
+        await openNoiseDetail();
+        if (await count(`${spec} svg`)) await checkMarks([300]);
+        else run.check(false, `${lang}：高频过期时详情仍有低频频谱图`);
+        await click(part("detail-close"));
+
+        // 通过假桥报告改动，高低频一起过期。
+        await page.eval(`${mock}.reportChange("gain")`);
+        run.eq(await read(notice), null, `${lang}：两边都过期时报告没有提示`);
+        run.eq(await page.eval(`${q(pill)}.hidden && !${q(pill)}.title`), true, `${lang}：两边都过期时电平卡没有提示`);
+        await go("connect");
+        run.check(!(await read(line)), `${lang}：两边都过期时连接页没有提示`);
+        run.eq(await count(`${part("connect")} ${spec}`), 0, `${lang}：两边都过期时没有人声频谱图`);
+
+        // 用正常高频验证缺测和旧快照，避免高频警告掩盖低频误报。
         for (const patch of [
-            "bw.stale = true",
-            'bw.lowCutState = "unknown"; bw.lowCutReason = "no-pause"',
+            ...["no-pause", "sample-rate", "too-short", "invalid-input", "future-reason"].map(
+                (reason) => `bw.lowCutState = "unknown"; bw.lowCutReason = ${JSON.stringify(reason)}`,
+            ),
             "delete bw.lowCutState; delete bw.lowCutReason; delete bw.lowCutHz; delete bw.f0Hz",
         ]) {
             await open(lang, "bandwidthLowCut");

@@ -192,6 +192,13 @@ run.eq(
     "位置步单独显示低频结论",
 );
 run.eq(voiceSpectrumModel(lowCut.connect.bandwidth, lowCut.bands)?.lowCutHz, 300, "频谱保留低频截止");
+const lowWithoutSpectrum = { ...lowCut.results.bandwidth, stale: true, spectrumSpeechDb: null, spectrumNoiseDb: null };
+const lowOnlyChart = voiceSpectrumModel(lowWithoutSpectrum, lowCut.bands);
+run.eq(
+    [lowOnlyChart?.lowCutHz, lowOnlyChart?.cutoffHz, lowOnlyChart?.aria],
+    [300, 0, null],
+    "缺少高频频谱读数时仍可画低频截止",
+);
 run.check(!reportHasFixes(lowCut) && !reportHasFixes(path4k), "频段缺失（低频、高频）只在带宽提示里说，不算待改项");
 const lowWithoutHigh = {
     ...lowCut,
@@ -208,5 +215,13 @@ for (const lowCutHz of [undefined, null, 0, -300, "300", Infinity, NaN]) {
     const s = { ...lowCut, results: { ...lowCut.results, bandwidth: bw } };
     run.eq(resultModel(s, "position").voiceLowCut, null, `无效低频截止 ${lowCutHz} 不生成提示`);
     run.eq(voiceSpectrumModel(bw, s.bands)?.lowCutHz, null, `无效低频截止 ${lowCutHz} 不生成标记`);
+}
+const expired = staled(SCENES.bandwidthPhone(), "gain");
+for (const bw of [expired.connect.bandwidth, expired.results.bandwidth]) {
+    run.eq(
+        [bw.stale, bw.lowCutState, bw.lowCutReason, bw.lowCutHz, bw.f0Hz],
+        [true, "unknown", "none", null, null],
+        "模拟改动后高低频一起过期",
+    );
 }
 run.finish();

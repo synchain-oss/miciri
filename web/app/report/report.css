@@ -63,9 +63,6 @@
     height: 224px;
     flex: none;
 }
-.rp[data-low-cut="1"] .rp__top {
-    height: 200px;
-}
 .rp__grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -75,6 +72,25 @@
     gap: var(--sp-10);
     flex: 1;
     min-height: 0;
+}
+/* 低频提示可能多占几行。卡片先保住内容高度，整页放不下时一起滚动。 */
+.rp[data-low-cut="1"] {
+    overflow-y: auto;
+}
+.rp[data-low-cut="1"] .rp__top {
+    height: auto;
+    min-height: 180px;
+    grid-template-rows: minmax(min-content, 1fr);
+}
+.rp[data-low-cut="1"] .dist__summary {
+    min-height: 0;
+}
+.rp[data-low-cut="1"] .rp__grid {
+    grid-template-rows: minmax(min-content, 0.93fr) minmax(min-content, 1.07fr);
+    min-height: min-content;
+}
+.rp[data-low-cut="1"] :is(.rc, .chg) {
+    padding-block: var(--sp-6);
 }
 /* 耳机麦没有方向卡：8 张卡，“做了改动？”格补满第二行 */
 .rp__grid[data-n="8"] .chg {

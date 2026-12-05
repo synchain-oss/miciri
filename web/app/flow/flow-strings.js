@@ -19,9 +19,9 @@ export default {
         "flow.bw.sourceSpeech": "朗读",
         "flow.bw.voice.ok": "人声中的高频正常。",
         "flow.bw.lowcut.path":
-            "人声中的低频明显偏少，约 {hz} Hz 以下疑似在音频路径中被切掉。常见于手机或蓝牙耳机的通话模式、系统的通话处理或设备自带的低切。请检查输入设备和连接方式。",
+            "人声中的低频明显偏少，约 {hz} Hz 以下疑似在音频路径中被切掉，常见于通话模式或设备自带的低切。请检查输入设备和连接方式。",
         "flow.bw.lowcut.voice":
-            "人声中的低频明显偏少，约 {hz} Hz 以下几乎没有声音。可能是话筒或设备自带的低切，也可能是通话模式。请检查输入设备和连接方式。",
+            "人声中的低频明显偏少，约 {hz} Hz 以下几乎没有声音，可能是话筒或设备自带的低切。请检查输入设备和连接方式。",
         "flow.bw.voice.cutoff":
             "高频发现异常：约 {khz} kHz 以上几乎没有声音。可能是话筒本身的上限或被音频路径影响（设备、连接方式和采样率）。",
         "flow.bw.voice.path": "人声中的高频明显偏少，疑似高频在音频路径中被截断。请检查输入设备、连接方式和采样率。",
@@ -479,9 +479,9 @@ export default {
         "flow.bw.sourceSpeech": "speech",
         "flow.bw.voice.ok": "High frequencies in your voice look normal.",
         "flow.bw.lowcut.path":
-            "Low frequencies in your voice are noticeably weak. Frequencies below about {hz} Hz may be getting cut in the audio path. Common causes include call mode on phones or Bluetooth headsets, system call processing, or a built-in low-cut filter. Check your input device and how it’s connected.",
+            "Your voice is noticeably weak in the lows. Frequencies below about {hz} Hz may be cut in the audio path, often by call mode or a built-in low-cut filter. Check your input device and how it’s connected.",
         "flow.bw.lowcut.voice":
-            "Low frequencies in your voice are noticeably weak. There’s almost no sound below about {hz} Hz. This could be due to call mode or a low-cut filter built into your mic or device. Check your input device and how it’s connected.",
+            "Your voice is noticeably weak in the lows, with almost no sound below about {hz} Hz. A filter built into your mic or device may be cutting the lows. Check your input device and how it’s connected.",
         "flow.bw.voice.cutoff":
             "High-frequency anomaly: almost nothing comes through above about {khz} kHz. This may be the mic’s own limit or an effect of the audio path (device, connection type and sample rate).",
         "flow.bw.voice.path":
@@ -992,9 +992,9 @@ export default {
         "flow.bw.sourceSpeech": "lecture",
         "flow.bw.voice.ok": "Les hautes fréquences de votre voix semblent normales.",
         "flow.bw.lowcut.path":
-            "Les graves de votre voix sont nettement atténués. Les fréquences sous environ {hz}\u00a0Hz semblent coupées dans le trajet audio. Cela arrive souvent avec le mode appel d’un téléphone ou d’un casque Bluetooth, le traitement des appels par le système ou un filtre coupe-bas intégré. Vérifiez votre appareil d’entrée et son mode de connexion.",
+            "Votre voix manque nettement de graves. Les fréquences sous environ {hz}\u00a0Hz semblent coupées dans le trajet audio, souvent par le mode appel ou un filtre coupe-bas intégré. Vérifiez votre appareil d’entrée et sa connexion.",
         "flow.bw.lowcut.voice":
-            "Les graves de votre voix sont nettement atténués. Il n’y a presque aucun son sous environ {hz}\u00a0Hz. Cela peut venir du mode appel ou d’un filtre coupe-bas intégré au micro ou à l’appareil. Vérifiez votre appareil d’entrée et son mode de connexion.",
+            "Votre voix manque nettement de graves, avec presque aucun son sous environ {hz}\u00a0Hz. Un filtre coupe-bas intégré à votre micro ou à l’appareil peut en être la cause. Vérifiez votre appareil d’entrée et sa connexion.",
         "flow.bw.voice.cutoff":
             "Anomalie dans les aigus\u202f: presque rien ne passe au-dessus d’environ {khz}\u00a0kHz. Cela peut venir de la limite du micro lui-même ou du trajet audio (appareil, type de connexion et fréquence d’échantillonnage).",
         "flow.bw.voice.path":
