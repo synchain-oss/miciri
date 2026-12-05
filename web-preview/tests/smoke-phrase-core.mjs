@@ -22,20 +22,34 @@ if (run.check(typeof phraseResult === "function", "有参考句对照模型")) {
         run.eq([model.conclusion, model.actions], outcome, name);
     }
     const diff = PHRASE_SCENES.different().results.phrase;
-    run.eq(phraseResult({ ...diff, alphaDeltaDb: -5 }).outside, ["alpha"], "列出超容差的高低频平衡");
+    run.eq(phraseResult(diff).checked.find((row) => row.id === "level").status, "fail", "显示音量的逐项结论");
     run.eq(
         phraseResult({ ...diff, state: "unknown", unknownReason: "missing-measures" }).conclusion,
         "missing-measures",
         "缺测有单独说明",
     );
-    run.eq(phraseResult(PHRASE_SCENES.rejected().results.phrase).pointers, [], "句子不符不画指针");
+    run.check(
+        phraseResult(PHRASE_SCENES.rejected().results.phrase).checked.every((row) => row.position === null),
+        "句子不符不画指针",
+    );
     // 旧工程读回时万一仍带已停用的 gain-changed，也回退到通用的再试一次
     run.eq(phraseResult({ ...diff, hint: "gain-changed" }).actions, ["try-again"], "已停用的增益提示回退为再读一遍");
+    const noPitch = {
+        ...diff,
+        state: "unknown",
+        unknownReason: "missing-measures",
+        checkStatuses: diff.checkStatuses.map((s, i) => (i === 5 ? "unknown" : s === "fail" ? "pass" : s)),
+    };
+    run.eq(phraseResult(noPitch).actions, ["pitch-unknown"], "勾了音高却没测到时提示可以取消勾选");
+    run.eq(phraseResult(noPitch, ["level", "distance", "low", "high", "alpha"]).actions, [], "没勾音高时不出这条提示");
+    run.eq(phraseResult({ ...noPitch, stale: true }).actions, [], "过期时不出音高提示");
     const stale = phraseResult({ ...diff, stale: true });
-    run.eq([stale.conclusion, stale.actions, stale.outside], ["stale", [], []], "过期压过旧结论、动作与超容差列表");
-    run.eq(stale.pointers.length, 3, "过期保留三项读数");
+    run.eq([stale.conclusion, stale.actions], ["stale", []], "过期压过旧结论、动作与超容差列表");
+    run.eq(stale.checked.filter((row) => row.position !== null).length, 3, "过期保留三项读数");
     run.eq(
-        phraseResult({ ...diff, highDeltaDb: null }).pointers.map((p) => [p.id, p.position === null]),
+        phraseResult({ ...diff, highDeltaDb: null })
+            .checked.filter((row) => ["level", "low", "high"].includes(row.id))
+            .map((p) => [p.id, p.position === null]),
         [
             ["level", false],
             ["low", false],

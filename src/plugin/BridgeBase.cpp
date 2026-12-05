@@ -172,6 +172,30 @@ juce::var respondSetNav(const juce::Array<juce::var>& args, const std::function<
     return okResponse();
 }
 
+std::optional<std::uint8_t> parsePhraseChecks(const juce::Array<juce::var>& args)
+{
+    const auto* items = args.size() == 1 ? args[0].getArray() : nullptr;
+    constexpr auto names = core::kPhraseCheckItemNames;
+    static_assert(names.size() <= 8, "确认项位掩码只有 8 位");
+    if (items == nullptr || items->isEmpty() || items->size() > static_cast<int>(names.size()))
+        return std::nullopt;
+    std::uint8_t checks = 0;
+    for (const auto& item : *items)
+    {
+        if (!item.isString())
+            return std::nullopt;
+        const auto wanted = item.toString().toStdString();
+        const auto it = std::find(names.begin(), names.end(), wanted);
+        if (it == names.end())
+            return std::nullopt;
+        const auto bit = static_cast<std::uint8_t>(1u << static_cast<unsigned>(it - names.begin()));
+        if ((checks & bit) != 0)
+            return std::nullopt;
+        checks = static_cast<std::uint8_t>(checks | bit);
+    }
+    return checks;
+}
+
 juce::String paintDeltaNote(const juce::var& payload, const char* fieldName)
 {
     const auto delta = payload.getProperty(juce::Identifier(fieldName), juce::var());

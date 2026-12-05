@@ -56,6 +56,10 @@ miciri_add_test(NAME plugin_bridge_lang
   SOURCES bridge_lang_test.cpp "${_plugin_src}/BridgeBase.cpp" "${_plugin_src}/UiDefaultsStore.cpp"
   LINK juce::juce_data_structures)
 
+miciri_add_test(NAME plugin_bridge_phrase_checks
+  SOURCES bridge_phrase_checks_test.cpp "${_plugin_src}/BridgeBase.cpp" "${_plugin_src}/UiDefaultsStore.cpp"
+  LINK juce::juce_data_structures)
+
 # 带探针的处理器：同一份 MiciriProcessor.cpp 在 MICIRI_HOST_PROBE=1 下再编一遍，守住处理器里的接线（计数、写文件的时机、
 # 定时器）。数据块的内容、逐位直通同样在这个配置下验证。测试里要自己跑一会儿消息循环，需要放开模态循环。
 miciri_add_test(NAME plugin_host_probe_processor

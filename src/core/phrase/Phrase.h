@@ -71,14 +71,36 @@ struct PhraseMeasures
 
 PhraseMeasures comparePhrase(const PhraseTake& reference, const PhraseTake& take, const PhraseAlignment& alignment);
 
+using PhraseChecks = std::uint8_t;
+
+constexpr PhraseChecks phraseCheckBit(PhraseCheckItem item)
+{
+    return static_cast<PhraseChecks>(1u << static_cast<unsigned>(item));
+}
+
+inline constexpr PhraseChecks kAllPhraseChecks = (1u << kPhraseCheckItemNames.size()) - 1u;
+inline constexpr PhraseChecks kSpeechPhraseChecks = kAllPhraseChecks ^ phraseCheckBit(PhraseCheckItem::Rate);
+inline constexpr PhraseChecks kSingingPhraseChecks =
+    phraseCheckBit(PhraseCheckItem::Distance) | phraseCheckBit(PhraseCheckItem::High);
+
+constexpr bool validPhraseChecks(PhraseChecks checks)
+{
+    return checks != 0 && (checks & kAllPhraseChecks) == checks;
+}
+
 struct PhraseCheck
 {
     PhraseState state = PhraseState::Unknown;
     PhraseMeasures delta;
-    PhraseMeasures limit; // 基频、房间和语速仅供观察，容差为 NaN。
+    PhraseMeasures limit; // 房间无容差；语速容差用 log2 比值。
     PhraseHint hint = PhraseHint::None;
     PhraseUnknownReason unknownReason = PhraseUnknownReason::InsufficientPoints;
+    PhraseCheckStatuses statuses{};
 };
 
-PhraseCheck checkPhrase(const PhraseTake& referenceA, const PhraseTake& referenceB, const PhraseTake& take);
+PhraseMeasures phraseLimits(const PhraseMeasures& referenceDelta);
+double phraseDistanceLevelLimit(double levelLimitDb);
+PhraseCheck judgePhrase(PhraseCheck measured, PhraseChecks checks);
+PhraseCheck checkPhrase(const PhraseTake& referenceA, const PhraseTake& referenceB, const PhraseTake& take,
+                        PhraseChecks checks = kSpeechPhraseChecks);
 } // namespace miciri::core

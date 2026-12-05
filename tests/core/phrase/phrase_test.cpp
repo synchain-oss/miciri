@@ -84,9 +84,9 @@ TEST_CASE("参考句自比与容差下限")
     const auto limits = values(result.limit);
     for (std::size_t i = 0; i < expected.size(); ++i)
         CHECK(limits[i] == expected[i]);
-    CHECK(std::isnan(result.limit.f0Semitones));
+    CHECK(result.limit.f0Semitones == 1.0);
     CHECK(std::isnan(result.limit.roomDb));
-    CHECK(std::isnan(result.limit.rate));
+    CHECK(result.limit.rate == 0.25);
     CHECK(std::isnan(a.silenceLevelDb));
     CHECK(a.silenceEffectiveSec == 0.0);
     CHECK(std::isnan(a.silenceIqrDb));
@@ -252,7 +252,8 @@ TEST_CASE("参考句允许无基频的活跃语音")
     addHiss(speech, fs, 0.1, 0.8, 0.025, 41);
     const auto a = analysePhraseTake(speech, fs);
     CHECK(std::isnan(a.f0MedianSemitones));
-    CHECK(checkPhrase(a, a, a).state == PhraseState::Consistent);
+    CHECK(checkPhrase(a, a, a).unknownReason == PhraseUnknownReason::MissingMeasures);
+    CHECK(checkPhrase(a, a, a, kSingingPhraseChecks).state == PhraseState::Consistent);
     CHECK(alignPhrase(a, a).cleanPoints >= 70);
 }
 
@@ -418,12 +419,12 @@ TEST_CASE("参考句电平变化需要同向频带证据")
     CHECK(softer.delta.highDb == within(0.0, 0.1));
     CHECK(softer.hint == PhraseHint::None);
     const auto brighter = analysePhraseTake(scaled(highShelf(speech, fs, 2.0), 6.0), fs);
-    CHECK(checkPhrase(a, a, brighter).hint == PhraseHint::Closer);
+    CHECK(checkPhrase(a, a, brighter).hint == PhraseHint::None);
     const auto duller = analysePhraseTake(scaled(highShelf(speech, fs, -2.0), -6.0), fs);
-    CHECK(checkPhrase(a, a, duller).hint == PhraseHint::Farther);
+    CHECK(checkPhrase(a, a, duller).hint == PhraseHint::None);
 }
 
-TEST_CASE("词尾与基频的变化仅作读数")
+TEST_CASE("词尾仅作读数，音高变化参与判定")
 {
     const auto a = analysePhraseTake(sentence(48000), 48000);
     auto b = a;
@@ -433,9 +434,67 @@ TEST_CASE("词尾与基频的变化仅作读数")
     for (double& pitch : b.f0Semitones)
         pitch += 3.0;
     const auto result = checkPhrase(a, a, b);
-    CHECK(result.state == PhraseState::Consistent);
+    CHECK(result.state == PhraseState::Different);
     CHECK(result.delta.roomDb == within(8.0, 0.01));
     CHECK(result.delta.f0Semitones == within(3.0, 0.01));
+    for (double& level : b.levelDb)
+        level += 6.0;
+    const auto singing = checkPhrase(a, a, b, kSingingPhraseChecks);
+    CHECK(singing.delta.levelDb == within(6.0, 0.01));
+    CHECK(singing.state == PhraseState::Consistent);
+}
+
+TEST_CASE("参考句确认项逐项判定，唱歌预设忽略音量和音高")
+{
+    const auto idx = [](PhraseCheckItem item) { return static_cast<std::size_t>(item); };
+    PhraseCheck measured;
+    measured.unknownReason = PhraseUnknownReason::None;
+    measured.delta = {0, 0, 0, 0, 0, 0, 1};
+    measured.limit = phraseLimits(measured.delta);
+    const std::array<PhraseMeasures, 7> failing{{
+        {8, 0, 0, 0, 0, 0, 1},
+        {8, 2, 0, 0, 0, 0, 1},
+        {0, 8, 0, 0, 0, 0, 1},
+        {0, 0, 8, 0, 0, 0, 1},
+        {0, 0, 0, 8, 0, 0, 1},
+        {0, 0, 0, 0, 8, 0, 1},
+        {0, 0, 0, 0, 0, 0, 0.8},
+    }};
+    for (std::size_t i = 0; i < failing.size(); ++i)
+    {
+        CAPTURE(i);
+        const auto item = static_cast<PhraseCheckItem>(i);
+        const auto selected = phraseCheckBit(item);
+        const auto passed = judgePhrase(measured, selected);
+        CHECK(passed.state == PhraseState::Consistent);
+        CHECK(passed.statuses[i] == PhraseCheckStatus::Pass);
+        auto changed = measured;
+        changed.delta = failing[i];
+        const auto failed = judgePhrase(changed, selected);
+        CHECK(failed.state == PhraseState::Different);
+        CHECK(failed.statuses[i] == PhraseCheckStatus::Fail);
+        CHECK(std::count(failed.statuses.begin(), failed.statuses.end(), PhraseCheckStatus::Unchecked) == 6);
+        CHECK(failed.hint == (item == PhraseCheckItem::Distance ? PhraseHint::Closer : PhraseHint::None));
+    }
+
+    measured.delta.levelDb = 8;
+    measured.delta.f0Semitones = 2;
+    const auto speech = judgePhrase(measured, kSpeechPhraseChecks);
+    CHECK(speech.state == PhraseState::Different);
+    CHECK(judgePhrase(speech, kSingingPhraseChecks).state == PhraseState::Consistent);
+    CHECK(judgePhrase(measured, 0).state == PhraseState::Unknown);
+
+    measured.delta.highDb = 2;
+    CHECK(judgePhrase(measured, kSingingPhraseChecks).hint == PhraseHint::None);
+    measured.delta.lowDb = std::numeric_limits<double>::quiet_NaN();
+    const auto missing = judgePhrase(measured, kSingingPhraseChecks);
+    CHECK(missing.state == PhraseState::Unknown);
+    CHECK(missing.statuses[idx(PhraseCheckItem::Distance)] == PhraseCheckStatus::Unknown);
+
+    auto referenceDelta = measured.delta;
+    referenceDelta.rate = 0.8;
+    CHECK(phraseLimits(referenceDelta).rate == within(2 * std::abs(std::log2(0.8)), 1e-9));
+    CHECK(phraseLimits(referenceDelta).f0Semitones == 4.0);
 }
 
 TEST_CASE("参考句语音非有限样本按零处理")

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* 独立的参考句页，指针与读数同一行，容差区始终居中。 */
+/* 独立的参考句页。 */
 
 .phr {
     position: absolute;
@@ -51,6 +51,32 @@
 .phr__controls {
     min-height: 32px;
 }
+.phr__checks {
+    min-inline-size: 0;
+    margin: 0;
+    padding: var(--sp-8) var(--sp-12);
+    border: 1px solid var(--focus-on-glass);
+    border-radius: var(--r-lg);
+}
+.phr__presets,
+.phr__choices {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--sp-8) var(--sp-12);
+}
+.phr__choices {
+    margin-top: var(--sp-8);
+}
+.phr__choices label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-4);
+}
+.phr__choices input:focus-visible {
+    outline: 2px solid var(--focus-on-glass);
+    outline-offset: 2px;
+}
 .phr [aria-pressed="true"] {
     background: rgba(var(--sem-violet), 0.18);
     border-color: var(--focus-on-glass);
@@ -73,25 +99,33 @@
     color: var(--tn-ink);
     font-size: var(--fs-160);
 }
-.phr__pointers {
+.phr__check-results {
     display: grid;
     gap: var(--sp-4);
     margin: var(--sp-4) 0;
 }
 .phr__row {
     display: grid;
-    grid-template-columns: minmax(120px, 1fr) minmax(0, 2.6fr) minmax(100px, 0.8fr);
+    grid-template-columns: minmax(4em, 1fr) minmax(5em, 1fr) minmax(0, 4fr);
     align-items: center;
     gap: var(--sp-12);
 }
-.phr__row > .sc-num {
-    text-align: right;
+.phr__reading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--sp-4) var(--sp-8);
+}
+.phr__reading small {
+    color: var(--txt-ui);
+    font-size: var(--fs-125);
 }
 .phr__track {
     position: relative;
     display: flex;
     align-items: center;
     height: 8px;
+    flex: 1 0 3rem;
     margin-inline: var(--sp-2);
     border-radius: var(--r-lg);
     background: rgba(var(--sem-gray), 0.25);
@@ -120,9 +154,6 @@
     background: var(--sem-gray-ink);
 }
 .phr__result[data-stale] {
-    color: var(--ink-gray);
-}
-.phr__row[data-missing] {
     color: var(--ink-gray);
 }
 .phr__legend,

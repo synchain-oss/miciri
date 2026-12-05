@@ -243,7 +243,8 @@ private:
 std::unique_ptr<StepScript> makeScript(core::StepId id, const StepContext& ctx, AnalysisHook hook);
 std::unique_ptr<StepScript> makePhraseReferenceScript(const StepContext& ctx, AnalysisHook hook);
 std::unique_ptr<StepScript> makePhraseCompareScript(const StepContext& ctx, const PhraseReference& ref,
-                                                    AnalysisHook hook);
+                                                    AnalysisHook hook,
+                                                    core::PhraseChecks checks = core::kSpeechPhraseChecks);
 // 一步的计划时长（准备页写“约 N 秒”）；方向步不含可能追加的确认
 double plannedSeconds(core::StepId id);
 } // namespace miciri::session

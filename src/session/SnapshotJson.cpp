@@ -338,6 +338,13 @@ void put(Json& j, const PhraseResult& r, bool stale)
     j.key("roomDeltaDb").num(m.roomDeltaDb).key("rate").num(m.rate);
     j.key("levelLimitDb").num(m.levelLimitDb).key("lowLimitDb").num(m.lowLimitDb).key("highLimitDb").num(m.highLimitDb);
     j.key("alphaLimitDb").num(m.alphaLimitDb).key("takeIndex").integer(static_cast<long long>(m.takeIndex));
+    j.key("f0LimitSemitones").num(m.f0LimitSemitones).key("rateLimitLog2").num(m.rateLimitLog2);
+    j.key("distanceLevelLimitDb").num(phraseDistanceLevelLimit(m.levelLimitDb));
+    j.key("distanceLowSupportDb").num(thr::phrase::distance_low_support_db);
+    j.key("checkStatuses").openArray();
+    for (const auto status : v.checkStatuses)
+        j.wire(status);
+    j.closeArray();
     common(j, r, toneOf(v), stale);
     j.close();
 }
@@ -526,6 +533,11 @@ void putPhrase(Json& j, const SessionView& v)
     j.key("refSampleRate").num(p.refSampleRate);
     j.key("refError").wire(p.refError).key("takeIndex").integer(static_cast<long long>(p.takeIndex));
     j.key("loopSeq").integer(static_cast<long long>(p.loopSeq));
+    j.key("checks").openArray();
+    for (std::size_t i = 0; i < kPhraseCheckItemNames.size(); ++i)
+        if ((p.checks & phraseCheckBit(static_cast<PhraseCheckItem>(i))) != 0)
+            j.name(kPhraseCheckItemNames[i]);
+    j.closeArray();
     j.close();
 }
 

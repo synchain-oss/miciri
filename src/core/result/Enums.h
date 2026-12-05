@@ -280,6 +280,15 @@ MICIRI_DEFINE_ENUM(PhraseHint, MICIRI_ENUM_PhraseHint)
 MICIRI_DEFINE_ENUM(PhraseUnknownReason, MICIRI_ENUM_PhraseUnknownReason)
 #define MICIRI_ENUM_PhraseMode(X) X(None, "none") X(Reference, "reference") X(Compare, "compare")
 MICIRI_DEFINE_ENUM(PhraseMode, MICIRI_ENUM_PhraseMode)
+#define MICIRI_ENUM_PhraseCheckItem(X) \
+    X(Level, "level") X(Distance, "distance") X(Low, "low") X(High, "high") X(Alpha, "alpha") X(Pitch, "pitch") X(Rate, "rate")
+MICIRI_DEFINE_ENUM(PhraseCheckItem, MICIRI_ENUM_PhraseCheckItem)
+
+#define MICIRI_ENUM_PhraseCheckStatus(X) \
+    X(Unchecked, "unchecked") X(Pass, "pass") X(Fail, "fail") X(Unknown, "unknown")
+MICIRI_DEFINE_ENUM(PhraseCheckStatus, MICIRI_ENUM_PhraseCheckStatus)
+using PhraseCheckStatuses = std::array<PhraseCheckStatus, kPhraseCheckItemNames.size()>;
+
 #define MICIRI_ENUM_PhraseRefError(X) \
     X(None, "none") X(Mismatch, "mismatch") X(InsufficientPoints, "insufficient-points") X(ChangedDuring, "changed-during")
 MICIRI_DEFINE_ENUM(PhraseRefError, MICIRI_ENUM_PhraseRefError)

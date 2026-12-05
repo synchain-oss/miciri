@@ -75,11 +75,11 @@ juce::var phaseResponse(session::Session::Phase outcome)
 
 // 参数是某个枚举的线上名字：返回它的下标，不认识返回 -1
 template<std::size_t N>
-int wireIndex(const juce::Array<juce::var>& args, const std::array<std::string_view, N>& names)
+int wireIndex(const juce::var& arg, const std::array<std::string_view, N>& names)
 {
-    if (args.size() < 1 || !args[0].isString())
+    if (!arg.isString())
         return -1;
-    const auto wanted = args[0].toString().toStdString();
+    const auto wanted = arg.toString().toStdString();
     for (std::size_t i = 0; i < N; ++i)
         if (names[i] == wanted)
             return static_cast<int>(i);
@@ -214,7 +214,7 @@ void MiciriEditor::handleBridgeCall(const juce::String& name, const juce::Array<
     }
     if (name == "setMicType")
     {
-        if (!processor_.setMicType(wireIndex(args, core::kMicTypeNames)))
+        if (!processor_.setMicType(wireIndex(args.isEmpty() ? juce::var{} : args[0], core::kMicTypeNames)))
         {
             complete(bridge::failResponse(bridge::kBadArg));
             return;
@@ -225,7 +225,7 @@ void MiciriEditor::handleBridgeCall(const juce::String& name, const juce::Array<
     }
     if (name == "startStep")
     {
-        const int index = wireIndex(args, core::kStepIdNames);
+        const int index = wireIndex(args.isEmpty() ? juce::var{} : args[0], core::kStepIdNames);
         if (index < 0)
         {
             complete(bridge::failResponse(kBadStep));
@@ -249,6 +249,25 @@ void MiciriEditor::handleBridgeCall(const juce::String& name, const juce::Array<
     if (name == "stopPhraseLoop")
     {
         complete(phaseResponse(processor_.session().stopPhraseLoop()));
+        emitState();
+        return;
+    }
+    if (name == "setPhraseChecks")
+    {
+        const auto checks = bridge::parsePhraseChecks(args);
+        if (!checks)
+        {
+            complete(bridge::failResponse(bridge::kBadArg));
+            return;
+        }
+        using Reply = session::Session::SetPhraseChecks;
+        const auto reply = processor_.session().setPhraseChecks(*checks);
+        if (reply != Reply::Ok)
+        {
+            complete(bridge::failResponse(reply == Reply::Busy ? kBusy : bridge::kBadArg));
+            return;
+        }
+        complete(bridge::okResponse());
         emitState();
         return;
     }
@@ -281,7 +300,7 @@ void MiciriEditor::handleBridgeCall(const juce::String& name, const juce::Array<
     }
     if (name == "reportChange")
     {
-        const int index = wireIndex(args, core::kChangeKindNames);
+        const int index = wireIndex(args.isEmpty() ? juce::var{} : args[0], core::kChangeKindNames);
         if (index < 0)
         {
             complete(bridge::failResponse(bridge::kBadArg));
@@ -302,7 +321,7 @@ void MiciriEditor::handleBridgeCall(const juce::String& name, const juce::Array<
     // 证据波形：只读 Session 存好的那一份，不改状态、不推快照；包络是派生数据，不写日志
     if (name == "getEvidence")
     {
-        const int index = wireIndex(args, core::kStepIdNames);
+        const int index = wireIndex(args.isEmpty() ? juce::var{} : args[0], core::kStepIdNames);
         if (index < 0)
         {
             complete(bridge::failResponse(kBadStep));

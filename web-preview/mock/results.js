@@ -4,6 +4,7 @@
 // 数值只是占位的合理值，不代表任何算法结果。冒烟测试用 withResult() 改单个字段，造出各种档位。
 
 import {
+    ENUM_PHRASE_CHECK_ITEM,
     RESULT_BANDWIDTH,
     RESULT_CLICK,
     RESULT_COMMON,
@@ -212,6 +213,11 @@ const BUILDERS = {
                 highLimitDb: 1.5,
                 alphaLimitDb: 1.5,
                 takeIndex: 1,
+                f0LimitSemitones: 1,
+                rateLimitLog2: 0.25,
+                distanceLevelLimitDb: 4,
+                distanceLowSupportDb: 1,
+                checkStatuses: ["pass", "pass", "pass", "pass", "pass", "pass", "unchecked"],
             },
             "green",
         ),
@@ -320,4 +326,42 @@ export function withResult(name, patch) {
         if (!(k in base)) throw new Error(`results.${name} 没有字段 ${k}`);
     }
     return { ...base, ...patch };
+}
+
+// 模拟器对占位读数应用桥契约中的逐项规则。
+export function rejudgePhrase(result, checks) {
+    const aligned = result.state !== "rejected" && result.unknownReason !== "insufficient-points";
+    const compare = (delta, limit) => {
+        if (!Number.isFinite(delta) || !Number.isFinite(limit)) return "unknown";
+        return Math.abs(delta) > limit ? "fail" : "pass";
+    };
+    const {
+        levelDeltaDb: level,
+        lowDeltaDb: low,
+        distanceLevelLimitDb: levelLimit,
+        distanceLowSupportDb: lowLimit,
+    } = result;
+    const measuredDistance = [level, low, levelLimit, lowLimit].every(Number.isFinite);
+    const moved = Math.abs(level) >= levelLimit && Math.sign(level) * low > lowLimit;
+    const statuses = {
+        level: compare(level, result.levelLimitDb),
+        distance: !measuredDistance ? "unknown" : moved ? "fail" : "pass",
+        low: compare(low, result.lowLimitDb),
+        high: compare(result.highDeltaDb, result.highLimitDb),
+        alpha: compare(result.alphaDeltaDb, result.alphaLimitDb),
+        pitch: compare(result.f0DeltaSemitones, result.f0LimitSemitones),
+        rate: compare(Math.log2(result.rate), result.rateLimitLog2),
+    };
+    result.checkStatuses = ENUM_PHRASE_CHECK_ITEM.map((id) =>
+        !checks.includes(id) ? "unchecked" : aligned ? statuses[id] : "unknown",
+    );
+    result.hint = aligned && moved && checks.includes("distance") ? (level > 0 ? "closer" : "farther") : "none";
+    if (aligned) {
+        const fail = result.checkStatuses.includes("fail");
+        const missing = result.checkStatuses.includes("unknown");
+        result.state = fail ? "different" : missing ? "unknown" : "consistent";
+        result.unknownReason = !fail && missing ? "missing-measures" : "none";
+        result.tone = fail ? "amber" : missing ? "none" : "green";
+    }
+    return result;
 }

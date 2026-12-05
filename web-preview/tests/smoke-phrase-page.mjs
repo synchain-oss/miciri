@@ -13,6 +13,27 @@ import phraseWords from "../../web/app/phrase/phrase-strings.js";
 
 const run = createRun("参考句对照（页面）");
 const scenes = Object.entries(PHRASE_SCENES);
+const checkKeys = [
+    "phrase.checks.legend",
+    "phrase.preset.speech",
+    "phrase.preset.singing",
+    "phrase.preset.custom",
+    "phrase.measure.distance",
+    "phrase.measure.alpha",
+    "phrase.check.pass",
+    "phrase.check.fail",
+    "phrase.check.unknown",
+    "phrase.check.limit",
+    "phrase.check.distance-reading",
+    "phrase.check.rate-limit",
+];
+for (const [lang, words] of Object.entries(phraseWords)) {
+    run.eq(
+        checkKeys.filter((key) => !words[key]),
+        [],
+        `${lang}：确认项文案齐全`,
+    );
+}
 
 // 在启动浏览器前检查真实预览入口确实按场景装载快照及导航。
 let routesOk = true;
@@ -159,24 +180,64 @@ if (routesOk && !process.argv.includes("--routes-only")) {
             await show(lang, "different");
             await page.eval(`${mock}.mutate(s => {
                 s.results.phrase.alphaDeltaDb = 10;
+                s.results.phrase.checkStatuses[4] = "fail";
                 s.results.phrase.rate = 1.076;
             })`);
             run.eq(
-                await page.eval(`${q('[data-part="phrase-details"] dl > div:last-child dd')}.textContent`),
+                await page.eval(`${q('[data-part="phrase-details"] [data-measure="rate"] dd')}.textContent`),
                 lang === "fr" ? "108\u00a0%" : "108%",
                 `${lang}：语速显示为取整后的百分比`,
             );
             const resultText = await page.eval(`${part("phrase-result")}.textContent`);
             run.check(
-                resultText.includes(words["phrase.outside.alpha"]) &&
+                resultText.includes(words["phrase.measure.alpha"]) &&
                     resultText.includes(words["phrase.action.try-again"]),
-                `${lang}：列出超容差的高低频平衡与再试提示`,
+                `${lang}：列出音色和再试提示`,
             );
             run.check(
-                resultText.includes(words["phrase.measure.outside"]) &&
-                    resultText.includes(words["phrase.measure.inside"]),
-                `${lang}：指针包含供读屏使用的容差状态`,
+                resultText.includes(words["phrase.check.fail"]) && resultText.includes(words["phrase.check.pass"]),
+                `${lang}：逐项显示通过和不通过`,
             );
+            await click("phrase-preset-singing");
+            await page.waitFor(part("phrase-preset-singing") + '.getAttribute("aria-pressed") === "true"');
+            run.eq(
+                await page.eval(part("phrase-result") + ".querySelector('h3').textContent"),
+                words["phrase.result.consistent"],
+                lang + "：唱歌预设立即重判旧结果",
+            );
+            run.eq(await page.eval(part("phrase-result") + ".dataset.take"), "1", lang + "：重判仍是同一遍");
+            run.eq(await page.eval(part("phrase-check-level") + ".checked"), false, lang + "：唱歌不检查音量");
+            run.eq(
+                await page.eval("!!" + q('[data-part="phrase-details"] [data-measure="level"]')),
+                true,
+                lang + "：音量放在详细读数",
+            );
+            await click("phrase-check-high");
+            await page.waitFor(part("phrase-preset-custom") + ".textContent !== ''");
+            run.eq(
+                await page.eval(part("phrase-preset-custom") + ".textContent"),
+                words["phrase.preset.custom"],
+                lang + "：改单项后显示自定义",
+            );
+            run.eq(
+                await page.eval(part("phrase-check-distance") + '.getAttribute("aria-disabled")'),
+                "true",
+                lang + "：最后一项锁定",
+            );
+            await click("phrase-check-distance");
+            run.eq(await page.eval(part("phrase-check-distance") + ".checked"), true, lang + "：最后一项无法取消");
+            await page.eval(part("phrase-check-distance") + ".focus()");
+            for (const type of ["keyDown", "keyUp"])
+                await page.send("Input.dispatchKeyEvent", { type, key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+            run.eq(await page.eval(part("phrase-check-distance") + ".checked"), true, lang + "：空格无法取消最后一项");
+            await click("phrase-preset-speech");
+            await page.waitFor(part("phrase-preset-speech") + '.getAttribute("aria-pressed") === "true"');
+            run.eq(
+                await page.eval(part("phrase-result") + ".querySelector('h3').textContent"),
+                words["phrase.result.different"],
+                lang + "：切回说话，恢复音量判定",
+            );
+
             await show(lang, "refReady");
             for (const reason of ["mismatch", "insufficient-points", "changed-during", "interrupted"]) {
                 await page.eval(`${mock}.mutate(s => Object.assign(s.phrase, {
@@ -197,6 +258,16 @@ if (routesOk && !process.argv.includes("--routes-only")) {
             await click("phrase-loop");
             await click("phrase-start");
             await page.waitFor(`!!${rmPart("stop")}`);
+            run.eq(
+                await page.eval(`${mock}.setPhraseChecks(["high"])`),
+                { ok: false, reason: "busy" },
+                `${lang}：录音时拒绝更改`,
+            );
+            run.eq(
+                await page.eval(`${mock}.setPhraseChecks([])`),
+                { ok: false, reason: "bad-arg" },
+                `${lang}：桥拒绝空勾选`,
+            );
             run.check(
                 await page.eval(`${mock}.calls.some(c => c.name === "startPhraseCheck")`),
                 `${lang}：重建失败后仍可循环对照`,
@@ -212,7 +283,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                     words[`phrase.result.${reason}`],
                     `${lang}：对照失败原因 ${reason}`,
                 );
-                run.eq(await page.eval(`!!${q(".phr__pointers")}`), false, `${lang}：测不出时无指针`);
+                run.eq(await page.eval(`!!${q(".phr__track")}`), false, `${lang}：测不出时无指针`);
             }
 
             await show(lang, "noRef");

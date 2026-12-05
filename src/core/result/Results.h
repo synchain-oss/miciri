@@ -363,12 +363,15 @@ struct PhraseResultMeasures
     double highLimitDb = std::numeric_limits<double>::quiet_NaN();
     double alphaLimitDb = std::numeric_limits<double>::quiet_NaN();
     std::int64_t takeIndex = 0; // 这次对照是第几遍（1 起）
+    double f0LimitSemitones = std::numeric_limits<double>::quiet_NaN();
+    double rateLimitLog2 = std::numeric_limits<double>::quiet_NaN();
 };
 struct PhraseResultVerdict
 {
     PhraseState state = PhraseState::Unknown;
     PhraseUnknownReason unknownReason = PhraseUnknownReason::None;
     PhraseHint hint = PhraseHint::None;
+    PhraseCheckStatuses checkStatuses{};
 };
 using PhraseResult = Result<PhraseResultMeasures, PhraseResultVerdict>;
 

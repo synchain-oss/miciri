@@ -12,6 +12,9 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
+- Added Speech and Singing presets and seven selectable checks to the Record page. Each selected item shows its result and tolerance. Changing the selection immediately rechecks the latest take against the existing reference. Selections are saved with the project.
+- Distance checks use level and low-frequency changes. Pitch and reading speed have individual tolerances. Singing shares the speech thresholds pending calibration with singing recordings.
+
 - A 20 Hz–20 kHz 1/3-octave voice spectrum chart (showing voice and noise-floor curves, green/red per-band shading, and an
   approximate cutoff marker) on the Connect page, Distance results, and report details, together with localized copy in
   Chinese, English, and French for high-frequency anomalies (10–16 kHz) and voice cutoff frequencies.

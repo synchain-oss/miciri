@@ -21,9 +21,10 @@
 // 旧结果不动，runs 与 evidenceRev 不加。这样冒烟能测出“把取消当成完成”这一类错。插件取消只恢复步骤状态，过期是出快照时
 // 按区段算的：进行中报了改动（假桥那时只标区段，不动进行中的这一步），取消后恢复出来的 done 要再按区段算一次，是 stale。
 
+import { ENUM_PHRASE_CHECK_ITEM } from "../../web/shared/bridge-api.js";
 import { ENUM_STEP_ID } from "../../web/shared/bridge-api.js";
 import { idlePhrase, idleLive } from "./snapshot.js";
-import { markStale, resultsFor, withResult } from "./results.js";
+import { rejudgePhrase, markStale, resultsFor, withResult } from "./results.js";
 
 const PHRASE_SPEECH_MAX_SEC = 15;
 const PHRASE_SPEECH_MIN_SEC = 1;
@@ -170,6 +171,7 @@ export function createFlowSim(snap, io, o = {}) {
                 hasReference: true,
                 refCreatedAtMs: Date.now(),
                 refSampleRate: snap.device.sampleRate,
+                checks: snap.phrase.checks,
             });
             delete snap.results.phrase;
             snap.live = { ...idleLive(), notice: "success" };
@@ -177,7 +179,10 @@ export function createFlowSim(snap, io, o = {}) {
             return;
         }
         phraseTakeIndex += 1;
-        snap.results.phrase = withResult("phrase", { takeIndex: phraseTakeIndex, stale: phraseChangedInTake });
+        snap.results.phrase = rejudgePhrase(
+            withResult("phrase", { takeIndex: phraseTakeIndex, stale: phraseChangedInTake }),
+            snap.phrase.checks,
+        );
         phraseChangedInTake = false;
         snap.phrase.takeIndex = phraseTakeIndex;
         snap.phrase.loopSeq = currentPhraseLoopSeq;
@@ -458,9 +463,23 @@ export function createFlowSim(snap, io, o = {}) {
             io.push();
             return "ok";
         },
+        setPhraseChecks(checks) {
+            if (
+                !Array.isArray(checks) ||
+                !checks.length ||
+                new Set(checks).size !== checks.length ||
+                !checks.every((id) => ENUM_PHRASE_CHECK_ITEM.includes(id))
+            )
+                return "bad-arg";
+            if (running || phraseMode) return "busy";
+            snap.phrase.checks = ENUM_PHRASE_CHECK_ITEM.filter((id) => checks.includes(id));
+            if (snap.results.phrase) rejudgePhrase(snap.results.phrase, snap.phrase.checks);
+            io.push();
+            return "ok";
+        },
         deletePhraseRef() {
             if (phraseMode) return "busy";
-            snap.phrase = idlePhrase();
+            snap.phrase = idlePhrase({ checks: snap.phrase.checks });
             delete snap.results.phrase;
             io.push();
             return "ok";

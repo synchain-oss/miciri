@@ -35,6 +35,23 @@ std::size_t index(Section s)
     return static_cast<std::size_t>(s);
 }
 
+void rejudgePhrase(core::PhraseResult& result, core::PhraseChecks checks)
+{
+    const auto& m = result.measures;
+    const auto& v = result.verdict;
+    const core::PhraseMeasures delta{m.levelDeltaDb,     m.lowDeltaDb,  m.highDeltaDb, m.alphaDeltaDb,
+                                     m.f0DeltaSemitones, m.roomDeltaDb, m.rate};
+    core::PhraseMeasures limit;
+    limit.levelDb = m.levelLimitDb;
+    limit.lowDb = m.lowLimitDb;
+    limit.highDb = m.highLimitDb;
+    limit.alphaDb = m.alphaLimitDb;
+    limit.f0Semitones = m.f0LimitSemitones;
+    limit.rate = m.rateLimitLog2;
+    const auto check = core::judgePhrase({v.state, delta, limit, v.hint, v.unknownReason}, checks);
+    result.verdict = {check.state, check.unknownReason, check.hint, check.statuses};
+}
+
 double secondsSince(Clock::time_point t0, Clock::time_point t)
 {
     return std::chrono::duration<double>(t - t0).count();
@@ -482,8 +499,9 @@ Session::Start Session::startPhrase(core::PhraseMode mode, bool hostOffline)
         worker->sampleRate = sampleRate_;
         try
         {
-            worker->script = mode == core::PhraseMode::Reference ? makePhraseReferenceScript(ctx, hook_)
-                                                                 : makePhraseCompareScript(ctx, *phraseRef_, hook_);
+            worker->script = mode == core::PhraseMode::Reference
+                                 ? makePhraseReferenceScript(ctx, hook_)
+                                 : makePhraseCompareScript(ctx, *phraseRef_, hook_, phrase_.checks);
         }
         catch (...)
         {
@@ -557,12 +575,34 @@ Session::Start Session::deletePhraseRef()
         results_.phrase.reset();
         previous_.phrase.reset();
         stale_[index(Section::Phrase)] = false;
+        const auto checks = phrase_.checks;
         phrase_ = PhraseView{};
+        phrase_.checks = checks;
         bump();
     }
     if (changed)
         edited();
     return Start::Ok;
+}
+
+Session::SetPhraseChecks Session::setPhraseChecks(core::PhraseChecks checks)
+{
+    if (!core::validPhraseChecks(checks))
+        return SetPhraseChecks::BadArg;
+    const std::lock_guard<std::mutex> control(control_);
+    {
+        const std::lock_guard<std::mutex> lock(state_);
+        if (current_ || currentPhrase_ != core::PhraseMode::None)
+            return SetPhraseChecks::Busy;
+        if (phrase_.checks == checks)
+            return SetPhraseChecks::Ok;
+        phrase_.checks = checks;
+        if (results_.phrase)
+            rejudgePhrase(*results_.phrase, checks);
+        bump();
+    }
+    edited();
+    return SetPhraseChecks::Ok;
 }
 
 void Session::setPhaseControl(PhaseControl control)
@@ -783,6 +823,7 @@ SavedState Session::save() const
     s.betweenPositions = betweenPositions_;
     s.channelPromptDismissed = channelPromptDismissed_;
     s.phraseRef = phraseRef_;
+    s.phraseChecks = phrase_.checks;
     return s;
 }
 
@@ -829,6 +870,8 @@ void Session::restore(const SavedState& saved)
         stale_[index(Section::Phrase)] = false;
     }
     phrase_ = PhraseView{};
+    if (core::validPhraseChecks(saved.phraseChecks))
+        phrase_.checks = saved.phraseChecks;
     if (phraseRef_)
     {
         phrase_.hasReference = true;
@@ -839,6 +882,19 @@ void Session::restore(const SavedState& saved)
     {
         phrase_.status = StepStatus::Done;
         phrase_.takeIndex = results_.phrase->measures.takeIndex;
+        auto& result = *results_.phrase;
+        const auto& v = result.verdict;
+        if (v.checkStatuses == core::PhraseCheckStatuses{} && v.state != core::PhraseState::Rejected &&
+            v.unknownReason != core::PhraseUnknownReason::InsufficientPoints)
+        {
+            // 旧结果的音高和语速已有读数，用已存参考补齐两项容差。
+            const auto& ref = *phraseRef_;
+            const auto limits =
+                core::phraseLimits(core::comparePhrase(ref.takeA, ref.takeB, core::alignPhrase(ref.takeA, ref.takeB)));
+            result.measures.f0LimitSemitones = limits.f0Semitones;
+            result.measures.rateLimitLog2 = limits.rate;
+        }
+        rejudgePhrase(result, phrase_.checks);
     }
     changedDuring_ = SectionSet{};
     voiceBandwidthChangedDuring_ = false;
