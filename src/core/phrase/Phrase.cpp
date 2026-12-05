@@ -138,8 +138,10 @@ ActivityCutoff activityThreshold(const std::vector<double>& levels, const std::v
 {
     std::vector<double> clean;
     clean.reserve(levels.size());
+    // 数字静音的帧（宿主送零、上游噪声门）既不是朗读也不是底噪：一遍里有 5% 是零，底噪就会估到 -300 dB
+    const double silentDb = dsp::powerToDb(dsp::kPowerFloor);
     for (std::size_t i = 0; i < levels.size(); ++i)
-        if (!clipped[i] && std::isfinite(levels[i]))
+        if (!clipped[i] && std::isfinite(levels[i]) && levels[i] > silentDb)
             clean.push_back(levels[i]);
     if (clean.empty())
         return {};

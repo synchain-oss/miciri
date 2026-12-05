@@ -460,6 +460,45 @@ TEST_CASE("phrase auto-end requires continuous voice and full 1 s trailing silen
         CHECK(script->live().round == 2);
     }
 
+    SECTION("speaking right after the dropped start still counts once the trailing quiet arrives")
+    {
+        // 丢弃段一结束就开口：开口前没有安静窗，要等说完后的安静出现、门限落下来，再把前面的窗重判成有声
+        for (const double rms : {0.00004, 0.0018})
+        {
+            CAPTURE(rms);
+            const auto noisy = [rms](double seconds, unsigned seed) {
+                return whiteNoise(static_cast<std::size_t>(std::llround(seconds * kFs)), rms, seed);
+            };
+            auto script = session::makePhraseReferenceScript(ctx, nullptr);
+            feedBlocks(*script, noisy(thr::phrase::silence_drop_s, 51));
+            auto spoken = noisy(0.75, 52);
+            addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.15);
+            feedBlocks(*script, concat({spoken, noisy(0.75, 53)}));
+            CHECK(script->live().round == 1);
+            feedBlocks(*script, noisy(0.35, 54));
+            CHECK(script->live().round == 2);
+        }
+    }
+
+    SECTION("a stretch of digital silence does not pin the gate to the absolute floor")
+    {
+        // 底噪约 -55 dBFS，中途有一段宿主送零：零不能当成最安静一窗，否则底噪之后都算有声，说完也不结束
+        const auto noisy = [](double seconds, unsigned seed) {
+            return whiteNoise(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0018, seed);
+        };
+        const auto zeros = [](double seconds) {
+            return std::vector<double>(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0);
+        };
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        feedBlocks(*script, concat({noisy(thr::phrase::silence_drop_s, 61), zeros(0.3), noisy(0.5, 62)}));
+        auto spoken = noisy(0.75, 63);
+        addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.15);
+        feedBlocks(*script, concat({spoken, noisy(0.75, 64)}));
+        CHECK(script->live().round == 1);
+        feedBlocks(*script, noisy(0.35, 65));
+        CHECK(script->live().round == 2);
+    }
+
     SECTION("speech only about 20 dB above a raised noise floor still ends after trailing quiet")
     {
         // 人声约 -35 dBFS、底噪约 -55 dBFS：门限取两者正中，底噪不算有声，说完后仍等得到安静

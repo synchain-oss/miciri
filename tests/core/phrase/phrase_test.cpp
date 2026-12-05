@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -258,7 +259,8 @@ TEST_CASE("参考句允许无基频的活跃语音")
 TEST_CASE("参考句跨采样率共用频带，超出共同范围时缺测")
 {
     const auto sample = [](double fs) {
-        std::vector<double> speech(static_cast<std::size_t>(fs));
+        // 垫一层很低的底噪：数字静音不算底噪，没有基频的平稳频带要靠看得出的底噪才算活跃
+        auto speech = whiteNoise(static_cast<std::size_t>(fs), 0.00004, 41);
         addSineBand(speech, fs, 150, 3250, 50, 0.035, 0.05, 0.95, 42);
         return analysePhraseTake(speech, fs);
     };
@@ -344,6 +346,19 @@ TEST_CASE("参考句底噪高于绝对下限时纯底噪建不成参考，底噪
         CHECK(ab.match == PhraseMatch::InsufficientPoints);
         CHECK_FALSE(ab.sameSentence);
         CHECK(checkPhrase(a, b, analysePhraseTake(noise(3.0, 73), fs)).state == PhraseState::Unknown);
+    }
+
+    SECTION("digital silence inside a pure noise take does not make the floor look visible")
+    {
+        // 开头 10% 是宿主送的零：零不进底噪估计，否则第 5 百分位落到 -300 dB，底噪又会全判成活跃
+        const auto withZeros = [&](std::uint64_t seed) {
+            auto x = noise(3.0, seed);
+            std::fill(x.begin(), x.begin() + static_cast<std::ptrdiff_t>(0.3 * fs), 0.0);
+            return x;
+        };
+        const auto a = analysePhraseTake(withZeros(74), fs);
+        const auto b = analysePhraseTake(withZeros(75), fs);
+        CHECK(alignPhrase(a, b).match == PhraseMatch::InsufficientPoints);
     }
 
     SECTION("reading inside the raised noise floor with 1 s of noise in front stays consistent")
