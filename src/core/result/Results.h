@@ -19,6 +19,7 @@
 
 #include "result/Enums.h"
 #include "voice/VoiceBandwidth.h"
+#include "voice/VoiceLowCut.h"
 
 namespace miciri::core
 {
@@ -346,6 +347,7 @@ struct BandwidthVerdict
 struct BandwidthResult : Result<BandwidthMeasures, BandwidthVerdict>
 {
     std::optional<VoiceBandwidthMeasures> voice;
+    VoiceLowCut lowCut;
 };
 
 // ---- 参考句对照：不进七步流程，各项缺测保留 NaN（快照写 null）----

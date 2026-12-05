@@ -10,17 +10,17 @@ status: frozen
 
 ## 存什么、不存什么
 
-| 存 | 不存 |
-|---|---|
-| 各项结果（`results`）与被换下来的上一次（`previous`），含置信度 | 音频，任何样本 |
-| 方向分析（还要不要重唱那一对、那一对是谁、确认的优势） | 正在进行的那一步的采集与 `live`（进行中的一步按它开始前的状态存） |
-| 每步的状态（只存 `idle`、`done`、`invalid` 与作废原因）、做完过几次（`runs`）、最近一次做完的墙钟时刻（`doneAtMs`） | 宿主在离线渲染的标志 |
-| 每步的证据包（包络与事件，见 `BRIDGE.md`“证据波形”）与它的 `rev` | 结果里的证据标记（`evidence.marks`）：界面只用证据包 |
-| 过期集合；后面几步要用的量（分析哪一路、之前听到过信号、增益步的说话电平、接通步的底噪） | 语言、缩放、指南看过没有：这些是全局设置，在用户设置文件里 |
-| 位置步之间报过的改动（上次位置步以来、上两次位置步之间调过增益或换过房间） | |
-| 声道提示关掉了没有、话筒类型、测量时的采样率与声道数 | |
-| 界面停在哪一页（只存页面，见“界面停的那一页”） | 从报告发起的重测的去处、排队的几步、停在准备页等开始（`BRIDGE.md` 的 `nav` 里另外三项） |
-| 参考句两遍特征与建立元数据（`PHRF` 块，只存量化后的数值特征与建立时刻、采样率），以及最近一次对照结果（`RSLT` 区段 14） | 正在建参考或循环对照时的采样缓存 |
+| 存                                                                                                                      | 不存                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| 各项结果（`results`）与被换下来的上一次（`previous`），含置信度                                                         | 音频，任何样本                                                                          |
+| 方向分析（还要不要重唱那一对、那一对是谁、确认的优势）                                                                  | 正在进行的那一步的采集与 `live`（进行中的一步按它开始前的状态存）                       |
+| 每步的状态（只存 `idle`、`done`、`invalid` 与作废原因）、做完过几次（`runs`）、最近一次做完的墙钟时刻（`doneAtMs`）     | 宿主在离线渲染的标志                                                                    |
+| 每步的证据包（包络与事件，见 `BRIDGE.md`“证据波形”）与它的 `rev`                                                        | 结果里的证据标记（`evidence.marks`）：界面只用证据包                                    |
+| 过期集合；后面几步要用的量（分析哪一路、之前听到过信号、增益步的说话电平、接通步的底噪）                                | 语言、缩放、指南看过没有：这些是全局设置，在用户设置文件里                              |
+| 位置步之间报过的改动（上次位置步以来、上两次位置步之间调过增益或换过房间）                                              |                                                                                         |
+| 声道提示关掉了没有、话筒类型、测量时的采样率与声道数                                                                    |                                                                                         |
+| 界面停在哪一页（只存页面，见“界面停的那一页”）                                                                          | 从报告发起的重测的去处、排队的几步、停在准备页等开始（`BRIDGE.md` 的 `nav` 里另外三项） |
+| 参考句两遍特征与建立元数据（`PHRF` 块，只存量化后的数值特征与建立时刻、采样率），以及最近一次对照结果（`RSLT` 区段 14） | 正在建参考或循环对照时的采样缓存                                                        |
 
 证据包络由录到的音频派生，不是音频：每格只有最小、最大两个千分之一满刻度的整数。存它是维护者的决定，重开工程后详情里的
 证据图还在；格很细，从中看得出响度、节奏和粗略的音高起伏，对用户的说法见 `PRIVACY.zh-CN.md`。
@@ -30,13 +30,13 @@ status: frozen
 
 整数一律小端。头 16 字节，后面是块串：
 
-| 偏移 | 类型 | 内容 |
-|---|---|---|
-| 0 | 4 字节 | 魔数 `MCRS` |
-| 4 | u32 | `abi`，现为 1 |
-| 8 | u32 | 标志：位 0 为 1 表示块串经 zlib（RFC 1950）压缩；其余位必须为 0 |
-| 12 | u32 | 块串的总长（压缩前），上限 4 MiB |
-| 16 | | 块串；压缩时是 zlib 流，必须恰好解出上面那么多字节 |
+| 偏移 | 类型   | 内容                                                            |
+| ---- | ------ | --------------------------------------------------------------- |
+| 0    | 4 字节 | 魔数 `MCRS`                                                     |
+| 4    | u32    | `abi`，现为 1                                                   |
+| 8    | u32    | 标志：位 0 为 1 表示块串经 zlib（RFC 1950）压缩；其余位必须为 0 |
+| 12   | u32    | 块串的总长（压缩前），上限 4 MiB                                |
+| 16   |        | 块串；压缩时是 zlib 流，必须恰好解出上面那么多字节              |
 
 块：4 个字节的名字（ASCII）、u32 长度、内容。块内字段按下面各表的顺序紧挨着写。
 字段宽度按类型：`b` 布尔 1 字节（只许 0、1）；`e` 枚举 1 字节（`src/core/result/Enums.h` 里的序号，也就是 `ENUM_*` 名表的下标）；
@@ -44,36 +44,36 @@ status: frozen
 都是计数或时刻，0 到 2^53）；`n` 计数 8 字节（无符号，不超过 2^53，界面按 JS 的安全整数读）；`f64` IEEE 754 双精度
 8 字节（必须有限；写的一侧遇到非有限数写 0）；`i16` 2 字节；`f64×4` 是四个 `f64`。
 
-| 块 | 个数 | 字段 |
-|---|---|---|
-| `SESS` | 1 | `f64` 采样率；`u32` 声道数（两者成对：都为 0 是没有测量条件，`prepare` 之前存的；否则采样率 1000 到 1,000,000 Hz、声道数 1 到 64）；`e` 话筒类型；`b` 声道提示已关；`e` 分析哪一路；`b` 之前听到过信号；`b` 有说话电平；`f64` 说话电平（dBFS，A 加权）；`f64` 接通步的底噪（线性）；`b` 上次位置步以来调过增益；`b` 上次位置步以来换过房间；`b` 两次位置步之间调过增益；`b` 两次位置步之间换过房间；块尾追加 `u8` 确认项位掩码 |
-| `STEP` | 每步一块 | `e` 步骤；`e` 状态（只许 `idle`、`done`、`invalid`）；`e` 作废原因（`RetestReason`）；`f64` 进度秒（≥ 0）；`n` 做完过几次；`i64` 最近一次做完的时刻（Unix 毫秒，0 到 2^53，没做完过为 0） |
-| `RSLT` | 每项结果一块 | `u8` 位置（0 现在的结果，1 被换下来的上一次，2 方向分析里的那份）；`u8` 区段（`Section` 序号：无信号、声道、增益、噪声、电流声、设备降噪、混响、D/R、喷麦、齿音、口水音、方向、距离、带宽、参考句）；`b` 过期（只对位置 0 有意义，其余写 0）；`e` 可信度；`e` 再测原因；然后是这一项的字段（下表） |
-| `DIRA` | 0 或 1 | `b` 还要重唱那一对；`i32` 那一对的另一个方向（-1 为没有，否则 0 到 3）；`f64` 确认的优势（dB）。位置 2 的 `RSLT` 必须写在它后面 |
-| `PAGE` | 0 或 1 | `u8` 名字的长度 n（1 到 16）；n 个字节的页面名（可打印的 ASCII，`BRIDGE.md` 里 `ENUM_NAV_PAGE` 的名字）。存名字不存下标：页面表是步骤表加报告，以后加一步时报告的下标会变 |
-| `EVID` | 每步至多一块 | `e` 步骤；`n` `rev`（≥ 1）；`f64` 时长秒；`f64` 格宽秒；`u32` 格数 c（≤ 65536）；c 个 `i16` 最小值；c 个 `i16` 最大值（都在 -1000..1000）；`u32` 事件数 m（≤ 4096）；m 个事件，每个 25 字节：`e` 种类（`EVIDENCE_EVENT_KINDS`）、`f64` 起点秒、`f64` 长度秒、`f64` 电平 |
-| `PHRF` | 0 或 1 | `u8` 块版本（现为 1）；`i64` 建立时刻（Unix 毫秒，0 到 2^53）；`f64` 建立参考时的采样率（1000 到 1,000,000 Hz）；随后连续写两遍参考 `takeA`、`takeB`，每遍依次为：`f64` `hopSec`（至少为最高采样率下的一个采样，即 0.000001 s）、`f64` `bandTopHz`、`u8` 标量存在位掩码（位 0 `f0MedianSemitones`、位 1 `silenceLevelDb`、位 2 `silenceIqrDb`，其余位为 0）、4 个 `f64`（`f0MedianSemitones`、`silenceLevelDb`、`silenceEffectiveSec`、`silenceIqrDb`，缺测写 0）、`u16` 频带数 b（须等于 `kPhraseBands`，上限 64）、`u32` 帧数 f（2 到 2048）；随后 f 帧，每帧依次为 b 个 `i16` 量化对数梅尔带电平（0.01 dB，`-32768` 为 NaN）、`i16` 量化帧电平（0.01 dB，`-32768` 为 NaN）、`i16` 量化帧基频（0.01 半音，`-32768` 为 NaN）、`u8` 打包标志位（位 0 `active`、位 1 `voiced`、位 2 `clipped`，其余位为 0）；随后 `u32` 词尾数 t（上限 256）及 t 项（`u32` 帧下标 < f、`i16` 量化能量比 0.01 dB，不得为 `-32768`） |
+| 块     | 个数         | 字段                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SESS` | 1            | `f64` 采样率；`u32` 声道数（两者成对：都为 0 是没有测量条件，`prepare` 之前存的；否则采样率 1000 到 1,000,000 Hz、声道数 1 到 64）；`e` 话筒类型；`b` 声道提示已关；`e` 分析哪一路；`b` 之前听到过信号；`b` 有说话电平；`f64` 说话电平（dBFS，A 加权）；`f64` 接通步的底噪（线性）；`b` 上次位置步以来调过增益；`b` 上次位置步以来换过房间；`b` 两次位置步之间调过增益；`b` 两次位置步之间换过房间；块尾追加 `u8` 确认项位掩码                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `STEP` | 每步一块     | `e` 步骤；`e` 状态（只许 `idle`、`done`、`invalid`）；`e` 作废原因（`RetestReason`）；`f64` 进度秒（≥ 0）；`n` 做完过几次；`i64` 最近一次做完的时刻（Unix 毫秒，0 到 2^53，没做完过为 0）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `RSLT` | 每项结果一块 | `u8` 位置（0 现在的结果，1 被换下来的上一次，2 方向分析里的那份）；`u8` 区段（`Section` 序号：无信号、声道、增益、噪声、电流声、设备降噪、混响、D/R、喷麦、齿音、口水音、方向、距离、带宽、参考句）；`b` 过期（只对位置 0 有意义，其余写 0）；`e` 可信度；`e` 再测原因；然后是这一项的字段（下表）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `DIRA` | 0 或 1       | `b` 还要重唱那一对；`i32` 那一对的另一个方向（-1 为没有，否则 0 到 3）；`f64` 确认的优势（dB）。位置 2 的 `RSLT` 必须写在它后面                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `PAGE` | 0 或 1       | `u8` 名字的长度 n（1 到 16）；n 个字节的页面名（可打印的 ASCII，`BRIDGE.md` 里 `ENUM_NAV_PAGE` 的名字）。存名字不存下标：页面表是步骤表加报告，以后加一步时报告的下标会变                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `EVID` | 每步至多一块 | `e` 步骤；`n` `rev`（≥ 1）；`f64` 时长秒；`f64` 格宽秒；`u32` 格数 c（≤ 65536）；c 个 `i16` 最小值；c 个 `i16` 最大值（都在 -1000..1000）；`u32` 事件数 m（≤ 4096）；m 个事件，每个 25 字节：`e` 种类（`EVIDENCE_EVENT_KINDS`）、`f64` 起点秒、`f64` 长度秒、`f64` 电平                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `PHRF` | 0 或 1       | `u8` 块版本（现为 1）；`i64` 建立时刻（Unix 毫秒，0 到 2^53）；`f64` 建立参考时的采样率（1000 到 1,000,000 Hz）；随后连续写两遍参考 `takeA`、`takeB`，每遍依次为：`f64` `hopSec`（至少为最高采样率下的一个采样，即 0.000001 s）、`f64` `bandTopHz`、`u8` 标量存在位掩码（位 0 `f0MedianSemitones`、位 1 `silenceLevelDb`、位 2 `silenceIqrDb`，其余位为 0）、4 个 `f64`（`f0MedianSemitones`、`silenceLevelDb`、`silenceEffectiveSec`、`silenceIqrDb`，缺测写 0）、`u16` 频带数 b（须等于 `kPhraseBands`，上限 64）、`u32` 帧数 f（2 到 2048）；随后 f 帧，每帧依次为 b 个 `i16` 量化对数梅尔带电平（0.01 dB，`-32768` 为 NaN）、`i16` 量化帧电平（0.01 dB，`-32768` 为 NaN）、`i16` 量化帧基频（0.01 半音，`-32768` 为 NaN）、`u8` 打包标志位（位 0 `active`、位 1 `voiced`、位 2 `clipped`，其余位为 0）；随后 `u32` 词尾数 t（上限 256）及 t 项（`u32` 帧下标 < f、`i16` 量化能量比 0.01 dB，不得为 `-32768`） |
 
 `RSLT` 里各项的字段（名字同 `Results.h`；`int` 是 `i32`：方向的 `currentIndex` 是 -1 到 3，-1 为当前方向不明，距离的
 `closeEvidence`、`farEvidence` 是计数，≥ 0；`std::int64_t` 是 `i64`，都是计数，0 到 2^53；枚举是 `e`，其余是 `f64`）：
 
-| 区段 | 字段 |
-|---|---|
-| 无信号 | `zeroSeconds`、`maxFrameDbfs`、`p10FrameDbfs`、`riseDb`、`state` |
-| 声道 | `floorDbfsL`、`floorDbfsR`、`activeDbfsL`、`activeDbfsR`、`deltaDb`、`weakRiseDb`、`sumOverFloorDb`、`diffOverFloorDb`、`usedFallback`、`kind`、`statusL`、`statusR`、`analysedChannel` |
-| 增益 | `samplePeakDbfsL`、`samplePeakDbfsR`、`truePeakDbfsL`、`truePeakDbfsR`、`loudnessLkfs`、`digitalClipRunsL`、`digitalClipRunsR`、`flatPlateauPeaksL`、`flatPlateauPeaksR`、`band`、`digitalClip`、`maybeFlatTop` |
-| 噪声 | `noiseDbfs`、`noiseDbfsA`、`snrDb`、`noisePeakDbfs`、`band` |
-| 电流声 | `fundamentalHz`、`overFloorDb`、`energySharePct`、`highestHarmonicHz`、`levelDbfs`、`peakDbfs`、`kind`、`slight` |
-| 设备降噪 | `longestZeroMs`、`zeroRuns`、`detected` |
-| 混响 | `t20Sec`（×4）、`tMidSec`、`bandPnrDb`（×4）、`bandR2`（×4）、`repeatMaxOverMin`、`band`、`gated` |
-| D/R | `drDb`、`lowerBoundOnly`、`severity`、`graded` |
-| 喷麦 | `worstRatioDb`、`events`、`severity`、`lowSensitivity`、`eventsOverModerate`、`eventsOverHeavy` |
-| 齿音 | `midHighDb`、`highDb`、`effectiveBandwidthHz`、`events`、`highOverVowelDb`、`vowelEvents`、`severity`、`highBandDisabled`、`graded` |
-| 口水音 | `perMinute`、`loudestRelDb`、`loudestDbfs`、`analysedSeconds`、`count`、`severity` |
-| 方向 | `levelDb`（×4）、`brightnessDb`（×4）、`currentIndex`、`bestOtherAdvantageDb`、`kind` |
-| 距离 | `closeEvidence`、`farEvidence`、`drDeltaDb`、`plosiveDeltaDb`、`sibilanceDeltaDb`、`empiricalLimitM`、`kind`、`drSign`、`plosiveSign`、`sibilanceSign` |
-| 带宽 | `cutoffHz`、`marginDb`、`levelDb`（×26）、`state`、`source`、`b` 有安静备用读数；有时接备用的 `marginDb` 与 `levelDb`（×26）。其后见下文的带宽块尾 |
-| 参考句 | `state`、`unknownReason`、`hint`（旧工程里的 `gain-changed` 读回归一为 `none`）、保留槽位 `legacySilenceReliable`（新写入 0、读回忽略）、`takeIndex`（`i64`）、`u16` 14 项有限数值存在位掩码（其余高位为 0）、14 个 `f64`（依次为保留槽位 `legacyGainDb`、`levelDeltaDb`、保留槽位 `legacySilenceDeltaDb`、`lowDeltaDb`、`highDeltaDb`、`alphaDeltaDb`、`f0DeltaSemitones`、`roomDeltaDb`、`rate`、`levelLimitDb`、保留槽位 `legacySilenceLimitDb`、`lowLimitDb`、`highLimitDb`、`alphaLimitDb`，缺测位与已停用槽位写入 0、读回还原为 NaN 或忽略，保持 `abi` 1 兼容） |
+| 区段     | 字段                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 无信号   | `zeroSeconds`、`maxFrameDbfs`、`p10FrameDbfs`、`riseDb`、`state`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| 声道     | `floorDbfsL`、`floorDbfsR`、`activeDbfsL`、`activeDbfsR`、`deltaDb`、`weakRiseDb`、`sumOverFloorDb`、`diffOverFloorDb`、`usedFallback`、`kind`、`statusL`、`statusR`、`analysedChannel`                                                                                                                                                                                                                                                                                                                                                                               |
+| 增益     | `samplePeakDbfsL`、`samplePeakDbfsR`、`truePeakDbfsL`、`truePeakDbfsR`、`loudnessLkfs`、`digitalClipRunsL`、`digitalClipRunsR`、`flatPlateauPeaksL`、`flatPlateauPeaksR`、`band`、`digitalClip`、`maybeFlatTop`                                                                                                                                                                                                                                                                                                                                                       |
+| 噪声     | `noiseDbfs`、`noiseDbfsA`、`snrDb`、`noisePeakDbfs`、`band`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| 电流声   | `fundamentalHz`、`overFloorDb`、`energySharePct`、`highestHarmonicHz`、`levelDbfs`、`peakDbfs`、`kind`、`slight`                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| 设备降噪 | `longestZeroMs`、`zeroRuns`、`detected`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| 混响     | `t20Sec`（×4）、`tMidSec`、`bandPnrDb`（×4）、`bandR2`（×4）、`repeatMaxOverMin`、`band`、`gated`                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| D/R      | `drDb`、`lowerBoundOnly`、`severity`、`graded`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| 喷麦     | `worstRatioDb`、`events`、`severity`、`lowSensitivity`、`eventsOverModerate`、`eventsOverHeavy`                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 齿音     | `midHighDb`、`highDb`、`effectiveBandwidthHz`、`events`、`highOverVowelDb`、`vowelEvents`、`severity`、`highBandDisabled`、`graded`                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 口水音   | `perMinute`、`loudestRelDb`、`loudestDbfs`、`analysedSeconds`、`count`、`severity`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 方向     | `levelDb`（×4）、`brightnessDb`（×4）、`currentIndex`、`bestOtherAdvantageDb`、`kind`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| 距离     | `closeEvidence`、`farEvidence`、`drDeltaDb`、`plosiveDeltaDb`、`sibilanceDeltaDb`、`empiricalLimitM`、`kind`、`drSign`、`plosiveSign`、`sibilanceSign`                                                                                                                                                                                                                                                                                                                                                                                                                |
+| 带宽     | `cutoffHz`、`marginDb`、`levelDb`（×26）、`state`、`source`、`b` 有安静备用读数；有时接备用的 `marginDb` 与 `levelDb`（×26）。其后见下文的带宽块尾                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 参考句   | `state`、`unknownReason`、`hint`（旧工程里的 `gain-changed` 读回归一为 `none`）、保留槽位 `legacySilenceReliable`（新写入 0、读回忽略）、`takeIndex`（`i64`）、`u16` 14 项有限数值存在位掩码（其余高位为 0）、14 个 `f64`（依次为保留槽位 `legacyGainDb`、`levelDeltaDb`、保留槽位 `legacySilenceDeltaDb`、`lowDeltaDb`、`highDeltaDb`、`alphaDeltaDb`、`f0DeltaSemitones`、`roomDeltaDb`、`rate`、`levelLimitDb`、保留槽位 `legacySilenceLimitDb`、`lowLimitDb`、`highLimitDb`、`alphaLimitDb`，缺测位与已停用槽位写入 0、读回还原为 NaN 或忽略，保持 `abi` 1 兼容） |
 
 带宽是追加的区段 13。工程只存结论、频带电平和其他数值读数。连接页用于显示最近一次尝试的临时快照
 可能含测不出的结果，工程保留的是参与区段合成的三份测量。旧工程没有这块时，带宽结果为空。旧前缀中的安静备用标志新写入时为 0，
@@ -95,6 +95,8 @@ status: frozen
 旧工程不含该末尾扩展时，这些新字段保持默认值（两个频率为 0，两条频谱为 NaN，色调全为 `none`）。
 读回后用独立测量合成区段，三个来源的过期标志分别恢复。只追加字段和枚举，`abi` 仍为 1。
 
+低频扩展接在全部 30 段频谱扩展之后。区段结果和上次结果各写 `e lowCutState`、`e lowCutReason`、`f64 lowCutHz`、`f64 f0Hz`，共 18 字节，缺测频率写 0。区段结果接着写三个 `b`，分别记录低频测试句是否更新、低频测试句是否过期、低频朗读是否过期，再按测试句、朗读顺序为存在的测量各写一份 18 字节低频读数。旧块缺少低频扩展时读作 `unknown / none`，两频率为 0。频谱扩展保存高频分析的原始色调，桥快照用低频读数合成展示色调。
+
 参考句对照结果是追加的区段 14，只保存最近一次对照结果；建参考成功或删除参考时清掉该区段。
 `SESS` 的确认项位掩码以 `ENUM_PHRASE_CHECK_ITEM` 的序号为位号，缺失、全零或含未知位时按说话预设读回。
 区段 14 的 `RSLT` 块尾追加 `u8` 有限数值位掩码（位 0 音高、位 1 语速），随后两个 `f64`（`f0LimitSemitones`、`rateLimitLog2`，缺测写 0）
@@ -114,8 +116,9 @@ status: frozen
 - 下面任何一条都让整份不用（从空白开始），不会只读一半：`abi` 为 0、总长超过 4 MiB、解压出来的长度不对、
   块的长度超出剩下的字节、块多于 1024 个、布尔不是 0 与 1、非有限数、计数为负或超过 2^53、时刻为负或超过 2^53、
   方向下标不在 -1 到 3、采样率与声道数不成对（一个为 0 另一个不为 0）或超出范围、状态是 `running` 或 `stale`、
-  置信度自相矛盾（`isConsistent`）、证据的格数与事件数超过上限或超出块里剩下的字节、包络值超出 ±1000、位置 2 的结果前面没有 `DIRA`。
-  这些毛病新版本也写不出来，所以和越界的枚举同时出现时按坏数据算；只有依赖枚举取值的检查（置信度是否自相矛盾）在有越界的
+  置信度或低频结论自相矛盾、证据的格数与事件数超过上限或超出块里剩下的字节、包络值超出 ±1000、位置 2 的结果前面没有 `DIRA`。
+  低频结论只在归因为 `path` 或 `voice` 时可取 `lowcut`，此时 `lowCutHz` 必须为正。`ok` 的理由必须为 `none`，`unknown` 可用 `none` 或缺测理由。
+  这些毛病新版本也写不出来，所以和越界的枚举同时出现时按坏数据算；只有依赖枚举取值的一致性检查在有越界的
   枚举时不做（越界的取值读成了默认值）。
   每个长度先和剩下的字节、各自的上限比过再分配，所以分配的量跟着实际给的字节走，不会因为一个写坏的长度去要一大块内存。
   下标、计数与采样率越界按坏数据，不按上一条“越界的枚举是比自己新”：它们不是枚举。方向下标指 `levelDb`、`brightnessDb`
@@ -186,9 +189,9 @@ status: frozen
 
 - 只在块的末尾追加字段，或者加新块；旧版本读新文件时末尾的字段不看、新块原样写回。块内已有字段的顺序、宽度、含义不改。
 - 经旧版本存一次盘会丢什么：
-  - 块尾追加的字段：旧版本写回时只写自己认识的字段，经它存一次盘就回到默认值。只能放回到默认值也无妨的东西。
-  - 新块：原样带回，但旧版本改了结果时它不跟着改。要和某项结果一起走的，写在那一项的块里（新区段的结果、过期标志都在它
-    自己的 `RSLT` 块里，旧版本整块原样带回）；不要另开一块记“哪几项怎样”，旧版本换掉那几项时它会对不上。
+    - 块尾追加的字段：旧版本写回时只写自己认识的字段，经它存一次盘就回到默认值。只能放回到默认值也无妨的东西。
+    - 新块：原样带回，但旧版本改了结果时它不跟着改。要和某项结果一起走的，写在那一项的块里（新区段的结果、过期标志都在它
+      自己的 `RSLT` 块里，旧版本整块原样带回）；不要另开一块记“哪几项怎样”，旧版本换掉那几项时它会对不上。
 - 给枚举追加取值、在头里加标志位：不用升 `abi`。旧版本读到越界的取值、不认识的标志位，整份按比自己新处理（见“读的规则”）。
 - 事件是定长 25 字节：事件要加字段时换一个新块，不改 `EVID`。
 - `PAGE` 只在名字之后追加字段。给页面表加一页不用升 `abi`，也不按比自己新处理：旧版本读到不认得的页面回接通页（见“读的规则”）。

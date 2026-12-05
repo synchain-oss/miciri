@@ -1188,9 +1188,23 @@ void Session::expireBandwidth(bool voice)
         expire(bandwidth_.sentence);
         expire(bandwidth_.speech);
         expire(sentenceAttempt_);
+        bandwidth_.sentence.lowCutStale = bandwidth_.sentence.stale;
+        bandwidth_.speech.lowCutStale = bandwidth_.speech.stale;
+        sentenceAttempt_.lowCutStale = sentenceAttempt_.stale;
     }
     mergeBandwidth();
 }
+
+namespace
+{
+// 一份人声分析里还有效（未过期）的低频结论（正常或缺失）；没有时为空
+std::optional<core::VoiceLowCut> keptLowCut(const BandwidthTake& take)
+{
+    if (!take.result || take.lowCutStale || take.result->lowCut.state == core::LowCutState::Unknown)
+        return std::nullopt;
+    return take.result->lowCut;
+}
+} // namespace
 
 void Session::mergeBandwidth()
 {
@@ -1231,6 +1245,28 @@ void Session::mergeBandwidth()
         combined->verdict.cause = core::VoiceBandwidthCause::Path;
     if (combined->verdict.state == BandwidthState::Unknown && latest.result)
         combined->verdict.unknownReason = latest.result->verdict.unknownReason;
+
+    // 低频与高频同一规则：先取最近一份未过期、给出结论（正常或缺失）的人声分析；都没有结论时才取最近一份的缺测理由。
+    // 后一遍判断不了，不会把前一遍测出的低频缺失抹掉。
+    combined->lowCut = {};
+    const auto& lowLatest = bandwidth_.lowCutSentenceLatest ? bandwidth_.sentence : bandwidth_.speech;
+    const auto& lowEarlier = bandwidth_.lowCutSentenceLatest ? bandwidth_.speech : bandwidth_.sentence;
+    const auto pickLowCut = [&](bool verdictOnly) {
+        for (const auto* take : {&lowLatest, &lowEarlier})
+        {
+            if (take->lowCutStale || !take->result)
+                continue;
+            const auto& low = take->result->lowCut;
+            if (verdictOnly ? low.state != core::LowCutState::Unknown : low.reason != core::LowCutReason::None)
+            {
+                combined->lowCut = low;
+                return true;
+            }
+        }
+        return false;
+    };
+    if (!pickLowCut(true))
+        pickLowCut(false);
 }
 
 void Session::complete(StepId id, StepOutput&& out)
@@ -1263,8 +1299,10 @@ void Session::complete(StepId id, StepOutput&& out)
     take(r.click, o.click, previous_.click, Section::Click);
     take(r.direction, o.direction, previous_.direction, Section::Direction);
     bool bandwidthEdited = false;
+    const auto oldLowCut = r.bandwidth ? r.bandwidth->lowCut : core::VoiceLowCut{};
     if (id == StepId::Connect)
-        sentenceAttempt_ = {o.bandwidth, o.bandwidth.has_value() && voiceBandwidthChangedDuring_};
+        sentenceAttempt_ = {o.bandwidth, o.bandwidth.has_value() && voiceBandwidthChangedDuring_,
+                            o.bandwidth.has_value() && voiceBandwidthChangedDuring_};
     if (o.bandwidth &&
         (id != StepId::Connect || o.bandwidth->verdict.state != core::BandwidthState::Unknown ||
          !bandwidth_.sentence.result || bandwidth_.sentence.result->verdict.state == core::BandwidthState::Unknown))
@@ -1276,13 +1314,22 @@ void Session::complete(StepId id, StepOutput&& out)
             bandwidth_.noise = {std::move(o.bandwidth), changedDuring_[index(Section::Bandwidth)]};
         else if (id == StepId::Position)
         {
-            bandwidth_.speech = {std::move(o.bandwidth), voiceBandwidthChangedDuring_};
+            bandwidth_.speech = {std::move(o.bandwidth), voiceBandwidthChangedDuring_, voiceBandwidthChangedDuring_};
             bandwidth_.sentenceLatest = false;
+            bandwidth_.lowCutSentenceLatest = false;
         }
         else
         {
+            const auto earlierLow = keptLowCut(bandwidth_.sentence);
             bandwidth_.sentence = sentenceAttempt_;
             bandwidth_.sentenceLatest = true;
+            bandwidth_.lowCutSentenceLatest = true;
+            if (earlierLow && bandwidth_.sentence.result &&
+                bandwidth_.sentence.result->lowCut.state == core::LowCutState::Unknown)
+            {
+                bandwidth_.sentence.result->lowCut = *earlierLow; // 这一遍判断不了：保留前一遍的低频结论
+                bandwidth_.sentence.lowCutStale = false;
+            }
         }
         previous_.bandwidth = r.bandwidth;
         mergeBandwidth();
@@ -1290,6 +1337,23 @@ void Session::complete(StepId id, StepOutput&& out)
         bandwidthEdited = state != core::BandwidthState::Unknown &&
                           (old.state != r.bandwidth->verdict.state || old.cause != r.bandwidth->verdict.cause ||
                            (wasStale && !stale_[index(Section::Bandwidth)]));
+    }
+    else if (id == StepId::Connect && o.bandwidth && bandwidth_.sentence.result &&
+             (o.bandwidth->lowCut.state != core::LowCutState::Unknown ||
+              (o.bandwidth->lowCut.reason != core::LowCutReason::None && !keptLowCut(bandwidth_.sentence))))
+    {
+        previous_.bandwidth = r.bandwidth;
+        bandwidth_.sentence.result->lowCut = o.bandwidth->lowCut;
+        bandwidth_.sentence.lowCutStale = sentenceAttempt_.lowCutStale;
+        bandwidth_.lowCutSentenceLatest = true;
+        mergeBandwidth();
+    }
+    if (r.bandwidth)
+    {
+        const auto& low = r.bandwidth->lowCut;
+        // 与高频同一规则：只有低频给出结论（正常或缺失）且与之前不同才算工程改动，缺测理由变了不算
+        bandwidthEdited = bandwidthEdited || (low.state != core::LowCutState::Unknown &&
+                                              (oldLowCut.state != low.state || oldLowCut.reason != low.reason));
     }
     if (id == StepId::Position)
         betweenPositions_ = positionChanges_.positionDone();

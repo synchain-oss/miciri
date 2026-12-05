@@ -166,6 +166,25 @@ double stdDev(const std::vector<double>& values)
     return std::sqrt(var / static_cast<double>(values.size()));
 }
 
+} // namespace
+
+namespace voice
+{
+bool hasNonFiniteSamples(const std::vector<double>& samples)
+{
+    return std::any_of(samples.begin(), samples.end(), [](double x) { return !std::isfinite(x); });
+}
+
+CleanRunResult findBandwidthCleanRuns(const std::vector<double>& wideDb, std::size_t minFrames)
+{
+    const double floor = dsp::percentile(wideDb, b::pause_guard_floor_pct) + b::pause_guard_floor_margin_db;
+    std::vector<bool> candidates(wideDb.size());
+    for (std::size_t t = 0; t < wideDb.size(); ++t)
+        candidates[t] = wideDb[t] <= floor;
+    const auto maxGapFrames = static_cast<std::size_t>(std::llround(b::pause_guard_max_gap_frames));
+    return findCleanRuns(candidates, minFrames, maxGapFrames);
+}
+
 double interquartileRange(std::vector<double> values)
 {
     if (values.empty())
@@ -180,6 +199,19 @@ double interquartileRange(std::vector<double> values)
     return atPct(75.0) - atPct(25.0);
 }
 
+void evaluatePauseGuard(PauseGuardDiagnostics& pg, const std::vector<double>& wideDb, std::vector<double> bandIqrs,
+                        double voicePower, double totalPower)
+{
+    pg.wdbStdDb = stdDev(wideDb);
+    pg.bandIqrDb = dsp::median(std::move(bandIqrs));
+    pg.vshare4kDb = db(voicePower / std::max(totalPower, b::db_floor_power));
+    pg.passed = pg.cleanFrames >= pg.minFrames && pg.wdbStdDb <= b::pause_guard_wdb_std_max_db &&
+                pg.bandIqrDb <= b::pause_guard_band_iqr_max_db && pg.vshare4kDb <= b::pause_guard_vshare_4k_max_db;
+}
+} // namespace voice
+
+namespace
+{
 bool solve3x3(std::array<std::array<double, 3>, 3> a, std::array<double, 3> rhs, std::array<double, 3>& out)
 {
     for (std::size_t col = 0; col < 3; ++col)
@@ -680,8 +712,7 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
     }
 
     // 非有限样本按 core 的约定清零，保留读数，但这次录音不据此确认带宽。
-    const bool hasInvalidSamples =
-        std::any_of(samples.begin(), samples.end(), [](double x) { return !std::isfinite(x); });
+    const bool hasInvalidSamples = hasNonFiniteSamples(samples);
     std::vector<double> window(nfft);
     double windowPower = 0.0;
     for (std::size_t i = 0; i < nfft; ++i)
@@ -752,15 +783,10 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
 
     std::vector<double> wideDb(frames);
     std::transform(bands.begin(), bands.end(), wideDb.begin(), [](const FrameBands& f) { return db(f.wide); });
-    const double floorP02 = dsp::percentile(wideDb, b::pause_guard_floor_pct);
     const double activeGate = dsp::percentile(wideDb, b::active_pct) - b::active_within_db;
     const double quietGate = dsp::percentile(wideDb, b::quiet_pct);
     const std::size_t minCleanFrames = framesForMs(b::pause_guard_min_run_ms, sampleRate);
-    const auto maxGapFrames = static_cast<std::size_t>(std::llround(b::pause_guard_max_gap_frames));
-    std::vector<bool> cleanCand(frames);
-    for (std::size_t t = 0; t < frames; ++t)
-        cleanCand[t] = wideDb[t] <= floorP02 + b::pause_guard_floor_margin_db;
-    const CleanRunResult cleanRuns = findCleanRuns(cleanCand, minCleanFrames, maxGapFrames);
+    const CleanRunResult cleanRuns = findBandwidthCleanRuns(wideDb, minCleanFrames);
 
     std::vector<double> active(spectrum.size());
     std::vector<double> noise(active.size());
@@ -836,18 +862,14 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
         for (double& v : cleanNoise)
             v /= cleanCount;
         pg.wideCleanDb = db(cleanWide / cleanCount);
-        pg.wdbStdDb = stdDev(cleanWdb);
         std::vector<double> iqrs;
         iqrs.reserve(kIqrBands);
         for (std::size_t j = 0; j < kIqrBands; ++j)
             iqrs.push_back(interquartileRange(std::move(cleanIqrDb[j])));
-        pg.bandIqrDb = dsp::median(std::move(iqrs));
         const double cleanVoice = band(cleanNoise, b::pause_guard_vshare_voice_band_hz);
         const double cleanLow4k = band(cleanNoise, b::pause_guard_vshare_total_band_hz);
-        pg.vshare4kDb = db(cleanVoice / std::max(cleanLow4k, b::db_floor_power));
         // 四道停顿防护门同时满足才信任洁净安静段，避免将尾音、混响或换气误认作平稳底噪。
-        pg.passed = cleanRuns.cleanFrames >= minCleanFrames && pg.wdbStdDb <= b::pause_guard_wdb_std_max_db &&
-                    pg.bandIqrDb <= b::pause_guard_band_iqr_max_db && pg.vshare4kDb <= b::pause_guard_vshare_4k_max_db;
+        evaluatePauseGuard(pg, cleanWdb, std::move(iqrs), cleanVoice, cleanLow4k);
         if (bandValid[kBand16k])
             for (std::size_t j = 0; j < kFitBands; ++j)
                 nP50Clean[j] = dsp::median(std::move(cleanFitDb[j]));

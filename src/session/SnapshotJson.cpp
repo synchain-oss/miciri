@@ -312,17 +312,28 @@ void put(Json& j, const BandwidthResult& r, bool stale)
         j.key("voiceCutoffHz").num(voice.cutoffHz).key("lackingFromHz").num(voice.lackingFromHz);
         j.key("spectrumSpeechDb").nums(voice.spectrumSpeechDb);
         j.key("spectrumNoiseDb").nums(voice.spectrumNoiseDb);
-        j.key("spectrumTone").openArray();
-        for (const SpectrumTone t : voice.spectrumTone)
-            j.wire(t);
-        j.closeArray();
     }
     else
     {
         j.null();
         j.key("voiceCutoffHz").null().key("lackingFromHz").null();
-        j.key("spectrumSpeechDb").null().key("spectrumNoiseDb").null().key("spectrumTone").null();
+        j.key("spectrumSpeechDb").null().key("spectrumNoiseDb").null();
     }
+    j.key("spectrumTone");
+    if (r.voice || r.lowCut.state == LowCutState::LowCut)
+    {
+        auto tones = voice.spectrumTone;
+        tintVoiceLowCut(r.lowCut, tones);
+        j.openArray();
+        for (const SpectrumTone t : tones)
+            j.wire(t);
+        j.closeArray();
+    }
+    else
+        j.null();
+    j.key("lowCutState").wire(r.lowCut.state).key("lowCutReason").wire(r.lowCut.reason);
+    j.key("lowCutHz").num(r.lowCut.lowCutHz > 0.0 ? r.lowCut.lowCutHz : std::numeric_limits<double>::quiet_NaN());
+    j.key("f0Hz").num(r.lowCut.f0Hz > 0.0 ? r.lowCut.f0Hz : std::numeric_limits<double>::quiet_NaN());
     common(j, r, Tone::None, stale);
     j.close();
 }

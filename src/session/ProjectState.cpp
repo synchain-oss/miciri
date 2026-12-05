@@ -473,6 +473,43 @@ void bandwidthVoiceExtra(In& in, core::BandwidthResult& r)
     in(m.spectrumTone);
 }
 
+void bandwidthLowCut(Out& out, const core::BandwidthResult& r)
+{
+    const auto& low = r.lowCut;
+    out(low.state, low.reason, std::max(0.0, low.lowCutHz), std::max(0.0, low.f0Hz));
+}
+
+void bandwidthLowCut(In& in, core::BandwidthResult& r)
+{
+    if (in.left() < 2 + 2 * sizeof(double))
+    {
+        in.bad = true;
+        return;
+    }
+    auto& low = r.lowCut;
+    in(low.state, low.reason, low.lowCutHz, low.f0Hz);
+    if (low.lowCutHz < 0.0 || low.f0Hz < 0.0)
+        in.bad = true;
+    if (!in.newer)
+    {
+        const bool missing = low.state == core::LowCutState::LowCut;
+        const bool attributed = low.reason == core::LowCutReason::Path || low.reason == core::LowCutReason::Voice;
+        if (missing != attributed || (missing && low.lowCutHz <= 0.0) ||
+            (low.state == core::LowCutState::Ok && low.reason != core::LowCutReason::None))
+            in.bad = true;
+    }
+}
+
+template<class A>
+void bandwidthLowCutInputs(A& a, BandwidthInputs& reads)
+{
+    a(reads.lowCutSentenceLatest, reads.sentence.lowCutStale, reads.speech.lowCutStale);
+    if (reads.sentence.result)
+        bandwidthLowCut(a, *reads.sentence.result);
+    if (reads.speech.result)
+        bandwidthLowCut(a, *reads.speech.result);
+}
+
 template<class A>
 void bandwidthVoiceFields(A& a, core::BandwidthResult& r)
 {
@@ -790,6 +827,9 @@ Bytes encodeChunks(SavedState s)
             }
             else
                 bandwidthVoiceExtra(o, r);
+            bandwidthLowCut(o, r);
+            if (slot == Slot::Results)
+                bandwidthLowCutInputs(o, s.bandwidth);
         }
         chunk(kRslt, o.bytes);
     };
@@ -932,6 +972,12 @@ Use readResult(In& in, SavedState& s, std::uint8_t slot)
                 }
                 else if (in.left() > 0)
                     bandwidthVoiceExtra(in, r);
+                if (!in.bad && in.left() > 0)
+                {
+                    bandwidthLowCut(in, r);
+                    if (current)
+                        bandwidthLowCutInputs(in, s.bandwidth);
+                }
             }
             else
             {
