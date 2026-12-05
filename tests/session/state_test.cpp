@@ -569,6 +569,50 @@ TEST_CASE("低频缺失独立于高频结果并随工程读回", "[bandwidth-mer
     CHECK(view.results.bandwidth->lowCut.f0Hz == 121.0);
 }
 
+TEST_CASE("低频判断不了时保留前面的低频结论，也不通知宿主", "[bandwidth-merge]")
+{
+    using core::LowCutReason;
+    using core::LowCutState;
+    session::Session s;
+    s.prepare(kFs, 1);
+    int edits = 0;
+    s.setEditListener([&] { ++edits; });
+    const auto lowCutOf = [&s] { return s.view().results.bandwidth->lowCut; };
+    auto connect = bandwidthOutput(core::BandwidthSource::Sentence, core::BandwidthState::Unknown);
+    connect.results.bandwidth->voice.emplace();
+
+    // 只有缺测理由：不算工程改动
+    connect.results.bandwidth->lowCut = {LowCutState::Unknown, LowCutReason::NoPause, 0.0, 0.0};
+    SessionTestAccess::complete(s, StepId::Connect, connect);
+    CHECK(edits == 0);
+    CHECK(lowCutOf().reason == LowCutReason::NoPause);
+
+    connect.results.bandwidth->lowCut = {LowCutState::LowCut, LowCutReason::Path, 305.0, 118.0};
+    SessionTestAccess::complete(s, StepId::Connect, connect);
+    CHECK(edits == 1);
+    // 高频测不出、低频也判断不了的一遍：前面的低频缺失还在，也不通知
+    connect.results.bandwidth->lowCut = {LowCutState::Unknown, LowCutReason::HighF0, 0.0, 240.0};
+    SessionTestAccess::complete(s, StepId::Connect, connect);
+    CHECK(edits == 1);
+    CHECK(lowCutOf().state == LowCutState::LowCut);
+    CHECK(lowCutOf().lowCutHz == 305.0);
+
+    // 高频有结论的一遍替换了测试句，但低频判断不了：低频缺失仍保留
+    auto lacking = bandwidthOutput(core::BandwidthSource::Sentence, core::BandwidthState::Lacking);
+    lacking.results.bandwidth->lowCut = {LowCutState::Unknown, LowCutReason::NoPause, 0.0, 0.0};
+    SessionTestAccess::complete(s, StepId::Connect, lacking);
+    CHECK(lowCutOf().state == LowCutState::LowCut);
+
+    // 后做的朗读判断不了，不压过测试句里的结论；朗读给出结论时取最近的结论
+    auto speech = bandwidthOutput(core::BandwidthSource::Speech, core::BandwidthState::Unknown);
+    speech.results.bandwidth->lowCut = {LowCutState::Unknown, LowCutReason::NoiseMasked, 0.0, 0.0};
+    SessionTestAccess::complete(s, StepId::Position, speech);
+    CHECK(lowCutOf().state == LowCutState::LowCut);
+    speech.results.bandwidth->lowCut = {LowCutState::Ok, LowCutReason::None, 0.0, 119.0};
+    SessionTestAccess::complete(s, StepId::Position, speech);
+    CHECK(lowCutOf().state == LowCutState::Ok);
+}
+
 TEST_CASE("测试句和朗读取最近的人声结论，安静断崖可独立回退", "[bandwidth-merge]")
 {
     using core::BandwidthSource;
