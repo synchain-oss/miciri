@@ -10,6 +10,7 @@ import { phraseEntry } from "../phrase/phrase-ui.js";
 import { ctaBtn, ghostBtn, recDistLine, resultCard } from "../flow/flow-ui.js";
 import { STEP_KEY } from "../flow/flow-core.js";
 import { ic } from "../flow/icons.js";
+import { lowCutFrequency } from "../flow/voice-spectrum.js";
 import {
     CHANGE_KINDS,
     bandwidthNotice,
@@ -303,15 +304,16 @@ export function renderReport(state, ctx) {
                 part: "report-page",
                 step: "report",
                 restored: restored ? "1" : null,
+                "low-cut": lowCutFrequency(state.results?.bandwidth) !== null ? "1" : null,
             },
         },
         restored ? restoredLine(restored, ctx) : null,
-        bandwidth
+        bandwidth.length
             ? el(
                   "div",
                   { class: "rp__bandwidth", data: { part: "bandwidth-notice", tone: "amber" } },
                   ic("alert", 14),
-                  el("span", { text: ctx.t(bandwidth.key, bandwidth.vars) }),
+                  el("span", { text: bandwidth.map(({ key, vars }) => ctx.t(key, vars)).join("\n") }),
                   el("button", {
                       type: "button",
                       class: "sc-btn sc-btn--text",

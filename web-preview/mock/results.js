@@ -241,22 +241,23 @@ const VOICE_SPECTRUM_HZ = [
 ];
 
 /** 合成人声 30 段频谱（dBFS），用于预览 mock。 */
-export function voiceSpectrumSpeech(cutoffHz = Infinity) {
+export function voiceSpectrumSpeech(cutoffHz = Infinity, lowCutHz = 0) {
     return VOICE_SPECTRUM_HZ.map((hz, i) => {
         const base = hz < 100 ? -62 + i * 2 : hz <= 1000 ? -30 - (i - 10) * 0.6 : -36 - (i - 16) * 2.2;
-        return hz >= cutoffHz ? base - 36 : base;
+        return hz >= cutoffHz || hz < lowCutHz ? base - 36 : base;
     });
 }
 
 /** 合成底噪 30 段频谱（dBFS），用于预览 mock。 */
-export function voiceSpectrumNoise(cutoffHz = Infinity) {
-    return VOICE_SPECTRUM_HZ.map((hz, i) => -76 - i * 0.35 - (hz >= cutoffHz ? 32 : 0));
+export function voiceSpectrumNoise(cutoffHz = Infinity, lowCutHz = 0) {
+    return VOICE_SPECTRUM_HZ.map((hz, i) => -76 - i * 0.35 - (hz >= cutoffHz || hz < lowCutHz ? 32 : 0));
 }
 
 /** 合成人声 30 段频谱色调，用于预览 mock。 */
-export function voiceSpectrumTone(lackingFromHz = 0) {
+export function voiceSpectrumTone(lackingFromHz = 0, lowCutHz = 0, f0Hz = 0) {
     return VOICE_SPECTRUM_HZ.map((hz) => {
         if (lackingFromHz > 0 && hz >= 0.95 * lackingFromHz) return "missing";
+        if (lowCutHz > 0 && hz >= 0.89 * f0Hz && hz <= 1.05 * lowCutHz) return "missing";
         return hz >= 100 && hz <= 16000 ? "ok" : "none";
     });
 }
@@ -307,6 +308,33 @@ export const STEP_SECTIONS = {
     position: ["directRatio", "plosive", "sibilance", "click", "distance", "bandwidth"],
     direction: ["direction"],
 };
+
+/**
+ * 报告改动时使对应区段过期。带宽跟原生 Session::expireBandwidth 一致：底噪那份总是过期；
+ * 只有人声那两份（例句、朗读）也过期时（增益以外的改动）才清掉快照里的低频结论，连接页的例句结论也跟着过期。
+ * 增益改动时合成区段仍标 stale 是原来的简化（原生只在高频来自底噪时才算过期），低频结论保持有效。
+ */
+export function expireResults(snap, kind) {
+    const voice = kind !== "gain";
+    for (const name of STALE_SECTIONS[kind]) {
+        const result = snap.results[name];
+        if (result) result.stale = true;
+        if (name !== "bandwidth") continue;
+        if (snap.quietBandwidth) snap.quietBandwidth.stale = true;
+        if (!voice) continue;
+        for (const bw of [result, snap.connect.bandwidth]) {
+            if (bw)
+                Object.assign(bw, {
+                    stale: true,
+                    lowCutState: "unknown",
+                    lowCutReason: "none",
+                    lowCutHz: null,
+                    f0Hz: null,
+                });
+        }
+    }
+    for (const id of Object.keys(STEP_SECTIONS)) markStale(snap, id);
+}
 
 /**
  * 过期按区段算（桥契约）：做完的一步只要它产出的某一个区段过期，status 就是 stale。原地改 snap.steps[id]。

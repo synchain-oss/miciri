@@ -109,6 +109,27 @@ try {
         }, SCENES.bandwidthVoiceCutoff().connect.bandwidth);
         await frame.waitForSelector('[data-part="voice-spectrum"] .bw__label', { state: "visible" });
         await audit("连接页（13 kHz 高频异常）");
+        const phone = SCENES.bandwidthPhone();
+        phone.results.bandwidth.source = "speech";
+        await page.evaluate(
+            ([snap, lang]) => {
+                window.__MICIRI_MOCK__.mutate((s) => {
+                    Object.assign(s, snap, { lang });
+                });
+            },
+            [phone, lang],
+        );
+        await frame.waitForFunction(
+            () => document.querySelectorAll('[data-part="voice-spectrum"] .bw__label').length === 2,
+        );
+        await audit("连接页（电话频带）");
+        await frame.evaluate(() => document.querySelector('.step[data-step="position"]').click());
+        await frame.waitForSelector('[data-part="position-bandwidth"]');
+        await audit("距离页（电话频带）");
+        await frame.evaluate(() => document.querySelector('.step[data-step="report"]').click());
+        await frame.waitForSelector('[data-part="bandwidth-notice"]');
+        await audit("报告页（电话频带）");
+        await frame.evaluate(() => document.querySelector('.step[data-step="connect"]').click());
         // 远距离模式的手动分段：进行中还不能结束（“结束”是 aria-disabled）、可以结束、待开始（大的“开始”）；审完取消
         await page.evaluate(() => window.__MICIRI_MOCK__.startStep("position"));
         await frame.waitForSelector('[data-part="end"][aria-disabled="true"]', { state: "visible" });

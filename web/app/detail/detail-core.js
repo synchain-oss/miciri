@@ -34,7 +34,7 @@ import {
     truePeak,
 } from "../flow/flow-core.js";
 import { STEP_OF, cardOf, cardRetest } from "../report/report-core.js";
-import { hasVoiceSpectrum } from "../flow/voice-spectrum.js";
+import { hasVoiceSpectrum, lowCutFrequency } from "../flow/voice-spectrum.js";
 import { evidenceSpec } from "./evidence-core.js";
 
 const A = (key, vars) => ({ key, vars });
@@ -120,7 +120,7 @@ const BODY = {
                 A("detail.n.dbfs"),
                 A("detail.n.aw"),
                 ...(b ? [A("detail.n.noise", { lo: fmtDb(b.snrBadBelowDb), hi: fmtDb(b.snrGoodAboveDb) })] : []),
-                ...(bw?.source === "noise" && bw?.state === "cutoff" && bw.cutoffHz > 0
+                ...(!bw?.stale && bw?.source === "noise" && bw.state === "cutoff" && bw.cutoffHz > 0
                     ? [
                           A("flow.bw.details", {
                               khz: kHz(bw.cutoffHz),
@@ -129,7 +129,8 @@ const BODY = {
                           }),
                       ]
                     : []),
-                ...((bw?.source === "sentence" || bw?.source === "speech") &&
+                ...(!bw?.stale &&
+                isVoiceBandwidth(bw) &&
                 [bw.hfRatioDb, b?.voiceHfRatioLackingDb, bw.midOverNoiseDb, bw.sibilantFrames].every(Number.isFinite)
                     ? [
                           A(bw.hfRatioDb > 0 ? "flow.bw.details.voiceAbove" : "flow.bw.details.voice", {
@@ -144,8 +145,9 @@ const BODY = {
                       ]
                     : []),
             ],
-            // 底噪来源的带宽结果即使带着频谱数组也不画人声图，只有人声来源才画。
-            voiceSpectrum: isVoiceBandwidth(bw) && hasVoiceSpectrum(bw, b) ? bw : null,
+            // 区段来源属于高频；底噪来源也可能有独立的人声低频结论。
+            voiceSpectrum:
+                (isVoiceBandwidth(bw) || lowCutFrequency(bw) !== null) && hasVoiceSpectrum(bw, b) ? bw : null,
         };
     },
     hum(state, r) {

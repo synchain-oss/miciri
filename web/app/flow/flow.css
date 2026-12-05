@@ -225,6 +225,7 @@
     font-size: var(--fs-125);
     line-height: 1.45;
     color: var(--txt-1);
+    white-space: pre-line;
 }
 .pn__bandwidth:empty {
     display: none;
@@ -972,6 +973,12 @@
     gap: var(--sp-10);
     padding: var(--sp-14);
     overflow-y: auto;
+}
+.res[data-side="1"] .pn__viz[data-low-cut="1"] {
+    --viz-w: 372px;
+}
+.res[data-side="1"] .pn__viz:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--focus-on-glass);
 }
 .res[data-side="1"] .bw--voice {
     border-top: 1px solid var(--card-border);

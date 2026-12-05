@@ -891,6 +891,13 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     CHECK(bwWithVoice["lowCutHz"].number == 310.0);
     CHECK(bwWithVoice["f0Hz"].number == 120.0);
     CHECK(bwWithVoice["spectrumTone"].items.back().text == "none");
+
+    withVoice.stale[static_cast<std::size_t>(session::Section::Bandwidth)] = true;
+    const JsonNode staleHigh = JsonReader(session::snapshotJson(withVoice)).parse()["results"]["bandwidth"];
+    REQUIRE(staleHigh["spectrumTone"].items.size() == core::kVoiceSpectrumBands);
+    CHECK(staleHigh["spectrumTone"].items[28].text == "none");
+    CHECK(staleHigh["spectrumTone"].items[6].text == "none");
+    CHECK(staleHigh["spectrumTone"].items[7].text == "missing");
 }
 
 TEST_CASE("the fix list puts no-signal and digital clipping first, then sorts by impact x confidence / cost")

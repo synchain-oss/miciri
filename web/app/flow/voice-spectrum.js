@@ -5,7 +5,7 @@
 // spectrumTone 上色，界面不重复判定阈值。
 
 import { el, svg } from "../../shared/dom.js";
-import { kHz } from "../../shared/numfmt.js";
+import { integer, kHz } from "../../shared/numfmt.js";
 
 const MIN_HZ = 20;
 const MAX_HZ = 20000;
@@ -40,23 +40,23 @@ const LEGEND_ITEMS = [
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-/** 频谱图需要的字段齐全、未过期且至少有一个有效人声电平点时返回 true。 */
+/** 快照只给未过期的低频结论；stale 只属于高频。 */
+export function lowCutFrequency(bw) {
+    return bw?.lowCutState === "lowcut" && Number.isFinite(bw.lowCutHz) && bw.lowCutHz > 0 ? bw.lowCutHz : null;
+}
+
+/** 有频段坐标时，可画低频截止或带有效人声电平的未过期高频结果。 */
 export function hasVoiceSpectrum(bw, bands) {
-    if (!bw || bw.stale) return false;
     const hz = bands?.voiceSpectrumHz;
+    if (!bw || !Array.isArray(hz) || !hz.length || !hz.every((f) => Number.isFinite(f) && f > 0)) return false;
+    if (lowCutFrequency(bw) !== null) return true;
     const speech = bw.spectrumSpeechDb;
-    return (
-        Array.isArray(hz) &&
-        hz.length > 0 &&
-        hz.every((f) => Number.isFinite(f) && f > 0) &&
-        Array.isArray(speech) &&
-        speech.length === hz.length &&
-        speech.some(Number.isFinite)
-    );
+    return !bw.stale && Array.isArray(speech) && speech.length === hz.length && speech.some(Number.isFinite);
 }
 
 /** 读屏一句话概括人声频谱图的状态。 */
 export function voiceSpectrumAria(bw) {
+    if (bw?.stale) return null;
     if (bw?.state === "ok") return { key: "flow.bw.spec.aria.ok" };
     // 只有已判定缺高频（lacking / cutoff）才读截止频率；unknown 即使带着 lackingFromHz 也不能读成确定结论。
     if (bw?.state !== "lacking" && bw?.state !== "cutoff") return { key: "flow.bw.spec.aria.unknown" };
@@ -67,18 +67,20 @@ export function voiceSpectrumAria(bw) {
     return { key: "flow.bw.spec.aria.missing" };
 }
 
-/** 计算人声频谱图的数据模型；缺数据或过期返回 null。纯函数，可在 Node 测试。 */
+/** 计算人声频谱图的数据模型。纯函数，可在 Node 测试。 */
 export function voiceSpectrumModel(bw, bands) {
     if (!hasVoiceSpectrum(bw, bands)) return null;
     const hz = bands.voiceSpectrumHz;
-    const speech = bw.spectrumSpeechDb;
+    const speech =
+        Array.isArray(bw.spectrumSpeechDb) && bw.spectrumSpeechDb.length === hz.length ? bw.spectrumSpeechDb : [];
     const noise =
         Array.isArray(bw.spectrumNoiseDb) && bw.spectrumNoiseDb.length === hz.length ? bw.spectrumNoiseDb : [];
     const tone = Array.isArray(bw.spectrumTone) && bw.spectrumTone.length === hz.length ? bw.spectrumTone : [];
     const mid = speech.filter((v, i) => Number.isFinite(v) && hz[i] >= REF_LO_HZ && hz[i] <= REF_HI_HZ);
-    const refDb = Math.max(...(mid.length ? mid : speech.filter(Number.isFinite)));
-    const cutoffHz = Number.isFinite(bw.voiceCutoffHz) && bw.voiceCutoffHz > 0 ? bw.voiceCutoffHz : 0;
-    return { hz, speech, noise, tone, refDb, cutoffHz, aria: voiceSpectrumAria(bw) };
+    const reference = mid.length ? mid : speech.filter(Number.isFinite);
+    const refDb = reference.length ? Math.max(...reference) : 0;
+    const cutoffHz = !bw.stale && Number.isFinite(bw.voiceCutoffHz) && bw.voiceCutoffHz > 0 ? bw.voiceCutoffHz : 0;
+    return { hz, speech, noise, tone, refDb, cutoffHz, lowCutHz: lowCutFrequency(bw), aria: voiceSpectrumAria(bw) };
 }
 
 /** 在 null / 非有限数处断开的折线路径，避免把超奈奎斯特或缺失段连成假线段。 */
@@ -105,9 +107,19 @@ export function voiceSpectrumBlock(bw, bands, t, opts = {}) {
     const height = opts.height ?? 102;
     const left = 12;
     const right = width - 12;
-    const top = 16;
     const bottom = height - 18;
     const xAt = (f) => left + ((right - left) * Math.log(f / MIN_HZ)) / LOG_SPAN;
+    const cutoffs = [
+        [m.cutoffHz, "flow.bw.approx", { khz: kHz(m.cutoffHz) }],
+        [m.lowCutHz, "flow.bw.approx.hz", { hz: integer(m.lowCutHz) }],
+    ].flatMap(([hz, key, vars]) => {
+        if (!hz) return [];
+        const x = clamp(xAt(hz), left, right);
+        return [{ x, labelX: clamp(x, left + 52, right - 52), text: t(key, vars) }];
+    });
+    // 两个标签靠得太近时分两行，虚线仍留在各自的频率位置。
+    const stackedLabels = cutoffs.length === 2 && Math.abs(cutoffs[0].labelX - cutoffs[1].labelX) < 104;
+    const top = stackedLabels ? 30 : 16;
     const yAt = (db) => top + ((bottom - top) * (TOP_DB - clamp(db - m.refDb, BOT_DB, TOP_DB))) / (TOP_DB - BOT_DB);
 
     const bandRects = m.hz.flatMap((f, i) => {
@@ -131,13 +143,16 @@ export function voiceSpectrumBlock(bw, bands, t, opts = {}) {
 
     const noiseD = curvePath(m.noise, m.hz, xAt, yAt);
     const speechD = curvePath(m.speech, m.hz, xAt, yAt);
-    const cutoffX = m.cutoffHz > 0 ? clamp(xAt(m.cutoffHz), left, right) : null;
+    const aria = [
+        m.aria ? t(m.aria.key, m.aria.vars) : null,
+        m.lowCutHz ? t("flow.bw.spec.aria.lowcut", { hz: integer(m.lowCutHz) }) : null,
+    ].filter(Boolean);
     const chart = svg(
         "svg",
         {
             viewBox: `0 0 ${width} ${height}`,
             role: "img",
-            "aria-label": t(m.aria.key, m.aria.vars),
+            "aria-label": aria.join(" "),
         },
         bandRects,
         // 0 dB 与 −35 dB 参考横线加上下边界，让曲线高低位置一眼可读。
@@ -154,24 +169,22 @@ export function voiceSpectrumBlock(bw, bands, t, opts = {}) {
         }),
         noiseD ? svg("path", { class: "bw__noise", d: noiseD }) : null,
         speechD ? svg("path", { class: "bw__voice", d: speechD }) : null,
-        cutoffX === null
-            ? null
-            : [
-                  svg("line", {
-                      class: "bw__mark bw__mark--dashed",
-                      x1: cutoffX.toFixed(2),
-                      x2: cutoffX.toFixed(2),
-                      y1: top,
-                      y2: bottom,
-                  }),
-                  svg("text", {
-                      class: "bw__label",
-                      x: clamp(cutoffX, left + 42, right - 42).toFixed(2),
-                      y: 11,
-                      "text-anchor": "middle",
-                      text: t("flow.bw.approx", { khz: kHz(m.cutoffHz) }),
-                  }),
-              ],
+        cutoffs.map(({ x, labelX, text }, i) => [
+            svg("line", {
+                class: "bw__mark bw__mark--dashed",
+                x1: x.toFixed(2),
+                x2: x.toFixed(2),
+                y1: top,
+                y2: bottom,
+            }),
+            svg("text", {
+                class: "bw__label",
+                x: labelX.toFixed(2),
+                y: stackedLabels && i === 0 ? 25 : 11,
+                "text-anchor": "middle",
+                text,
+            }),
+        ]),
     );
 
     const legend = el(

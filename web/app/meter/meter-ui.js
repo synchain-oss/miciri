@@ -12,6 +12,7 @@
 import { el } from "../../shared/dom.js";
 import { kHz, withUnit } from "../../shared/numfmt.js";
 import { installMenu } from "../../shared/menu.js";
+import { lowCutMessage } from "../flow/flow-core.js";
 import {
     advance,
     analysedLane,
@@ -347,29 +348,37 @@ export function createMeterCard(o) {
         if (!next) return;
         state = next;
         const bw = next.results?.bandwidth;
-        const voice = bw?.source === "sentence" || bw?.source === "speech";
-        const voiceCutoff = voice && bw?.state === "cutoff" && bw.voiceCutoffHz > 0;
-        const noiseCutoff = !voice && bw?.state === "cutoff" && bw.cutoffHz > 0;
-        bandwidthPill.hidden = bw?.state !== "lacking" && !voiceCutoff && !noiseCutoff;
+        const high = bw?.stale ? null : bw;
+        const voice = high?.source === "sentence" || high?.source === "speech";
+        const voiceCutoff = voice && high.state === "cutoff" && high.voiceCutoffHz > 0;
+        const noiseCutoff = !voice && high?.state === "cutoff" && high.cutoffHz > 0;
+        const low = lowCutMessage(bw);
+        bandwidthPill.hidden = high?.state !== "lacking" && !voiceCutoff && !noiseCutoff && !low;
+        const titles = [];
         if (!bandwidthPill.hidden) {
-            if (bw.state === "lacking") {
+            if (high?.state === "lacking") {
                 bandwidthPill.textContent = t("flow.bw.pill.lacking");
                 if (bw.cause === "path" && bw.voiceCutoffHz > 0)
-                    bandwidthPill.title = t("flow.bw.report.path.khz", { khz: kHz(bw.voiceCutoffHz) });
+                    titles.push(t("flow.bw.report.path.khz", { khz: kHz(bw.voiceCutoffHz) }));
                 else {
                     const cause = bw.cause === "path" || bw.cause === "mic" ? bw.cause : null;
-                    bandwidthPill.title = t(cause ? `flow.bw.report.${cause}` : "flow.bw.voice.unknown");
+                    titles.push(t(cause ? `flow.bw.report.${cause}` : "flow.bw.voice.unknown"));
                 }
             } else if (voiceCutoff) {
                 bandwidthPill.textContent = t("flow.bw.pill.cutoff");
-                bandwidthPill.title = t("flow.bw.report.cutoff", { khz: kHz(bw.voiceCutoffHz) });
-            } else {
+                titles.push(t("flow.bw.report.cutoff", { khz: kHz(bw.voiceCutoffHz) }));
+            } else if (noiseCutoff) {
                 const vars = { khz: kHz(bw.cutoffHz) };
                 bandwidthPill.textContent = t("flow.bw.pill", vars);
-                bandwidthPill.title = t("flow.bw.cutoff", vars);
+                titles.push(t("flow.bw.cutoff", vars));
+            } else {
+                bandwidthPill.textContent = t("flow.bw.pill.lowcut");
+                if (high?.state === "ok") titles.push(t("flow.bw.voice.ok"));
             }
-            bandwidthPill.dataset.tone = bw.stale ? "gray" : "amber";
+            if (low) titles.push(t(low.key, low.vars));
+            bandwidthPill.dataset.tone = "amber";
         }
+        bandwidthPill.title = titles.join("\n");
         const stereo = !!next.device && next.device.layout === "stereo";
         const zone = targetZone(next.bands);
         meter.dataset.ch = stereo ? "st" : "mono";

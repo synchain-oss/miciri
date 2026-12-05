@@ -6,7 +6,7 @@ import { startStaticServer } from "./lib/static-server.mjs";
 import { pageLayoutProblems } from "./lib/layout.mjs";
 import { SCENES } from "../mock/report-fixtures.js";
 
-const run = createRun("人声高频（页面）");
+const run = createRun("人声带宽（页面）");
 if (!findBrowser()) run.skip(NO_BROWSER_HINT);
 const server = await startStaticServer(repoRoot());
 const browser = await launchBrowser({ width: 1400, height: 1000 });
@@ -53,6 +53,11 @@ try {
             pillLacking: "高频缺失",
             pillCutoff: "高频异常",
             sentenceSource: "例句",
+            lowLabel: "约 300 Hz",
+            phoneHigh: "约 3.4 kHz",
+            lowPath: "在音频路径中被切掉",
+            lowVoice: "以下几乎没有声音",
+            pillLow: "低频缺失",
         },
         en: {
             sentence: "Six spoons of fresh snow peas.",
@@ -68,6 +73,11 @@ try {
             pillLacking: "Missing highs",
             pillCutoff: "High-end anomaly",
             sentenceSource: "example sentence",
+            lowLabel: "About 300 Hz",
+            phoneHigh: "about 3.4 kHz",
+            lowPath: "cut in the audio path",
+            lowVoice: "almost no sound below",
+            pillLow: "Missing lows",
         },
         fr: {
             sentence: "Ça sent le sucre et le citron.",
@@ -83,6 +93,11 @@ try {
             pillLacking: "Aigus manquants",
             pillCutoff: "Aigus anormaux",
             sentenceSource: "phrase d’exemple",
+            lowLabel: "Environ 300 Hz",
+            phoneHigh: "environ 3,4 kHz",
+            lowPath: "coupées dans le trajet audio",
+            lowVoice: "presque aucun son sous",
+            pillLow: "Graves manquants",
         },
     })) {
         await open(lang);
@@ -225,6 +240,151 @@ try {
         await go("quiet");
         await page.waitFor(`${q(part("result"))}?.dataset.step === "quiet"`);
         run.eq(await read(part("bandwidth")), null, "安静步不显示正常块");
+
+        const checkLowCopy = (message, high, place, low = copy.lowPath) =>
+            run.check(message?.includes(high) && message?.includes(low), `${lang} ${place}：同时显示高频和低频结论`);
+        const checkMarks = async (frequencies) => {
+            const marks = await page.eval(`(() => {
+                const svg = ${q(`${spec} svg`)};
+                const view = svg.viewBox.baseVal;
+                const marks = [...svg.querySelectorAll(".bw__mark--dashed")];
+                const labels = [...svg.querySelectorAll(".bw__label")].map(node => {
+                    const {x, y, width, height} = node.getBBox();
+                    return {x, y, right: x + width, bottom: y + height};
+                });
+                return {
+                    xs: marks.map(line => Number(line.getAttribute("x1"))).sort((a, b) => a - b),
+                    vertical: marks.every(line => line.getAttribute("x1") === line.getAttribute("x2")),
+                    width: view.width,
+                    inBounds: labels.every(b => b.x >= 0 && b.right <= view.width && b.y >= 0 && b.bottom <= view.height),
+                    separate: labels.length < 2 || labels[0].right <= labels[1].x || labels[1].right <= labels[0].x ||
+                        labels[0].bottom <= labels[1].y || labels[1].bottom <= labels[0].y,
+                };
+            })()`);
+            const xs = frequencies.map((hz) => 12 + ((marks.width - 24) * Math.log(hz / 20)) / Math.log(1000));
+            run.check(
+                marks.xs.length === xs.length && xs.every((x, i) => Math.abs(marks.xs[i] - x) < 0.01) && marks.vertical,
+                `${lang}：虚线与截止频率的横坐标一致`,
+            );
+            run.eq(await count(`${spec} .bw__label`), frequencies.length, `${lang}：每条虚线各有一个标签`);
+            run.check(marks.inBounds && marks.separate, `${lang}：频率标签不重叠、不出界`);
+        };
+        for (const [scene, high, frequencies] of [
+            ["bandwidthLowCut", copy.ok, [300]],
+            ["bandwidthPhone", copy.phoneHigh, [300, 3400]],
+        ]) {
+            await open(lang, scene);
+            checkLowCopy(await read(line), high, "连接页");
+            await checkMarks(frequencies);
+            run.check(
+                await page.eval(`[...${doc}.querySelectorAll('${spec} .bw__label')].some(n =>
+                    n.textContent.replace(/\\s+/g, " ") === ${JSON.stringify(copy.lowLabel)})`),
+                `${lang}：低频标签使用整数 Hz`,
+            );
+            run.check(
+                await page.eval(`[...${doc}.querySelectorAll('${spec} .bw__band[data-tone="missing"]')].some(n =>
+                    Number(n.getAttribute("x")) < 240 && /0\\.22\\)$/.test(${win}.getComputedStyle(n).fill))`),
+                `${lang}：低频缺失画在频谱左侧，使用淡红色`,
+            );
+            run.check(
+                (await page.eval(`${q(`${spec} svg`)}.getAttribute("aria-label")`)).includes("300"),
+                "读屏能获知低频截止",
+            );
+            run.eq(await pageLayoutProblems(page, doc, win), [], `${lang} ${scene}：连接页不裁字、不压字`);
+            await page.eval(`${mock}.mutate(s => { s.results.bandwidth.source = "speech"; })`);
+            await go("position");
+            await page.waitFor(`!!${q(part("position-bandwidth"))}`);
+            await page.eval(`Promise.all(${q(".stk__track")}.getAnimations().map(a => a.finished))`);
+            checkLowCopy(await read(part("position-bandwidth")), high, "距离页");
+            await checkMarks(frequencies);
+            run.eq(await pageLayoutProblems(page, doc, win), [], `${lang} ${scene}：距离页不裁字、不压字`);
+
+            await go("report");
+            await page.waitFor(`!!${q(part("report-page"))}`);
+            checkLowCopy(await read(notice), high, "报告");
+            checkLowCopy(
+                await page.eval(`${q(pill)}.title.toLowerCase().replace(/\\s+/g, " ")`),
+                high.toLowerCase(),
+                "电平卡 title",
+            );
+            run.eq(await page.eval(`${q(notice)}?.dataset.tone`), "amber", `${lang}：报告带宽项为琥珀色`);
+            run.eq(await page.eval(`${q(pill)}.dataset.tone`), "amber", `${lang}：电平卡带宽标签为琥珀色`);
+            run.eq(
+                await read(pill),
+                frequencies.length === 1 ? copy.pillLow : copy.pillLacking,
+                `${lang}：电平卡带宽标签`,
+            );
+            run.eq(await pageLayoutProblems(page, doc, win), [], `${lang} ${scene}：报告不裁字、不压字`);
+            await openNoiseDetail();
+            await checkMarks(frequencies);
+            await click(part("detail-close"));
+        }
+
+        // 声音归因与截止频率取整。
+        await open(lang, "bandwidthLowCut");
+        await page.eval(`${mock}.mutate(s => {
+            s.connect.bandwidth.lowCutReason = "voice";
+            s.connect.bandwidth.lowCutHz = 300.4;
+        })`);
+        checkLowCopy(await read(line), copy.ok, "连接页的声音归因", copy.lowVoice);
+        run.check(
+            (await read(`${spec} .bw__label`))?.replace(/\s+/g, " ") === copy.lowLabel,
+            `${lang}：低频截止四舍五入`,
+        );
+
+        await open(lang, "bandwidthPhone");
+        await page.eval(`${mock}.mutate(s => {
+            for (const bw of [s.connect.bandwidth, s.results.bandwidth]) bw.stale = true;
+        })`);
+        const checkOnlyLow = (message, place) =>
+            run.check(
+                message?.includes(copy.lowPath) && !message.includes(copy.phoneHigh),
+                `${lang} ${place}：只显示新低频`,
+            );
+        checkOnlyLow(await read(line), "连接页");
+        if (await count(`${spec} svg`)) await checkMarks([300]);
+        else run.check(false, `${lang}：高频过期时仍有低频频谱图`);
+        await go("position");
+        await page.waitFor(`${q(part("result"))}?.dataset.step === "position"`);
+        checkOnlyLow(await read(part("position-bandwidth")), "距离页");
+        await go("report");
+        await page.waitFor(`!!${q(part("report-page"))}`);
+        checkOnlyLow(await read(notice), "报告");
+        checkOnlyLow(await page.eval(`${q(pill)}.title.replace(/\\s+/g, " ")`), "电平卡");
+        run.eq(await read(pill), copy.pillLow, `${lang}：电平卡显示新低频标签`);
+        run.eq(await page.eval(`${q(pill)}.dataset.tone`), "amber", `${lang}：新低频标签仍为琥珀色`);
+        await openNoiseDetail();
+        if (await count(`${spec} svg`)) await checkMarks([300]);
+        else run.check(false, `${lang}：高频过期时详情仍有低频频谱图`);
+        await click(part("detail-close"));
+
+        // 通过假桥报告挪了位置，高低频一起过期（调增益时原生只让底噪那份过期，低频仍有效）。
+        await page.eval(`${mock}.reportChange("position")`);
+        run.eq(await read(notice), null, `${lang}：两边都过期时报告没有提示`);
+        run.eq(await page.eval(`${q(pill)}.hidden && !${q(pill)}.title`), true, `${lang}：两边都过期时电平卡没有提示`);
+        await go("connect");
+        run.check(!(await read(line)), `${lang}：两边都过期时连接页没有提示`);
+        run.eq(await count(`${part("connect")} ${spec}`), 0, `${lang}：两边都过期时没有人声频谱图`);
+
+        // 用正常高频验证缺测和旧快照，避免高频警告掩盖低频误报。
+        for (const patch of [
+            ...["no-pause", "sample-rate", "too-short", "invalid-input", "future-reason"].map(
+                (reason) => `bw.lowCutState = "unknown"; bw.lowCutReason = ${JSON.stringify(reason)}`,
+            ),
+            "delete bw.lowCutState; delete bw.lowCutReason; delete bw.lowCutHz; delete bw.f0Hz",
+        ]) {
+            await open(lang, "bandwidthLowCut");
+            await page.eval(`${mock}.mutate(s => {
+                s.connect.bandwidth.spectrumTone = ${JSON.stringify(SCENES.bandwidthOk().connect.bandwidth.spectrumTone)};
+                for (const bw of [s.connect.bandwidth, s.results.bandwidth]) { ${patch}; }
+            })`);
+            run.check(!(await read(line))?.includes(copy.lowPath), `${lang}：连接页不显示无效低频结论`);
+            run.eq(await count(`${spec} .bw__mark--dashed, ${spec} .bw__label`), 0, `${lang}：无效低频没有虚线与标签`);
+            await go("report");
+            await page.waitFor(`!!${q(part("report-page"))}`);
+            run.eq(await read(notice), null, `${lang}：报告不显示无效低频结论`);
+            run.eq(await page.eval(`${q(pill)}.hidden && !${q(pill)}.title`), true, `${lang}：电平卡没有无效低频提示`);
+        }
 
         await open(lang, "bandwidthCutoff");
         run.check(await page.eval(`!!${q(part("bandwidth") + " svg .bw__mark")}`), "安静步显示断崖图");

@@ -24,6 +24,7 @@ import {
     stepState,
     visibleSteps,
     voiceBandwidthMessage,
+    lowCutMessage,
 } from "./flow-core.js";
 import { ic, STATE_ICON } from "./icons.js";
 import { phraseEntry } from "../phrase/phrase-ui.js";
@@ -256,7 +257,7 @@ function connectPage(state, ctx) {
     const viz = el("div", { class: "pn__viz" });
     const heard = state.connect?.signalState === "ok";
     const bw = heard ? state.connect.bandwidth : null;
-    const message = bw ? voiceBandwidthMessage(bw) : null;
+    const messages = [voiceBandwidthMessage(bw), lowCutMessage(bw)].filter(Boolean);
     const spectrum =
         bw && hasVoiceSpectrum(bw, state.bands)
             ? voiceSpectrumBlock(bw, state.bands, t, { width: 680, height: 102 })
@@ -271,7 +272,7 @@ function connectPage(state, ctx) {
         el("p", {
             class: "pn__bandwidth",
             data: { part: "connect-bandwidth" },
-            text: message ? t(message.key, message.vars) : "",
+            text: messages.map(({ key, vars }) => t(key, vars)).join("\n"),
         });
     // 有频谱图时把结论、频谱图和按钮铺成整行，避免三语长文案与 30 段频谱在窄栏里互相挤压。
     const specRow = () => (spectrum ? el("div", { class: "pn__spec" }, result(), spectrum) : null);
@@ -782,7 +783,11 @@ function resultPage(state, id, m, ctx) {
     const { t } = ctx;
     const k = STEP_KEY[id];
     const col = el("div", { class: "pn__col" });
-    const viz = el("div", { class: `pn__viz${m.bandwidth ? " pn__viz--bw" : ""}` });
+    const viz = el("div", {
+        class: `pn__viz${m.bandwidth ? " pn__viz--bw" : ""}`,
+        data: { "low-cut": m.voiceLowCut ? "1" : null },
+        tabindex: m.voiceLowCut ? "0" : null,
+    });
     const multi = m.cards.length > 1;
     const panel = el(
         "div",
@@ -871,11 +876,14 @@ function resultPage(state, id, m, ctx) {
         m.side ? viz : col,
         lead,
         acts,
-        m.voiceBandwidth
+        m.voiceBandwidth || m.voiceLowCut
             ? el("p", {
                   class: "pn__bandwidth",
                   data: { part: "position-bandwidth" },
-                  text: t(m.voiceBandwidth.key, m.voiceBandwidth.vars),
+                  text: [m.voiceBandwidth, m.voiceLowCut]
+                      .filter(Boolean)
+                      .map(({ key, vars }) => t(key, vars))
+                      .join("\n"),
               })
             : null,
         m.voiceSpectrum ? voiceSpectrumBlock(m.voiceSpectrum, state.bands, t, { width: 272, height: 92 }) : null,
