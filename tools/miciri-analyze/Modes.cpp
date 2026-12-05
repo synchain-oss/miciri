@@ -184,6 +184,7 @@ Obj voiceBandwidthJson(const std::vector<double>& x, double sr)
     const VoiceBandwidth& r = a.result;
     const auto& m = r.measures;
     const auto& tc = a.topCut;
+    const auto& pg = a.pauseGuard;
     std::string tones = "[";
     for (std::size_t i = 0; i < m.spectrumTone.size(); ++i)
         tones += (i ? "," : "") + std::string("\"") + std::string(toString(m.spectrumTone[i])) + "\"";
@@ -219,7 +220,16 @@ Obj voiceBandwidthJson(const std::vector<double>& x, double sr)
                            .add("att16kDb", tc.att16kDb)
                            .add("hingeHz", tc.hingeHz)
                            .add("topCutHz", tc.topCutHz)
-                           .add("triggered", tc.triggered));
+                           .add("triggered", tc.triggered))
+        .add("pauseGuard", Obj()
+                               .add("passed", pg.passed)
+                               .add("cleanFrames", static_cast<std::int64_t>(pg.cleanFrames))
+                               .add("minFrames", static_cast<std::int64_t>(pg.minFrames))
+                               .add("maxRunMs", pg.maxRunMs)
+                               .add("wdbStdDb", pg.wdbStdDb)
+                               .add("bandIqrDb", pg.bandIqrDb)
+                               .add("vshare4kDb", pg.vshare4kDb)
+                               .add("wideCleanDb", pg.wideCleanDb));
 }
 } // namespace
 

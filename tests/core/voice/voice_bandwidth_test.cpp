@@ -66,6 +66,8 @@ TEST_CASE("人声带宽按人声判缺高频，按底噪区分原因")
         x = bandwidthLowpass(x, 4, 6000.0);
         for (double& v : x)
             v *= fromDb(-23.0);
+        // 补一段 300 ms 干净停顿，使停顿防护通过，确认低电平本身仍报 LowLevel。
+        x.resize(x.size() + static_cast<std::size_t>(0.3 * kVoiceBandwidthRate), 0.0);
         addBandwidthFloor(x);
         const auto r = analyseVoiceBandwidth(x, kVoiceBandwidthRate);
         CHECK(r.measures.hfRatioDb < b::hf_ratio_boundary_db);
@@ -444,5 +446,373 @@ TEST_CASE("路径截断检测、高频异常档与 30 段频谱色调")
         CHECK(rInvalid.measures.cutoffHz == 0.0);
         for (const auto tone : rInvalid.measures.spectrumTone)
             CHECK(tone == SpectrumTone::None);
+    }
+}
+
+namespace
+{
+// 无句间停顿的连续合成朗读（含元音与擦音），用于构造停顿不足或停顿受污染的测试。
+std::vector<double> continuousUtterance(double fs, double seconds)
+{
+    const auto sec = [fs](double s) { return static_cast<std::size_t>(std::llround(s * fs)); };
+    const std::size_t total = sec(seconds);
+    const std::size_t vowel = sec(0.24);
+    const std::size_t sib = sec(0.14);
+    const std::size_t cell = vowel + sib;
+    const std::size_t ramp = sec(0.006);
+    std::vector<double> out(total, 0.0);
+
+    const auto rawNoise = whiteNoise(total, 1.0, 1207);
+    const auto sibBand = voice::filtered(voice::bandpass(4, 3800.0, 12000.0, fs), rawNoise);
+    const auto vowelMid = voice::filtered(voice::bandpass(2, 400.0, 3200.0, fs), rawNoise);
+    const auto breath = voice::filtered(voice::bandpass(2, 1500.0, 14000.0, fs), rawNoise);
+
+    double peak = 0.0;
+    for (std::size_t base = 0, s = 0; base < total; base += cell, ++s)
+    {
+        const double f0 = 112.0 + 5.0 * static_cast<double>(s % 6);
+        const std::size_t vEnd = std::min(base + vowel, total);
+        for (std::size_t idx = base; idx < vEnd; ++idx)
+        {
+            const std::size_t i = idx - base;
+            const double t = static_cast<double>(i) / fs;
+            double v = 0.0;
+            for (int h = 1; h <= 24; ++h)
+                v += std::sin(2.0 * kPi * f0 * h * t) / std::pow(static_cast<double>(h), 1.35);
+            v += 0.25 * vowelMid[idx] + 0.08 * breath[idx];
+            const std::size_t segLen = vEnd - base;
+            const double env = static_cast<double>(std::min({i, segLen - 1 - i, ramp})) /
+                               static_cast<double>(std::max<std::size_t>(1, ramp));
+            out[idx] = env * v;
+            peak = std::max(peak, std::abs(out[idx]));
+        }
+        const std::size_t sStart = base + vowel;
+        const std::size_t sEnd = std::min(base + cell, total);
+        for (std::size_t idx = sStart; idx < sEnd; ++idx)
+        {
+            const std::size_t i = idx - sStart;
+            const double v = 0.85 * (sibBand[idx] + 0.25 * rawNoise[idx]);
+            const std::size_t segLen = sEnd - sStart;
+            const double env = static_cast<double>(std::min({i, segLen - 1 - i, ramp})) /
+                               static_cast<double>(std::max<std::size_t>(1, ramp));
+            out[idx] = env * v;
+            peak = std::max(peak, std::abs(out[idx]));
+        }
+    }
+    for (double& v : out)
+        v *= fromDb(-10.0) / peak;
+    return out;
+}
+
+// 构造一段只包含安静尾段的前置语音，方便精确控制唯一停顿段的时长、平稳度与谱形。
+std::vector<double> speechWithTail(double fs, double speechSec, const std::vector<double>& tail)
+{
+    auto x = continuousUtterance(fs, speechSec);
+    x.insert(x.end(), tail.begin(), tail.end());
+    return x;
+}
+} // namespace
+
+TEST_CASE("停顿防护连续段扫描按断口合并并按最短长度过滤")
+{
+    using voice::findCleanRuns;
+
+    SECTION("1 帧断口合并为一段，桥接帧计入长度且掩码置真")
+    {
+        const auto r = findCleanRuns({false, true, true, false, true, true, false}, 5, 1);
+        CHECK(r.maxRunFrames == 5);
+        CHECK(r.cleanFrames == 5);
+        CHECK(r.mask == std::vector<bool>{false, true, true, true, true, true, false});
+        CHECK(r.mask[3]);
+    }
+
+    SECTION("2 帧断口拆成两段，按各段是否达到最短长度分别保留")
+    {
+        const auto bothShort = findCleanRuns({true, true, true, false, false, true, true, true}, 4, 1);
+        CHECK(bothShort.maxRunFrames == 3);
+        CHECK(bothShort.cleanFrames == 0);
+        CHECK(bothShort.mask == std::vector<bool>(8, false));
+
+        const auto oneLong = findCleanRuns({true, true, false, false, true, true, true, true}, 4, 1);
+        CHECK(oneLong.maxRunFrames == 4);
+        CHECK(oneLong.cleanFrames == 4);
+        CHECK(oneLong.mask == std::vector<bool>{false, false, false, false, true, true, true, true});
+    }
+
+    SECTION("段长恰好等于最短长度时保留，短 1 帧时不保留")
+    {
+        const auto exact = findCleanRuns({false, true, true, true, true, false}, 4, 1);
+        CHECK(exact.maxRunFrames == 4);
+        CHECK(exact.cleanFrames == 4);
+        CHECK(exact.mask == std::vector<bool>{false, true, true, true, true, false});
+
+        const auto oneShort = findCleanRuns({false, true, true, true, false}, 4, 1);
+        CHECK(oneShort.maxRunFrames == 3);
+        CHECK(oneShort.cleanFrames == 0);
+        CHECK(oneShort.mask == std::vector<bool>(5, false));
+    }
+
+    SECTION("全假与空向量返回全零且掩码等长")
+    {
+        const auto allFalse = findCleanRuns(std::vector<bool>(6, false), 4, 1);
+        CHECK(allFalse.maxRunFrames == 0);
+        CHECK(allFalse.cleanFrames == 0);
+        CHECK(allFalse.mask == std::vector<bool>(6, false));
+
+        const auto empty = findCleanRuns({}, 4, 1);
+        CHECK(empty.maxRunFrames == 0);
+        CHECK(empty.cleanFrames == 0);
+        CHECK(empty.mask.empty());
+    }
+}
+
+TEST_CASE("停顿防护与停顿不足分支")
+{
+    const double fs = kVoiceBandwidthRate;
+    const auto sec = [fs](double s) { return static_cast<std::size_t>(std::llround(s * fs)); };
+
+    SECTION("停顿干净时防护通过，全频带与路径/话筒截止结论不变")
+    {
+        auto clean = fullbandUtterance(fs);
+        mix(clean, pinkNoise(clean.size(), fromDb(-65.0), 404));
+        const auto aOk = voice::analyseVoiceBandwidthWithDiag(clean, fs);
+        CHECK(aOk.pauseGuard.passed);
+        CHECK(aOk.pauseGuard.cleanFrames >= aOk.pauseGuard.minFrames);
+        CHECK(aOk.pauseGuard.maxRunMs >= b::pause_guard_min_run_ms);
+        CHECK(aOk.result.state == VoiceBandwidthState::Ok);
+
+        const auto a4k = voice::analyseVoiceBandwidthWithDiag(butterworthLowpass3db(clean, 4, 4000.0, fs), fs);
+        CHECK(a4k.pauseGuard.passed);
+        CHECK(a4k.result.state == VoiceBandwidthState::Lacking);
+        CHECK(a4k.result.cause == VoiceBandwidthCause::Path);
+
+        const auto a12k = voice::analyseVoiceBandwidthWithDiag(butterworthLowpass3db(clean, 6, 12500.0, fs), fs);
+        CHECK(a12k.pauseGuard.passed);
+        CHECK(a12k.result.state == VoiceBandwidthState::Cutoff);
+        CHECK(a12k.result.cause == VoiceBandwidthCause::Path);
+
+        auto mic13k = bandwidthLowpass(fullbandUtterance(fs), 8, 13000.0);
+        mix(mic13k, pinkNoise(mic13k.size(), fromDb(-65.0), 404));
+        const auto aMic = voice::analyseVoiceBandwidthWithDiag(mic13k, fs);
+        CHECK(aMic.pauseGuard.passed);
+        CHECK(aMic.result.state == VoiceBandwidthState::Cutoff);
+        CHECK(aMic.result.cause == VoiceBandwidthCause::Mic);
+    }
+
+    SECTION("无平稳安静段且最安静帧带 4 kHz 陡降时，防护拦截 3a 不报 Lacking/Path")
+    {
+        // 主体连续朗读 4.8 s + 1.4 s 轻声尾音（经 4 kHz 四阶低通且能量集中在 200–1000 Hz），再叠加极低底噪。
+        // 最低 20% 帧落在 4 kHz 滚降的尾音里，但缺少非人声平稳底噪段，3a 不应误报路径截断。
+        auto body = continuousUtterance(fs, 4.8);
+        auto tail = butterworthLowpass3db(continuousUtterance(fs, 1.4), 4, 4000.0, fs);
+        for (double& v : tail)
+            v *= fromDb(-24.0);
+        body.insert(body.end(), tail.begin(), tail.end());
+        mix(body, pinkNoise(body.size(), fromDb(-85.0), 501));
+
+        const auto a = voice::analyseVoiceBandwidthWithDiag(body, fs);
+        CHECK_FALSE(a.pauseGuard.passed);
+        CHECK(a.result.measures.quietGapDb >= b::quiet_gap_min_db);
+        CHECK_FALSE((a.result.state == VoiceBandwidthState::Lacking && a.result.cause == VoiceBandwidthCause::Path));
+        CHECK(a.result.measures.cutoffHz == 0.0);
+    }
+
+    SECTION("防护不通过时，3b 仍用最低 20% 帧触发 Cutoff 且归因留空")
+    {
+        // 用多段 120 ms 短停顿（均低于 200 ms 时长门）加 12.5 kHz 6 阶路径低通：
+        // 最低 20% 帧的 1/12 倍频程底噪存在明显 12.5 kHz 悬崖，3b 触发 Cutoff 但归因必须是 Unknown。
+        std::vector<double> x;
+        for (int i = 0; i < 8; ++i)
+        {
+            auto seg = continuousUtterance(fs, 0.55);
+            x.insert(x.end(), seg.begin(), seg.end());
+            x.resize(x.size() + sec(0.12), 0.0);
+        }
+        mix(x, pinkNoise(x.size(), fromDb(-65.0), 502));
+        x = butterworthLowpass3db(x, 6, 12500.0, fs);
+
+        const auto a = voice::analyseVoiceBandwidthWithDiag(x, fs);
+        CHECK_FALSE(a.pauseGuard.passed);
+        CHECK(a.pauseGuard.cleanFrames == 0);
+        CHECK(a.result.state == VoiceBandwidthState::Cutoff);
+        CHECK(a.result.cause == VoiceBandwidthCause::Unknown);
+        CHECK(a.result.unknownReason == VoiceBandwidthUnknown::None);
+        CHECK(a.result.measures.cutoffHz >= b::cutoff_lacking_below_hz);
+        CHECK(a.result.measures.cutoffHz < b::topcut_noise_aa_min_hz);
+        CHECK(a.result.measures.lackingFromHz == a.result.measures.cutoffHz);
+    }
+
+    SECTION("防护通过但最低 20% 混进人声时，步骤 8 由 LowLevel 改报 NoPause")
+    {
+        // 5.2 s 偏轻朗读（-20 dB）+ 1.6 s 更轻尾音（-33 dB）+ 0.45 s 干净白噪停顿（-62 dBFS）。
+        // 末尾 0.45 s 满足防护（passed = true），但最低 20% 约 1.45 s 吞进了约 1.0 s 轻声尾音，
+        // 导致 wideQuietDb 高出 wideCleanDb 超过 2 dB 且高频余量不足，步骤 8 应由 LowLevel 改报 NoPause；
+        // 对照组把轻声尾音换成同样长度的干净白噪，wideQuietDb 贴近 wideCleanDb，仍报 LowLevel。
+        auto body = continuousUtterance(fs, 5.2);
+        for (double& v : body)
+            v *= fromDb(-22.0);
+        auto cleanCtrl = body;
+        cleanCtrl.resize(cleanCtrl.size() + sec(2.05), 0.0);
+        mix(cleanCtrl, whiteNoise(cleanCtrl.size(), fromDb(-62.0), 503));
+
+        auto soft = continuousUtterance(fs, 1.6);
+        for (double& v : soft)
+            v *= fromDb(-35.0);
+        body.insert(body.end(), soft.begin(), soft.end());
+        body.resize(body.size() + sec(0.45), 0.0);
+        mix(body, whiteNoise(body.size(), fromDb(-62.0), 503));
+
+        const auto aCtrl = voice::analyseVoiceBandwidthWithDiag(cleanCtrl, fs);
+        CHECK(aCtrl.pauseGuard.passed);
+        CHECK(aCtrl.result.measures.hfOverNoiseDb < b::ok_hf_over_noise_min_db);
+        CHECK(aCtrl.result.state == VoiceBandwidthState::Unknown);
+        CHECK(aCtrl.result.unknownReason == VoiceBandwidthUnknown::LowLevel);
+
+        const auto a = voice::analyseVoiceBandwidthWithDiag(body, fs);
+        CHECK(a.pauseGuard.passed);
+        CHECK(a.result.measures.sibilantFrames >= b::sibilant_min_frames);
+        CHECK(a.result.measures.hfOverNoiseDb < b::ok_hf_over_noise_min_db);
+        CHECK(a.result.state == VoiceBandwidthState::Unknown);
+        CHECK(a.result.unknownReason == VoiceBandwidthUnknown::NoPause);
+    }
+
+    SECTION("同一段低电平朗读：仅带约 250 ms 短停顿报 NoPause，前后加足干净停顿回到 LowLevel")
+    {
+        // 停顿太短时最低 20% 帧混进人声，低电平判断不可靠，所以请用户前后停顿重读；
+        // 按提示在前后各补足干净停顿后，最低 20% 帧基本落在停顿里，结论回到 LowLevel。
+        auto speech = continuousUtterance(fs, 1.05);
+        for (double& v : speech)
+            v *= fromDb(-22.0);
+
+        auto shortPause = speech;
+        shortPause.resize(shortPause.size() + sec(0.25), 0.0);
+        mix(shortPause, whiteNoise(shortPause.size(), fromDb(-62.0), 504));
+
+        std::vector<double> longPause(sec(0.50), 0.0);
+        longPause.insert(longPause.end(), speech.begin(), speech.end());
+        longPause.resize(longPause.size() + sec(0.50), 0.0);
+        mix(longPause, whiteNoise(longPause.size(), fromDb(-62.0), 504));
+
+        const auto aShort = voice::analyseVoiceBandwidthWithDiag(shortPause, fs);
+        CHECK(aShort.pauseGuard.passed);
+        CHECK(aShort.result.measures.quietGapDb >= b::quiet_gap_min_db);
+        CHECK(aShort.result.measures.sibilantFrames >= b::sibilant_min_frames);
+        CHECK(aShort.result.measures.hfOverNoiseDb < b::ok_hf_over_noise_min_db);
+        CHECK(aShort.result.state == VoiceBandwidthState::Unknown);
+        CHECK(aShort.result.unknownReason == VoiceBandwidthUnknown::NoPause);
+
+        const auto aLong = voice::analyseVoiceBandwidthWithDiag(longPause, fs);
+        CHECK(aLong.pauseGuard.passed);
+        CHECK(aLong.result.measures.quietGapDb >= b::quiet_gap_min_db);
+        CHECK(aLong.result.measures.sibilantFrames >= b::sibilant_min_frames);
+        CHECK(aLong.result.measures.hfOverNoiseDb < b::ok_hf_over_noise_min_db);
+        CHECK(aLong.result.state == VoiceBandwidthState::Unknown);
+        CHECK(aLong.result.unknownReason == VoiceBandwidthUnknown::LowLevel);
+    }
+
+    SECTION("防护门 1（时长门）：短于 200 ms 不通过；长断口把停顿切成两段后不通过")
+    {
+        // 仅 140 ms 干净停顿：最长连续段低于 200 ms
+        auto shortTail = pinkNoise(sec(0.14), fromDb(-65.0), 601);
+        auto xShort = speechWithTail(fs, 5.0, shortTail);
+        const auto aShort = voice::analyseVoiceBandwidthWithDiag(xShort, fs);
+        CHECK_FALSE(aShort.pauseGuard.passed);
+        CHECK(aShort.pauseGuard.cleanFrames == 0);
+        CHECK(aShort.pauseGuard.maxRunMs < b::pause_guard_min_run_ms);
+
+        // 320 ms 干净停顿无干扰时通过；在其中间插入 25 ms 强突发把停顿切成两半（各短于 200 ms）后不通过。
+        auto okTail = pinkNoise(sec(0.32), fromDb(-65.0), 602);
+        const auto aOk = voice::analyseVoiceBandwidthWithDiag(speechWithTail(fs, 5.0, okTail), fs);
+        CHECK(aOk.pauseGuard.passed);
+
+        auto splitTail = okTail;
+        const std::size_t mid = splitTail.size() / 2;
+        const std::size_t burst = sec(0.025);
+        for (std::size_t i = 0; i < burst && mid + i < splitTail.size(); ++i)
+            splitTail[mid + i] += 0.2 * std::sin(2.0 * kPi * 1000.0 * static_cast<double>(i) / fs);
+        const auto aSplit = voice::analyseVoiceBandwidthWithDiag(speechWithTail(fs, 5.0, splitTail), fs);
+        CHECK_FALSE(aSplit.pauseGuard.passed);
+        CHECK(aSplit.pauseGuard.cleanFrames == 0);
+    }
+
+    SECTION("防护门 2（宽带平稳门）：仅宽带标准差略超 3.5 dB 时不通过")
+    {
+        // 0.8 s 停顿均铺 -74 dBFS 白噪（80–16000 Hz 宽带约 -75.8 dBFS），后半再叠 6–14 kHz 恒包络多音
+        // 把宽带电平抬到约 -68.4 dBFS（比 p02 高约 7.4 dB，仍在 8 dB 以内）。
+        // 宽带标准差约 3.6–3.7 dB 略超 3.5 dB，但 200–3150 Hz 各段不变（IQR 远低于 8 dB），80–4000 Hz 仍呈白噪。
+        const std::size_t half = sec(0.40);
+        auto tail = whiteNoise(2 * half, fromDb(-74.0), 603);
+        const double toneAmp = fromDb(-68.6) * std::sqrt(2.0 / 5.0);
+        constexpr double freqs[5] = {6500.0, 8200.0, 9800.0, 11500.0, 13200.0};
+        for (std::size_t i = 0; i < half; ++i)
+        {
+            const double t = static_cast<double>(i) / fs;
+            double s = 0.0;
+            for (double f : freqs)
+                s += std::sin(2.0 * kPi * f * t);
+            tail[half + i] += toneAmp * s;
+        }
+        auto x = speechWithTail(fs, 4.5, tail);
+
+        const auto a = voice::analyseVoiceBandwidthWithDiag(x, fs);
+        CHECK(a.pauseGuard.cleanFrames >= a.pauseGuard.minFrames);
+        CHECK(a.pauseGuard.wdbStdDb > b::pause_guard_wdb_std_max_db);
+        CHECK(a.pauseGuard.bandIqrDb <= b::pause_guard_band_iqr_max_db);
+        CHECK(a.pauseGuard.vshare4kDb <= b::pause_guard_vshare_4k_max_db);
+        CHECK_FALSE(a.pauseGuard.passed);
+    }
+
+    SECTION("防护门 3（分频段平稳门）：仅 200–3150 Hz 各段 IQR 中位数超 8.0 dB 时不通过")
+    {
+        // 0.8 s 停顿内交替两段宽带电平完全相同的噪声：
+        // 一段集中在 5–16 kHz，另一段为 80–4000 Hz 平坦白噪。宽带电平几乎恒定（std <= 3.5 dB），
+        // 平均谱在 80–4000 Hz 呈白噪形状（vshare_4k <= -3.2 dB），但 200–3150 Hz 每段在两半间剧烈起伏（IQR > 8 dB）。
+        const std::size_t half = sec(0.40);
+        const auto rawA = whiteNoise(half, 1.0, 605);
+        const auto rawB = whiteNoise(half, 1.0, 606);
+        auto segA = voice::filtered(voice::bandpass(4, 5000.0, 16000.0, fs), rawA);
+        auto segB = voice::filtered(voice::bandpass(4, 100.0, 3800.0, fs), rawB);
+        const auto normTo = [](std::vector<double>& v, double targetRms) {
+            double p = 0.0;
+            for (double s : v)
+                p += s * s;
+            const double gain = targetRms / std::sqrt(p / static_cast<double>(v.size()));
+            for (double& s : v)
+                s *= gain;
+        };
+        normTo(segA, fromDb(-65.0));
+        normTo(segB, fromDb(-65.0));
+        // 给 segA 混入极低宽带白底噪以免低段完全掉到 -300 dB，确保宽带电平仍平稳
+        mix(segA, whiteNoise(half, fromDb(-85.0), 607));
+        segA.insert(segA.end(), segB.begin(), segB.end());
+        auto x = speechWithTail(fs, 4.5, segA);
+
+        const auto a = voice::analyseVoiceBandwidthWithDiag(x, fs);
+        CHECK(a.pauseGuard.cleanFrames >= a.pauseGuard.minFrames);
+        CHECK(a.pauseGuard.wdbStdDb <= b::pause_guard_wdb_std_max_db);
+        CHECK(a.pauseGuard.bandIqrDb > b::pause_guard_band_iqr_max_db);
+        CHECK(a.pauseGuard.vshare4kDb <= b::pause_guard_vshare_4k_max_db);
+        CHECK_FALSE(a.pauseGuard.passed);
+    }
+
+    SECTION("防护门 4（非人声低频谱形门）：仅 vshare_4k 超过 -3.2 dB 时不通过")
+    {
+        // 0.6 s 平稳 250–900 Hz 带通噪声（模拟稳态低频尾音）：时长与平稳度都合格，但 200–1000 Hz 占比远超 -3.2 dB。
+        auto raw = whiteNoise(sec(0.60), 1.0, 608);
+        auto voiceLike = voice::filtered(voice::bandpass(4, 250.0, 900.0, fs), raw);
+        double p = 0.0;
+        for (double s : voiceLike)
+            p += s * s;
+        const double gain = fromDb(-65.0) / std::sqrt(p / static_cast<double>(voiceLike.size()));
+        for (double& s : voiceLike)
+            s *= gain;
+        auto x = speechWithTail(fs, 4.5, voiceLike);
+
+        const auto a = voice::analyseVoiceBandwidthWithDiag(x, fs);
+        CHECK(a.pauseGuard.cleanFrames >= a.pauseGuard.minFrames);
+        CHECK(a.pauseGuard.wdbStdDb <= b::pause_guard_wdb_std_max_db);
+        CHECK(a.pauseGuard.bandIqrDb <= b::pause_guard_band_iqr_max_db);
+        CHECK(a.pauseGuard.vshare4kDb > b::pause_guard_vshare_4k_max_db);
+        CHECK_FALSE(a.pauseGuard.passed);
     }
 }

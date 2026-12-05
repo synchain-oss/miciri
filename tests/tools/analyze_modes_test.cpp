@@ -409,6 +409,21 @@ TEST_CASE("voice-bandwidth reports measures and verdict for the mean of all chan
     CHECK(
         contains(multichannel.out, "\"verdict\":{\"state\":\"ok\",\"cause\":\"unknown\",\"unknownReason\":\"none\"}"));
     CHECK(contains(multichannel.out, "\"topCut\":{\"aa16Flag\":false,"));
+    // bandwidthSpeech() 每段停顿仅 150 ms（短于 200 ms 停顿防护门），因此防护不通过。
+    CHECK(contains(multichannel.out, "\"pauseGuard\":{\"passed\":false,"));
+    CHECK(numberAt(multichannel.out, "maxRunMs", sectionAt(multichannel.out, "pauseGuard")) <
+          thr::voice_bandwidth::pause_guard_min_run_ms);
+
+    // 补足 300 ms 干净停顿后，命令行诊断应报告停顿防护通过并给出各项统计量。
+    auto withPause = bandwidthSpeech();
+    withPause.resize(withPause.size() + static_cast<std::size_t>(0.3 * kVoiceBandwidthRate), 0.0);
+    addBandwidthFloor(withPause);
+    const auto cleanOut = runMono(args, withPause, kVoiceBandwidthRate);
+    REQUIRE(cleanOut.exitCode == 0);
+    CHECK(looksValid(cleanOut.out));
+    CHECK(contains(cleanOut.out, "\"pauseGuard\":{\"passed\":true,"));
+    CHECK(numberAt(cleanOut.out, "maxRunMs", sectionAt(cleanOut.out, "pauseGuard")) >=
+          thr::voice_bandwidth::pause_guard_min_run_ms);
 
     const auto lowRate = runMono(args, take, 32000.0);
     REQUIRE(lowRate.exitCode == 0);

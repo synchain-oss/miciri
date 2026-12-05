@@ -22,6 +22,7 @@ import {
     SIB_BANDS_HZ,
     UNGRADED_WORD,
     hzRange,
+    isVoiceBandwidth,
     laneOf,
     lineDb,
     plosiveOverHeavy,
@@ -143,7 +144,8 @@ const BODY = {
                       ]
                     : []),
             ],
-            voiceSpectrum: hasVoiceSpectrum(bw, b) ? bw : null,
+            // 底噪来源的带宽结果即使带着频谱数组也不画人声图，只有人声来源才画。
+            voiceSpectrum: isVoiceBandwidth(bw) && hasVoiceSpectrum(bw, b) ? bw : null,
         };
     },
     hum(state, r) {
