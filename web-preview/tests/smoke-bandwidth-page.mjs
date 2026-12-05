@@ -358,8 +358,8 @@ try {
         else run.check(false, `${lang}：高频过期时详情仍有低频频谱图`);
         await click(part("detail-close"));
 
-        // 通过假桥报告改动，高低频一起过期。
-        await page.eval(`${mock}.reportChange("gain")`);
+        // 通过假桥报告挪了位置，高低频一起过期（调增益时原生只让底噪那份过期，低频仍有效）。
+        await page.eval(`${mock}.reportChange("position")`);
         run.eq(await read(notice), null, `${lang}：两边都过期时报告没有提示`);
         run.eq(await page.eval(`${q(pill)}.hidden && !${q(pill)}.title`), true, `${lang}：两边都过期时电平卡没有提示`);
         await go("connect");

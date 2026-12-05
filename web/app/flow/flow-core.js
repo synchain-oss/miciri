@@ -1497,10 +1497,8 @@ export function resultModel(state, id) {
                     .filter((c) => c.tip && !(closer && c.tip.id === "dr"))
                     .map((c) => act(`flow.tip.s.${c.tip.id}`)),
             ],
-            voiceBandwidth:
-                (speechBw || (voiceLowCut && isVoiceBandwidth(bw))) && bw.state !== "unknown"
-                    ? voiceBandwidthMessage(bw)
-                    : null,
+            // 高频这行只认本步朗读的结论；低频独立判定，有结论就显示。低频缺失要在图上画截止虚线，所以有低频结论时照样画图
+            voiceBandwidth: speechBw ? voiceBandwidthMessage(bw) : null,
             voiceLowCut,
             voiceSpectrum: (speechBw || voiceLowCut) && hasVoiceSpectrum(bw, state.bands) ? bw : null,
             rec: recDistance(state),

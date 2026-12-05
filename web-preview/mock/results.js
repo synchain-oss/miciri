@@ -309,13 +309,20 @@ export const STEP_SECTIONS = {
     direction: ["direction"],
 };
 
-/** 报告改动时使对应区段过期，同时清掉快照里的低频结论。 */
+/**
+ * 报告改动时使对应区段过期。带宽跟原生 Session::expireBandwidth 一致：底噪那份总是过期；
+ * 只有人声那两份（例句、朗读）也过期时（增益以外的改动）才清掉快照里的低频结论，连接页的例句结论也跟着过期。
+ * 增益改动时合成区段仍标 stale 是原来的简化（原生只在高频来自底噪时才算过期），低频结论保持有效。
+ */
 export function expireResults(snap, kind) {
+    const voice = kind !== "gain";
     for (const name of STALE_SECTIONS[kind]) {
         const result = snap.results[name];
         if (result) result.stale = true;
         if (name !== "bandwidth") continue;
-        for (const bw of [result, snap.connect.bandwidth, snap.quietBandwidth]) {
+        if (snap.quietBandwidth) snap.quietBandwidth.stale = true;
+        if (!voice) continue;
+        for (const bw of [result, snap.connect.bandwidth]) {
             if (bw)
                 Object.assign(bw, {
                     stale: true,

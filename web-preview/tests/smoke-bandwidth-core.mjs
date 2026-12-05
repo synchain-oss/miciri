@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { bannersFor, resultModel, voiceBandwidthMessage } from "../../web/app/flow/flow-core.js";
+import { bannersFor, lowCutMessage, resultModel, voiceBandwidthMessage } from "../../web/app/flow/flow-core.js";
 import flowStrings from "../../web/app/flow/flow-strings.js";
 import {
     REF_HI_HZ,
@@ -216,12 +216,35 @@ for (const lowCutHz of [undefined, null, 0, -300, "300", Infinity, NaN]) {
     run.eq(resultModel(s, "position").voiceLowCut, null, `无效低频截止 ${lowCutHz} 不生成提示`);
     run.eq(voiceSpectrumModel(bw, s.bands)?.lowCutHz, null, `无效低频截止 ${lowCutHz} 不生成标记`);
 }
-const expired = staled(SCENES.bandwidthPhone(), "gain");
+const expired = staled(SCENES.bandwidthPhone(), "position");
 for (const bw of [expired.connect.bandwidth, expired.results.bandwidth]) {
     run.eq(
         [bw.stale, bw.lowCutState, bw.lowCutReason, bw.lowCutHz, bw.f0Hz],
         [true, "unknown", "none", null, null],
-        "模拟改动后高低频一起过期",
+        "模拟挪了位置后高低频一起过期",
     );
+}
+// 增益改动时原生只让底噪那份过期（Session::expireBandwidth(false)），人声的低频结论和连接页的例句结论都还有效
+const phone = SCENES.bandwidthPhone();
+const gained = staled(SCENES.bandwidthPhone(), "gain");
+run.eq(
+    [gained.connect.bandwidth.stale, gained.connect.bandwidth.lowCutState, gained.connect.bandwidth.lowCutHz],
+    [phone.connect.bandwidth.stale, "lowcut", phone.connect.bandwidth.lowCutHz],
+    "模拟调了增益：连接页的例句结论不过期",
+);
+run.eq(
+    [gained.results.bandwidth.lowCutState, gained.results.bandwidth.lowCutHz],
+    ["lowcut", phone.results.bandwidth.lowCutHz],
+    "模拟调了增益：低频结论保持有效",
+);
+run.check(lowCutMessage(gained.results.bandwidth) !== null, "调了增益后报告仍给低频提示");
+// 距离页高频这行只认本步朗读：高频来自连接页例句时，即使有低频缺失也不显示高频结论，低频照样显示
+{
+    const bw = { ...lowCut.results.bandwidth, source: "sentence", state: "lacking" };
+    const s = { ...lowCut, results: { ...lowCut.results, bandwidth: bw } };
+    const m = resultModel(s, "position");
+    run.eq(m.voiceBandwidth, null, "高频来自例句时距离页不显示高频结论");
+    run.eq(m.voiceLowCut, resultModel(lowCut, "position").voiceLowCut, "高频来自例句时距离页照样显示低频结论");
+    run.check(m.voiceSpectrum !== null, "高频来自例句时距离页仍画频谱图（低频虚线要画在图上）");
 }
 run.finish();
