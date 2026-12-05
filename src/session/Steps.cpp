@@ -1237,6 +1237,8 @@ private:
             // 底噪高于绝对下限时之后每一遍都等不到安静。它仍按安静窗计入。
             if (windowPower > core::dsp::kPowerFloor)
                 quietestVadDb_ = std::min(quietestVadDb_, windowDb);
+            else
+                sawDigitalSilence_ = true;
             loudestVadDb_ = std::max(loudestVadDb_, windowDb);
             windowsDb_.push_back(windowDb);
             vadPower_ = 0.0;
@@ -1257,12 +1259,11 @@ private:
         const double spanDb = loudestVadDb_ - quietestVadDb_;
         const double over = phrase::speech_vad_over_floor_db;
         double gateDb = quietestVadDb_ + (spanDb >= over ? std::min(over, spanDb / 2.0) : over);
-        // 这一遍出现过数字静音窗时，停顿可能是上游噪声门给的零：非零的窗只剩人声和门开关的过渡，
-        // 它们之间拉不开，按上面的规则什么都不算有声。这时离最响一窗两倍余量以内的非零窗都算有声。
-        // 宿主中途送零而底噪一直在时，一开口最响一窗就上来，门限按新值重判，底噪窗仍落在门限下面。
-        const double silentDb = core::dsp::powerToDb(core::dsp::kPowerFloor);
-        if (std::any_of(windowsDb_.begin(), windowsDb_.end(), [silentDb](double db) { return db <= silentDb; }))
-            gateDb = std::min(gateDb, loudestVadDb_ - 2.0 * over);
+        // 这一遍出现过数字静音窗、而非零的窗之间又拉不开时，停顿多半是上游噪声门给的零：
+        // 非零的只剩人声和门开关的过渡，按上面的规则什么都不算有声。这时离最响一窗两倍余量以内的非零窗都算有声。
+        // 拉得开时照常按最安静一窗判：宿主中途送零而底噪一直在，底噪窗仍落在门限下面。
+        if (sawDigitalSilence_ && spanDb < over)
+            gateDb = loudestVadDb_ - 2.0 * over;
         gateDb = std::max(phrase::speech_vad_floor_dbfs, gateDb);
         const auto minRun = framesFor(phrase::speech_vad_min_voice_s);
         std::size_t run = 0;
@@ -1310,6 +1311,7 @@ private:
         vadPower_ = 0.0;
         vadUsed_ = quietFrames_ = 0;
         windowsDb_.clear();
+        sawDigitalSilence_ = false;
         hasSpoken_ = false;
 
         if (compare_)
@@ -1341,6 +1343,7 @@ private:
     double quietestVadDb_ = std::numeric_limits<double>::infinity();
     double loudestVadDb_ = -std::numeric_limits<double>::infinity();
     std::vector<double> windowsDb_; // 这一遍每个 VAD 窗的电平，门限变了就整体重判
+    bool sawDigitalSilence_ = false; // 这一遍出现过数字静音窗
     std::size_t vadUsed_ = 0;
     std::size_t quietFrames_ = 0;
     bool hasSpoken_ = false;

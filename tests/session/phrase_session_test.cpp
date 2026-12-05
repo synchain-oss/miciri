@@ -518,6 +518,24 @@ TEST_CASE("phrase auto-end requires continuous voice and full 1 s trailing silen
         CHECK(script->live().round == 2);
     }
 
+    SECTION("one window of digital silence does not stop a low-SNR take from ending")
+    {
+        // 底噪约 -55 dBFS、人声约 -35 dBFS，开口前宿主送了一小段零：非零窗拉得开，照常按最安静一窗判
+        const auto noisy = [](double seconds, unsigned seed) {
+            return whiteNoise(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0018, seed);
+        };
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        feedBlocks(*script, concat({noisy(thr::phrase::silence_drop_s + 0.3, 71),
+                                    std::vector<double>(static_cast<std::size_t>(std::llround(0.06 * kFs)), 0.0),
+                                    noisy(0.3, 72)}));
+        auto spoken = noisy(0.75, 73);
+        addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.04);
+        feedBlocks(*script, concat({spoken, noisy(0.75, 74)}));
+        CHECK(script->live().round == 1);
+        feedBlocks(*script, noisy(0.35, 75));
+        CHECK(script->live().round == 2);
+    }
+
     SECTION("speech only about 20 dB above a raised noise floor still ends after trailing quiet")
     {
         // 人声约 -35 dBFS、底噪约 -55 dBFS：门限取两者正中，底噪不算有声，说完后仍等得到安静
