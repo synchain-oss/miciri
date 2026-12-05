@@ -34,6 +34,15 @@ if (run.check(typeof phraseResult === "function", "有参考句对照模型")) {
     );
     // 旧工程读回时万一仍带已停用的 gain-changed，也回退到通用的再试一次
     run.eq(phraseResult({ ...diff, hint: "gain-changed" }).actions, ["try-again"], "已停用的增益提示回退为再读一遍");
+    const noPitch = {
+        ...diff,
+        state: "unknown",
+        unknownReason: "missing-measures",
+        checkStatuses: diff.checkStatuses.map((s, i) => (i === 5 ? "unknown" : s === "fail" ? "pass" : s)),
+    };
+    run.eq(phraseResult(noPitch).actions, ["pitch-unknown"], "勾了音高却没测到时提示可以取消勾选");
+    run.eq(phraseResult(noPitch, ["level", "distance", "low", "high", "alpha"]).actions, [], "没勾音高时不出这条提示");
+    run.eq(phraseResult({ ...noPitch, stale: true }).actions, [], "过期时不出音高提示");
     const stale = phraseResult({ ...diff, stale: true });
     run.eq([stale.conclusion, stale.actions], ["stale", []], "过期压过旧结论、动作与超容差列表");
     run.eq(stale.checked.filter((row) => row.position !== null).length, 3, "过期保留三项读数");

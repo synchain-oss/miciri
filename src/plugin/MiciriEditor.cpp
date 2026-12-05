@@ -254,27 +254,14 @@ void MiciriEditor::handleBridgeCall(const juce::String& name, const juce::Array<
     }
     if (name == "setPhraseChecks")
     {
-        core::PhraseChecks checks = 0;
-        const auto* items = args.size() == 1 ? args[0].getArray() : nullptr;
-        if (items == nullptr || items->size() > static_cast<int>(core::kPhraseCheckItemNames.size()))
+        const auto checks = bridge::parsePhraseChecks(args);
+        if (!checks)
         {
             complete(bridge::failResponse(bridge::kBadArg));
             return;
         }
-        for (const auto& item : *items)
-        {
-            const int i = wireIndex(item, core::kPhraseCheckItemNames);
-            const auto bit =
-                i < 0 ? core::PhraseChecks{0} : core::phraseCheckBit(static_cast<core::PhraseCheckItem>(i));
-            if (bit == 0 || (checks & bit) != 0)
-            {
-                complete(bridge::failResponse(bridge::kBadArg));
-                return;
-            }
-            checks |= bit;
-        }
         using Reply = session::Session::SetPhraseChecks;
-        const auto reply = processor_.session().setPhraseChecks(checks);
+        const auto reply = processor_.session().setPhraseChecks(*checks);
         if (reply != Reply::Ok)
         {
             complete(bridge::failResponse(reply == Reply::Busy ? kBusy : bridge::kBadArg));

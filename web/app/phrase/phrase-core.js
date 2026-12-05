@@ -47,10 +47,13 @@ export function phraseResult(result, checks = PHRASE_PRESETS.speech) {
         return { id, status, delta, limit, position };
     });
     const direction = checks.includes("distance") && ACTION[result.hint];
+    // 勾了音高却没测到（耳语、气声、读得很轻）时，告诉用户可以取消勾选，免得每一遍都只看到“请再读一遍”
+    const pitchUnknown =
+        !result.stale && measured && rows.some((row) => row.id === "pitch" && row.status === "unknown");
     return {
         conclusion: result.stale ? "stale" : result.state === "unknown" ? unknown : result.state,
         tone: result.stale || result.tone === "none" ? "gray" : result.tone,
-        actions: different ? [direction || "try-again"] : [],
+        actions: [...(different ? [direction || "try-again"] : []), ...(pitchUnknown ? ["pitch-unknown"] : [])],
         checked: rows.filter((row) => row.status !== "unchecked"),
         details: rows.filter((row) => row.status === "unchecked"),
     };

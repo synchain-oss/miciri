@@ -49,6 +49,7 @@ export default {
         "phrase.result.missing-measures": "部分项目识别失败，请再读一遍完整例句。",
         "phrase.action.closer": "比参考时近了，往后退一点回到原来的距离",
         "phrase.action.farther": "比参考时远了，往前靠一点",
+        "phrase.action.pitch-unknown": "没测到音高（例如耳语、气声或读得很轻）。如果一直这样，可以取消勾选“音高”。",
         "phrase.checks.legend": "要确认的项",
         "phrase.preset.speech": "说话",
         "phrase.preset.singing": "唱歌",
@@ -116,6 +117,8 @@ export default {
         "phrase.result.missing-measures": "Some measurements failed. Read the full example again.",
         "phrase.action.closer": "You’re closer than before. Move back to the reference distance",
         "phrase.action.farther": "Move a little closer to match the reference distance",
+        "phrase.action.pitch-unknown":
+            "No pitch was detected (for example when whispering, breathy, or reading very softly). If this keeps happening, you can uncheck Pitch.",
         "phrase.checks.legend": "Items to check",
         "phrase.preset.speech": "Speech",
         "phrase.preset.singing": "Singing",
@@ -185,6 +188,8 @@ export default {
         "phrase.result.missing-measures": "Certaines mesures ont échoué. Relisez l’exemple en entier.",
         "phrase.action.closer": "Vous êtes plus près. Reculez pour retrouver la distance de référence",
         "phrase.action.farther": "Vous êtes plus loin. Rapprochez-vous un peu",
+        "phrase.action.pitch-unknown":
+            "Aucune hauteur n’a été détectée (par exemple en chuchotant, avec une voix soufflée ou en lisant très doucement). Si cela se reproduit, vous pouvez décocher «\u202fHauteur\u202f».",
         "phrase.checks.legend": "Éléments à vérifier",
         "phrase.preset.speech": "Parole",
         "phrase.preset.singing": "Chant",
