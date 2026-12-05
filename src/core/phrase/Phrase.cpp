@@ -128,7 +128,13 @@ Frames frameLevels(const std::vector<double>& x, double rate, std::size_t win, s
     return out;
 }
 
-double activityThreshold(const std::vector<double>& levels, const std::vector<std::uint8_t>& clipped)
+struct ActivityCutoff
+{
+    double db = p::speech_vad_floor_dbfs;
+    bool floorVisible = false; // 这一遍里看得出底噪（最响与最安静的帧拉得开）
+};
+
+ActivityCutoff activityThreshold(const std::vector<double>& levels, const std::vector<std::uint8_t>& clipped)
 {
     std::vector<double> clean;
     clean.reserve(levels.size());
@@ -136,14 +142,21 @@ double activityThreshold(const std::vector<double>& levels, const std::vector<st
         if (!clipped[i] && std::isfinite(levels[i]))
             clean.push_back(levels[i]);
     if (clean.empty())
-        return p::speech_vad_floor_dbfs;
-    // 不再采集前置安静段，底噪改从这一遍自己的低百分位帧估：朗读前后和词间停顿总有一些只有底噪的帧。
-    // 阈值取三者最大：朗读电平百分位往下的余量、底噪往上的余量、绝对下限。
-    // 只靠前一项时，底噪高于绝对下限（如 -55 dBFS）的纯底噪也会全部判成活跃，甚至能用底噪建成参考。
+        return {};
+    // 不再采集前置安静段，底噪改从这一遍自己的低百分位帧估：朗读前后和词间停顿里只有底噪。
+    // 阈值取最大：朗读电平百分位往下的余量、绝对下限，以及看得出底噪时底噪往上的余量。
+    // 只靠前两项时，底噪高于绝对下限（如 -55 dBFS）的停顿也会判成活跃，裁剪和电平差都受影响。
+    // 底噪项与会话的有声门限同一规则：拉开不到一倍余量时看不出底噪（一直在响的声音或只有底噪），不用这一项；
+    // 拉开不到两倍余量时取两者正中，免得信噪比偏低时把朗读本身也压掉。
     const double noiseDb = dsp::percentile(clean, p::activity_noise_percentile);
     const double speechDb = dsp::percentile(std::move(clean), p::activity_level_percentile);
-    return std::max(
-        {p::speech_vad_floor_dbfs, speechDb - p::activity_below_level_db, noiseDb + p::activity_over_noise_db});
+    const double spanDb = speechDb - noiseDb;
+    ActivityCutoff out;
+    out.db = std::max(p::speech_vad_floor_dbfs, speechDb - p::activity_below_level_db);
+    out.floorVisible = spanDb >= p::activity_over_noise_db;
+    if (out.floorVisible)
+        out.db = std::max(out.db, noiseDb + std::min(p::activity_over_noise_db, spanDb / 2.0));
+    return out;
 }
 
 std::vector<double> pitchSignal(const std::vector<double>& x, double fs, dsp::Decimator& decimator)
@@ -269,9 +282,9 @@ PhraseTake analysePhraseTake(const std::vector<double>& speech, double sampleRat
     const auto frames = frameLevels(speech, sampleRate, win, hop, pad);
     std::vector<double> levels(frames.power.size());
     std::transform(frames.power.begin(), frames.power.end(), levels.begin(), dsp::powerToDb);
-    const double cutoff = activityThreshold(levels, frames.clipped);
+    const auto cutoff = activityThreshold(levels, frames.clipped);
     std::vector<std::uint8_t> active(levels.size());
-    std::transform(levels.begin(), levels.end(), active.begin(), [cutoff](double db) { return db >= cutoff; });
+    std::transform(levels.begin(), levels.end(), active.begin(), [db = cutoff.db](double x) { return x >= db; });
     std::size_t first = 0, end = active.size();
     while (first < end && (!active[first] || frames.clipped[first]))
         ++first;
@@ -301,6 +314,14 @@ PhraseTake analysePhraseTake(const std::vector<double>& speech, double sampleRat
             out.f0Semitones[i - first] = f0;
             pitches.push_back(f0);
         }
+    }
+    // 看不出底噪时分不清“一直在响的人声”和“只有底噪”，就看有没有基频：人声的帧大多有基频，
+    // 风扇、底噪没有。有基频的帧不够对齐所需的点数时按点数不足处理，免得用一段底噪建成参考。
+    if (!cutoff.floorVisible && pitches.size() < minPoints)
+    {
+        out.voiced.clear();
+        out.f0Semitones.clear();
+        return out;
     }
     out.f0MedianSemitones = median(std::move(pitches));
     const auto beginOffset = static_cast<std::ptrdiff_t>(first), endOffset = static_cast<std::ptrdiff_t>(end);

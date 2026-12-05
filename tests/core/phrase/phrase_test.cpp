@@ -331,10 +331,10 @@ TEST_CASE("参考句底噪高于绝对下限时纯底噪建不成参考，底噪
 {
     constexpr double fs = 48000;
     // 底噪约 -55 dBFS，高于 speech_vad_floor_dbfs：活跃帧阈值要按这一遍自己的底噪抬起来
-    const auto noise = [](double seconds, std::uint64_t seed) {
+    const auto noise = [&](double seconds, std::uint64_t seed) {
         return whiteNoise(static_cast<std::size_t>(seconds * fs), 0.0018, seed);
     };
-    REQUIRE(20.0 * std::log10(0.0018) > thr::phrase::speech_vad_floor_dbfs);
+    REQUIRE(20.0 * std::log10(0.0018) > miciri::thr::phrase::speech_vad_floor_dbfs);
 
     SECTION("pure noise takes report insufficient points")
     {
