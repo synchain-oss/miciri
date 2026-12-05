@@ -2,7 +2,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <fstream>
 #include <limits>
+#include <string>
 
 #include "VoiceSynth.h"
 #include "voice/VoiceDsp.h"
@@ -44,11 +46,27 @@ std::vector<double> highpass(std::vector<double> x, int order, double cutoff, do
     }
     return x;
 }
+
+std::vector<double> voiceOnlyHighpass(double fs)
+{
+    const auto samples = makeTake(fs);
+    const auto noise = whiteNoise(samples.size(), 0.001, 27);
+    const auto filteredNoise = highpass(noise, 8, 400.0, fs);
+    auto x = highpass(samples, 8, 400.0, fs);
+    for (std::size_t i = 0; i < x.size(); ++i)
+        x[i] += noise[i] - filteredNoise[i];
+    return x;
+}
+
+std::vector<double> telephoneTake(double fs)
+{
+    return voice::filtered(voice::bandpass(4, 300.0, 3400.0, fs), makeTake(fs));
+}
 } // namespace
 
 TEST_CASE("人声低频缺失检出陡峭高通")
 {
-    const double fs = GENERATE(16000.0, 44100.0, 48000.0, 96000.0);
+    const double fs = GENERATE(16000.0, 44100.0, 48000.0, 96000.0, 176400.0, 192000.0);
     const int order = GENERATE(4, 8);
     const double cutoff = GENERATE(300.0, 400.0);
     CAPTURE(fs, order, cutoff);
@@ -66,22 +84,36 @@ TEST_CASE("人声低频分析支持 8 kHz")
     const auto r = analyseVoiceLowCut(x, fs);
     REQUIRE(r.state == LowCutState::LowCut);
     CHECK(std::abs(std::log2(r.lowCutHz / 400.0)) <= 1.0 / 3.0);
-    CHECK(analyseVoiceLowCut(x, fs - 1.0).reason == LowCutReason::NoPause);
-    auto invalid = x;
-    invalid.back() = std::numeric_limits<double>::infinity();
-    CHECK(analyseVoiceLowCut(invalid, fs).reason == LowCutReason::NoPause);
+}
+
+TEST_CASE("人声低频区分采样率、长度和非法样本缺测")
+{
+    constexpr double fs = 8000.0;
+    auto x = makeTake(fs);
+    CHECK(analyseVoiceLowCut(x, fs - 1.0).reason == LowCutReason::SampleRate);
+    CHECK(analyseVoiceLowCut(x, std::numeric_limits<double>::infinity()).reason == LowCutReason::SampleRate);
+    CHECK(analyseVoiceLowCut({}, fs).reason == LowCutReason::TooShort);
+    x.back() = std::numeric_limits<double>::infinity();
+    CHECK(analyseVoiceLowCut(x, fs).reason == LowCutReason::InvalidInput);
+    x.back() = std::numeric_limits<double>::quiet_NaN();
+    CHECK(analyseVoiceLowCut(x, fs).reason == LowCutReason::InvalidInput);
+}
+
+TEST_CASE("人声低频在 96 kHz 以上使用更长的窗和帧移")
+{
+    constexpr std::size_t minSamples = 8192 + 9 * 2048;
+    const std::vector<double> shortTake(minSamples - 1, 0.0);
+    const std::vector<double> longTake(minSamples, 0.0);
+    CHECK(analyseVoiceLowCut(shortTake, 96000.0).reason == LowCutReason::NoPause);
+    CHECK(analyseVoiceLowCut(shortTake, 96001.0).reason == LowCutReason::TooShort);
+    CHECK(analyseVoiceLowCut(shortTake, 192000.0).reason == LowCutReason::TooShort);
+    CHECK(analyseVoiceLowCut(longTake, 192000.0).reason == LowCutReason::NoPause);
 }
 
 TEST_CASE("底噪未经高通时从人声谱检出低频缺失")
 {
     constexpr double fs = 48000.0;
-    const auto samples = makeTake(fs);
-    const auto noise = whiteNoise(samples.size(), 0.001, 27);
-    const auto filteredNoise = highpass(noise, 8, 400.0, fs);
-    auto x = highpass(samples, 8, 400.0, fs);
-    for (std::size_t i = 0; i < x.size(); ++i)
-        x[i] += noise[i] - filteredNoise[i];
-    const auto r = analyseVoiceLowCut(x, fs);
+    const auto r = analyseVoiceLowCut(voiceOnlyHighpass(fs), fs);
     REQUIRE(r.state == LowCutState::LowCut);
     CHECK(r.reason == LowCutReason::Voice);
     CHECK(std::abs(std::log2(r.lowCutHz / 400.0)) <= 1.0 / 3.0);
@@ -90,8 +122,7 @@ TEST_CASE("底噪未经高通时从人声谱检出低频缺失")
 TEST_CASE("人声低频缺失检出窄带并从基频开始上色")
 {
     constexpr double fs = 16000.0;
-    const auto x = voice::filtered(voice::bandpass(4, 300.0, 3400.0, fs), makeTake(fs));
-    const auto r = analyseVoiceLowCut(x, fs);
+    const auto r = analyseVoiceLowCut(telephoneTake(fs), fs);
     REQUIRE(r.state == LowCutState::LowCut);
     std::array<SpectrumTone, kVoiceSpectrumBands> tones{};
     tones.back() = SpectrumTone::Missing;
@@ -112,7 +143,8 @@ TEST_CASE("人声低频缺失检出窄带并从基频开始上色")
 
 TEST_CASE("人声低频缺失排除低截止和缓滚降")
 {
-    constexpr double fs = 48000.0;
+    const double fs = GENERATE(48000.0, 176400.0, 192000.0);
+    CAPTURE(fs);
     const auto x = makeTake(fs);
     CHECK(analyseVoiceLowCut(x, fs).state == LowCutState::Ok);
     CHECK(analyseVoiceLowCut(highpass(x, 4, 150.0, fs), fs).state != LowCutState::LowCut);
@@ -138,4 +170,36 @@ TEST_CASE("人声低频缺失保护高基频、无停顿及被遮蔽的输入")
     for (std::size_t i = 0; i < x.size(); ++i)
         x[i] += (fromDb(25.0) - 1.0) * noise[i];
     CHECK(analyseVoiceLowCut(x, fs).state != LowCutState::LowCut);
+}
+
+TEST_CASE("人声低频 golden：结论、理由与频率读数一致", "[voice][golden]")
+{
+    const std::pair<std::string_view, VoiceLowCut> cases[] = {
+        {"path-48k-4-300", analyseVoiceLowCut(highpass(makeTake(48000.0), 4, 300.0, 48000.0), 48000.0)},
+        {"path-96k-8-400", analyseVoiceLowCut(highpass(makeTake(96000.0), 8, 400.0, 96000.0), 96000.0)},
+        {"telephone-16k", analyseVoiceLowCut(telephoneTake(16000.0), 16000.0)},
+        {"voice-48k", analyseVoiceLowCut(voiceOnlyHighpass(48000.0), 48000.0)},
+        {"full-48k", analyseVoiceLowCut(makeTake(48000.0), 48000.0)},
+        {"high-f0-48k", analyseVoiceLowCut(makeTake(48000.0, 260.0), 48000.0)},
+        {"path-192k-4-300", analyseVoiceLowCut(highpass(makeTake(192000.0), 4, 300.0, 192000.0), 192000.0)},
+    };
+    std::ifstream golden("tests/golden/dsp/voice_lowcut.txt");
+    REQUIRE(golden.is_open());
+    std::string header;
+    std::getline(golden, header);
+    constexpr double kToleranceHz = 0.0001;
+    for (const auto& [name, actual] : cases)
+    {
+        INFO(name);
+        std::string label, state, reason;
+        double lowCutHz = 0.0, f0Hz = 0.0;
+        REQUIRE(golden >> label >> state >> reason >> lowCutHz >> f0Hz);
+        CHECK(label == name);
+        CHECK(toString(actual.state) == state);
+        CHECK(toString(actual.reason) == reason);
+        CHECK(actual.lowCutHz == within(lowCutHz, kToleranceHz));
+        CHECK(actual.f0Hz == within(f0Hz, kToleranceHz));
+    }
+    std::string extra;
+    CHECK_FALSE(static_cast<bool>(golden >> extra));
 }

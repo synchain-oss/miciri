@@ -12,7 +12,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
-- Added independent voice low-cut detection to bandwidth results, with cutoff and fundamental-frequency estimates, spectrum shading, and project-state support.
+- Added independent voice low-cut detection to bandwidth results, with cutoff and fundamental-frequency estimates, spectrum shading, and project-state support. Above 96 kHz, a longer analysis window preserves low-frequency resolution, and unavailable results distinguish unsupported sample rates, short inputs, and invalid samples.
 
 - Added Speech and Singing presets and seven selectable checks to the Record page. Each selected item shows its result and tolerance. Changing the selection immediately rechecks the latest take against the existing reference. Selections are saved with the project.
 - Distance checks use level and low-frequency changes. Pitch and reading speed have individual tolerances. Singing shares the speech thresholds pending calibration with singing recordings.

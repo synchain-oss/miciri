@@ -300,7 +300,8 @@ MICIRI_DEFINE_ENUM(SpectrumTone, MICIRI_ENUM_SpectrumTone)
 MICIRI_DEFINE_ENUM(LowCutState, MICIRI_ENUM_LowCutState)
 #define MICIRI_ENUM_LowCutReason(X)                                                                                   \
     X(None, "none") X(Path, "path") X(Voice, "voice") X(NoPause, "no-pause") X(NoVoiced, "no-voiced")                     \
-        X(HighF0, "high-f0") X(NoiseMasked, "noise-masked") X(LowLevel, "low-level")
+        X(HighF0, "high-f0") X(NoiseMasked, "noise-masked") X(LowLevel, "low-level")                                    \
+        X(SampleRate, "sample-rate") X(TooShort, "too-short") X(InvalidInput, "invalid-input")
 MICIRI_DEFINE_ENUM(LowCutReason, MICIRI_ENUM_LowCutReason)
 // clang-format on
 } // namespace miciri::core

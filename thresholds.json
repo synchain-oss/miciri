@@ -2554,67 +2554,78 @@
       "value": 8,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "进入人声判定所需的最少有声分析帧数。"
     },
     "fit_noise_smoothing_min_points": {
       "value": 6,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "裁去底噪谱低端平尾后，至少保留的拟合点数。"
     },
     "fit_speech_trim_min_points": {
       "value": 6,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "裁去人声谱低端遮蔽或平尾后，至少保留的拟合点数。"
     },
     "fit_harmonic_trim_min_points": {
       "value": 5,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "裁去谐波曲线低端低信噪比点后，至少保留的拟合点数。"
     },
     "fit_noise_hinge_bins": {
       "value": [10, 25],
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "底噪谱拟合的候选拐点范围，单位为从 0 起算的 1/6 倍频程网格下标，两端都包含。"
     },
     "fit_speech_hinge_bins": {
       "value": [8, 25],
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "去噪人声谱拟合的候选拐点范围，单位为从 0 起算的 1/6 倍频程网格下标，两端都包含。"
     },
     "fit_harmonic_hinge_bins": {
       "value": [9, 25],
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "谐波曲线拟合的候选拐点范围，单位为从 0 起算的 1/6 倍频程网格下标，两端都包含。"
     },
     "fit_min_left_points": {
       "value": 2,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "各折线拟合的拐点左侧最少点数，含拐点。"
     },
     "fit_min_right_points": {
       "value": 4,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "底噪谱和去噪人声谱拟合的拐点右侧最少点数，含拐点。"
     },
     "fit_harmonic_min_right_points": {
       "value": 3,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "谐波曲线拟合的拐点右侧最少点数，含拐点。"
     },
     "harmonic_inlier_min_frames": {
       "value": 5,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "有声帧中基频落在纳入范围内的最少帧数，达到时只用这些帧统计谐波。"
     },
     "min_sample_rate_hz": {
       "value": 8000,
@@ -2626,31 +2637,43 @@
       "value": 12000,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "FFT 档位边界，第一档的采样率上限（含）。"
     },
     "large_fft_min_rate_hz": {
       "value": 24000,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "FFT 档位边界，第三档的采样率下限（含）。"
+    },
+    "large_fft_max_rate_hz": {
+      "value": 96000,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "FFT 档位边界，第三档的采样率上限（含）。严格超过此值用第四档。"
     },
     "nfft": {
-      "value": [1024, 2048, 4096],
+      "value": [1024, 2048, 4096, 8192],
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "四档 FFT 窗长，单位为样本，按采样率从低到高排列。"
     },
     "hop": {
-      "value": [256, 512, 1024],
+      "value": [256, 512, 1024, 2048],
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "四档分析帧移，单位为样本，与窗长逐项对应。"
     },
     "min_frames": {
       "value": 10,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "开始低频分析所需的最少完整分析帧数。"
     },
     "wide_band_hz": {
       "value": [80, 20000],
@@ -2662,13 +2685,22 @@
       "value": 0.45,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "可用频率上界与采样率的比值。"
+    },
+    "mid_ref_band_hz": {
+      "value": [398, 1000],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "1/6 倍频程中频参考段首尾的名义中心频率，两端都包含。"
     },
     "active_pct": {
       "value": 95,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "完整帧宽带电平的百分位（0–100），用于确定活动门限。"
     },
     "active_within_db": {
       "value": 15,
@@ -2680,13 +2712,15 @@
       "value": 20,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "完整帧宽带电平的百分位（0–100），不高于该电平的帧用于初估底噪。"
     },
     "clean_min_frames": {
       "value": 4,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "用于洁净底噪估计的最少洁净分析帧数，还需满足停顿防护的时长门。"
     },
     "clean_noise_advantage_db": {
       "value": 1,
@@ -2698,13 +2732,15 @@
       "value": 5,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "估计人声谱所需的最少活动分析帧数。"
     },
     "min_quiet_frames": {
       "value": 5,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "初估底噪谱所需的最少安静分析帧数。"
     },
     "min_quiet_gap_db": {
       "value": 12,
@@ -2716,7 +2752,8 @@
       "value": 1e-30,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "转 dB 前的最小线性功率或功率比，以及白化谱自相关归一化分母的下限。"
     },
     "wacf_band_hz": {
       "value": [70, 2600],
@@ -2728,13 +2765,15 @@
       "value": 1024,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "白化谱自相关逆 FFT 的起始点数，受分析窗长限制，频带容纳不下时翻倍。"
     },
     "wacf_min_bins": {
       "value": 10,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "白化谱自相关频带所含 FFT 频点数的排除门，必须多于此值。"
     },
     "pitch_range_hz": {
       "value": [75, 360],
@@ -2746,43 +2785,50 @@
       "value": 0.0001,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "白化频带内峰值功率谱密度的比例，用作底噪下限的一部分。"
     },
     "wacf_noise_ratio": {
       "value": 2.5,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "白化频点从功率谱密度中扣除的底噪倍数。"
     },
     "wacf_peak_min": {
       "value": 0.25,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "有效自相关峰的下限，峰高以零时延自相关值归一。"
     },
     "wacf_first_peak_fraction": {
       "value": 0.88,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "选首个局部自相关峰时，峰高至少占候选最大峰的比例。"
     },
     "pitch_min_frames": {
       "value": 6,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "报告基频中位数所需的最少有声分析帧数。"
     },
     "pitch_inlier_ratio": {
       "value": [0.6, 1.65],
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "纳入谐波统计的逐帧基频与基频中位数之比的范围，两端都包含。"
     },
     "harmonic_count": {
       "value": 8,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "逐帧最多检查的谐波个数，含基频。"
     },
     "harmonic_max_hz": {
       "value": 1600,
@@ -2806,25 +2852,29 @@
       "value": 3,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "逐帧进入谐波统计所需的最少有效谐波数。"
     },
     "harmonic_min_frames": {
       "value": 5,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "形成谐波曲线所需的最少有效分析帧数。"
     },
     "harmonic_bin_min_count": {
       "value": 3,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "1/6 倍频程网格每段取中位数所需的最少谐波观测点数。"
     },
     "harmonic_noise_fraction": {
       "value": 0.1,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "谐波线性功率扣除底噪后的下限，以同一谐波的底噪功率为基准。"
     },
     "band_min_snr_db": {
       "value": 3,
@@ -2836,7 +2886,8 @@
       "value": 0.25,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "频带线性功率扣除底噪后的下限，以同一频带的底噪功率为基准。"
     },
     "noise_fit_min_hz": {
       "value": 50,
@@ -2878,7 +2929,8 @@
       "value": 0.72,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "去噪人声谱拟合下界相对基频的倍数，同时受固定下界约束。"
     },
     "speech_fit_max_hz": {
       "value": 1122,
@@ -2914,31 +2966,36 @@
       "value": [0.98, 1.02],
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "去噪人声谱拟合频率下界和上界的放宽倍数，谐波曲线使用上界倍数。"
     },
     "fit_hinge_min_ratio": {
       "value": 1.15,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "拟合拐点频率必须高于首个有效拟合点频率的这个倍数。"
     },
     "fit_noise_right_slope_db_oct": {
       "value": [-8, 6],
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "底噪谱折线拐点右侧允许的斜率范围，单位为 dB/倍频程。"
     },
     "fit_voice_right_slope_db_oct": {
       "value": [-12, 8],
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "去噪人声谱和谐波曲线折线拐点右侧允许的斜率范围，单位为 dB/倍频程。"
     },
     "fit_crossing_start_ratio": {
       "value": 1.4,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "向低频搜索衰减交点时，搜索起始频率相对拐点频率的倍数。"
     },
     "fit_crossing_db": {
       "value": 3,
@@ -2963,7 +3020,8 @@
       "value": 15,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "链路低频缺失要求底噪谱折线左段达到的最小斜率，单位为 dB/倍频程。"
     },
     "path_min_attenuation_db": {
       "value": 14,
@@ -2981,7 +3039,8 @@
       "value": 1.15,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "人声低频缺失的截止频率至少为基频的这个倍数。"
     },
     "high_f0_hz": {
       "value": 200,
@@ -2999,7 +3058,8 @@
       "value": 1.12,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "辅助检查频率相对主检查频率的倍数。"
     },
     "check_min_headroom_db": {
       "value": 20,
@@ -3023,7 +3083,8 @@
       "value": [0.84, 1.19],
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "参与局部谐波平均的频带中心相对主检查频率的比值范围。"
     },
     "harmonic_local_max_db": {
       "value": -7.5,
@@ -3041,13 +3102,15 @@
       "value": 15,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "人声低频缺失要求人声谱或谐波曲线折线左段达到的最小斜率，单位为 dB/倍频程。"
     },
     "speech_guard_min_slope_db_oct": {
       "value": 12.5,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "有去噪人声谱拟合时，谐波证据还需其折线左段达到此斜率，单位为 dB/倍频程。"
     },
     "speech_min_attenuation_db": {
       "value": 14,
@@ -3077,13 +3140,15 @@
       "value": 0.89,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "频谱上色的中心频率下界相对基频的倍数。"
     },
     "tint_max_cutoff_ratio": {
       "value": 1.05,
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null
+      "date": null,
+      "note": "频谱上色的中心频率上界相对低频截止频率的倍数。"
     },
     "tint_fallback_hz": {
       "value": 100,

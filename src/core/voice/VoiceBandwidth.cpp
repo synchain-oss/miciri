@@ -181,7 +181,8 @@ CleanRunResult findBandwidthCleanRuns(const std::vector<double>& wideDb, std::si
     std::vector<bool> candidates(wideDb.size());
     for (std::size_t t = 0; t < wideDb.size(); ++t)
         candidates[t] = wideDb[t] <= floor;
-    return findCleanRuns(candidates, minFrames, static_cast<std::size_t>(b::pause_guard_max_gap_frames));
+    const auto maxGapFrames = static_cast<std::size_t>(std::llround(b::pause_guard_max_gap_frames));
+    return findCleanRuns(candidates, minFrames, maxGapFrames);
 }
 
 double interquartileRange(std::vector<double> values)

@@ -1,0 +1,8 @@
+# 固定种子的合成信号。依次记录结论、理由、lowCutHz、f0Hz，频率精确到 0.0001 Hz。
+path-48k-4-300 lowcut path 295.3626 120.0065
+path-96k-8-400 lowcut path 391.8604 120.0194
+telephone-16k lowcut path 297.1983 119.9361
+voice-48k lowcut voice 392.5418 120.0053
+full-48k ok none 0.0000 120.0076
+high-f0-48k unknown high-f0 0.0000 260.0194
+path-192k-4-300 lowcut path 294.9007 120.0217
