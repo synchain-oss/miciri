@@ -145,12 +145,14 @@ struct BandwidthTake
 {
     std::optional<core::BandwidthResult> result;
     bool stale = false;
+    bool lowCutStale = false;
 };
 
 struct BandwidthInputs
 {
     BandwidthTake sentence, speech, noise;
     bool sentenceLatest = false;
+    bool lowCutSentenceLatest = false;
 };
 
 // 一份一致的读数，给快照用

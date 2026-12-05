@@ -114,4 +114,6 @@ double w = miciri::thr::noise::frame_ms;  // 数值一律 double
 
 工程常量补充口径：`voice_bandwidth` 的 `db_floor_power`、`nfft`、`hop`、`min_frames`
 沿用 `phrase` 组分析窗与帧移等工程值的元数据口径，`state` 为 `pending`，`date` 为 `null`。
+
+`lowcut` 用于同一段人声的独立低频分析，记录帧长、频率与门限、基频和谐波提取、两段折线拟合、归因及上色范围。沿用 `voice_bandwidth` 的停顿防护判据。新分组全部为 `pending`，来源为合成信号与几条真实话筒链路的验证，待实录标定。260 Hz 是维护者定的报告下限。
 `source` 以“工程起始值”开头，注明用来与参考实现对拍。这四项的数值由参考实现确定。

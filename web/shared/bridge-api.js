@@ -390,6 +390,10 @@ export const RESULT_BANDWIDTH = [
     "spectrumSpeechDb",
     "spectrumNoiseDb",
     "spectrumTone",
+    "lowCutState",
+    "lowCutReason",
+    "lowCutHz",
+    "f0Hz",
 ];
 export const ENUM_BANDWIDTH_STATE = ["unknown", "ok", "cutoff", "lacking"];
 export const ENUM_BANDWIDTH_SOURCE = ["noise", "speech", "sentence"];
@@ -443,6 +447,17 @@ export const ENUM_PHRASE_UNKNOWN_REASON = ["none", "insufficient-points", "missi
 export const ENUM_PHRASE_MODE = ["none", "reference", "compare"];
 export const ENUM_PHRASE_REF_ERROR = ["none", "mismatch", "insufficient-points", "changed-during"];
 export const ENUM_SPECTRUM_TONE = ["none", "ok", "missing"];
+export const ENUM_LOWCUT_STATE = ["unknown", "ok", "lowcut"];
+export const ENUM_LOWCUT_REASON = [
+    "none",
+    "path",
+    "voice",
+    "no-pause",
+    "no-voiced",
+    "high-f0",
+    "noise-masked",
+    "low-level",
+];
 
 export const ENUM_PHRASE_CHECK_ITEM = ["level", "distance", "low", "high", "alpha", "pitch", "rate"];
 export const ENUM_PHRASE_CHECK_STATUS = ["unchecked", "pass", "fail", "unknown"];

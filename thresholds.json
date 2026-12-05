@@ -2548,5 +2548,548 @@
       "date": "2026-12-04",
       "note": "步骤 8 本该报低电平时，最低 20% 安静帧宽带均值高于洁净安静帧超过该值即改报缺少停顿，单位为 dB。"
     }
+  },
+  "lowcut": {
+    "min_voiced_frames": {
+      "value": 8,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_noise_smoothing_min_points": {
+      "value": 6,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_speech_trim_min_points": {
+      "value": 6,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_harmonic_trim_min_points": {
+      "value": 5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_noise_hinge_bins": {
+      "value": [10, 25],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_speech_hinge_bins": {
+      "value": [8, 25],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_harmonic_hinge_bins": {
+      "value": [9, 25],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_min_left_points": {
+      "value": 2,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_min_right_points": {
+      "value": 4,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_harmonic_min_right_points": {
+      "value": 3,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "harmonic_inlier_min_frames": {
+      "value": 5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "min_sample_rate_hz": {
+      "value": 8000,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "small_fft_max_rate_hz": {
+      "value": 12000,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "large_fft_min_rate_hz": {
+      "value": 24000,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "nfft": {
+      "value": [1024, 2048, 4096],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "hop": {
+      "value": [256, 512, 1024],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "min_frames": {
+      "value": 10,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "wide_band_hz": {
+      "value": [80, 20000],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "max_rate_fraction": {
+      "value": 0.45,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "active_pct": {
+      "value": 95,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "active_within_db": {
+      "value": 15,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "quiet_pct": {
+      "value": 20,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "clean_min_frames": {
+      "value": 4,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "clean_noise_advantage_db": {
+      "value": 1,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "min_active_frames": {
+      "value": 5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "min_quiet_frames": {
+      "value": 5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "min_quiet_gap_db": {
+      "value": 12,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "db_floor_power": {
+      "value": 1e-30,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "wacf_band_hz": {
+      "value": [70, 2600],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "wacf_fft": {
+      "value": 1024,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "wacf_min_bins": {
+      "value": 10,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "pitch_range_hz": {
+      "value": [75, 360],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "wacf_floor_fraction": {
+      "value": 0.0001,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "wacf_noise_ratio": {
+      "value": 2.5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "wacf_peak_min": {
+      "value": 0.25,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "wacf_first_peak_fraction": {
+      "value": 0.88,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "pitch_min_frames": {
+      "value": 6,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "pitch_inlier_ratio": {
+      "value": [0.6, 1.65],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "harmonic_count": {
+      "value": 8,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "harmonic_max_hz": {
+      "value": 1600,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "harmonic_ref_hz": {
+      "value": [350, 1250],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "harmonic_ref_min_snr_db": {
+      "value": 8,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "harmonic_min_valid": {
+      "value": 3,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "harmonic_min_frames": {
+      "value": 5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "harmonic_bin_min_count": {
+      "value": 3,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "harmonic_noise_fraction": {
+      "value": 0.1,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "band_min_snr_db": {
+      "value": 3,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "band_noise_fraction": {
+      "value": 0.25,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "noise_fit_min_hz": {
+      "value": 50,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "noise_passband_min_db": {
+      "value": -125,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "noise_tail_rise_db": {
+      "value": 18,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "noise_tail_from_start_db": {
+      "value": 2.5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "noise_tail_step_db": {
+      "value": 1.5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "speech_fit_min_hz": {
+      "value": 50,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "speech_fit_f0_ratio": {
+      "value": 0.72,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "speech_fit_max_hz": {
+      "value": 1122,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "speech_tail_rise_db": {
+      "value": 15,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "speech_tail_step_db": {
+      "value": 2,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "speech_tail_from_start_db": {
+      "value": 3,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "harmonic_fit_max_hz": {
+      "value": 1259,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_edge_ratio": {
+      "value": [0.98, 1.02],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_hinge_min_ratio": {
+      "value": 1.15,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_noise_right_slope_db_oct": {
+      "value": [-8, 6],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_voice_right_slope_db_oct": {
+      "value": [-12, 8],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_crossing_start_ratio": {
+      "value": 1.4,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "fit_crossing_db": {
+      "value": 3,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "lowcut_min_hz": {
+      "value": 260,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null,
+      "note": "维护者定的报告下限"
+    },
+    "path_fit_min_hz": {
+      "value": 235,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "path_min_slope_db_oct": {
+      "value": 15,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "path_min_attenuation_db": {
+      "value": 14,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "voice_fit_min_hz": {
+      "value": 230,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "voice_min_f0_ratio": {
+      "value": 1.15,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "high_f0_hz": {
+      "value": 200,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "check_min_hz": {
+      "value": 200,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "check_upper_ratio": {
+      "value": 1.12,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "check_min_headroom_db": {
+      "value": 20,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "check_max_rel_db": {
+      "value": -11,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "check_upper_max_rel_db": {
+      "value": -8.5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "harmonic_local_ratio": {
+      "value": [0.84, 1.19],
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "harmonic_local_max_db": {
+      "value": -7.5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "harmonic_fundamental_max_db": {
+      "value": -13,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "voice_min_slope_db_oct": {
+      "value": 15,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "speech_guard_min_slope_db_oct": {
+      "value": 12.5,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "speech_min_attenuation_db": {
+      "value": 14,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "harmonic_min_attenuation_db": {
+      "value": 15,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "ok_min_snr_db": {
+      "value": 10,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "masked_mid_min_snr_db": {
+      "value": 15,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "tint_min_f0_ratio": {
+      "value": 0.89,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "tint_max_cutoff_ratio": {
+      "value": 1.05,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    },
+    "tint_fallback_hz": {
+      "value": 100,
+      "state": "pending",
+      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
+      "date": null
+    }
   }
 }

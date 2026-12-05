@@ -81,7 +81,7 @@ inline constexpr auto kResultDistance =
 inline constexpr auto kResultBandwidth =
     names("state", "cutoffHz", "source", "marginDb", "levelDb", "cause", "unknownReason", "hfRatioDb", "midOverNoiseDb",
           "hfOverNoiseDb", "sibilantFrames", "voiceCutoffHz", "lackingFromHz", "spectrumSpeechDb", "spectrumNoiseDb",
-          "spectrumTone");
+          "spectrumTone", "lowCutState", "lowCutReason", "lowCutHz", "f0Hz");
 inline constexpr auto kResultPhrase = names(
     "state", "unknownReason", "hint", "levelDeltaDb", "lowDeltaDb", "highDeltaDb", "alphaDeltaDb", "f0DeltaSemitones",
     "roomDeltaDb", "rate", "levelLimitDb", "lowLimitDb", "highLimitDb", "alphaLimitDb", "takeIndex", "f0LimitSemitones",
@@ -220,6 +220,8 @@ inline std::vector<Table> contractTables()
         table("ENUM_PHRASE_MODE", c::kPhraseModeNames),
         table("ENUM_PHRASE_REF_ERROR", c::kPhraseRefErrorNames),
         table("ENUM_SPECTRUM_TONE", c::kSpectrumToneNames),
+        table("ENUM_LOWCUT_STATE", c::kLowCutStateNames),
+        table("ENUM_LOWCUT_REASON", c::kLowCutReasonNames),
         table("ENUM_PHRASE_CHECK_ITEM", c::kPhraseCheckItemNames),
         table("ENUM_PHRASE_CHECK_STATUS", c::kPhraseCheckStatusNames),
     };

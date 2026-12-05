@@ -135,3 +135,9 @@ T20 干和正常绿、偏混琥珀、很混红，`gated`（门限作废太多、
 ## 变更
 
 字段与枚举只追加；改名、删除、改含义要同步改 `docs/contracts/BRIDGE.md` 与桥的两份名表，并走契约变更规则。
+
+## 人声低频缺失
+
+- 带宽追加低频结论 `lowCutState` 与 `lowCutReason`。`lowcut` 分 `path` 与 `voice`，`unknown` 可由 `no-pause`、`no-voiced`、`high-f0`、`noise-masked`、`low-level` 引起。正常和旧结果的理由为 `none`。
+- `lowCutHz` 是检出的低频截止，`f0Hz` 是有声帧基频的中位数。核心以 0 表示缺测，桥快照写 null。低频取最近一份未过期的人声分析，保留该次分析的结论或缺测理由。带宽区段的来源与过期标志沿用高频的选择规则。
+- 快照上色用低频结果覆盖现有频谱色调数组中精确中心位于 `[0.89 × f0Hz, 1.05 × lowCutHz]` 的频段，色调取 `missing`。缺少基频时下限取 100 Hz。高频色调沿用原有判据。

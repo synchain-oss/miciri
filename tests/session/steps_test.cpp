@@ -15,6 +15,7 @@
 #include "core/room/ClapSynth.h"
 #include "level/Dsp.h"
 #include "core/voice/VoiceBandwidthSynth.h"
+#include "core/voice/VoiceSynth.h"
 #include "plugin/BridgeApi.h"
 #include "session/MiniJson.h"
 #include "session/Advice.h"
@@ -176,6 +177,25 @@ TEST_CASE("接通高频使用无信号诊断选出的较响声道", "[bandwidth-
     CHECK(out.results.bandwidth->verdict.source == core::BandwidthSource::Sentence);
     CHECK(out.results.bandwidth->verdict.state == core::BandwidthState::Ok);
     CHECK(out.results.bandwidth->measures.levelDb.back() == core::dsp::powerToDb(0.0));
+}
+
+TEST_CASE("接通在人声高频采样率不足时仍给出低频结果", "[bandwidth-window]")
+{
+    constexpr double fs = 16000.0;
+    auto x = whiteNoise(static_cast<std::size_t>((thr::no_signal::low_flat_window_s + 1.0) * fs), 0.001, 27);
+    addVowel(x, fs, 0.4, 0.9, 116.4, 0.3, 0.04);
+    addVowel(x, fs, 1.6, 0.9, 120.0, 0.3, 0.04);
+    addVowel(x, fs, 2.8, 0.9, 123.6, 0.3, 0.04);
+    x = core::voice::filtered(core::voice::bandpass(4, 300.0, 3400.0, fs), x);
+    auto step = session::makeScript(StepId::Connect, mono(fs), nullptr);
+    feedAll(*step, x);
+    REQUIRE(step->done());
+    const auto out = step->finish();
+    REQUIRE(out.results.bandwidth);
+    CHECK(out.results.bandwidth->verdict.unknownReason == core::VoiceBandwidthUnknown::SampleRate);
+    CHECK(out.results.bandwidth->lowCut.state == core::LowCutState::LowCut);
+    CHECK(out.results.bandwidth->lowCut.reason == core::LowCutReason::Path);
+    CHECK(out.results.bandwidth->lowCut.lowCutHz >= thr::lowcut::lowcut_min_hz);
 }
 
 TEST_CASE("position step walks its phases and redoes clipped soft claps after a countdown")
@@ -807,6 +827,7 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     CHECK(r["bandwidth"]["spectrumSpeechDb"].kind == JsonNode::Kind::Null);
     CHECK(r["bandwidth"]["spectrumNoiseDb"].kind == JsonNode::Kind::Null);
     CHECK(r["bandwidth"]["spectrumTone"].kind == JsonNode::Kind::Null);
+    CHECK(r["bandwidth"]["lowCutHz"].kind == JsonNode::Kind::Null);
     REQUIRE(r["bandwidth"]["levelDb"].items.size() == 26);
     CHECK(r["bandwidth"]["levelDb"].items.back().number == -80.5);
     CHECK(r["reverb"]["t20Sec"].items.size() == 4);
@@ -853,6 +874,7 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     vm.spectrumTone.fill(core::SpectrumTone::Ok);
     vm.spectrumTone.back() = core::SpectrumTone::None;
     vm.spectrumTone[28] = core::SpectrumTone::Missing;
+    withVoice.results.bandwidth->lowCut = {core::LowCutState::LowCut, core::LowCutReason::Voice, 310.0, 120.0};
     const JsonNode bwWithVoice = JsonReader(session::snapshotJson(withVoice)).parse()["results"]["bandwidth"];
     CHECK(bwWithVoice["voiceCutoffHz"].number == Catch::Approx(12400.0));
     CHECK(bwWithVoice["lackingFromHz"].number == Catch::Approx(12400.0));
@@ -862,6 +884,12 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     REQUIRE(bwWithVoice["spectrumNoiseDb"].items.size() == core::kVoiceSpectrumBands);
     REQUIRE(bwWithVoice["spectrumTone"].items.size() == core::kVoiceSpectrumBands);
     CHECK(bwWithVoice["spectrumTone"].items[28].text == "missing");
+    CHECK(bwWithVoice["spectrumTone"].items[6].text == "ok");
+    CHECK(bwWithVoice["spectrumTone"].items[7].text == "missing");
+    CHECK(bwWithVoice["lowCutState"].text == "lowcut");
+    CHECK(bwWithVoice["lowCutReason"].text == "voice");
+    CHECK(bwWithVoice["lowCutHz"].number == 310.0);
+    CHECK(bwWithVoice["f0Hz"].number == 120.0);
     CHECK(bwWithVoice["spectrumTone"].items.back().text == "none");
 }
 

@@ -106,7 +106,8 @@ status: frozen
   `hfRatioDb`、`midOverNoiseDb`、`hfOverNoiseDb`、`sibilantFrames`（选中人声的读数，缺测为 null），
   再追加 `voiceCutoffHz`（人声分析检出的截止频率 Hz，未检出为 0）、`lackingFromHz`（缺失高频起点 Hz，无缺失为 0）、
   `spectrumSpeechDb`、`spectrumNoiseDb`（30 段 1/3 倍频程人声与底噪频谱 dBFS，超出有效频率范围为 null）与
-  `spectrumTone`（30 段色调，`ENUM_SPECTRUM_TONE`：`none`、`ok`、`missing`）；没有人声读数时这五项均为 null。
+  `spectrumTone`（30 段色调，`ENUM_SPECTRUM_TONE`：`none`、`ok`、`missing`）；没有人声读数时频率与频谱电平均为 null。色调可单独承载低频缺失，两个分析都没有可用色调时按原有人声读数规则给数组或 null。
+  末尾再追加 `lowCutState`（`ENUM_LOWCUT_STATE`：`unknown`、`ok`、`lowcut`）、`lowCutReason`（`ENUM_LOWCUT_REASON`：`none`、`path`、`voice`、`no-pause`、`no-voiced`、`high-f0`、`noise-masked`、`low-level`），以及 `lowCutHz` 与 `f0Hz`（Hz，缺测为 null）。旧工程与纯底噪测量默认 `unknown / none`。
   安静步频带曲线从 1 kHz 起，每倍频程 6 带。
   再追加 `phrase`（`RESULT_PHRASE`）：依次为 `state`（`ENUM_PHRASE_STATE`：`unknown`、`rejected`、`consistent`、`different`）、
   `unknownReason`（`ENUM_PHRASE_UNKNOWN_REASON`：`none`、`insufficient-points`、`missing-measures`）、`hint`（`ENUM_PHRASE_HINT`：`none`、`gain-changed`（已停用占位，不再产出）、`closer`、`farther`）、

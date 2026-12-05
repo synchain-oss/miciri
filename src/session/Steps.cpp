@@ -439,6 +439,7 @@ core::BandwidthResult voiceBandwidth(const std::vector<double>& samples, double 
     result.verdict.cause = voice.cause;
     result.verdict.unknownReason = voice.unknownReason;
     result.voice = voice.measures;
+    result.lowCut = core::analyseVoiceLowCut(samples, rate);
     result.measures.levelDb.fill(core::dsp::powerToDb(0.0)); // 人声结果不带底噪频带读数
     if (voice.state == core::VoiceBandwidthState::Ok)
         result.verdict.state = core::BandwidthState::Ok;

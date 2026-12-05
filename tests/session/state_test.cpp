@@ -501,6 +501,72 @@ TEST_CASE("不含末尾频谱扩展的旧人声带宽块可正常读回，新字
     CHECK(std::isnan(r->voice->spectrumSpeechDb[0]));
     CHECK(std::isnan(r->voice->spectrumNoiseDb[0]));
     CHECK(r->voice->spectrumTone[0] == core::SpectrumTone::None);
+    CHECK(r->lowCut.state == core::LowCutState::Unknown);
+    CHECK(r->lowCut.reason == core::LowCutReason::None);
+    CHECK(r->lowCut.lowCutHz == 0.0);
+    CHECK(r->lowCut.f0Hz == 0.0);
+
+    // 旧格式也可能已经带有频谱扩展，末尾仍没有低频读数。
+    for (int take = 0; take < 2; ++take)
+    {
+        appendF64(block, 12000.0);
+        appendF64(block, 12000.0);
+        for (int spectrum = 0; spectrum < 2; ++spectrum)
+        {
+            appendLe(block, 0u, 4);
+            for (std::size_t i = 0; i < core::kVoiceSpectrumBands; ++i)
+                appendF64(block, 0.0);
+        }
+        block.insert(block.end(), core::kVoiceSpectrumBands, static_cast<std::uint8_t>(core::SpectrumTone::Missing));
+    }
+    const Bytes withSpectrum = withChunk(session::state::encode({}), "RSLT", block);
+    REQUIRE(session::state::decode(withSpectrum.data(), withSpectrum.size(), saved) == session::state::Read::Loaded);
+    reopened.restore(saved);
+    const auto spectrumResult = reopened.view().results.bandwidth;
+    REQUIRE((spectrumResult && spectrumResult->voice));
+    CHECK(spectrumResult->voice->cutoffHz == 12000.0);
+    CHECK(spectrumResult->voice->spectrumTone[0] == core::SpectrumTone::Missing);
+    CHECK(spectrumResult->lowCut.state == core::LowCutState::Unknown);
+    CHECK(spectrumResult->lowCut.reason == core::LowCutReason::None);
+}
+
+TEST_CASE("低频缺失独立于高频结果并随工程读回", "[bandwidth-merge]")
+{
+    session::Session s;
+    s.prepare(kFs, 1);
+    auto sentence = bandwidthOutput(core::BandwidthSource::Sentence, core::BandwidthState::Lacking);
+    SessionTestAccess::complete(s, StepId::Connect, sentence);
+    auto lowOnly = bandwidthOutput(core::BandwidthSource::Sentence, core::BandwidthState::Unknown);
+    lowOnly.results.bandwidth->voice.emplace();
+    lowOnly.results.bandwidth->lowCut = {core::LowCutState::LowCut, core::LowCutReason::Path, 311.0, 120.0};
+    SessionTestAccess::complete(s, StepId::Connect, lowOnly);
+    auto view = s.view();
+    REQUIRE(view.results.bandwidth);
+    CHECK(view.results.bandwidth->verdict.state == core::BandwidthState::Lacking);
+    CHECK(view.results.bandwidth->lowCut.state == core::LowCutState::LowCut);
+
+    const auto bytes = session::state::encode(s.save());
+    session::SavedState saved;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), saved) == session::state::Read::Loaded);
+    session::Session reopened;
+    reopened.restore(saved);
+    view = reopened.view();
+    REQUIRE(view.results.bandwidth);
+    const auto& lowCut = view.results.bandwidth->lowCut;
+    CHECK(lowCut.state == core::LowCutState::LowCut);
+    CHECK(lowCut.reason == core::LowCutReason::Path);
+    CHECK(lowCut.lowCutHz == 311.0);
+    CHECK(lowCut.f0Hz == 120.0);
+    CHECK(view.sentenceBandwidth.result->lowCut.lowCutHz == 311.0);
+    reopened.reportChange(core::ChangeKind::Position);
+    CHECK(reopened.view().results.bandwidth->lowCut.state == core::LowCutState::Unknown);
+    lowOnly.results.bandwidth->lowCut = {core::LowCutState::Ok, core::LowCutReason::None, 0.0, 121.0};
+    SessionTestAccess::complete(reopened, StepId::Connect, lowOnly);
+    view = reopened.view();
+    CHECK(view.results.bandwidth->verdict.state == core::BandwidthState::Lacking);
+    CHECK(view.stale[static_cast<std::size_t>(session::Section::Bandwidth)]);
+    CHECK(view.results.bandwidth->lowCut.state == core::LowCutState::Ok);
+    CHECK(view.results.bandwidth->lowCut.f0Hz == 121.0);
 }
 
 TEST_CASE("测试句和朗读取最近的人声结论，安静断崖可独立回退", "[bandwidth-merge]")
