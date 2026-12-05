@@ -58,11 +58,9 @@ constexpr std::size_t kPhraseRefMaxBytes = 8 + 17 +
                                                 4 + state::kMaxPhraseTails * kPhraseTailBytes);
 static_assert(core::kPhraseBands <= state::kMaxPhraseBands);
 static_assert(static_cast<std::uint8_t>(Section::Phrase) == 14);
-// 单遍朗读最多产生 speech_max_s / hop_ms 帧；上限同时盖住朗读与安静段之和并留余量，正常建出的参考不会在保存时超限
+// 单遍朗读最多产生 speech_max_s / hop_ms 帧；上限留出余量，正常建出的参考不会在保存时超限
 static_assert(state::kMaxPhraseFrames >=
-              static_cast<std::uint32_t>((thr::phrase::speech_max_s + thr::phrase::silence_s) * 1000.0 /
-                                         thr::phrase::hop_ms) +
-                  128u);
+              static_cast<std::uint32_t>(thr::phrase::speech_max_s * 1000.0 / thr::phrase::hop_ms) + 128u);
 static_assert(kOwnChunksMax < kMaxChunks &&
               kStepCount * kEvidenceMaxBytes + kPhraseRefMaxBytes + (1 << 16) < state::kMaxBytes);
 
@@ -523,11 +521,21 @@ template<class A>
 void fields(A& a, core::PhraseResult& r)
 {
     auto& m = r.measures;
-    a(r.verdict.state, r.verdict.unknownReason, r.verdict.hint, m.silenceReliable, m.takeIndex);
-    finiteFields<std::uint16_t>(a, std::array{&m.gainDb, &m.levelDeltaDb, &m.silenceDeltaDb, &m.lowDeltaDb,
+    // RSLT 参考句段沿用 abi 1 的既有布局：已停用的安静段与增益差槽位写入默认值、读回时丢弃。
+    bool legacySilenceReliable = false;
+    double legacyGainDb = std::numeric_limits<double>::quiet_NaN();
+    double legacySilenceDeltaDb = std::numeric_limits<double>::quiet_NaN();
+    double legacySilenceLimitDb = std::numeric_limits<double>::quiet_NaN();
+    a(r.verdict.state, r.verdict.unknownReason, r.verdict.hint, legacySilenceReliable, m.takeIndex);
+    finiteFields<std::uint16_t>(a, std::array{&legacyGainDb, &m.levelDeltaDb, &legacySilenceDeltaDb, &m.lowDeltaDb,
                                               &m.highDeltaDb, &m.alphaDeltaDb, &m.f0DeltaSemitones, &m.roomDeltaDb,
-                                              &m.rate, &m.levelLimitDb, &m.silenceLimitDb, &m.lowLimitDb,
+                                              &m.rate, &m.levelLimitDb, &legacySilenceLimitDb, &m.lowLimitDb,
                                               &m.highLimitDb, &m.alphaLimitDb});
+    if constexpr (std::is_same_v<A, In>)
+    {
+        if (r.verdict.hint == core::PhraseHint::GainChanged)
+            r.verdict.hint = core::PhraseHint::None;
+    }
 }
 
 constexpr auto kPhraseMissing = std::numeric_limits<std::int16_t>::min();

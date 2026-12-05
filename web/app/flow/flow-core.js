@@ -601,10 +601,32 @@ export const manualPhase = (live) => !!live && (live.waiting === true || (!!live
 export function remoteModel(state, o = {}) {
     const ids = visibleSteps(state);
     const running = ids.find((id) => statusOf(state, id) === "running") || (o.connectStarting ? "connect" : null);
-    if (o.justFinished === "connect") return null;
+    if (o.justFinished === "connect" || o.justFinished === PHRASE) return null;
     // 契约：快照里没有 bands 或 live（旧的原生端）就不进测试中视图，由准备页兜底
     if (!state.bands || !state.live) return null;
     const live = state.live;
+    if (!running && state.phrase?.status === "running" && !o.phraseStopping) {
+        const mode = state.phrase.mode === "compare" ? "compare" : "reference";
+        const round = live.round || 1;
+        const rounds = mode === "reference" ? live.rounds || 2 : 0;
+        return {
+            step: PHRASE,
+            struct: `phrase:${mode}`,
+            tone: "violet",
+            eyebrow: { key: "flow.step.phrase" },
+            cmd: { key: "phrase.rm.cmd" },
+            words: "phrase.sentence",
+            keep: { key: mode === "reference" ? "phrase.rm.ref-hint" : "phrase.rm.check-hint" },
+            aux: rounds
+                ? { key: "phrase.round-of", vars: { n: round, total: rounds } }
+                : { key: "phrase.round", vars: { n: round } },
+            bar: true,
+            zone: false,
+            count: null,
+            end: { can: live.canEnd === true, key: "phrase.end" },
+            stop: mode === "compare",
+        };
+    }
     if (!running) {
         if (!o.justFinished) return null;
         const next = o.after || neighbour(state, o.justFinished, 1);

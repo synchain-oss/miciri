@@ -28,10 +28,10 @@ const setAttr = (node, name, value) => {
 
 /**
  * @param {{host: HTMLElement, t: Function, getLang: Function, onCancel: Function, onStart?: Function, onEnd?: Function,
- *   onBack?: Function, onRedo?: Function, onFinish?: Function}} o
+ *   onBack?: Function, onRedo?: Function, onFinish?: Function, onStop?: Function}} o
  *   t 是外壳的取词函数（切语言后自动取新语言）；onCancel 只在用户点“取消”时调用；
  *   onStart、onEnd 是手动分段的“开始”“结束”（“结束”只在收够最低量时调用）；
- *   onBack、onRedo、onFinish 是方向步的“回到上一个”“重测最后一个”“完成”
+ *   onBack、onRedo、onFinish 是方向步的“回到上一个”“重测最后一个”“完成”；onStop 是参考句对照的“停止对照”
  */
 export function createRemote(o) {
     const { host, t, getLang, onCancel } = o;
@@ -40,6 +40,7 @@ export function createRemote(o) {
     const onBack = o.onBack || (() => {});
     const onRedo = o.onRedo || (() => {});
     const onFinish = o.onFinish || (() => {});
+    const onStop = o.onStop || (() => {});
     let canEnd = false;
     const tr = (m) => (m ? t(m.key, tv(t, m.vars)) : "");
     let shape = "";
@@ -148,7 +149,7 @@ export function createRemote(o) {
             ? el("button", {
                   type: "button",
                   class: "sc-btn rm__go rm__go--end",
-                  text: t("flow.rm.end"),
+                  text: t(m.end.key || "flow.rm.end"),
                   aria: { describedby: r.need ? "rm-need" : null },
                   data: { glow: "1", part: "end" },
                   on: {
@@ -179,6 +180,7 @@ export function createRemote(o) {
             : null;
         r.back = second(m.back, "flow.rm.btn.back", "back", () => onBack());
         r.redo = second(m.redo, "flow.rm.btn.redo", "redo", () => onRedo());
+        r.stop = second(m.stop, "phrase.stop", "stop", () => onStop());
         const foot =
             m.struct === "success"
                 ? null
@@ -191,6 +193,7 @@ export function createRemote(o) {
                       r.finish,
                       r.back,
                       r.redo,
+                      r.stop,
                       el("button", {
                           type: "button",
                           class: "sc-btn rm__cancel",
@@ -206,7 +209,7 @@ export function createRemote(o) {
                 "div",
                 { class: "rm__top" },
                 el("div", { class: "brand" }, ic("mark", 18), el("span", { class: "brand__name", text: "Miciri" })),
-                (r.eb = m.stepNo ? el("span", { class: "rm__eb" }) : null),
+                (r.eb = m.stepNo || m.eyebrow ? el("span", { class: "rm__eb" }) : null),
             ),
             el("div", { class: "rm__mid" }, r.icon, r.cmd, r.words, r.keep, r.dots, r.slots, r.sub, r.sub2),
             cnt,
@@ -233,7 +236,13 @@ export function createRemote(o) {
             setAttr(refs.end, "aria-disabled", canEnd ? "false" : "true");
             setAttr(refs.end, "data-ready", canEnd ? "1" : "0");
         }
-        if (refs.eb) setText(refs.eb, t("flow.rm.step", { name: t(`flow.step.${STEP_KEY[m.step]}`), n: m.stepNo }));
+        if (refs.eb)
+            setText(
+                refs.eb,
+                m.eyebrow
+                    ? tr(m.eyebrow)
+                    : t("flow.rm.step", { name: t(`flow.step.${STEP_KEY[m.step]}`), n: m.stepNo }),
+            );
         if (refs.dots && m.dots) {
             [...refs.dots.children].forEach((d, i) => {
                 const on = i < m.dots.on ? "1" : "0";
@@ -303,10 +312,13 @@ export function createRemote(o) {
                 !!m.bar,
                 !!m.go,
                 !!m.end,
+                m.end && m.end.key,
                 !!m.keep,
+                !!m.eyebrow,
                 !!m.back,
                 !!m.finish,
                 !!m.redo,
+                !!m.stop,
                 !!m.need,
                 !!zone,
                 zone && zone.lo,

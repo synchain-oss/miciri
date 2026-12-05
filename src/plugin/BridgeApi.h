@@ -15,9 +15,9 @@
 
 namespace miciri::bridge
 {
-// 版本 4：方向步在手动开始时收完四个方向（确认的两遍）先停住，等 finishPhase 才分析、往下走；追加 backPhase、
-// redoPhase、finishPhase 与 live 的 held、canBack、again
-inline constexpr int kApiVersion = 5;
+// 版本 6：参考句去掉前置安静段（删去 StepPhase::PhraseSilence）以及底噪差、增益差读数（gainDb、silenceDeltaDb、
+// silenceLimitDb、silenceReliable）
+inline constexpr int kApiVersion = 6;
 
 template<class... S>
 constexpr std::array<std::string_view, sizeof...(S)> names(S... s)
@@ -81,10 +81,9 @@ inline constexpr auto kResultBandwidth =
     names("state", "cutoffHz", "source", "marginDb", "levelDb", "cause", "unknownReason", "hfRatioDb", "midOverNoiseDb",
           "hfOverNoiseDb", "sibilantFrames", "voiceCutoffHz", "lackingFromHz", "spectrumSpeechDb", "spectrumNoiseDb",
           "spectrumTone");
-inline constexpr auto kResultPhrase =
-    names("state", "unknownReason", "hint", "gainDb", "levelDeltaDb", "silenceDeltaDb", "lowDeltaDb", "highDeltaDb",
-          "alphaDeltaDb", "f0DeltaSemitones", "roomDeltaDb", "rate", "levelLimitDb", "silenceLimitDb", "lowLimitDb",
-          "highLimitDb", "alphaLimitDb", "silenceReliable", "takeIndex");
+inline constexpr auto kResultPhrase = names("state", "unknownReason", "hint", "levelDeltaDb", "lowDeltaDb",
+                                            "highDeltaDb", "alphaDeltaDb", "f0DeltaSemitones", "roomDeltaDb", "rate",
+                                            "levelLimitDb", "lowLimitDb", "highLimitDb", "alphaLimitDb", "takeIndex");
 
 inline constexpr auto kMeterFields =
     names("levelDbfsL", "levelDbfsR", "peakDbfsL", "peakDbfsR", "clipLatchL", "clipLatchR");

@@ -73,7 +73,7 @@ status: frozen
 | 方向 | `levelDb`（×4）、`brightnessDb`（×4）、`currentIndex`、`bestOtherAdvantageDb`、`kind` |
 | 距离 | `closeEvidence`、`farEvidence`、`drDeltaDb`、`plosiveDeltaDb`、`sibilanceDeltaDb`、`empiricalLimitM`、`kind`、`drSign`、`plosiveSign`、`sibilanceSign` |
 | 带宽 | `cutoffHz`、`marginDb`、`levelDb`（×26）、`state`、`source`、`b` 有安静备用读数；有时接备用的 `marginDb` 与 `levelDb`（×26）。其后见下文的带宽块尾 |
-| 参考句 | `state`、`unknownReason`、`hint`、`silenceReliable`、`takeIndex`（`i64`）、`u16` 14 项有限数值存在位掩码（其余高位为 0）、14 个 `f64`（依次为 `gainDb`、`levelDeltaDb`、`silenceDeltaDb`、`lowDeltaDb`、`highDeltaDb`、`alphaDeltaDb`、`f0DeltaSemitones`、`roomDeltaDb`、`rate`、`levelLimitDb`、`silenceLimitDb`、`lowLimitDb`、`highLimitDb`、`alphaLimitDb`，缺测位为 0 时写 0、读回还原为 NaN） |
+| 参考句 | `state`、`unknownReason`、`hint`（旧工程里的 `gain-changed` 读回归一为 `none`）、保留槽位 `legacySilenceReliable`（新写入 0、读回忽略）、`takeIndex`（`i64`）、`u16` 14 项有限数值存在位掩码（其余高位为 0）、14 个 `f64`（依次为保留槽位 `legacyGainDb`、`levelDeltaDb`、保留槽位 `legacySilenceDeltaDb`、`lowDeltaDb`、`highDeltaDb`、`alphaDeltaDb`、`f0DeltaSemitones`、`roomDeltaDb`、`rate`、`levelLimitDb`、保留槽位 `legacySilenceLimitDb`、`lowLimitDb`、`highLimitDb`、`alphaLimitDb`，缺测位与已停用槽位写入 0、读回还原为 NaN 或忽略，保持 `abi` 1 兼容） |
 
 带宽是追加的区段 13。工程只存结论、频带电平和其他数值读数。连接页用于显示最近一次尝试的临时快照
 可能含测不出的结果，工程保留的是参与区段合成的三份测量。旧工程没有这块时，带宽结果为空。旧前缀中的安静备用标志新写入时为 0，

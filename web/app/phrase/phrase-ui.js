@@ -3,10 +3,9 @@
 import { el } from "../../shared/dom.js";
 import { integer, withUnit } from "../../shared/numfmt.js";
 import { signed } from "../flow/flow-core.js";
-import { phraseFailure, phraseProgress, phraseResult } from "./phrase-core.js";
+import { phraseFailure, phraseResult } from "./phrase-core.js";
 
 export const phraseEntry = (ctx) => button(ctx.t, "entry", "phrase.title", () => ctx.go("phrase"));
-export const phraseCountdown = (t, seconds) => t("phrase.silence", { n: integer(seconds) });
 
 function button(t, part, key, click, { primary, disabled, pressed, describedby } = {}) {
     return el("button", {
@@ -18,22 +17,6 @@ function button(t, part, key, click, { primary, disabled, pressed, describedby }
         data: { part: `phrase-${part}`, glow: "1" },
         on: { click },
     });
-}
-
-function progressCard(t, progress, act, pending) {
-    const { phase, round, rounds, seconds, canEnd } = progress;
-    const n = integer(round);
-    return el(
-        "div",
-        { class: "phr__progress", data: { part: "phrase-progress", phase, round } },
-        el("span", { class: "phr__round", text: t(rounds ? "phrase.round-of" : "phrase.round", { n, total: rounds }) }),
-        phase === "silence"
-            ? el("span", { data: { part: "phrase-countdown" }, text: phraseCountdown(t, seconds) })
-            : el("span", { text: t("phrase.speech") }),
-        phase === "speech"
-            ? button(t, "end", "phrase.end", () => act("endPhase"), { primary: true, disabled: pending || !canEnd })
-            : null,
-    );
 }
 
 function pointerLine(t, { id, delta, position, outside }) {
@@ -94,20 +77,8 @@ function comparisonCard(t, result, detailsOpen) {
             el("h3", { text: t(`phrase.result.${model.conclusion}`) }),
             el("span", { class: "phr__round", text: t("phrase.round", { n: integer(result.takeIndex) }) }),
         ),
-        model.actions.map((action) => {
-            const key =
-                action === "gain" && Number.isFinite(result.gainDb)
-                    ? "phrase.action.gain-db"
-                    : `phrase.action.${action}`;
-            return el("p", {
-                text: t(
-                    key,
-                    key === "phrase.action.gain-db" ? { v: withUnit(signed(result.gainDb), "dB") } : undefined,
-                ),
-            });
-        }),
+        model.actions.map((action) => el("p", { text: t(`phrase.action.${action}`) })),
         model.outside.map((id) => el("p", { text: t(`phrase.outside.${id}`) })),
-        model.quietHint ? el("p", { text: t("phrase.quiet-hint") }) : null,
         model.pointers.length
             ? el(
                   "div",
@@ -132,7 +103,6 @@ export function renderPhrase(state, ctx) {
     const result = state.results?.phrase;
     const building = !phrase.hasReference || phrase.mode === "reference" || ui.rebuild;
     const running = phrase.status === "running";
-    const progress = running && !ui.stopping ? phraseProgress(state.live) : null;
     const failure = phraseFailure(phrase);
     const act = ui.command;
     const blocked = ui.pending || ui.blocked || ui.confirm;
@@ -157,7 +127,6 @@ export function renderPhrase(state, ctx) {
         el(
             "div",
             { class: "phr__controls" },
-            progress ? progressCard(t, progress, act, ui.pending) : null,
             !running
                 ? button(t, "start", captureReference ? buildKey : checkKey, () => act(startCommand), {
                       primary: true,
@@ -170,12 +139,6 @@ export function renderPhrase(state, ctx) {
                       pressed: ui.loop,
                       disabled: running || ui.pending || ui.confirm,
                   })
-                : null,
-            phrase.mode === "compare"
-                ? button(t, "stop", "phrase.stop", () => act("stopPhraseLoop"), { disabled: ui.pending || ui.stopping })
-                : null,
-            phrase.mode === "reference"
-                ? button(t, "cancel", "common.cancel", () => act("cancelStep"), { disabled: ui.pending })
                 : null,
             ui.rebuild && !running
                 ? button(t, "cancel-rebuild", "common.cancel", () => ui.prepareRebuild(false), { disabled: ui.pending })

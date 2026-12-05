@@ -8,7 +8,7 @@
 // 或 `export const 名字 = 整数;`；字符串只含字母、数字、点、减号；不写表达式、展开、模板串；注释只用整行 // 。
 // 扩展方式：同一版本内只追加（函数、事件、字段、枚举值只加在末尾）；改名、删除、调换顺序要升 BRIDGE_API_VERSION。
 
-export const BRIDGE_API_VERSION = 5;
+export const BRIDGE_API_VERSION = 6;
 
 // 界面调原生
 export const BRIDGE_FUNCTIONS = [
@@ -329,7 +329,6 @@ export const ENUM_STEP_PHASE = [
     "natural",
     "direction",
     "confirm",
-    "phrase-silence",
     "phrase-speech",
 ];
 export const ENUM_CLAP_STATE = ["valid", "too-soft", "noisy", "truncated"];
@@ -418,9 +417,7 @@ export const RESULT_PHRASE = [
     "state",
     "unknownReason",
     "hint",
-    "gainDb",
     "levelDeltaDb",
-    "silenceDeltaDb",
     "lowDeltaDb",
     "highDeltaDb",
     "alphaDeltaDb",
@@ -428,11 +425,9 @@ export const RESULT_PHRASE = [
     "roomDeltaDb",
     "rate",
     "levelLimitDb",
-    "silenceLimitDb",
     "lowLimitDb",
     "highLimitDb",
     "alphaLimitDb",
-    "silenceReliable",
     "takeIndex",
 ];
 export const ENUM_PHRASE_STATE = ["unknown", "rejected", "consistent", "different"];

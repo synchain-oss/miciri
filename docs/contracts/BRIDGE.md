@@ -8,12 +8,13 @@ status: frozen
 
 ## 版本与扩展
 
-- `BRIDGE_API_VERSION` 当前是 5，快照的 `apiVersion` 带同一个数（`setNav` 与根上的 `nav` 是追加，不升版本，见 `docs/contract-changes/20261130-reopen-page.md`）。版本 2 删掉了 D/R 的档位、决策表的几种房间建议和
+- `BRIDGE_API_VERSION` 当前是 6，快照的 `apiVersion` 带同一个数（`setNav` 与根上的 `nav` 是追加，不升版本，见 `docs/contract-changes/20261130-reopen-page.md`）。版本 2 删掉了 D/R 的档位、决策表的几种房间建议和
   距离的绝对判断，见 `docs/contract-changes/20261121-calibration-fallbacks.md`；版本 3 让位置步四项分三档，删掉了三项的
   `overReference` 与 `bands` 里的三个参考值，见 `docs/contract-changes/20261128-graded-voice.md`；版本 4 让方向步在手动开始时
   收完四个方向（确认的两遍）先停住，等 `finishPhase` 才分析、往下走，`endPhase` 结束最后一个方向不再直接出结果，
   见 `docs/contract-changes/20261129-direction-redo.md`。
   版本 5 的带宽以人声为准，`cutoffHz` 只给未过期的底噪断崖，区段结论为人声 `cutoff` 时为 0。
+  版本 6 去掉参考句对照的前置安静段（删去 `ENUM_STEP_PHASE` 的 `phrase-silence`）及底噪差、增益差字段（删去 `RESULT_PHRASE` 的 `gainDb`、`silenceDeltaDb`、`silenceLimitDb`、`silenceReliable`），见 `docs/contract-changes/20261205-phrase-bigscreen-no-silence.md`。
 - 同一版本内**只追加**：新函数、新事件、新字段、枚举新值只能加在表末尾，已有项不改名、不删除、不调换顺序。
   界面必须忽略不认识的字段与枚举值（当作 `unknown` 或不显示）。
 - 改名、删除、调换顺序、改字段含义：升版本号，并按 `CLAUDE.md` 的契约变更规则新增 `docs/contract-changes/<日期>-<名字>.md`。
@@ -106,9 +107,9 @@ status: frozen
   `spectrumTone`（30 段色调，`ENUM_SPECTRUM_TONE`：`none`、`ok`、`missing`）；没有人声读数时这五项均为 null。
   安静步频带曲线从 1 kHz 起，每倍频程 6 带。
   再追加 `phrase`（`RESULT_PHRASE`）：依次为 `state`（`ENUM_PHRASE_STATE`：`unknown`、`rejected`、`consistent`、`different`）、
-  `unknownReason`（`ENUM_PHRASE_UNKNOWN_REASON`：`none`、`insufficient-points`、`missing-measures`）、`hint`（`ENUM_PHRASE_HINT`：`none`、`gain-changed`、`closer`、`farther`）、
-  `gainDb`、`levelDeltaDb`、`silenceDeltaDb`、`lowDeltaDb`、`highDeltaDb`、`alphaDeltaDb`、`f0DeltaSemitones`、`roomDeltaDb`、`rate`、
-  `levelLimitDb`、`silenceLimitDb`、`lowLimitDb`、`highLimitDb`、`alphaLimitDb`、`silenceReliable`、`takeIndex`。缺测数值为 `null`。
+  `unknownReason`（`ENUM_PHRASE_UNKNOWN_REASON`：`none`、`insufficient-points`、`missing-measures`）、`hint`（`ENUM_PHRASE_HINT`：`none`、`gain-changed`（已停用占位，不再产出）、`closer`、`farther`）、
+  `levelDeltaDb`、`lowDeltaDb`、`highDeltaDb`、`alphaDeltaDb`、`f0DeltaSemitones`、`roomDeltaDb`、`rate`、
+  `levelLimitDb`、`lowLimitDb`、`highLimitDb`、`alphaLimitDb`、`takeIndex`。缺测数值为 `null`。
   `consistent` 绿、`different` 琥珀、`rejected` 红、`unknown` 无色。不进步骤条，不进“最该改”。
 
 - 根上追加 `nav`（`SNAPSHOT_NAV`，在 `restored` 之前）：页面经 `setNav` 上报、留在处理器里的页面级位置，重开窗口、重开工程时用来决定首屏，
@@ -128,7 +129,7 @@ status: frozen
 - `live`（`SNAPSHOT_LIVE`）：正在进行的那一步的实时信息。同一时刻只有一步在跑（`startStep` 在忙时回 `busy`），所以不按步骤分键；
   没有步骤在跑时 `phase` 是 `none`，`claps` 是空数组，`clapsNeeded`、`clapsMax` 仍有值（准备页要写“凑够几下、最多几下”）。
   - `phase`（`ENUM_STEP_PHASE`）：位置步依次是 `soft-clap`、`plosive`、`sibilant`、`natural`；方向步是 `direction` 与 `confirm`；
-    参考句对照是 `phrase-silence` 与 `phrase-speech`；其余步骤只有 `none`。界面只认枚举名，不认顺序：哪几个阶段、第几部分由界面的步骤表决定，阶段增减不改契约。
+    参考句对照只有 `phrase-speech`（版本 6 起去掉了前置安静段 `phrase-silence`）；其余步骤只有 `none`。界面只认枚举名，不认顺序：哪几个阶段、第几部分由界面的步骤表决定，阶段增减不改契约。
   - `round`、`rounds`：当前阶段里第几遍或第几下（从 1 起）和总数；`phaseElapsedSec`、`phaseDurationSec`：当前这一遍（这一下）
     已用和总时长（采样计数）。只有一遍的阶段（包括 `none`）就是整个阶段。
   - `claps`：房间步到目前为止每一下拍手的判定（`ENUM_CLAP_STATE`，按拍的先后），尾巴还没收完的那一下先不报，没拍的不在数组里；
@@ -297,7 +298,7 @@ status: frozen
   - `refError`（`ENUM_PHRASE_REF_ERROR`）：`none`、`mismatch`（两遍不是同一句）、`insufficient-points`（干净活跃点不够）、`changed-during`（本次建参考期间报过任何改动）；建参考失败时填，原参考不被覆盖。
   - `takeIndex`（整数）：最近一遍完成的对照编号（从 1 起，无对照结果时为 0）。
   - `loopSeq`（整数）：当前 `results.phrase` 所属对照循环的序号（会话内单调递增，无对照结果时为 0）；与 `takeIndex` 一起区分新一轮循环的第 1 遍和旧循环的第 1 遍。
-- 每遍分两段：`phrase-silence`（固定 3 s，丢掉开头 0.3 s；不可手动提前结束）和 `phrase-speech`（最长 15 s、最短有效时长 1 s；手动 `endPhase` 需在丢掉结尾点击保护 `session.click_guard_s` 后仍满 1 s 才允许结束，或在连续朗读达到 `phrase.speech_vad_min_voice_s` 后检测到约 1 s 连续安静时自动结束）。
+- 每遍只有朗读段 `phrase-speech`（最长 15 s，丢掉开头 `phrase.silence_drop_s` = 0.3 s 避开点击声，最短有效时长 1 s；手动 `endPhase` 需在扣除开头 `phrase.silence_drop_s` 和结尾点击保护 `session.click_guard_s` 后仍满 1 s 才允许结束，或在连续朗读达到 `phrase.speech_vad_min_voice_s` 后检测到约 1 s 连续安静时自动结束）。
 - 建参考共 2 遍（`live.rounds` 为 2），两遍互比通过对齐且特征未超存储上限后存为参考（只存特征）并清掉旧的 `results.phrase`。采样率超出 8–768 kHz（`phrase.sample_rate_hz`）时 `startPhraseRef` 与 `startPhraseCheck` 均回 `disabled`。
 - 对照为连续循环（`live.rounds` 为 0）：每遍完成后立即更新 `results.phrase`、`phrase.takeIndex` 与 `phrase.loopSeq`（新结果覆盖旧结果），继续下一遍；调 `stopPhraseLoop` 结束循环并保留最近一遍结果，调 `cancelStep` 取消并恢复开始前的状态与旧结果（运行期间上报的过期标记保留）。窗口关闭（编辑器析构）时自动停掉进行中的对照循环并保留最后一次对照结果；建参考关窗照旧继续。
 - `deletePhraseRef` 删除参考特征并清掉 `results.phrase`；参考句运行中回 `busy`。

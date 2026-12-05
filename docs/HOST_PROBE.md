@@ -212,7 +212,7 @@
 | `room` | 最多 `session.room_max_s`；凑够 `session.room_claps_needed` 下有效拍手、或拍满 `session.room_claps_max` 下就提前收尾 |
 | `position` | `soft-clap`：`session.soft_claps` 下 × `session.soft_clap_round_s`；`plosive`、`sibilant`：各 `session.word_list_rounds` 遍 × `session.word_list_round_s`；`natural`：一段 `click.analysis_window_s` |
 | `direction` | `direction`：4 个方向 × `session.direction_take_s`；别的方向明显更响时追加 `confirm` 2 遍 × `session.direction_take_s` |
-| `phrase` | 每遍安静 `phrase.silence_s`、朗读最多 `phrase.speech_max_s`；建参考共 `phrase.reference_rounds` 遍，对照重复到停止。检测到连续朗读后再安静 `phrase.speech_end_silence_s` 秒，朗读段可以提前结束 |
+| `phrase` | 每遍直接进入朗读（丢掉开头 `phrase.silence_drop_s`，最多 `phrase.speech_max_s`）；建参考共 `phrase.reference_rounds` 遍，对照重复到停止。检测到连续朗读后再安静 `phrase.speech_end_silence_s` 秒，朗读段可以提前结束 |
 
 自动重来：阶段收满时要求重来（轻拍削波、念得太轻、门限让拍手整组作废等），先丢掉 `session.notice_s` 秒的音频作为倒数，再从这一阶段
 的第一遍重来；一步最多自动重来 `session.restarts_max` 次。时间轴上要给这些留余量，后面的 `startStep` 回 `busy` 时会自己等。

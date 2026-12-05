@@ -333,12 +333,11 @@ void put(Json& j, const PhraseResult& r, bool stale)
     const auto& v = r.verdict;
     j.open();
     j.key("state").wire(v.state).key("unknownReason").wire(v.unknownReason).key("hint").wire(v.hint);
-    j.key("gainDb").num(m.gainDb).key("levelDeltaDb").num(m.levelDeltaDb).key("silenceDeltaDb").num(m.silenceDeltaDb);
-    j.key("lowDeltaDb").num(m.lowDeltaDb).key("highDeltaDb").num(m.highDeltaDb).key("alphaDeltaDb").num(m.alphaDeltaDb);
-    j.key("f0DeltaSemitones").num(m.f0DeltaSemitones).key("roomDeltaDb").num(m.roomDeltaDb).key("rate").num(m.rate);
-    j.key("levelLimitDb").num(m.levelLimitDb).key("silenceLimitDb").num(m.silenceLimitDb);
-    j.key("lowLimitDb").num(m.lowLimitDb).key("highLimitDb").num(m.highLimitDb).key("alphaLimitDb").num(m.alphaLimitDb);
-    j.key("silenceReliable").boolean(m.silenceReliable).key("takeIndex").integer(static_cast<long long>(m.takeIndex));
+    j.key("levelDeltaDb").num(m.levelDeltaDb).key("lowDeltaDb").num(m.lowDeltaDb).key("highDeltaDb").num(m.highDeltaDb);
+    j.key("alphaDeltaDb").num(m.alphaDeltaDb).key("f0DeltaSemitones").num(m.f0DeltaSemitones);
+    j.key("roomDeltaDb").num(m.roomDeltaDb).key("rate").num(m.rate);
+    j.key("levelLimitDb").num(m.levelLimitDb).key("lowLimitDb").num(m.lowLimitDb).key("highLimitDb").num(m.highLimitDb);
+    j.key("alphaLimitDb").num(m.alphaLimitDb).key("takeIndex").integer(static_cast<long long>(m.takeIndex));
     common(j, r, toneOf(v), stale);
     j.close();
 }

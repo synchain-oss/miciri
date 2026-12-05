@@ -1009,7 +1009,7 @@ void Session::publishPhraseResult(const Worker& w, IntermediatePhraseResult&& mi
     if (currentPhrase_ != core::PhraseMode::Compare || w.stop.load(std::memory_order_acquire))
         return;
     results_.phrase = std::move(mid.result);
-    // 前一遍发布时下一遍的安静段可能已开始收音，同一次改动可让两遍都过期。
+    // 前一遍发布时下一遍的朗读段可能已开始收音，同一次改动可让两遍都过期。
     stale_[index(Section::Phrase)] = phraseFramesAtLastChange_ > mid.startFrame;
     phrase_.takeIndex = results_.phrase->measures.takeIndex;
     phrase_.loopSeq = phraseLoopCounter_;

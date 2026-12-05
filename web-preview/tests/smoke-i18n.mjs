@@ -142,7 +142,7 @@ export const TERM_RULES = {
         {
             name: "步骤名安静（应写底噪）",
             re: /(?<!保持)安静(?!下来|时)/,
-            allow: ["phrase.build-help", "phrase.check-help", "phrase.result.insufficient-points", "phrase.quiet-hint"],
+            allow: ["phrase.result.insufficient-points"],
         },
         { name: "唱（不预设用户在唱歌，应写发声或录音）", re: /唱/ },
         { name: "目标区、目标区域（应写目标区间）", re: /目标区(?!间)/ },
@@ -253,7 +253,6 @@ export const TERM_RULES = {
         {
             name: "步骤名 silence（应写 bruit de fond）",
             re: /\bsilence\b/i,
-            allow: ["phrase.build-help", "phrase.check-help", "phrase.quiet-hint", "phrase.silence"],
         },
         { name: "voie（应写 canal）", re: /\bvoies?\b/i },
         { name: "chanter（不预设用户在唱歌）", re: /\bchant(?:e|ez|ons|er|ent|ant)?\b/i },

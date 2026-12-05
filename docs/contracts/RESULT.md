@@ -36,7 +36,7 @@ status: frozen
 | `direction` | `kind` | 只回答“当前方向是不是最响”；亮度只显示、不参与判断；放反要重测那一对确认；没测过不算问题。比较之前先过电平保护：任何一遍削波或真峰值过高，`kind` 为 `uncertain`、置信度 `retest` 加 `clipped`；正面那一遍太小或与自己的安静分不开，置信度 `retest` 加 `too-quiet`（见 `docs/contract-changes/20261130-direction-first.md`） | 两次的差都 ≥10 dB 才进 |
 | `distance` | `kind`（`drSign`、`plosiveSign`、`sibilanceSign`） | 由别的结果合成（`src/core/decide`），不给绝对判断，置信度恒为可信、不确定写在 `kind` 里。第一次测试只有 `maybe-too-far` 这条弱提示（当前、可信的噪声档位为差，且有当前、可信的 T20）；重测位置之后按 D/R、喷麦、齿音的“上次 → 现在”给 `closer`、`farther`、`no-change`，方向不一致为 `conflicting`。阈值在 `thresholds.json` 的 `distance` 分组，规则见下文 | 否 |
 | `bandwidth` | `state`（`unknown`、`ok`、`cutoff`、`lacking`）、`source`（`noise`、`speech`、`sentence`） | 人声高频是否偏少、是否在 10–16 kHz 出现截止（`cutoff`，原因 `path`、`mic` 或为空 `unknown`），或底噪是否出现断崖。给人声的归因、截止频率、缺失起点、30 段 1/3 倍频程频谱与每段色调，或底噪的截止频率、测量余量与固定频带电平。置信度为 `trusted`，可测性由 `state` 表示 | 否 |
-| `phrase` | `state`（`unknown`、`rejected`、`consistent`、`different`）、`unknownReason`、`hint` | 参考句对照结果，独立页面不进步骤条。给增益差、电平/安静/低频/高频/高低频斜率/基频/房间/语速差值及容差（缺测为 NaN，快照写 null）、`silenceReliable` 与 `takeIndex`。新对照结果覆盖旧结果，建参考成功清掉旧对照结果 | 否 |
+| `phrase` | `state`（`unknown`、`rejected`、`consistent`、`different`）、`unknownReason`、`hint`（`none`、`closer`、`farther`；`gain-changed` 已停用不再产出） | 参考句对照结果，独立页面不进步骤条。给电平/低频/高频/高低频斜率/基频/房间/语速差值及四项判据容差（缺测为 NaN，快照写 null）与 `takeIndex`。新对照结果覆盖旧结果，建参考成功清掉旧对照结果 | 否 |
 
 ### 人声高频与底噪断崖
 

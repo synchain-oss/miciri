@@ -2,7 +2,7 @@
 
 import { createRun } from "./lib/harness.mjs";
 import { PHRASE_SCENES } from "../mock/phrase-fixtures.js";
-import { navPayload, restoreNav, visibleSteps } from "../../web/app/flow/flow-core.js";
+import { navPayload, remoteModel, restoreNav, visibleSteps } from "../../web/app/flow/flow-core.js";
 
 const run = createRun("参考句对照逻辑");
 const { phraseResult, phraseProgress, phraseFailure, pointerPosition } =
@@ -10,7 +10,7 @@ const { phraseResult, phraseProgress, phraseFailure, pointerPosition } =
 if (run.check(typeof phraseResult === "function", "有参考句对照模型")) {
     const expected = {
         consistent: ["consistent", []],
-        gainChanged: ["different", ["gain"]],
+        different: ["different", ["try-again"]],
         closer: ["different", ["closer"]],
         farther: ["different", ["farther"]],
         rejected: ["rejected", []],
@@ -21,30 +21,21 @@ if (run.check(typeof phraseResult === "function", "有参考句对照模型")) {
         const model = phraseResult(PHRASE_SCENES[name]().results.phrase);
         run.eq([model.conclusion, model.actions], outcome, name);
     }
-    const gain = PHRASE_SCENES.gainChanged().results.phrase;
+    const diff = PHRASE_SCENES.different().results.phrase;
+    run.eq(phraseResult({ ...diff, alphaDeltaDb: -5 }).outside, ["alpha"], "列出超容差的高低频平衡");
     run.eq(
-        phraseResult({ ...gain, hint: "none", silenceDeltaDb: 4, alphaDeltaDb: -5 }).outside,
-        ["silence", "alpha"],
-        "列出超容差的非指针项",
-    );
-    run.eq(
-        phraseResult({ ...gain, silenceDeltaDb: 4, alphaDeltaDb: -5 }).outside,
-        ["alpha"],
-        "增益变了时底噪跟着平移，不单列安静段",
-    );
-    run.eq(
-        phraseResult({ ...gain, state: "unknown", unknownReason: "missing-measures" }).conclusion,
+        phraseResult({ ...diff, state: "unknown", unknownReason: "missing-measures" }).conclusion,
         "missing-measures",
         "缺测有单独说明",
     );
     run.eq(phraseResult(PHRASE_SCENES.rejected().results.phrase).pointers, [], "句子不符不画指针");
-    run.eq(phraseResult({ ...gain, hint: "none" }).actions, ["try-again"], "没有提示时建议再读一遍");
-    run.eq(phraseResult({ ...gain, silenceReliable: false }).quietHint, true, "安静段不可靠");
-    const stale = phraseResult({ ...gain, stale: true, silenceReliable: false });
-    run.eq([stale.conclusion, stale.actions, stale.quietHint], ["stale", [], false], "过期压过旧结论、动作和提示");
+    // 旧工程读回时万一仍带已停用的 gain-changed，也回退到通用的再试一次
+    run.eq(phraseResult({ ...diff, hint: "gain-changed" }).actions, ["try-again"], "已停用的增益提示回退为再读一遍");
+    const stale = phraseResult({ ...diff, stale: true });
+    run.eq([stale.conclusion, stale.actions, stale.outside], ["stale", [], []], "过期压过旧结论、动作与超容差列表");
     run.eq(stale.pointers.length, 3, "过期保留三项读数");
     run.eq(
-        phraseResult({ ...gain, highDeltaDb: null }).pointers.map((p) => [p.id, p.position === null]),
+        phraseResult({ ...diff, highDeltaDb: null }).pointers.map((p) => [p.id, p.position === null]),
         [
             ["level", false],
             ["low", false],
@@ -67,12 +58,8 @@ if (run.check(typeof phraseResult === "function", "有参考句对照模型")) {
         run.eq(pointerPosition(delta, limit), position, `指针差值 ${delta}、容差 ${limit}`);
     }
     const speech = PHRASE_SCENES.buildingRefRound1().live;
-    run.eq(
-        phraseProgress({ ...speech, phase: "phrase-silence", phaseDurationSec: 3, phaseElapsedSec: 0.2 }),
-        { round: 1, rounds: 2, phase: "silence", seconds: 3, canEnd: false },
-        "安静段按桥计时，不可手动结束",
-    );
-    run.eq(phraseProgress(speech).canEnd, true, "朗读可结束");
+    run.eq(phraseProgress({ ...speech, phase: "none" }), null, "非朗读阶段不返回进度");
+    run.eq(phraseProgress(speech), { round: 1, rounds: 2, canEnd: true }, "朗读可结束");
     run.eq(phraseProgress({ ...speech, canEnd: false }).canEnd, false, "未收够不可结束");
     for (const refError of ["mismatch", "insufficient-points", "changed-during"]) {
         run.eq(phraseFailure({ status: "invalid", refError }), refError, `建参考失败 ${refError}`);
@@ -82,6 +69,41 @@ if (run.check(typeof phraseResult === "function", "有参考句对照模型")) {
         "interrupted",
         "采集作废有重试提示",
     );
+
+    const refRm = remoteModel(PHRASE_SCENES.buildingRefRound1());
+    run.eq(
+        [refRm.step, refRm.struct, refRm.cmd.key, refRm.words, refRm.keep.key, refRm.aux, refRm.end, refRm.stop],
+        [
+            "phrase",
+            "phrase:reference",
+            "phrase.rm.cmd",
+            "phrase.sentence",
+            "phrase.rm.ref-hint",
+            { key: "phrase.round-of", vars: { n: 1, total: 2 } },
+            { can: true, key: "phrase.end" },
+            false,
+        ],
+        "建参考运行时大字画面模型",
+    );
+    const cmpRm = remoteModel(PHRASE_SCENES.loopTake3());
+    run.eq(
+        [cmpRm.step, cmpRm.struct, cmpRm.keep.key, cmpRm.aux, cmpRm.end, cmpRm.stop],
+        [
+            "phrase",
+            "phrase:compare",
+            "phrase.rm.check-hint",
+            { key: "phrase.round", vars: { n: 3 } },
+            { can: true, key: "phrase.end" },
+            true,
+        ],
+        "对照运行时大字画面模型",
+    );
+    run.eq(
+        remoteModel(PHRASE_SCENES.loopTake3(), { phraseStopping: true }),
+        null,
+        "正在停止单次对照时立即退出大字画面",
+    );
+    run.eq(remoteModel(PHRASE_SCENES.refReady(), { justFinished: "phrase" }), null, "录音页不显示流程步骤的绿色成功屏");
 }
 const snapshot = PHRASE_SCENES.noRef();
 run.eq(restoreNav(snapshot, snapshot.nav).view, "phrase", "恢复到独立页");

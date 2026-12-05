@@ -25,9 +25,7 @@ const refMeta = {
 };
 
 const nullMeasures = {
-    gainDb: null,
     levelDeltaDb: null,
-    silenceDeltaDb: null,
     lowDeltaDb: null,
     highDeltaDb: null,
     alphaDeltaDb: null,
@@ -35,11 +33,9 @@ const nullMeasures = {
     roomDeltaDb: null,
     rate: null,
     levelLimitDb: null,
-    silenceLimitDb: null,
     lowLimitDb: null,
     highLimitDb: null,
     alphaLimitDb: null,
-    silenceReliable: false,
 };
 
 // 供参考句对照界面开发与冒烟使用的 10 个场景
@@ -47,7 +43,7 @@ export const PHRASE_SCENES = {
     // 1. 无参考
     noRef: () => base(),
 
-    // 2. 建参考第 1 遍中（朗读段进行中，已过最短 1 s，可点读完了）
+    // 2. 建参考第 1 遍中（朗读段进行中，已过最短有效时长，可点完成）
     buildingRefRound1: () =>
         base({ mode: "reference", status: "running", hasReference: false, takeIndex: 0 }, null, {
             phase: "phrase-speech",
@@ -59,7 +55,7 @@ export const PHRASE_SCENES = {
             canEnd: true,
             need: "seconds",
             needLeft: 0,
-            heard: 3.4,
+            heard: 2.8,
         }),
 
     // 3. 参考已建（尚未对照）
@@ -73,39 +69,33 @@ export const PHRASE_SCENES = {
                 state: "consistent",
                 unknownReason: "none",
                 hint: "none",
-                gainDb: null,
                 levelDeltaDb: 0.3,
-                silenceDeltaDb: -0.2,
                 lowDeltaDb: 0.1,
                 highDeltaDb: -0.2,
                 alphaDeltaDb: 0.1,
                 f0DeltaSemitones: 0.05,
                 roomDeltaDb: 0.2,
                 rate: 1.01,
-                silenceReliable: true,
                 takeIndex: 1,
                 tone: "green",
             },
         ),
 
-    // 5. 增益变了
-    gainChanged: () =>
+    // 5. 与参考差距较大（无远近方向提示）
+    different: () =>
         base(
             { ...refMeta, status: "done", takeIndex: 1, loopSeq: 1 },
             {
                 state: "different",
                 unknownReason: "none",
-                hint: "gain-changed",
-                gainDb: 4.2,
+                hint: "none",
                 levelDeltaDb: 4.1,
-                silenceDeltaDb: 4.2,
                 lowDeltaDb: 0.1,
                 highDeltaDb: -0.1,
                 alphaDeltaDb: 0.05,
                 f0DeltaSemitones: 0.0,
                 roomDeltaDb: 0.1,
                 rate: 1.0,
-                silenceReliable: true,
                 takeIndex: 1,
                 tone: "amber",
             },
@@ -119,16 +109,13 @@ export const PHRASE_SCENES = {
                 state: "different",
                 unknownReason: "none",
                 hint: "closer",
-                gainDb: null,
                 levelDeltaDb: 3.6,
-                silenceDeltaDb: 0.1,
                 lowDeltaDb: 2.8,
                 highDeltaDb: 1.4,
                 alphaDeltaDb: 0.4,
                 f0DeltaSemitones: 0.1,
                 roomDeltaDb: -0.8,
                 rate: 1.0,
-                silenceReliable: true,
                 takeIndex: 1,
                 tone: "amber",
             },
@@ -142,16 +129,13 @@ export const PHRASE_SCENES = {
                 state: "different",
                 unknownReason: "none",
                 hint: "farther",
-                gainDb: null,
                 levelDeltaDb: -3.8,
-                silenceDeltaDb: -0.1,
                 lowDeltaDb: -2.4,
                 highDeltaDb: -1.6,
                 alphaDeltaDb: -0.5,
                 f0DeltaSemitones: -0.1,
                 roomDeltaDb: 1.1,
                 rate: 0.99,
-                silenceReliable: true,
                 takeIndex: 1,
                 tone: "amber",
             },
@@ -185,7 +169,7 @@ export const PHRASE_SCENES = {
             },
         ),
 
-    // 10. 循环中第 3 遍（已完成第 2 遍并展示结果，正在朗读第 3 遍）
+    // 10. 循环中第 3 遍（已完成第 2 遍，正在朗读第 3 遍）
     loopTake3: () =>
         base(
             { ...refMeta, mode: "compare", status: "running", takeIndex: 2, loopSeq: 1 },
@@ -193,16 +177,13 @@ export const PHRASE_SCENES = {
                 state: "consistent",
                 unknownReason: "none",
                 hint: "none",
-                gainDb: null,
                 levelDeltaDb: -0.4,
-                silenceDeltaDb: 0.1,
                 lowDeltaDb: -0.2,
                 highDeltaDb: 0.2,
                 alphaDeltaDb: 0.0,
                 f0DeltaSemitones: 0.1,
                 roomDeltaDb: 0.1,
                 rate: 1.02,
-                silenceReliable: true,
                 takeIndex: 2,
                 tone: "green",
             },
@@ -216,7 +197,7 @@ export const PHRASE_SCENES = {
                 canEnd: true,
                 need: "seconds",
                 needLeft: 0,
-                heard: 2.2,
+                heard: 1.6,
             },
         ),
 };

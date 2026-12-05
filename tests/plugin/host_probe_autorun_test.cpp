@@ -145,9 +145,9 @@ TEST_CASE("the probe navigates while closed and records reference and comparison
         {"at":0.02,"do":"cancelStep"},
         {"at":0.02,"do":"startPhraseRef"},
         {"at":0.02,"do":"startPhraseCheck"},
-        {"at":32,"do":"stopPhraseLoop"},
-        {"at":32,"do":"deletePhraseRef"},
-        {"at":32,"do":"startPhraseCheck"}]})");
+        {"at":21,"do":"stopPhraseLoop"},
+        {"at":21,"do":"deletePhraseRef"},
+        {"at":21,"do":"startPhraseCheck"}]})");
     setEnvVar(kScriptEnv, script);
     setEnvVar(kOutEnv, out.path());
     juce::ScopedJuceInitialiser_GUI gui;
@@ -168,8 +168,8 @@ TEST_CASE("the probe navigates while closed and records reference and comparison
     CHECK(p.navState() == phrase);
     CHECK(fs::exists(out.path() / pidFile("step-connect-001")));
 
-    const double speechAt = thr::phrase::silence_s + 0.2;
-    auto take = testing::whiteNoise(static_cast<std::size_t>((thr::phrase::silence_s + 4.8) * kRate), 0.00004, 12);
+    const double speechAt = thr::phrase::silence_drop_s + 0.2;
+    auto take = testing::whiteNoise(static_cast<std::size_t>((thr::phrase::silence_drop_s + 4.8) * kRate), 0.00004, 12);
     for (int i = 0; i < 4; ++i)
     {
         const double start = speechAt + i * 0.87;
@@ -200,7 +200,7 @@ TEST_CASE("the probe navigates while closed and records reference and comparison
     CHECK(str(stopped, {"completion"}) == "left-running");
     CHECK(str(stopped, {"phrase", "status"}) == "done");
     CHECK(at(stopped, {"results", "phrase"}).isObject());
-    CHECK(static_cast<double>(at(stopped, {"doneSec"})) >= 32.0);
+    CHECK(static_cast<double>(at(stopped, {"doneSec"})) >= 21.0);
     REQUIRE(dispatchUntil([&] { return !p.session().view().phrase.hasReference; }, kPhraseWaitMs));
     // 等 worker 退出并让脚本记完最后一个回执，再写 final。
     dispatchFor(150);

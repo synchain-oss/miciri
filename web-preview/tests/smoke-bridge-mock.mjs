@@ -311,24 +311,21 @@ run.check(msg.includes("mock"), "既没有真宿主也没有 mock 时应抛错�
     run.eq(await pm.startPhraseRef(), { ok: true }, "开始建参考成功");
     run.eq(await pm.startPhraseRef(), { ok: false, reason: "busy" }, "建参考中再开回 busy");
     run.eq(await pm.deletePhraseRef(), { ok: false, reason: "busy" }, "建参考中删参考回 busy");
-    pm.sim.advance(3);
-    pm.sim.advance(1.1);
+    pm.sim.advance(1.4);
     run.eq(
         await pm.endPhase(),
         { ok: false, reason: "not-enough" },
-        "丢掉 click_guard_s 后不足 1 s 时 endPhase 回 not-enough",
+        "扣除开头 silence_drop_s 和结尾 click_guard_s 后不足 1 s 时 endPhase 回 not-enough",
     );
     pm.sim.advance(0.4);
-    run.eq(await pm.endPhase(), { ok: true }, "丢掉 click_guard_s 后满 1 s 时 endPhase 结束第 1 遍");
-    pm.sim.advance(3);
+    run.eq(await pm.endPhase(), { ok: true }, "扣除两端点击保护后满 1 s 时 endPhase 结束第 1 遍");
     pm.sim.advance(2);
     run.eq(await pm.endPhase(), { ok: true }, "第 2 遍结束后完成建参考");
     const built = await pm.requestInitialState();
     run.eq(built.phrase.hasReference, true, "建参考两遍后 hasReference 为 true");
     run.eq(await pm.startPhraseCheck(), { ok: true }, "有参考后开始循环对照成功");
     for (let i = 1; i <= 3; i += 1) {
-        pm.sim.advance(3);
-        pm.sim.advance(1.5);
+        pm.sim.advance(1.8);
         if (i === 2) await pm.reportChange("gain");
         run.eq(await pm.endPhase(), { ok: true }, `循环第 ${i} 遍结束成功`);
         const cur = await pm.requestInitialState();
@@ -343,8 +340,7 @@ run.check(msg.includes("mock"), "既没有真宿主也没有 mock 时应抛错�
     run.eq(stopped.results.phrase.takeIndex, 3, "结束循环保留第 3 遍对照结果");
     // 新一轮循环的第 1 遍与旧循环的第 1 遍通过 loopSeq 区分；关窗停掉循环并保留结果
     run.eq(await pm.startPhraseCheck(), { ok: true }, "开启新一轮循环对照成功");
-    pm.sim.advance(3);
-    pm.sim.advance(1.5);
+    pm.sim.advance(1.8);
     run.eq(await pm.endPhase(), { ok: true }, "新一轮循环第 1 遍结束成功");
     const loop2 = await pm.requestInitialState();
     run.eq([loop2.phrase.loopSeq, loop2.phrase.takeIndex], [2, 1], "新一轮循环第 1 遍 loopSeq 递增为 2");
@@ -359,8 +355,7 @@ run.check(msg.includes("mock"), "既没有真宿主也没有 mock 时应抛错�
 
     await pm.startPhraseRef();
     for (let i = 1; i <= 2; i += 1) {
-        pm.sim.advance(3);
-        pm.sim.advance(1.5);
+        pm.sim.advance(1.8);
         if (i === 1) await pm.reportChange("position");
         await pm.endPhase();
     }
@@ -373,7 +368,7 @@ run.check(msg.includes("mock"), "既没有真宿主也没有 mock 时应抛错�
         "buildingRefRound1",
         "refReady",
         "consistent",
-        "gainChanged",
+        "different",
         "closer",
         "farther",
         "rejected",
