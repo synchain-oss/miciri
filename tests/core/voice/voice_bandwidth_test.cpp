@@ -274,7 +274,7 @@ std::vector<double> fullbandUtterance(double fs)
 TEST_CASE("路径截断检测、高频异常档与 30 段频谱色调")
 {
     const double fs = kVoiceBandwidthRate;
-    auto withPink = [fs](std::vector<double> x, double noiseDb = -65.0) {
+    auto withPink = [](std::vector<double> x, double noiseDb = -65.0) {
         mix(x, pinkNoise(x.size(), fromDb(noiseDb), 404));
         return x;
     };
