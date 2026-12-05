@@ -52,6 +52,39 @@ int countSibilantFrames(const std::vector<bool>& on, std::size_t minFrames, std:
         count += static_cast<int>(last - first + 1);
     return count;
 }
+
+CleanRunResult findCleanRuns(const std::vector<bool>& cand, std::size_t minFrames, std::size_t maxGapFrames)
+{
+    CleanRunResult out;
+    out.mask.assign(cand.size(), false);
+    std::size_t first = cand.size();
+    std::size_t last = cand.size();
+    const auto flush = [&]() {
+        if (first == cand.size())
+            return;
+        const std::size_t len = last - first + 1;
+        out.maxRunFrames = std::max(out.maxRunFrames, len);
+        if (len >= minFrames)
+        {
+            for (std::size_t k = first; k <= last; ++k)
+                out.mask[k] = true;
+            out.cleanFrames += len;
+        }
+    };
+    for (std::size_t i = 0; i < cand.size(); ++i)
+    {
+        if (!cand[i])
+            continue;
+        if (first == cand.size() || i - last > maxGapFrames + 1)
+        {
+            flush();
+            first = i;
+        }
+        last = i;
+    }
+    flush();
+    return out;
+}
 } // namespace voice
 
 namespace
@@ -114,47 +147,6 @@ std::size_t framesForMs(double ms, double sampleRate)
 double median3(double x, double y, double z)
 {
     return std::max(std::min(x, y), std::min(std::max(x, y), z));
-}
-
-struct CleanRunResult
-{
-    std::vector<bool> mask;
-    std::size_t cleanFrames = 0;
-    std::size_t maxRunFrames = 0;
-};
-
-// 扫描候选安静帧掩码，合并长度不超过 maxGapFrames 的断口，并只保留达到 minFrames 的连续段（含桥接的断口帧）。
-CleanRunResult findCleanRuns(const std::vector<bool>& cand, std::size_t minFrames, std::size_t maxGapFrames)
-{
-    CleanRunResult out;
-    out.mask.assign(cand.size(), false);
-    std::size_t first = cand.size();
-    std::size_t last = cand.size();
-    const auto flush = [&]() {
-        if (first == cand.size())
-            return;
-        const std::size_t len = last - first + 1;
-        out.maxRunFrames = std::max(out.maxRunFrames, len);
-        if (len >= minFrames)
-        {
-            for (std::size_t k = first; k <= last; ++k)
-                out.mask[k] = true;
-            out.cleanFrames += len;
-        }
-    };
-    for (std::size_t i = 0; i < cand.size(); ++i)
-    {
-        if (!cand[i])
-            continue;
-        if (first == cand.size() || i - last > maxGapFrames + 1)
-        {
-            flush();
-            first = i;
-        }
-        last = i;
-    }
-    flush();
-    return out;
 }
 
 double stdDev(const std::vector<double>& values)

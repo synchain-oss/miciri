@@ -513,6 +513,59 @@ std::vector<double> speechWithTail(double fs, double speechSec, const std::vecto
 }
 } // namespace
 
+TEST_CASE("停顿防护连续段扫描按断口合并并按最短长度过滤")
+{
+    using voice::findCleanRuns;
+
+    SECTION("1 帧断口合并为一段，桥接帧计入长度且掩码置真")
+    {
+        const auto r = findCleanRuns({false, true, true, false, true, true, false}, 5, 1);
+        CHECK(r.maxRunFrames == 5);
+        CHECK(r.cleanFrames == 5);
+        CHECK(r.mask == std::vector<bool>{false, true, true, true, true, true, false});
+        CHECK(r.mask[3]);
+    }
+
+    SECTION("2 帧断口拆成两段，按各段是否达到最短长度分别保留")
+    {
+        const auto bothShort = findCleanRuns({true, true, true, false, false, true, true, true}, 4, 1);
+        CHECK(bothShort.maxRunFrames == 3);
+        CHECK(bothShort.cleanFrames == 0);
+        CHECK(bothShort.mask == std::vector<bool>(8, false));
+
+        const auto oneLong = findCleanRuns({true, true, false, false, true, true, true, true}, 4, 1);
+        CHECK(oneLong.maxRunFrames == 4);
+        CHECK(oneLong.cleanFrames == 4);
+        CHECK(oneLong.mask == std::vector<bool>{false, false, false, false, true, true, true, true});
+    }
+
+    SECTION("段长恰好等于最短长度时保留，短 1 帧时不保留")
+    {
+        const auto exact = findCleanRuns({false, true, true, true, true, false}, 4, 1);
+        CHECK(exact.maxRunFrames == 4);
+        CHECK(exact.cleanFrames == 4);
+        CHECK(exact.mask == std::vector<bool>{false, true, true, true, true, false});
+
+        const auto oneShort = findCleanRuns({false, true, true, true, false}, 4, 1);
+        CHECK(oneShort.maxRunFrames == 3);
+        CHECK(oneShort.cleanFrames == 0);
+        CHECK(oneShort.mask == std::vector<bool>(5, false));
+    }
+
+    SECTION("全假与空向量返回全零且掩码等长")
+    {
+        const auto allFalse = findCleanRuns(std::vector<bool>(6, false), 4, 1);
+        CHECK(allFalse.maxRunFrames == 0);
+        CHECK(allFalse.cleanFrames == 0);
+        CHECK(allFalse.mask == std::vector<bool>(6, false));
+
+        const auto empty = findCleanRuns({}, 4, 1);
+        CHECK(empty.maxRunFrames == 0);
+        CHECK(empty.cleanFrames == 0);
+        CHECK(empty.mask.empty());
+    }
+}
+
 TEST_CASE("停顿防护与停顿不足分支")
 {
     const double fs = kVoiceBandwidthRate;
@@ -623,7 +676,41 @@ TEST_CASE("停顿防护与停顿不足分支")
         CHECK(a.result.unknownReason == VoiceBandwidthUnknown::NoPause);
     }
 
-    SECTION("防护门 1（时长门）：短于 200 ms 不通过，1 帧断口可合并而 2 帧断口不合并")
+    SECTION("同一段低电平朗读：仅带约 250 ms 短停顿报 NoPause，前后加足干净停顿回到 LowLevel")
+    {
+        // 停顿太短时最低 20% 帧混进人声，低电平判断不可靠，所以请用户前后停顿重读；
+        // 按提示在前后各补足干净停顿后，最低 20% 帧基本落在停顿里，结论回到 LowLevel。
+        auto speech = continuousUtterance(fs, 1.05);
+        for (double& v : speech)
+            v *= fromDb(-22.0);
+
+        auto shortPause = speech;
+        shortPause.resize(shortPause.size() + sec(0.25), 0.0);
+        mix(shortPause, whiteNoise(shortPause.size(), fromDb(-62.0), 504));
+
+        std::vector<double> longPause(sec(0.50), 0.0);
+        longPause.insert(longPause.end(), speech.begin(), speech.end());
+        longPause.resize(longPause.size() + sec(0.50), 0.0);
+        mix(longPause, whiteNoise(longPause.size(), fromDb(-62.0), 504));
+
+        const auto aShort = voice::analyseVoiceBandwidthWithDiag(shortPause, fs);
+        CHECK(aShort.pauseGuard.passed);
+        CHECK(aShort.result.measures.quietGapDb >= b::quiet_gap_min_db);
+        CHECK(aShort.result.measures.sibilantFrames >= b::sibilant_min_frames);
+        CHECK(aShort.result.measures.hfOverNoiseDb < b::ok_hf_over_noise_min_db);
+        CHECK(aShort.result.state == VoiceBandwidthState::Unknown);
+        CHECK(aShort.result.unknownReason == VoiceBandwidthUnknown::NoPause);
+
+        const auto aLong = voice::analyseVoiceBandwidthWithDiag(longPause, fs);
+        CHECK(aLong.pauseGuard.passed);
+        CHECK(aLong.result.measures.quietGapDb >= b::quiet_gap_min_db);
+        CHECK(aLong.result.measures.sibilantFrames >= b::sibilant_min_frames);
+        CHECK(aLong.result.measures.hfOverNoiseDb < b::ok_hf_over_noise_min_db);
+        CHECK(aLong.result.state == VoiceBandwidthState::Unknown);
+        CHECK(aLong.result.unknownReason == VoiceBandwidthUnknown::LowLevel);
+    }
+
+    SECTION("防护门 1（时长门）：短于 200 ms 不通过；长断口把停顿切成两段后不通过")
     {
         // 仅 140 ms 干净停顿：最长连续段低于 200 ms
         auto shortTail = pinkNoise(sec(0.14), fromDb(-65.0), 601);
@@ -633,8 +720,7 @@ TEST_CASE("停顿防护与停顿不足分支")
         CHECK(aShort.pauseGuard.cleanFrames == 0);
         CHECK(aShort.pauseGuard.maxRunMs < b::pause_guard_min_run_ms);
 
-        // 320 ms 干净停顿中间插入 1 个样本脉冲（约影响连续 1–4 帧需按帧移控制）：
-        // 精准构造：停顿 300 ms，中间无干扰通过；再插入一段 25 ms 强脉冲把停顿切成两半（各约 135 ms < 200 ms）不通过。
+        // 320 ms 干净停顿无干扰时通过；在其中间插入 25 ms 强突发把停顿切成两半（各短于 200 ms）后不通过。
         auto okTail = pinkNoise(sec(0.32), fromDb(-65.0), 602);
         const auto aOk = voice::analyseVoiceBandwidthWithDiag(speechWithTail(fs, 5.0, okTail), fs);
         CHECK(aOk.pauseGuard.passed);
