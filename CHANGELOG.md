@@ -93,6 +93,10 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- The high-frequency anomaly and audio-path notices now ask you to check the connection type instead of naming
+  Bluetooth, and the cutoff lines read "above about N kHz they seem to be cut off in the audio path". The Connect page
+  asks you to pause briefly before and after reading, and the Record page suggests making the report's adjustments
+  before building a reference. Chinese, English, and French changed together.
 - Reference-phrase ("Record" page): removed the 3-second pre-take silence segment so every take starts directly in speech
   (moving the 0.3 s `phrase.silence_drop_s` click guard to the start of each speech take), removed gain-change detection and
   noise-floor comparison (distance hints now rely on level plus low/high spectral support alone), and switched reference

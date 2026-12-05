@@ -18,10 +18,10 @@ export default {
         "flow.bw.sourceSpeech": "朗读",
         "flow.bw.voice.ok": "人声中的高频正常。",
         "flow.bw.voice.cutoff":
-            "高频发现异常：约 {khz} kHz 以上几乎没有声音。可能是话筒本身的上限，也可能是音频路径（输入设备、蓝牙、采样率）。",
-        "flow.bw.voice.path": "人声中的高频明显偏少，疑似高频在音频路径中被截断。请检查输入设备、蓝牙和采样率。",
+            "高频发现异常：约 {khz} kHz 以上几乎没有声音。可能是话筒本身的上限或被音频路径影响（设备、连接方式和采样率）。",
+        "flow.bw.voice.path": "人声中的高频明显偏少，疑似高频在音频路径中被截断。请检查输入设备、连接方式和采样率。",
         "flow.bw.voice.path.khz":
-            "人声中的高频明显偏少：约 {khz} kHz 以上被截断，疑似在音频路径中。请检查输入设备、蓝牙和采样率。",
+            "人声中的高频明显偏少，约 {khz} kHz 以上疑似在音频路径中被截断。请检查输入设备、连接方式和采样率。",
         "flow.bw.voice.mic":
             "人声中的高频明显偏少，底噪的高频完整传递进了插件。疑似是话筒本身或朝向的问题。请让话筒正对着嘴再读一遍，或者换一支话筒。",
         "flow.bw.voice.unknown": "人声中的高频明显偏少。请检查输入设备和采样率，并正对话筒录音。",
@@ -33,7 +33,7 @@ export default {
         "flow.bw.report.cutoff": "高频发现异常：约 {khz} kHz 以上几乎没有声音，可能是话筒上限或音频路径问题。",
         "flow.bw.report.path": "人声中的高频明显偏少，疑似音频路径中高频被截断。请检查输入设备、连接方式和采样率。",
         "flow.bw.report.path.khz":
-            "人声中的高频明显偏少，约 {khz} kHz 以上被截断，疑似在音频路径中。请检查输入设备、连接方式和采样率。",
+            "人声中的高频明显偏少，约 {khz} kHz 以上疑似在音频路径中被截断。请检查输入设备、连接方式和采样率。",
         "flow.bw.report.mic":
             "人声中的高频明显偏少，疑似话筒本身或朝向的问题。请让话筒正对着嘴再读一遍，或者换一支话筒。",
         "flow.bw.spec.voice": "人声",
@@ -189,7 +189,7 @@ export default {
         "flow.rm.one.sub": "我们已经有了需要的素材，点击“结束”提前退出。",
         "flow.rm.bar.aria": "输入电平",
         "flow.rm.connect.cmd": "请朗读",
-        "flow.rm.connect.sub": "读之前和读完都停一下。",
+        "flow.rm.connect.sub": "朗读前后请略微停顿一下。",
         "flow.rm.gain.cmd": "用最大音量发声",
         "flow.rm.gain.sub": "用录音时最大的力度发声，随后等待结果。",
         "flow.rm.quiet.cmd": "保持安静",
@@ -471,11 +471,11 @@ export default {
         "flow.bw.sourceSpeech": "speech",
         "flow.bw.voice.ok": "High frequencies in your voice look normal.",
         "flow.bw.voice.cutoff":
-            "High-frequency anomaly: almost nothing comes through above about {khz} kHz. This may be the mic’s own limit or the audio path (input device, Bluetooth, sample rate).",
+            "High-frequency anomaly: almost nothing comes through above about {khz} kHz. This may be the mic’s own limit or an effect of the audio path (device, connection type and sample rate).",
         "flow.bw.voice.path":
-            "Your voice is clearly missing high frequencies. They may be getting cut off in the audio path. Check the input device, Bluetooth and the sample rate.",
+            "Your voice is clearly missing high frequencies. They may be getting cut off in the audio path. Check the input device, connection type and sample rate.",
         "flow.bw.voice.path.khz":
-            "Your voice is clearly missing high frequencies: everything above about {khz} kHz is cut off, probably in the audio path. Check the input device, Bluetooth and the sample rate.",
+            "Your voice is clearly missing high frequencies: above about {khz} kHz they seem to be cut off in the audio path. Check the input device, connection type and sample rate.",
         "flow.bw.voice.mic":
             "Your voice is clearly missing high frequencies, while the high frequencies in the background noise reach the plugin intact. The mic itself or the way it faces you may be the cause. Point the mic straight at your mouth and read again, or try another mic.",
         "flow.bw.voice.unknown":
@@ -492,7 +492,7 @@ export default {
         "flow.bw.report.path":
             "Your voice is clearly missing high frequencies. They may be getting cut off in the audio path. Check the input device, the connection type and the sample rate.",
         "flow.bw.report.path.khz":
-            "Your voice is clearly missing high frequencies: cut off above about {khz} kHz in the audio path. Check the input device, connection type and sample rate.",
+            "Your voice is clearly missing high frequencies: above about {khz} kHz they seem to be cut off in the audio path. Check the input device, connection type and sample rate.",
         "flow.bw.report.mic":
             "Your voice is clearly missing high frequencies. The mic itself or the way it faces you may be the cause. Point the mic straight at your mouth and read again, or try another mic.",
         "flow.bw.spec.voice": "Voice",
@@ -662,7 +662,7 @@ export default {
         "flow.rm.one.sub": "We already have the audio we need. Press Finish to stop early.",
         "flow.rm.bar.aria": "Input level",
         "flow.rm.connect.cmd": "Read aloud",
-        "flow.rm.connect.sub": "Pause briefly before and after reading.",
+        "flow.rm.connect.sub": "Please pause briefly before and after reading.",
         "flow.rm.gain.cmd": "Use your voice at full volume",
         "flow.rm.gain.sub": "Use your voice as loudly as you will when recording, then wait for the result.",
         "flow.rm.quiet.cmd": "Stay silent",
@@ -977,11 +977,11 @@ export default {
         "flow.bw.sourceSpeech": "lecture",
         "flow.bw.voice.ok": "Les hautes fréquences de votre voix semblent normales.",
         "flow.bw.voice.cutoff":
-            "Anomalie dans les aigus\u202f: presque rien ne passe au-dessus d’environ {khz}\u00a0kHz. Cela peut venir du micro lui-même ou du trajet audio (appareil d’entrée, Bluetooth, fréquence d’échantillonnage).",
+            "Anomalie dans les aigus\u202f: presque rien ne passe au-dessus d’environ {khz}\u00a0kHz. Cela peut venir de la limite du micro lui-même ou du trajet audio (appareil, type de connexion et fréquence d’échantillonnage).",
         "flow.bw.voice.path":
-            "Votre voix manque nettement de hautes fréquences. Elles sont peut-être coupées dans le trajet audio. Vérifiez l’appareil d’entrée, le Bluetooth et la fréquence d’échantillonnage.",
+            "Votre voix manque nettement de hautes fréquences. Elles sont peut-être coupées dans le trajet audio. Vérifiez l’appareil d’entrée, le type de connexion et la fréquence d’échantillonnage.",
         "flow.bw.voice.path.khz":
-            "Votre voix manque nettement de hautes fréquences\u202f: tout ce qui dépasse environ {khz}\u00a0kHz est coupé, probablement dans le trajet audio. Vérifiez l’appareil d’entrée, le Bluetooth et la fréquence d’échantillonnage.",
+            "Votre voix manque nettement de hautes fréquences\u202f: au-dessus d’environ {khz}\u00a0kHz, elles semblent coupées dans le trajet audio. Vérifiez l’appareil d’entrée, le type de connexion et la fréquence d’échantillonnage.",
         "flow.bw.voice.mic":
             "Votre voix manque nettement de hautes fréquences, alors que celles du bruit de fond parviennent intactes au plugin. Le micro lui-même ou son orientation pourrait être en cause. Orientez le micro face à votre bouche et relisez, ou essayez un autre micro.",
         "flow.bw.voice.unknown":
@@ -999,7 +999,7 @@ export default {
         "flow.bw.report.path":
             "Votre voix manque nettement de hautes fréquences. Elles sont peut-être coupées dans le trajet audio. Vérifiez l’appareil d’entrée, le type de connexion et la fréquence d’échantillonnage.",
         "flow.bw.report.path.khz":
-            "Votre voix manque nettement d’aigus\u202f: coupure au-dessus d’environ {khz}\u00a0kHz dans le trajet audio. Vérifiez l’appareil d’entrée, la connexion et la fréquence d’échantillonnage.",
+            "Votre voix manque nettement de hautes fréquences\u202f: au-dessus d’environ {khz}\u00a0kHz, elles semblent coupées dans le trajet audio. Vérifiez l’appareil d’entrée, le type de connexion et la fréquence d’échantillonnage.",
         "flow.bw.report.mic":
             "Votre voix manque nettement de hautes fréquences. Le micro lui-même ou son orientation pourrait être en cause. Orientez le micro face à votre bouche et relisez, ou essayez un autre micro.",
         "flow.bw.spec.voice": "Voix",
@@ -1173,7 +1173,7 @@ export default {
         "flow.rm.one.sub": "Nous avons déjà ce qu’il faut. Cliquez sur «\u202fTerminer\u202f» pour arrêter plus tôt.",
         "flow.rm.bar.aria": "Niveau d’entrée",
         "flow.rm.connect.cmd": "Lisez à voix haute",
-        "flow.rm.connect.sub": "Faites une courte pause avant et après la lecture.",
+        "flow.rm.connect.sub": "Veuillez faire une courte pause avant et après la lecture.",
         "flow.rm.gain.cmd": "Utilisez votre voix à pleine puissance",
         "flow.rm.gain.sub": "Utilisez votre voix aussi fort qu’à l’enregistrement, puis attendez le résultat.",
         "flow.rm.quiet.cmd": "Ne faites aucun bruit",
