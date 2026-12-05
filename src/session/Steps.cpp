@@ -1138,6 +1138,7 @@ public:
     {
         disableInputGuard();
         speech_.reserve(std::max<std::size_t>(1, framesFor(phrase::speech_max_s)));
+        windowsDb_.reserve(framesFor(phrase::speech_max_s) / vadFrames_ + 1);
         addRound(1);
         if (!compare_)
             addRound(kReferenceRounds);
@@ -1230,31 +1231,46 @@ private:
         vadUsed_ += kept;
         if (vadUsed_ == vadFrames_)
         {
-            // 没有前置安静段，用这次运行里最安静的一窗估底噪：底噪高于绝对下限时门限跟着抬，
-            // 否则底噪偏高（增益大、有风扇）时永远等不到“说完后的安静”，每遍都要拖到 speech_max_s。
-            // 一开口就说话时，最安静的一窗就是人声本身，所以门限再以“最响一窗减 speech_vad_below_peak_db”封顶，
-            // 不能抬到人声上面。封顶只会把门限压低，最低仍是绝对下限。
             const double windowDb = core::dsp::powerToDb(vadPower_ / static_cast<double>(vadUsed_));
             quietestVadDb_ = std::min(quietestVadDb_, windowDb);
             loudestVadDb_ = std::max(loudestVadDb_, windowDb);
-            const double gateDb =
-                std::max(phrase::speech_vad_floor_dbfs, std::min(quietestVadDb_ + phrase::speech_vad_over_floor_db,
-                                                                 loudestVadDb_ - phrase::speech_vad_below_peak_db));
-            const bool active = windowDb >= gateDb;
-            if (active)
+            windowsDb_.push_back(windowDb);
+            vadPower_ = 0.0;
+            vadUsed_ = 0;
+            classifyWindows();
+        }
+    }
+
+    // 没有前置安静段，底噪只能从这次运行里最安静的一窗估，门限也就会随着录到的声音变：
+    // - 最响和最安静的窗拉开 speech_vad_over_floor_db 以上之前，门限在所有窗之上，什么都不算有声。
+    //   纯底噪（即使高于绝对下限）不会被当成说过话，之后一声清嗓再安静也不会提前结束。
+    // - 拉开之后门限取最安静一窗往上 speech_vad_over_floor_db，信噪比不够两倍余量时取两者正中，
+    //   这样信噪比只有约 20 dB 时底噪也不会被当成有声，说完后仍能等到安静。
+    // - 绝对下限 speech_vad_floor_dbfs 托底。
+    // 门限一变就按新门限把这一遍已收的窗整体重判，一开口就说话、还没录到安静窗时的那段话也照样算数。
+    void classifyWindows()
+    {
+        const double spanDb = loudestVadDb_ - quietestVadDb_;
+        const double over = phrase::speech_vad_over_floor_db;
+        const double gateDb = std::max(phrase::speech_vad_floor_dbfs,
+                                       quietestVadDb_ + (spanDb >= over ? std::min(over, spanDb / 2.0) : over));
+        const auto minRun = framesFor(phrase::speech_vad_min_voice_s);
+        std::size_t run = 0;
+        hasSpoken_ = false;
+        quietFrames_ = 0;
+        for (const double db : windowsDb_)
+        {
+            if (db >= gateDb)
             {
-                voicedRunFrames_ += vadUsed_;
-                if (voicedRunFrames_ >= framesFor(phrase::speech_vad_min_voice_s))
-                    hasSpoken_ = true;
+                run += vadFrames_;
+                hasSpoken_ = hasSpoken_ || run >= minRun;
                 quietFrames_ = 0;
             }
             else
             {
-                voicedRunFrames_ = 0;
-                quietFrames_ += vadUsed_;
+                run = 0;
+                quietFrames_ += vadFrames_;
             }
-            vadPower_ = 0.0;
-            vadUsed_ = 0;
         }
     }
 
@@ -1282,7 +1298,8 @@ private:
         auto take = core::analysePhraseTake(speech_, ctx_.sampleRate);
         speech_.clear();
         vadPower_ = 0.0;
-        vadUsed_ = voicedRunFrames_ = quietFrames_ = 0;
+        vadUsed_ = quietFrames_ = 0;
+        windowsDb_.clear();
         hasSpoken_ = false;
 
         if (compare_)
@@ -1313,8 +1330,8 @@ private:
     // 跨遍保留：同一次运行里底噪不变，前几遍的停顿也能帮后面的遍定门限
     double quietestVadDb_ = std::numeric_limits<double>::infinity();
     double loudestVadDb_ = -std::numeric_limits<double>::infinity();
+    std::vector<double> windowsDb_; // 这一遍每个 VAD 窗的电平，门限变了就整体重判
     std::size_t vadUsed_ = 0;
-    std::size_t voicedRunFrames_ = 0;
     std::size_t quietFrames_ = 0;
     bool hasSpoken_ = false;
 };

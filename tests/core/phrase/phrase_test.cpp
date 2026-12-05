@@ -2,8 +2,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cmath>
+#include <cstdint>
 #include <limits>
 
+#include "config/Thresholds.h"
 #include "core/phrase/Phrase.h"
 #include "core/voice/VoiceSynth.h"
 #include "level/Dsp.h"
@@ -322,6 +325,41 @@ TEST_CASE("参考句无安静段按百分位定活跃阈值，旧工程带安静
     CHECK(closerFresh.hint == PhraseHint::Closer);
     CHECK(closerLegacy.state == closerFresh.state);
     CHECK(closerLegacy.hint == closerFresh.hint);
+}
+
+TEST_CASE("参考句底噪高于绝对下限时纯底噪建不成参考，底噪里的朗读照常对照")
+{
+    constexpr double fs = 48000;
+    // 底噪约 -55 dBFS，高于 speech_vad_floor_dbfs：活跃帧阈值要按这一遍自己的底噪抬起来
+    const auto noise = [](double seconds, std::uint64_t seed) {
+        return whiteNoise(static_cast<std::size_t>(seconds * fs), 0.0018, seed);
+    };
+    REQUIRE(20.0 * std::log10(0.0018) > thr::phrase::speech_vad_floor_dbfs);
+
+    SECTION("pure noise takes report insufficient points")
+    {
+        const auto a = analysePhraseTake(noise(3.0, 71), fs);
+        const auto b = analysePhraseTake(noise(3.0, 72), fs);
+        const auto ab = alignPhrase(a, b);
+        CHECK(ab.match == PhraseMatch::InsufficientPoints);
+        CHECK_FALSE(ab.sameSentence);
+        CHECK(checkPhrase(a, b, analysePhraseTake(noise(3.0, 73), fs)).state == PhraseState::Unknown);
+    }
+
+    SECTION("reading inside the raised noise floor with 1 s of noise in front stays consistent")
+    {
+        const auto noisySentence = [&](double rate, std::uint64_t seed) {
+            auto x = sentence(fs, false, rate, 1.0, 0.3);
+            const auto n = noise(static_cast<double>(x.size()) / fs + 0.01, seed);
+            for (std::size_t i = 0; i < x.size(); ++i)
+                x[i] += n[i];
+            return x;
+        };
+        const auto a = analysePhraseTake(noisySentence(1.0, 81), fs);
+        const auto b = analysePhraseTake(noisySentence(1.03, 82), fs);
+        REQUIRE(alignPhrase(a, b).sameSentence);
+        CHECK(checkPhrase(a, b, analysePhraseTake(noisySentence(0.98, 83), fs)).state == PhraseState::Consistent);
+    }
 }
 
 TEST_CASE("参考句电平变化需要同向频带证据")

@@ -135,11 +135,15 @@ double activityThreshold(const std::vector<double>& levels, const std::vector<st
     for (std::size_t i = 0; i < levels.size(); ++i)
         if (!clipped[i] && std::isfinite(levels[i]))
             clean.push_back(levels[i]);
-    // 不再采集前置安静段，活跃阈值按朗读电平百分位决定，并用绝对下限托底，防止纯底噪被判成朗读。
-    return clean.empty()
-               ? p::speech_vad_floor_dbfs
-               : std::max(p::speech_vad_floor_dbfs,
-                          dsp::percentile(std::move(clean), p::activity_level_percentile) - p::activity_below_level_db);
+    if (clean.empty())
+        return p::speech_vad_floor_dbfs;
+    // 不再采集前置安静段，底噪改从这一遍自己的低百分位帧估：朗读前后和词间停顿总有一些只有底噪的帧。
+    // 阈值取三者最大：朗读电平百分位往下的余量、底噪往上的余量、绝对下限。
+    // 只靠前一项时，底噪高于绝对下限（如 -55 dBFS）的纯底噪也会全部判成活跃，甚至能用底噪建成参考。
+    const double noiseDb = dsp::percentile(clean, p::activity_noise_percentile);
+    const double speechDb = dsp::percentile(std::move(clean), p::activity_level_percentile);
+    return std::max(
+        {p::speech_vad_floor_dbfs, speechDb - p::activity_below_level_db, noiseDb + p::activity_over_noise_db});
 }
 
 std::vector<double> pitchSignal(const std::vector<double>& x, double fs, dsp::Decimator& decimator)

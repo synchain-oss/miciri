@@ -22,8 +22,10 @@
 ## 阈值变更（`thresholds.json`）
 
 - 删除不再使用的 6 个 `phrase.*` 键：`silence_s`、`activity_over_silence_db`、`silence_limit_min_db`、`gain_agreement_db`、`silence_min_effective_s`、`silence_max_iqr_db`。
-- 更新 `phrase.silence_drop_s`、`phrase.speech_min_s`、`phrase.speech_vad_floor_dbfs` 的说明：开头 0.3 s 改在朗读段开头丢弃；无安静段时活跃帧与有声帧均以 `speech_vad_floor_dbfs` 托底。
-- 新增 `phrase.speech_vad_over_floor_db`（12 dB）与 `phrase.speech_vad_below_peak_db`（20 dB），均待标定：会话的有声门限取绝对下限与“本次运行最安静一窗 + 12 dB”中的较大者，且后者不高于最响一窗 − 20 dB（一开口就说话时不把人声当底噪）。底噪偏高时仍能检测到说完后的安静并自动结束。
+- 更新 `phrase.silence_drop_s`、`phrase.speech_min_s`、`phrase.speech_vad_floor_dbfs` 的说明：开头 0.3 s 改在朗读段开头丢弃；无安静段时活跃帧与有声帧都以 `speech_vad_floor_dbfs` 作为绝对下限。
+- 新增 3 个 `phrase.*` 键，均待标定：
+  - `activity_noise_percentile`（5）与 `activity_over_noise_db`（12 dB）：分析的活跃帧阈值另取“这一遍第 5 百分位 + 12 dB”，底噪高于绝对下限时纯底噪不会判成朗读，也建不成参考。
+  - `speech_vad_over_floor_db`（12 dB）：会话的有声门限按本次运行最安静一窗往上 12 dB（与最响一窗相差不到 24 dB 时取正中，相差不到 12 dB 时不算有声），门限变了重判这一遍已收的窗。底噪偏高时仍能在说完后自动结束，纯底噪加一声短促声响不会提前结束。
 
 ## 工程状态兼容（`abi` 保持 1）
 

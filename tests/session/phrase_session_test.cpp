@@ -437,6 +437,44 @@ TEST_CASE("phrase auto-end requires continuous voice and full 1 s trailing silen
         CHECK(script->live().round == 2);
         CHECK(script->live().phase == StepPhase::PhraseSpeech);
     }
+
+    SECTION("raised noise floor plus a short cough does not end the take early")
+    {
+        // 底噪约 -55 dBFS 时还没开口：底噪不能算成“说过话”，否则一声清嗓再安静 1 s 就提前结束
+        const auto noisy = [](double seconds, unsigned seed) {
+            return whiteNoise(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0018, seed);
+        };
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        feedBlocks(*script, noisy(thr::phrase::silence_drop_s + 1.0, 31));
+        auto cough = noisy(0.25, 32);
+        addVowel(cough, kFs, 0.0, 0.25, 180.0, 0.15);
+        feedBlocks(*script, concat({cough, noisy(1.5, 33)}));
+        CHECK(script->live().round == 1);
+
+        // 真正读完一句再安静 1 s 才结束
+        auto spoken = noisy(0.75, 34);
+        addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.15);
+        feedBlocks(*script, concat({spoken, noisy(0.75, 35)}));
+        CHECK(script->live().round == 1);
+        feedBlocks(*script, noisy(0.35, 36));
+        CHECK(script->live().round == 2);
+    }
+
+    SECTION("speech only about 20 dB above a raised noise floor still ends after trailing quiet")
+    {
+        // 人声约 -35 dBFS、底噪约 -55 dBFS：门限取两者正中，底噪不算有声，说完后仍等得到安静
+        const auto noisy = [](double seconds, unsigned seed) {
+            return whiteNoise(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0018, seed);
+        };
+        auto script = session::makePhraseReferenceScript(ctx, nullptr);
+        feedBlocks(*script, noisy(thr::phrase::silence_drop_s + 0.5, 41));
+        auto spoken = noisy(0.75, 42);
+        addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.04);
+        feedBlocks(*script, concat({spoken, noisy(0.75, 43)}));
+        CHECK(script->live().round == 1);
+        feedBlocks(*script, noisy(0.35, 44));
+        CHECK(script->live().round == 2);
+    }
 }
 
 TEST_CASE("phrase compare script loops continuously across takes and emits each take")
