@@ -542,6 +542,34 @@ TEST_CASE("低频扩展拒绝结论、理由或截止频率不一致的工程字
     REQUIRE(session::state::decode(bytes.data(), bytes.size(), read) == session::state::Read::Loaded);
 
     // 上次带宽结果以低频字段收尾，替换这 18 字节以模拟损坏。
+    const auto rewrite = [&bytes](const core::VoiceLowCut& low) {
+        auto out = bytes;
+        out.resize(out.size() - 18);
+        out.push_back(static_cast<std::uint8_t>(low.state));
+        out.push_back(static_cast<std::uint8_t>(low.reason));
+        appendF64(out, low.lowCutHz);
+        appendF64(out, low.f0Hz);
+        return out;
+    };
+    // 正例对照：同样的手法写回自洽的值照常读回，证明替换的确实是低频字段
+    const core::VoiceLowCut valid[] = {
+        {LowCutState::LowCut, LowCutReason::Voice, 287.5, 118.0},
+        {LowCutState::Ok, LowCutReason::None, 0.0, 121.0},
+        {LowCutState::Unknown, LowCutReason::SampleRate, 0.0, 0.0},
+    };
+    for (const auto& low : valid)
+    {
+        CAPTURE(core::toString(low.state), core::toString(low.reason), low.lowCutHz);
+        const auto good = rewrite(low);
+        session::SavedState back;
+        REQUIRE(session::state::decode(good.data(), good.size(), back) == session::state::Read::Loaded);
+        REQUIRE(back.previous.bandwidth);
+        const auto& got = back.previous.bandwidth->lowCut;
+        CHECK(got.state == low.state);
+        CHECK(got.reason == low.reason);
+        CHECK(got.lowCutHz == low.lowCutHz);
+        CHECK(got.f0Hz == low.f0Hz);
+    }
     const core::VoiceLowCut invalid[] = {
         {LowCutState::LowCut, LowCutReason::None, 311.0, 120.0}, {LowCutState::LowCut, LowCutReason::Path, 0.0, 120.0},
         {LowCutState::Ok, LowCutReason::Path, 0.0, 120.0},       {LowCutState::Ok, LowCutReason::NoPause, 0.0, 0.0},
@@ -550,12 +578,7 @@ TEST_CASE("低频扩展拒绝结论、理由或截止频率不一致的工程字
     for (const auto& low : invalid)
     {
         CAPTURE(core::toString(low.state), core::toString(low.reason), low.lowCutHz);
-        auto bad = bytes;
-        bad.resize(bad.size() - 18);
-        bad.push_back(static_cast<std::uint8_t>(low.state));
-        bad.push_back(static_cast<std::uint8_t>(low.reason));
-        appendF64(bad, low.lowCutHz);
-        appendF64(bad, low.f0Hz);
+        const auto bad = rewrite(low);
         CHECK(session::state::decode(bad.data(), bad.size(), read) == session::state::Read::Blank);
     }
 }
@@ -589,7 +612,13 @@ TEST_CASE("低频缺失独立于高频结果并随工程读回", "[bandwidth-mer
     CHECK(lowCut.f0Hz == 120.0);
     CHECK(view.sentenceBandwidth.result->lowCut.lowCutHz == 311.0);
     reopened.reportChange(core::ChangeKind::Position);
-    CHECK(reopened.view().results.bandwidth->lowCut.state == core::LowCutState::Unknown);
+    view = reopened.view();
+    CHECK(view.results.bandwidth->lowCut.state == core::LowCutState::Unknown);
+    REQUIRE(view.sentenceBandwidth.result);
+    CHECK(view.sentenceBandwidth.result->lowCut.state == core::LowCutState::Unknown);
+    CHECK(view.sentenceBandwidth.result->lowCut.reason == core::LowCutReason::None);
+    CHECK(view.sentenceBandwidth.result->lowCut.lowCutHz == 0.0);
+    CHECK(view.sentenceBandwidth.result->lowCut.f0Hz == 0.0);
     lowOnly.results.bandwidth->lowCut = {core::LowCutState::Ok, core::LowCutReason::None, 0.0, 121.0};
     SessionTestAccess::complete(reopened, StepId::Connect, lowOnly);
     view = reopened.view();
