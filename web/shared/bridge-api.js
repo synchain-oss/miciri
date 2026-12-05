@@ -8,7 +8,7 @@
 // 或 `export const 名字 = 整数;`；字符串只含字母、数字、点、减号；不写表达式、展开、模板串；注释只用整行 // 。
 // 扩展方式：同一版本内只追加（函数、事件、字段、枚举值只加在末尾）；改名、删除、调换顺序要升 BRIDGE_API_VERSION。
 
-export const BRIDGE_API_VERSION = 6;
+export const BRIDGE_API_VERSION = 7;
 
 // 界面调原生
 export const BRIDGE_FUNCTIONS = [
@@ -36,6 +36,7 @@ export const BRIDGE_FUNCTIONS = [
     "startPhraseCheck",
     "stopPhraseLoop",
     "deletePhraseRef",
+    "setPhraseChecks",
 ];
 
 // 原生推给界面（纯下行，界面只订阅）
@@ -412,6 +413,7 @@ export const SNAPSHOT_PHRASE = [
     "refError",
     "takeIndex",
     "loopSeq",
+    "checks",
 ];
 export const RESULT_PHRASE = [
     "state",
@@ -429,6 +431,11 @@ export const RESULT_PHRASE = [
     "highLimitDb",
     "alphaLimitDb",
     "takeIndex",
+    "f0LimitSemitones",
+    "rateLimitLog2",
+    "distanceLevelLimitDb",
+    "distanceLowSupportDb",
+    "checkStatuses",
 ];
 export const ENUM_PHRASE_STATE = ["unknown", "rejected", "consistent", "different"];
 export const ENUM_PHRASE_HINT = ["none", "gain-changed", "closer", "farther"];
@@ -436,3 +443,6 @@ export const ENUM_PHRASE_UNKNOWN_REASON = ["none", "insufficient-points", "missi
 export const ENUM_PHRASE_MODE = ["none", "reference", "compare"];
 export const ENUM_PHRASE_REF_ERROR = ["none", "mismatch", "insufficient-points", "changed-during"];
 export const ENUM_SPECTRUM_TONE = ["none", "ok", "missing"];
+
+export const ENUM_PHRASE_CHECK_ITEM = ["level", "distance", "low", "high", "alpha", "pitch", "rate"];
+export const ENUM_PHRASE_CHECK_STATUS = ["unchecked", "pass", "fail", "unknown"];

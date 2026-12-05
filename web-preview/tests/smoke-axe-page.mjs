@@ -53,7 +53,7 @@ const axeSource = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8"
 const server = await startStaticServer(ROOT);
 const browser = await chromium.launch();
 try {
-    for (const lang of ["zh", "fr"]) {
+    for (const lang of ["zh", "en", "fr"]) {
         const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
         await page.goto(`${server.url}/web-preview/index.html?lang=${lang}`);
         const frame = page.frames().find((f) => f.url().endsWith("/web/app/shell/index.html"));
@@ -206,7 +206,7 @@ try {
         await frame.waitForSelector('[data-part="restored"]', { state: "visible" });
         run.check(
             (await frame.evaluate(() => document.querySelector('[data-part="restored"]').textContent)).startsWith(
-                lang === "fr" ? "Derniers résultats" : "这些是工程里存的",
+                { fr: "Derniers résultats", zh: "这些是工程里存的", en: "Last results saved" }[lang],
             ),
             `${lang}：页顶那一行是用 ${lang} 写的`,
         );
@@ -219,7 +219,7 @@ try {
                 running ? '#remote .rm[data-step="phrase"]' : '[data-part="phrase-page"]',
             );
             if (scene === "different") {
-                const rate = phraseFrame.locator('[data-part="phrase-details"] dl > div:last-child dd');
+                const rate = phraseFrame.locator('[data-part="phrase-details"] [data-measure="rate"] dd');
                 run.eq(await rate.textContent(), lang === "fr" ? "100\u00a0%" : "100%", `${lang}：语速百分比`);
             }
             await phraseFrame.evaluate(axeSource);

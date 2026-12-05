@@ -535,7 +535,12 @@ void fields(A& a, core::PhraseResult& r)
     {
         if (r.verdict.hint == core::PhraseHint::GainChanged)
             r.verdict.hint = core::PhraseHint::None;
+        if (a.left() == 0)
+            return;
     }
+    finiteFields<std::uint8_t>(a, std::array{&m.f0LimitSemitones, &m.rateLimitLog2});
+    for (auto& status : r.verdict.checkStatuses)
+        a(status);
 }
 
 constexpr auto kPhraseMissing = std::numeric_limits<std::int16_t>::min();
@@ -656,6 +661,12 @@ void sessFields(A& a, SavedState& s, std::uint32_t& channels, bool& hasSpeech, d
     StepContext& c = s.context;
     a(s.sampleRate, channels, s.mic, s.channelPromptDismissed, c.channel, c.signalSeenBefore, hasSpeech, speech,
       c.noiseFloorRms, s.sincePosition.gain, s.sincePosition.room, s.betweenPositions.gain, s.betweenPositions.room);
+    if constexpr (std::is_same_v<A, In>)
+        if (a.left() == 0)
+            return;
+    a(s.phraseChecks);
+    if (!core::validPhraseChecks(s.phraseChecks))
+        s.phraseChecks = core::kSpeechPhraseChecks;
 }
 // STEP、EVID 的第一个字节是步骤号，RSLT 的前两个字节是位置与区段号，DIRA 没有键
 template<class A>

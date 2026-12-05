@@ -136,6 +136,11 @@ export function createMockBackend(o = {}) {
             const r = sim.stopPhraseLoop();
             return r === "ok" ? OK : fail(r);
         },
+        setPhraseChecks(...args) {
+            if (args.length !== 1) return fail("bad-arg");
+            const r = sim.setPhraseChecks(args[0]);
+            return r === "ok" ? OK : fail(r);
+        },
         deletePhraseRef() {
             const r = sim.deletePhraseRef();
             return r === "ok" ? OK : fail(r);

@@ -669,6 +669,8 @@ TEST_CASE("session phrase lifecycle: cancel rolls back real take, loop updates e
     CHECK(s.view().phrase.mode == PhraseMode::Reference);
     CHECK(s.view().phrase.status == StepStatus::Running);
     CHECK(s.deletePhraseRef() == session::Session::Start::Busy);
+    CHECK(s.setPhraseChecks(kSingingPhraseChecks) == session::Session::SetPhraseChecks::Busy);
+    CHECK(s.view().phrase.checks == kSpeechPhraseChecks);
     // 参考句与常规步骤互斥
     CHECK(s.startStep(StepId::Gain) == session::Session::Start::Busy);
     CHECK(s.startPhraseRef() == session::Session::Start::Busy);
@@ -1233,6 +1235,61 @@ TEST_CASE("phrase reference, compare loop, and PHRF round-trip work at 44.1 kHz"
     CHECK(r2->result.verdict.state == PhraseState::Different);
     CHECK(r2->result.verdict.hint == PhraseHint::Closer);
     CHECK(r2->result.measures.takeIndex == 2);
+}
+
+TEST_CASE("确认项随工程保存，旧工程默认说话并可重判已保存结果")
+{
+    const auto audio = sentenceAudio(kFs, false, 1.0, 0.2, 0.3);
+    const auto take = analysePhraseTake(audio, kFs);
+    session::SavedState saved;
+    saved.sampleRate = kFs;
+    saved.channels = 1;
+    saved.phraseRef = session::PhraseReference{take, take, 1796284800000, kFs};
+    saved.phraseChecks = kSingingPhraseChecks;
+    saved.results.phrase.emplace();
+    auto& r = *saved.results.phrase;
+    r.verdict.state = PhraseState::Consistent;
+    r.verdict.checkStatuses = {PhraseCheckStatus::Unchecked, PhraseCheckStatus::Pass,      PhraseCheckStatus::Unchecked,
+                               PhraseCheckStatus::Pass,      PhraseCheckStatus::Unchecked, PhraseCheckStatus::Unchecked,
+                               PhraseCheckStatus::Unchecked};
+    r.measures = {8.0, 0.0, 0.0, 0.0, 2.0, 0.0, 1.0, 2.5, 2.5, 2.5, 3.0, 2, 1.0, 0.25};
+    const auto bytes = session::state::encode(saved);
+    session::SavedState decoded;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), decoded) == session::state::Read::Loaded);
+    CHECK(decoded.phraseChecks == kSingingPhraseChecks);
+    REQUIRE(decoded.results.phrase);
+    CHECK(decoded.results.phrase->measures.rateLimitLog2 == 0.25);
+    CHECK(decoded.results.phrase->verdict.checkStatuses == r.verdict.checkStatuses);
+
+    auto sess = extractChunk(bytes, "SESS");
+    sess.pop_back(); // 旧 SESS 没有勾选位掩码。
+    auto isPhrase = [](const std::uint8_t* data, std::size_t size) {
+        return size >= 2 && data[0] == 0 && data[1] == static_cast<std::uint8_t>(session::Section::Phrase);
+    };
+    auto rslt = extractChunk(bytes, "RSLT", isPhrase);
+    rslt.resize(19 + 14 * sizeof(double)); // 旧 RSLT-14 到原有的 14 个连续量为止。
+    const auto old = replaceChunkMatching(replaceChunk(bytes, "SESS", sess), "RSLT", isPhrase, rslt);
+    REQUIRE(session::state::decode(old.data(), old.size(), decoded) == session::state::Read::Loaded);
+    CHECK(decoded.phraseChecks == kSpeechPhraseChecks);
+
+    session::Session session;
+    session.restore(decoded);
+    const auto before = session.view();
+    REQUIRE(before.results.phrase);
+    CHECK(before.phrase.checks == kSpeechPhraseChecks);
+    CHECK(before.results.phrase->verdict.state == PhraseState::Different);
+    CHECK(before.results.phrase->measures.f0LimitSemitones == 1.0);
+    using Reply = session::Session::SetPhraseChecks;
+    CHECK(session.setPhraseChecks(0) == Reply::BadArg);
+    CHECK(session.view().phrase.checks == kSpeechPhraseChecks);
+    CHECK(session.setPhraseChecks(kSingingPhraseChecks) == Reply::Ok);
+    const auto after = session.view();
+    REQUIRE(after.results.phrase);
+    CHECK(after.phrase.hasReference);
+    CHECK(after.phrase.takeIndex == before.phrase.takeIndex);
+    CHECK(after.results.phrase->verdict.state == PhraseState::Consistent);
+    CHECK(after.results.phrase->verdict.checkStatuses == r.verdict.checkStatuses);
+    CHECK(session.save().phraseChecks == kSingingPhraseChecks);
 }
 
 TEST_CASE("snapshot JSON encodes phrase root and results.phrase keys in contract order with NaN as null")

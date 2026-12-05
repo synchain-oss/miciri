@@ -3,7 +3,7 @@
 // 参考句对照页用的预览快照夹具：覆盖无参考、建参考、参考已建、一致/差异提示、句子不匹配、测不出与循环中各场景。
 // 所有字段均按桥契约表校验，数值仅作占位。
 
-import { withResult } from "./results.js";
+import { rejudgePhrase, withResult } from "./results.js";
 import { buildSnapshot, idlePhrase, idleLive } from "./snapshot.js";
 
 const DEFAULT_REF_AT_MS = 1796284800000;
@@ -13,7 +13,7 @@ const base = (phrasePatch = {}, resultPatch = null, livePatch = null) => {
     s.connect.signalState = "ok";
     s.nav = { page: "phrase", retest: false, queue: [], armed: false };
     s.phrase = idlePhrase(phrasePatch);
-    if (resultPatch) s.results.phrase = withResult("phrase", resultPatch);
+    if (resultPatch) s.results.phrase = rejudgePhrase(withResult("phrase", resultPatch), s.phrase.checks);
     if (livePatch) s.live = { ...idleLive(), ...livePatch };
     return s;
 };
@@ -36,6 +36,9 @@ const nullMeasures = {
     lowLimitDb: null,
     highLimitDb: null,
     alphaLimitDb: null,
+    f0LimitSemitones: null,
+    rateLimitLog2: null,
+    distanceLevelLimitDb: null,
 };
 
 // 供参考句对照界面开发与冒烟使用的 10 个场景
@@ -109,7 +112,7 @@ export const PHRASE_SCENES = {
                 state: "different",
                 unknownReason: "none",
                 hint: "closer",
-                levelDeltaDb: 3.6,
+                levelDeltaDb: 4.6,
                 lowDeltaDb: 2.8,
                 highDeltaDb: 1.4,
                 alphaDeltaDb: 0.4,
@@ -129,7 +132,7 @@ export const PHRASE_SCENES = {
                 state: "different",
                 unknownReason: "none",
                 hint: "farther",
-                levelDeltaDb: -3.8,
+                levelDeltaDb: -4.8,
                 lowDeltaDb: -2.4,
                 highDeltaDb: -1.6,
                 alphaDeltaDb: -0.5,

@@ -239,7 +239,7 @@ function start(shell) {
         return redBlock ? "flow.dg.blocked" : offline ? "flow.bn.offline" : "flow.cn.blocked";
     };
 
-    async function phraseCommand(name) {
+    async function phraseCommand(name, ...args) {
         if (phrasePending) return;
         const start = name === "startPhraseRef" || name === "startPhraseCheck";
         if (start && (phraseBlocked() || phraseRunning())) return;
@@ -251,7 +251,7 @@ function start(shell) {
         }
         phrasePending = true;
         renderAll();
-        const r = await phase(() => (start ? retryBusy(() => bridge[name]()) : bridge[name]()));
+        const r = await phase(() => (start ? retryBusy(() => bridge[name]()) : bridge[name](...args)));
         if (r?.ok) {
             if (name === "deletePhraseRef") {
                 phraseConfirm = false;
@@ -366,6 +366,7 @@ function start(shell) {
                 phraseUi: {
                     loop: phraseLoop,
                     pending: phrasePending,
+                    recording: STEP_IDS.some((id) => stepRunning(id)),
                     confirm: phraseConfirm,
                     rebuild: phraseRebuild,
                     stopping: phraseStopping,
@@ -555,9 +556,11 @@ function start(shell) {
         }
         syncNav();
         const phraseRes = view === PHRASE && state.results?.phrase;
-        const phraseHeading = phraseRes ? t(`phrase.result.${phraseResult(phraseRes).conclusion}`) : "";
+        const phraseHeading = phraseRes
+            ? t(`phrase.result.${phraseResult(phraseRes, state.phrase?.checks).conclusion}`)
+            : "";
         const announcement = phraseRes
-            ? JSON.stringify([state.phrase?.loopSeq, phraseRes.takeIndex, phraseHeading])
+            ? JSON.stringify([state.phrase?.loopSeq, phraseRes.takeIndex, phraseHeading, phraseRes.checkStatuses])
             : "";
         if (announcement !== announced) {
             announced = announcement;

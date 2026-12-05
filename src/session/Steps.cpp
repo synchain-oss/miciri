@@ -1131,10 +1131,10 @@ StepContext phraseContext(StepContext ctx)
 class PhraseStep final : public StepScript
 {
 public:
-    PhraseStep(const StepContext& ctx, AnalysisHook hook, const PhraseReference* reference)
+    PhraseStep(const StepContext& ctx, AnalysisHook hook, const PhraseReference* reference, core::PhraseChecks checks)
         : StepScript(phraseContext(ctx), hook, false),
           reference_(reference != nullptr ? *reference : PhraseReference{}), compare_(reference != nullptr),
-          vadFrames_(std::max<std::size_t>(1, framesFor(phrase::frame_ms / 1000.0)))
+          checks_(checks), vadFrames_(std::max<std::size_t>(1, framesFor(phrase::frame_ms / 1000.0)))
     {
         disableInputGuard();
         speech_.reserve(std::max<std::size_t>(1, framesFor(phrase::speech_max_s)));
@@ -1316,13 +1316,13 @@ private:
 
         if (compare_)
         {
-            const auto check = core::checkPhrase(reference_.takeA, reference_.takeB, take);
+            const auto check = core::checkPhrase(reference_.takeA, reference_.takeB, take, checks_);
             const auto& d = check.delta;
             const auto& l = check.limit;
             core::PhraseResult result;
-            result.verdict = {check.state, check.unknownReason, check.hint};
-            result.measures = {d.levelDb, d.lowDb,   d.highDb, d.alphaDb, d.f0Semitones, d.roomDb,
-                               d.rate,    l.levelDb, l.lowDb,  l.highDb,  l.alphaDb,     seg.round};
+            result.verdict = {check.state, check.unknownReason, check.hint, check.statuses};
+            result.measures = {d.levelDb, d.lowDb, d.highDb, d.alphaDb, d.f0Semitones, d.roomDb,      d.rate,
+                               l.levelDb, l.lowDb, l.highDb, l.alphaDb, seg.round,     l.f0Semitones, l.rate};
             results_.push_back({std::move(result), takeStartFrame_});
             addRound(seg.round < std::numeric_limits<int>::max() ? seg.round + 1 : seg.round);
         }
@@ -1334,6 +1334,7 @@ private:
 
     PhraseReference reference_;
     bool compare_;
+    core::PhraseChecks checks_;
     std::size_t vadFrames_;
     std::vector<double> speech_;
     std::deque<IntermediatePhraseResult> results_;
@@ -1352,13 +1353,13 @@ private:
 
 std::unique_ptr<StepScript> makePhraseReferenceScript(const StepContext& ctx, AnalysisHook hook)
 {
-    return std::make_unique<PhraseStep>(ctx, hook, nullptr);
+    return std::make_unique<PhraseStep>(ctx, hook, nullptr, core::kSpeechPhraseChecks);
 }
 
 std::unique_ptr<StepScript> makePhraseCompareScript(const StepContext& ctx, const PhraseReference& ref,
-                                                    AnalysisHook hook)
+                                                    AnalysisHook hook, core::PhraseChecks checks)
 {
-    return std::make_unique<PhraseStep>(ctx, hook, &ref);
+    return std::make_unique<PhraseStep>(ctx, hook, &ref, checks);
 }
 
 std::unique_ptr<StepScript> makeScript(core::StepId id, const StepContext& ctx, AnalysisHook hook)

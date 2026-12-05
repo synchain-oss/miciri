@@ -1633,6 +1633,13 @@
       "date": null,
       "note": "对齐后词尾可匹配的最大时间差"
     },
+    "rate_limit_min_log2": {
+      "value": 0.25,
+      "state": "pending",
+      "source": "同一种读法前后两遍 90% 在 0.18 以内（约 13%），容差放宽一些，待实录核对",
+      "date": null,
+      "note": "语速比的绝对二进制对数容差下限"
+    },
     "variation_factor": {
       "value": 2,
       "state": "pending",
@@ -1673,7 +1680,7 @@
       "state": "pending",
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
-      "note": "保留的基频容差下限，当前基频只读数"
+      "note": "音高差容差下限（半音）"
     },
     "room_limit_min_db": {
       "value": 2,
@@ -1695,13 +1702,6 @@
       "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
       "date": null,
       "note": "低频比沿电平变化方向须超过的量"
-    },
-    "distance_high_support_db": {
-      "value": 0.5,
-      "state": "pending",
-      "source": "工程起始值：合成信号与几条真实话筒链路的验证，待实录标定",
-      "date": null,
-      "note": "高频比沿电平变化方向须超过的量"
     },
     "clip_sample_threshold": {
       "value": 0.999,

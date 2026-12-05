@@ -640,7 +640,24 @@ PhraseMeasures comparePhrase(const PhraseTake& a, const PhraseTake& b, const Phr
     return out;
 }
 
-PhraseCheck checkPhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTake& take)
+namespace
+{
+constexpr std::array comparedMeasures{&PhraseMeasures::levelDb, &PhraseMeasures::lowDb, &PhraseMeasures::highDb,
+                                      &PhraseMeasures::alphaDb, &PhraseMeasures::f0Semitones};
+constexpr std::array limitFloors{p::level_limit_min_db, p::low_limit_min_db, p::high_limit_min_db,
+                                 p::alpha_limit_min_db, p::f0_limit_min_semitones};
+
+double rateLog2(double rate)
+{
+    return std::isfinite(rate) && rate > 0.0 ? std::log2(rate) : nan;
+}
+
+double limitFor(double delta, double floor)
+{
+    return std::isfinite(delta) ? std::max(floor, p::variation_factor * std::abs(delta)) : nan;
+}
+
+PhraseCheck measurePhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTake& take)
 {
     PhraseCheck out;
     if (!enoughActivity(a) || !enoughActivity(b) || !enoughActivity(take))
@@ -657,47 +674,83 @@ PhraseCheck checkPhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTa
     if (!ab.sameSentence || !ax.sameSentence || !bx.sameSentence)
         return out;
 
-    const auto check = comparePhrase(a, b, ab);
     const auto da = comparePhrase(a, take, ax), db = comparePhrase(b, take, bx);
-    constexpr std::array members{&PhraseMeasures::levelDb, &PhraseMeasures::lowDb, &PhraseMeasures::highDb,
-                                 &PhraseMeasures::alphaDb};
-    constexpr std::array floors{p::level_limit_min_db, p::low_limit_min_db, p::high_limit_min_db,
-                                p::alpha_limit_min_db};
     const auto average = [](double x, double y) { return x / 2.0 + y / 2.0; };
-    const auto measured = [](double delta, double limit) { return std::isfinite(delta) && std::isfinite(limit); };
-    const auto overLimit = [measured](double delta, double limit) {
-        return measured(delta, limit) && std::abs(delta) > limit;
-    };
-    bool missingRequired = false, different = false;
-    for (std::size_t i = 0; i < members.size(); ++i)
-    {
-        const auto m = members[i];
-        const double variation = p::variation_factor * std::abs(check.*m);
-        if (std::isfinite(variation))
-            out.limit.*m = std::max(floors[i], variation);
+    for (const auto m : comparedMeasures)
         out.delta.*m = average(da.*m, db.*m);
-        missingRequired |= !measured(out.delta.*m, out.limit.*m);
-        different |= overLimit(out.delta.*m, out.limit.*m);
-    }
-    out.state = different ? PhraseState::Different : (missingRequired ? PhraseState::Unknown : PhraseState::Consistent);
-    out.unknownReason =
-        out.state == PhraseState::Unknown ? PhraseUnknownReason::MissingMeasures : PhraseUnknownReason::None;
-    out.delta.f0Semitones = average(da.f0Semitones, db.f0Semitones);
     out.delta.roomDb = average(da.roomDb, db.roomDb);
     out.delta.rate = average(da.rate, db.rate);
-
-    const auto& d = out.delta;
-    const auto& t = out.limit;
-    if (out.state == PhraseState::Different && std::isfinite(d.levelDb) && std::isfinite(t.levelDb) &&
-        std::abs(d.levelDb) >= std::max(t.levelDb, p::distance_level_min_db))
-    {
-        const double direction = std::copysign(1.0, d.levelDb);
-        // 只改增益会整体平移电平、不改变高低频平衡，因此低频、高频护栏能挡住把改增益误判成远近；
-        // 其中低频护栏依赖指向性话筒的近讲效应，全指向话筒需另验。
-        if ((std::isfinite(d.lowDb) && direction * d.lowDb > p::distance_low_support_db) ||
-            (std::isfinite(d.highDb) && direction * d.highDb > p::distance_high_support_db))
-            out.hint = d.levelDb > 0.0 ? PhraseHint::Closer : PhraseHint::Farther;
-    }
+    out.limit = phraseLimits(comparePhrase(a, b, ab));
+    out.unknownReason = PhraseUnknownReason::None;
     return out;
+}
+} // namespace
+
+PhraseMeasures phraseLimits(const PhraseMeasures& referenceDelta)
+{
+    PhraseMeasures limit;
+    for (std::size_t i = 0; i < comparedMeasures.size(); ++i)
+    {
+        const auto m = comparedMeasures[i];
+        limit.*m = limitFor(referenceDelta.*m, limitFloors[i]);
+    }
+    limit.rate = limitFor(rateLog2(referenceDelta.rate), p::rate_limit_min_log2);
+    return limit;
+}
+
+double phraseDistanceLevelLimit(double levelLimitDb)
+{
+    return std::max(levelLimitDb, p::distance_level_min_db);
+}
+
+PhraseCheck judgePhrase(PhraseCheck out, PhraseChecks checks)
+{
+    if (!validPhraseChecks(checks))
+        return {};
+    using Status = PhraseCheckStatus;
+    const auto& d = out.delta;
+    const auto& l = out.limit;
+    out.hint = PhraseHint::None;
+    const bool aligned =
+        out.state != PhraseState::Rejected && out.unknownReason != PhraseUnknownReason::InsufficientPoints;
+    const auto compare = [aligned](double delta, double limit) {
+        if (!aligned || !std::isfinite(delta) || !std::isfinite(limit))
+            return Status::Unknown;
+        return std::abs(delta) > limit ? Status::Fail : Status::Pass;
+    };
+
+    auto distance = Status::Unknown;
+    if (aligned && std::isfinite(d.levelDb) && std::isfinite(l.levelDb) && std::isfinite(d.lowDb))
+    {
+        const bool moved = std::abs(d.levelDb) >= phraseDistanceLevelLimit(l.levelDb) &&
+                           std::copysign(1.0, d.levelDb) * d.lowDb > p::distance_low_support_db;
+        distance = moved ? Status::Fail : Status::Pass;
+    }
+    out.statuses = {compare(d.levelDb, l.levelDb),    distance,
+                    compare(d.lowDb, l.lowDb),        compare(d.highDb, l.highDb),
+                    compare(d.alphaDb, l.alphaDb),    compare(d.f0Semitones, l.f0Semitones),
+                    compare(rateLog2(d.rate), l.rate)};
+    bool different = false, missing = false;
+    for (std::size_t i = 0; i < out.statuses.size(); ++i)
+    {
+        if ((checks & phraseCheckBit(static_cast<PhraseCheckItem>(i))) == 0)
+            out.statuses[i] = Status::Unchecked;
+        different |= out.statuses[i] == Status::Fail;
+        missing |= out.statuses[i] == Status::Unknown;
+    }
+    if (!aligned)
+        return out;
+
+    if (out.statuses[static_cast<std::size_t>(PhraseCheckItem::Distance)] == Status::Fail)
+        out.hint = d.levelDb > 0.0 ? PhraseHint::Closer : PhraseHint::Farther;
+    out.state = different ? PhraseState::Different : (missing ? PhraseState::Unknown : PhraseState::Consistent);
+    out.unknownReason =
+        out.state == PhraseState::Unknown ? PhraseUnknownReason::MissingMeasures : PhraseUnknownReason::None;
+    return out;
+}
+
+PhraseCheck checkPhrase(const PhraseTake& a, const PhraseTake& b, const PhraseTake& take, PhraseChecks checks)
+{
+    return judgePhrase(measurePhrase(a, b, take), checks);
 }
 } // namespace miciri::core

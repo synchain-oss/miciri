@@ -47,6 +47,7 @@ struct SavedState
     BandwidthInputs bandwidth;
     std::optional<core::DirectionAnalysis> direction;
     std::optional<PhraseReference> phraseRef;
+    core::PhraseChecks phraseChecks = core::kSpeechPhraseChecks;
     SectionSet stale{};
     StepContext context; // 只存 channel、signalSeenBefore、speechLevelDbfsA、noiseFloorRms
     ChangesBetween sincePosition; // 上一次位置步做完以来报过的改动

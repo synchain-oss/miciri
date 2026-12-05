@@ -5,6 +5,7 @@
 // 这里不跟着改就会在预览和冒烟里立刻红，而不是悄悄漏字段。
 // 数值只是占位的合理值，不代表任何算法结果；没做过的步骤没有 results 的键，与契约一致。
 
+import { PHRASE_PRESETS } from "../../web/app/phrase/phrase-core.js";
 import { defaultNav } from "./nav.js";
 import {
     BRIDGE_API_VERSION,
@@ -108,6 +109,7 @@ export function idlePhrase(patch = {}) {
             refError: "none",
             takeIndex: 0,
             loopSeq: 0,
+            checks: [...PHRASE_PRESETS.speech],
             ...patch,
         },
         "phrase",

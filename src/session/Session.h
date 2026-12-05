@@ -127,6 +127,7 @@ struct StepState
 // 参考句对照的独立页面状态与参考元数据，对应桥快照的 phrase
 struct PhraseView
 {
+    core::PhraseChecks checks = core::kSpeechPhraseChecks;
     core::PhraseMode mode = core::PhraseMode::None;
     core::StepStatus status = core::StepStatus::Idle;
     core::RetestReason invalidReason = core::RetestReason::None;
@@ -213,6 +214,13 @@ public:
     Phase stopPhraseLoop();
     // 删除已存的参考句特征（同时清掉对照结果）；参考句运行中回 Busy
     Start deletePhraseRef();
+    enum class SetPhraseChecks
+    {
+        Ok,
+        Busy,
+        BadArg
+    };
+    SetPhraseChecks setPhraseChecks(core::PhraseChecks checks);
     // 之后开始的步骤按哪种方式分段（见 Steps.h）；进行中的那一步不变
     void setPhaseControl(PhaseControl control);
     Phase startPhase();
