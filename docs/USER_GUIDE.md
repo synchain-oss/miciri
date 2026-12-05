@@ -132,7 +132,7 @@ When a voice spectrum is measured, a 20 Hz–20 kHz spectrum chart appears below
 details and Distance results): the solid line is your voice and the faint line is the noise floor; pale green bands
 look normal, pale red bands are missing, and a vertical dashed line marks the approximate cutoff frequency when one is
 found. If almost nothing comes through above about 10–16 kHz, Miciri shows a "High-frequency anomaly" notice—this may
-be the mic's own limit or the audio path (input device, Bluetooth, or sample rate), flagged as a heads-up to check.
+be the mic's own limit or an effect of the audio path (device, connection type, or sample rate), flagged as a heads-up to check.
 
 Miciri also marks missing lows in pale red and shows a low-frequency cutoff when it is around 260 Hz or higher.
 A lower cutoff may be from a low-cut filter you enabled and does not trigger a notice.
