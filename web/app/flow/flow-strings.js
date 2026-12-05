@@ -11,12 +11,17 @@ export default {
         "flow.bw.quietCutoff": "底噪在约 {khz} kHz 以上消失，疑似音频路径中高频被截断。",
         "flow.bw.caption": "示意：安静时的底噪频谱形状",
         "flow.bw.approx": "约 {khz} kHz",
+        "flow.bw.approx.hz": "约 {hz} Hz",
         "flow.bw.pill": "高频被截断（约 {khz} kHz）",
         "flow.bw.report": "高频在约 {khz} kHz 处被截断，请检查输入设备和采样率。",
         "flow.bw.details": "截止频率约 {khz} kHz，来源：{source}，余量 {margin}。",
         "flow.bw.sourceNoise": "底噪",
         "flow.bw.sourceSpeech": "朗读",
         "flow.bw.voice.ok": "人声中的高频正常。",
+        "flow.bw.lowcut.path":
+            "人声中的低频明显偏少，约 {hz} Hz 以下疑似在音频路径中被切掉。常见于手机或蓝牙耳机的通话模式、系统的通话处理或设备自带的低切。请检查输入设备和连接方式。",
+        "flow.bw.lowcut.voice":
+            "人声中的低频明显偏少，约 {hz} Hz 以下几乎没有声音。可能是话筒或设备自带的低切，也可能是通话模式。请检查输入设备和连接方式。",
         "flow.bw.voice.cutoff":
             "高频发现异常：约 {khz} kHz 以上几乎没有声音。可能是话筒本身的上限，也可能是音频路径（输入设备、蓝牙、采样率）。",
         "flow.bw.voice.path": "人声中的高频明显偏少，疑似高频在音频路径中被截断。请检查输入设备、蓝牙和采样率。",
@@ -29,6 +34,7 @@ export default {
         "flow.bw.unknown.other": "无法检测到高频。请完整朗读例句，并且在朗读前后分别短暂停顿。后续测试中会再次评估。",
         "flow.bw.unknown.rate": "采样率低于 40 kHz，高频信息不足。",
         "flow.bw.pill.lacking": "高频缺失",
+        "flow.bw.pill.lowcut": "低频缺失",
         "flow.bw.pill.cutoff": "高频异常",
         "flow.bw.report.cutoff": "高频发现异常：约 {khz} kHz 以上几乎没有声音，可能是话筒上限或音频路径问题。",
         "flow.bw.report.path": "人声中的高频明显偏少，疑似音频路径中高频被截断。请检查输入设备、连接方式和采样率。",
@@ -40,7 +46,8 @@ export default {
         "flow.bw.spec.noise": "底噪",
         "flow.bw.spec.ok": "正常",
         "flow.bw.spec.missing": "缺失",
-        "flow.bw.spec.aria.ok": "人声频谱：各频段正常",
+        "flow.bw.spec.aria.ok": "人声频谱：高频正常",
+        "flow.bw.spec.aria.lowcut": "约 {hz} Hz 以下的低频缺失。",
         "flow.bw.spec.aria.cutoff": "人声频谱：约 {khz} kHz 以上缺失",
         "flow.bw.spec.aria.missing": "人声频谱：高频缺失",
         "flow.bw.spec.aria.unknown": "人声频谱：无法判断",
@@ -464,12 +471,17 @@ export default {
             "The background noise disappears above about {khz} kHz, so high frequencies may be getting cut off in the audio path.",
         "flow.bw.caption": "Illustration of the noise floor spectrum during silence",
         "flow.bw.approx": "About {khz} kHz",
+        "flow.bw.approx.hz": "About {hz} Hz",
         "flow.bw.pill": "High frequencies cut off (about {khz} kHz)",
         "flow.bw.report": "High frequencies are cut off at about {khz} kHz. Check the input device and sample rate.",
         "flow.bw.details": "Cutoff frequency: about {khz} kHz. Source: {source}. Margin: {margin}.",
         "flow.bw.sourceNoise": "noise floor",
         "flow.bw.sourceSpeech": "speech",
         "flow.bw.voice.ok": "High frequencies in your voice look normal.",
+        "flow.bw.lowcut.path":
+            "Low frequencies in your voice are noticeably weak. Frequencies below about {hz} Hz may be getting cut in the audio path. Common causes include call mode on phones or Bluetooth headsets, system call processing, or a built-in low-cut filter. Check your input device and how it’s connected.",
+        "flow.bw.lowcut.voice":
+            "Low frequencies in your voice are noticeably weak. There’s almost no sound below about {hz} Hz. This could be due to call mode or a low-cut filter built into your mic or device. Check your input device and how it’s connected.",
         "flow.bw.voice.cutoff":
             "High-frequency anomaly: almost nothing comes through above about {khz} kHz. This may be the mic’s own limit or the audio path (input device, Bluetooth, sample rate).",
         "flow.bw.voice.path":
@@ -486,6 +498,7 @@ export default {
             "High frequencies could not be detected. Read the whole example sentence, with a short pause before and after. They will be checked again in a later step.",
         "flow.bw.unknown.rate": "The sample rate is below 40 kHz, so there is not enough high-frequency information.",
         "flow.bw.pill.lacking": "Missing highs",
+        "flow.bw.pill.lowcut": "Missing lows",
         "flow.bw.pill.cutoff": "High-end anomaly",
         "flow.bw.report.cutoff":
             "High-frequency anomaly: almost nothing comes through above about {khz} kHz; this may be the mic’s limit or the audio path.",
@@ -499,7 +512,8 @@ export default {
         "flow.bw.spec.noise": "Noise floor",
         "flow.bw.spec.ok": "Normal",
         "flow.bw.spec.missing": "Missing",
-        "flow.bw.spec.aria.ok": "Voice spectrum: all bands normal",
+        "flow.bw.spec.aria.ok": "Voice spectrum: high frequencies normal",
+        "flow.bw.spec.aria.lowcut": "Low frequencies missing below about {hz} Hz.",
         "flow.bw.spec.aria.cutoff": "Voice spectrum: missing above about {khz} kHz",
         "flow.bw.spec.aria.missing": "Voice spectrum: high frequencies missing",
         "flow.bw.spec.aria.unknown": "Voice spectrum: inconclusive",
@@ -968,6 +982,7 @@ export default {
             "Le bruit de fond disparaît au-dessus d’environ {khz}\u00a0kHz\u202f: les hautes fréquences sont peut-être coupées dans le trajet audio.",
         "flow.bw.caption": "Schéma du spectre du bruit de fond au repos",
         "flow.bw.approx": "Environ {khz}\u00a0kHz",
+        "flow.bw.approx.hz": "Environ {hz}\u00a0Hz",
         "flow.bw.pill": "Hautes fréquences coupées (environ {khz}\u00a0kHz)",
         "flow.bw.report":
             "Les hautes fréquences sont coupées vers {khz}\u00a0kHz. Vérifiez l’entrée audio et la fréquence d’échantillonnage.",
@@ -976,6 +991,10 @@ export default {
         "flow.bw.sourceNoise": "bruit de fond",
         "flow.bw.sourceSpeech": "lecture",
         "flow.bw.voice.ok": "Les hautes fréquences de votre voix semblent normales.",
+        "flow.bw.lowcut.path":
+            "Les graves de votre voix sont nettement atténués. Les fréquences sous environ {hz}\u00a0Hz semblent coupées dans le trajet audio. Cela arrive souvent avec le mode appel d’un téléphone ou d’un casque Bluetooth, le traitement des appels par le système ou un filtre coupe-bas intégré. Vérifiez votre appareil d’entrée et son mode de connexion.",
+        "flow.bw.lowcut.voice":
+            "Les graves de votre voix sont nettement atténués. Il n’y a presque aucun son sous environ {hz}\u00a0Hz. Cela peut venir du mode appel ou d’un filtre coupe-bas intégré au micro ou à l’appareil. Vérifiez votre appareil d’entrée et son mode de connexion.",
         "flow.bw.voice.cutoff":
             "Anomalie dans les aigus\u202f: presque rien ne passe au-dessus d’environ {khz}\u00a0kHz. Cela peut venir du micro lui-même ou du trajet audio (appareil d’entrée, Bluetooth, fréquence d’échantillonnage).",
         "flow.bw.voice.path":
@@ -993,6 +1012,7 @@ export default {
         "flow.bw.unknown.rate":
             "La fréquence d’échantillonnage est inférieure à 40\u00a0kHz\u202f: les informations dans les hautes fréquences sont insuffisantes.",
         "flow.bw.pill.lacking": "Aigus manquants",
+        "flow.bw.pill.lowcut": "Graves manquants",
         "flow.bw.pill.cutoff": "Aigus anormaux",
         "flow.bw.report.cutoff":
             "Anomalie dans les aigus\u202f: presque rien ne passe au-dessus d’environ {khz}\u00a0kHz, cela peut venir du micro ou du trajet audio.",
@@ -1006,7 +1026,8 @@ export default {
         "flow.bw.spec.noise": "Bruit de fond",
         "flow.bw.spec.ok": "Normal",
         "flow.bw.spec.missing": "Manquant",
-        "flow.bw.spec.aria.ok": "Spectre vocal\u202f: toutes les bandes sont normales",
+        "flow.bw.spec.aria.ok": "Spectre vocal\u202f: aigus normaux",
+        "flow.bw.spec.aria.lowcut": "Graves manquants sous environ {hz}\u00a0Hz.",
         "flow.bw.spec.aria.cutoff": "Spectre vocal\u202f: manque au-dessus d’environ {khz}\u00a0kHz",
         "flow.bw.spec.aria.missing": "Spectre vocal\u202f: hautes fréquences manquantes",
         "flow.bw.spec.aria.unknown": "Spectre vocal\u202f: non concluant",

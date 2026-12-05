@@ -6,9 +6,9 @@
 // 步骤表（STEPS、POSITION_PHASES）是流程的唯一编排数据：增减一个子步骤只改这里，组件不动。
 // 位置步的“轻拍 3 次”就是 POSITION_PHASES 里独立的一行，删掉那一行，准备页、测试中视图和部分计数都跟着变。
 
-import { decimal, fixed, kHz, withUnit } from "../../shared/numfmt.js";
+import { decimal, fixed, integer, kHz, withUnit } from "../../shared/numfmt.js";
 import { fmtDb, rateText } from "../meter/meter-core.js";
-import { hasVoiceSpectrum } from "./voice-spectrum.js";
+import { hasVoiceSpectrum, lowCutFrequency } from "./voice-spectrum.js";
 
 /**
  * 叠卡里的六张卡，按先后；第七页是报告。指向（可选）紧跟在连接后面：它比的是四个方向的相对电平，要在调增益之前做，
@@ -1319,6 +1319,15 @@ export function voiceBandwidthMessage(bw) {
     };
 }
 
+export function lowCutMessage(bw) {
+    const hz = lowCutFrequency(bw);
+    if (hz === null) return null;
+    return {
+        key: bw.lowCutReason === "path" ? "flow.bw.lowcut.path" : "flow.bw.lowcut.voice",
+        vars: { hz: integer(hz) },
+    };
+}
+
 /**
  * 一页结果的数据。没有对应结果时返回 null（调用方回退到准备页）。
  * 缺 bands（旧的原生端）时结果页照常画读数，只是没有区间条和依赖档位边界的建议，不退回准备页。
@@ -1471,12 +1480,10 @@ export function resultModel(state, id) {
             r.sibilance && resultCards.sib(r.sibilance, x),
             r.click && resultCards.mouth(r.click, x),
         ].filter(Boolean);
-        const speechBw =
-            r.bandwidth?.source === "speech" &&
-            !r.bandwidth.stale &&
-            ["ok", "cutoff", "lacking"].includes(r.bandwidth.state)
-                ? r.bandwidth
-                : null;
+        const bw = r.bandwidth;
+        const voiceLowCut = lowCutMessage(bw);
+        // 合成区段的 source 属于高频，不能拿它过滤独立的低频结论。
+        const speechBw = bw?.source === "speech" && !bw.stale && ["ok", "cutoff", "lacking"].includes(bw.state);
         return {
             cards,
             cols: 2,
@@ -1490,8 +1497,12 @@ export function resultModel(state, id) {
                     .filter((c) => c.tip && !(closer && c.tip.id === "dr"))
                     .map((c) => act(`flow.tip.s.${c.tip.id}`)),
             ],
-            voiceBandwidth: speechBw ? voiceBandwidthMessage(speechBw) : null,
-            voiceSpectrum: speechBw && hasVoiceSpectrum(speechBw, state.bands) ? speechBw : null,
+            voiceBandwidth:
+                (speechBw || (voiceLowCut && isVoiceBandwidth(bw))) && bw.state !== "unknown"
+                    ? voiceBandwidthMessage(bw)
+                    : null,
+            voiceLowCut,
+            voiceSpectrum: (speechBw || voiceLowCut) && hasVoiceSpectrum(bw, state.bands) ? bw : null,
             rec: recDistance(state),
             viz: null,
             ctas: [{ ...goNext, primary: true }, retest()],

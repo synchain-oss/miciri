@@ -12,6 +12,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
+- Show missing lows in the voice spectrum with pale-red shading, a dashed cutoff marker, and localized guidance on Connect, Distance, the report, and the input meter.
+
 - Added independent voice low-cut detection to bandwidth results, with cutoff and fundamental-frequency estimates, spectrum shading, and project-state support.
 
 - Added Speech and Singing presets and seven selectable checks to the Record page. Each selected item shows its result and tolerance. Changing the selection immediately rechecks the latest take against the existing reference. Selections are saved with the project.

@@ -241,22 +241,23 @@ const VOICE_SPECTRUM_HZ = [
 ];
 
 /** 合成人声 30 段频谱（dBFS），用于预览 mock。 */
-export function voiceSpectrumSpeech(cutoffHz = Infinity) {
+export function voiceSpectrumSpeech(cutoffHz = Infinity, lowCutHz = 0) {
     return VOICE_SPECTRUM_HZ.map((hz, i) => {
         const base = hz < 100 ? -62 + i * 2 : hz <= 1000 ? -30 - (i - 10) * 0.6 : -36 - (i - 16) * 2.2;
-        return hz >= cutoffHz ? base - 36 : base;
+        return hz >= cutoffHz || hz < lowCutHz ? base - 36 : base;
     });
 }
 
 /** 合成底噪 30 段频谱（dBFS），用于预览 mock。 */
-export function voiceSpectrumNoise(cutoffHz = Infinity) {
-    return VOICE_SPECTRUM_HZ.map((hz, i) => -76 - i * 0.35 - (hz >= cutoffHz ? 32 : 0));
+export function voiceSpectrumNoise(cutoffHz = Infinity, lowCutHz = 0) {
+    return VOICE_SPECTRUM_HZ.map((hz, i) => -76 - i * 0.35 - (hz >= cutoffHz || hz < lowCutHz ? 32 : 0));
 }
 
 /** 合成人声 30 段频谱色调，用于预览 mock。 */
-export function voiceSpectrumTone(lackingFromHz = 0) {
+export function voiceSpectrumTone(lackingFromHz = 0, lowCutHz = 0, f0Hz = 0) {
     return VOICE_SPECTRUM_HZ.map((hz) => {
         if (lackingFromHz > 0 && hz >= 0.95 * lackingFromHz) return "missing";
+        if (lowCutHz > 0 && hz >= 0.89 * f0Hz && hz <= 1.05 * lowCutHz) return "missing";
         return hz >= 100 && hz <= 16000 ? "ok" : "none";
     });
 }

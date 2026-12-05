@@ -9,18 +9,18 @@ import {
     voiceSpectrumAria,
     voiceSpectrumModel,
 } from "../../web/app/flow/voice-spectrum.js";
-import { bandwidthNotice } from "../../web/app/report/report-core.js";
+import { bandwidthNotice, reportHasFixes } from "../../web/app/report/report-core.js";
 import { detailOf } from "../../web/app/detail/detail-core.js";
 import { readText } from "./lib/files.mjs";
 import { createRun, repoRoot } from "./lib/harness.mjs";
 import { SCENES, staled } from "../mock/report-fixtures.js";
 
-const run = createRun("人声高频（模型）");
+const run = createRun("人声带宽（模型）");
 const snap = SCENES.bandwidthCutoff();
 run.eq(resultModel(snap, "quiet").bandwidth?.state, "cutoff", "底噪断崖显示频谱");
-run.eq(bandwidthNotice(snap)?.key, "flow.bw.report", "报告保留底噪断崖提示");
+run.eq(bandwidthNotice(snap)[0]?.key, "flow.bw.report", "报告保留底噪断崖提示");
 for (const state of ["ok", "unknown"]) {
-    run.eq(bandwidthNotice({ results: { bandwidth: { state } } }), null, `报告隐藏 ${state}`);
+    run.eq(bandwidthNotice({ results: { bandwidth: { state } } }), [], `报告隐藏 ${state}`);
     snap.quietBandwidth = { ...snap.quietBandwidth, state };
     run.eq(resultModel(snap, "quiet").bandwidth, null, `安静步隐藏 ${state}`);
 }
@@ -28,11 +28,11 @@ for (const cause of ["path", "mic", "unknown"]) {
     snap.results.bandwidth = { state: "lacking", source: "speech", cause };
     run.eq(resultModel(snap, "position").voiceBandwidth?.key, `flow.bw.voice.${cause}`, "朗读结果显示归因");
     run.eq(
-        bandwidthNotice(snap)?.key,
+        bandwidthNotice(snap)[0]?.key,
         cause === "unknown" ? "flow.bw.voice.unknown" : `flow.bw.report.${cause}`,
         "报告显示归因",
     );
-    run.eq(bandwidthNotice(staled(snap, "position")), null, "报告隐藏过期结果");
+    run.eq(bandwidthNotice(staled(snap, "position")), [], "报告隐藏过期结果");
 }
 snap.quietBandwidth = SCENES.bandwidthCutoff().quietBandwidth;
 run.eq(resultModel(snap, "quiet").bandwidth?.state, "cutoff", "安静断崖独立于合成的人声结论");
@@ -72,7 +72,7 @@ run.eq(
     "4 kHz 路径截断带截止频率",
 );
 run.eq(
-    bandwidthNotice(path4k),
+    bandwidthNotice(path4k)[0],
     { key: "flow.bw.report.path.khz", vars: { khz: "4.2" } },
     "报告 4 kHz 路径截断带截止频率",
 );
@@ -83,7 +83,7 @@ run.eq(
     "13 kHz 高频异常用 cutoff 词条",
 );
 run.eq(
-    bandwidthNotice(voiceCut),
+    bandwidthNotice(voiceCut)[0],
     { key: "flow.bw.report.cutoff", vars: { khz: "13" } },
     "报告 13 kHz 高频异常用 cutoff 词条",
 );
@@ -168,7 +168,7 @@ for (const cause of ["unknown", "", undefined]) {
         `连接页 cause=${label} 的 cutoff 显示高频发现异常`,
     );
     run.eq(
-        bandwidthNotice(s),
+        bandwidthNotice(s)[0],
         { key: "flow.bw.report.cutoff", vars: { khz: "13" } },
         `报告页 cause=${label} 的 cutoff 显示高频发现异常`,
     );
@@ -183,5 +183,30 @@ for (const cause of ["unknown", "", undefined]) {
         det.notes.some((n) => n.key.startsWith("flow.bw.details.voice")),
         `详情 cause=${label} 的 cutoff 保留人声高频读数说明`,
     );
+}
+const lowCut = SCENES.bandwidthLowCut();
+lowCut.results.bandwidth.source = "speech";
+run.eq(
+    resultModel(lowCut, "position").voiceLowCut,
+    { key: "flow.bw.lowcut.path", vars: { hz: "300" } },
+    "位置步单独显示低频结论",
+);
+run.eq(voiceSpectrumModel(lowCut.connect.bandwidth, lowCut.bands)?.lowCutHz, 300, "频谱保留低频截止");
+run.check(!reportHasFixes(lowCut) && !reportHasFixes(path4k), "频段缺失（低频、高频）只在带宽提示里说，不算待改项");
+const lowWithoutHigh = {
+    ...lowCut,
+    results: { ...lowCut.results, bandwidth: { ...lowCut.results.bandwidth, state: "unknown", source: "noise" } },
+};
+run.eq(resultModel(lowWithoutHigh, "position").voiceBandwidth, null, "位置步高频缺测时没有高频结论");
+run.eq(
+    resultModel(lowWithoutHigh, "position").voiceLowCut,
+    resultModel(lowCut, "position").voiceLowCut,
+    "位置步低频判定独立于高频的状态和来源",
+);
+for (const lowCutHz of [undefined, null, 0, -300, "300", Infinity, NaN]) {
+    const bw = { ...lowCut.results.bandwidth, lowCutHz };
+    const s = { ...lowCut, results: { ...lowCut.results, bandwidth: bw } };
+    run.eq(resultModel(s, "position").voiceLowCut, null, `无效低频截止 ${lowCutHz} 不生成提示`);
+    run.eq(voiceSpectrumModel(bw, s.bands)?.lowCutHz, null, `无效低频截止 ${lowCutHz} 不生成标记`);
 }
 run.finish();

@@ -44,6 +44,7 @@
 }
 .rp__bandwidth > span {
     color: var(--tn-ink);
+    white-space: pre-line;
 }
 .rp__bandwidth button {
     flex: none;
@@ -61,6 +62,9 @@
     gap: var(--sp-10);
     height: 224px;
     flex: none;
+}
+.rp[data-low-cut="1"] .rp__top {
+    height: 200px;
 }
 .rp__grid {
     display: grid;

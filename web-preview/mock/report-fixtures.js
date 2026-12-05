@@ -93,9 +93,28 @@ function sentenceScene(patch = {}) {
     return s;
 }
 
+function lowCutScene(highCutHz = 0) {
+    const lowCutHz = 300;
+    const f0Hz = 140;
+    return sentenceScene({
+        ...(highCutHz > 0
+            ? { state: "lacking", cause: "path", voiceCutoffHz: highCutHz, lackingFromHz: highCutHz }
+            : {}),
+        lowCutState: "lowcut",
+        lowCutReason: "path",
+        lowCutHz,
+        f0Hz,
+        spectrumSpeechDb: voiceSpectrumSpeech(highCutHz || Infinity, lowCutHz),
+        spectrumNoiseDb: voiceSpectrumNoise(highCutHz || Infinity, lowCutHz),
+        spectrumTone: voiceSpectrumTone(highCutHz, lowCutHz, f0Hz),
+    });
+}
+
 /** 场景：名字对应报告里的情形。 */
 export const SCENES = {
     bandwidthOk: () => sentenceScene(),
+    bandwidthLowCut: () => lowCutScene(),
+    bandwidthPhone: () => lowCutScene(3400),
     bandwidthMic: () =>
         sentenceScene({
             state: "lacking",

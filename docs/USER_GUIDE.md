@@ -134,7 +134,10 @@ look normal, pale red bands are missing, and a vertical dashed line marks the ap
 found. If almost nothing comes through above about 10–16 kHz, Miciri shows a "High-frequency anomaly" notice—this may
 be the mic's own limit or the audio path (input device, Bluetooth, or sample rate), flagged as a heads-up to check.
 
-The check only catches clear high-frequency loss or an audio-path cutoff. It misses gradual roll-off, as with most
+Miciri also marks missing lows in pale red and shows a low-frequency cutoff when it is around 260 Hz or higher.
+A lower cutoff may be from a low-cut filter you enabled and does not trigger a notice.
+
+The high-frequency check catches clear high-frequency loss or an audio-path cutoff. It misses gradual roll-off, as with most
 dynamic mics, speaking off-axis, or having something in front of the mic.
 
 If something looks wrong, the card says what it may be; see [If no signal arrives](#if-no-signal-arrives).

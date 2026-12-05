@@ -36,9 +36,11 @@ window.__MICIRI_MOCK__ = createMockBackend({
     scaleLocked: query.get("locked") === "1",
     phases: query.get("phases") === "auto" ? "auto" : "manual",
 });
-// scene=bandwidth… 打开预置的高频检查场景。
+// scene=bandwidth… 打开预置的带宽检查场景。
 const bandwidthPages = {
     bandwidthOk: "connect",
+    bandwidthLowCut: "connect",
+    bandwidthPhone: "connect",
     bandwidthMic: "connect",
     bandwidthPath: "connect",
     bandwidthPath4k: "connect",

@@ -22,11 +22,13 @@ import {
     cardExtras,
     distanceReading,
     isVoiceBandwidth,
+    lowCutMessage,
     recDistance,
     resultCards,
     signed,
     STEP_IDS,
     visibleSteps,
+    voiceBandwidthMessage,
 } from "../flow/flow-core.js";
 
 /** 九张卡的固定顺序，以及每张卡对应的结果区段与步骤。 */
@@ -56,8 +58,7 @@ export const CHANGE_KINDS = ["gain", "position", "room"];
 const statusOf = (state, id) => (state.steps && state.steps[id] && state.steps[id].status) || "idle";
 const results = (state) => state.results || {};
 
-export function bandwidthNotice(state) {
-    const bw = results(state).bandwidth;
+function highBandwidthNotice(bw) {
     if (!bw || bw.stale) return null;
     if (bw.state === "lacking") {
         const cause = bandwidthCause(bw);
@@ -72,6 +73,14 @@ export function bandwidthNotice(state) {
     }
     return null;
 }
+
+export function bandwidthNotice(state) {
+    const bw = results(state).bandwidth;
+    const low = lowCutMessage(bw);
+    const high = low && bw.state === "ok" ? voiceBandwidthMessage(bw) : highBandwidthNotice(bw);
+    return [high, low].filter(Boolean);
+}
+
 const inOrder = (steps) => RETEST_STEPS.filter((id) => steps.includes(id));
 
 /** 一张卡。区段缺失时是“未测”的灰卡；上次（previous）也用同一个函数画。 */
@@ -372,7 +381,8 @@ const STALE_PRIMARY = {
 /** 界面认识的“最该改”的项（桥契约的 FixItem）；别的（旧的原生端留下的 distance、plosive 之类）跳过，不照它写。 */
 const KNOWN_FIXES = ["no-signal", "digital-clip", "direction", "room", "hum", "gain", "noise"];
 
-/** 报告里有没有要改的项：有修改建议，或者已测的读数卡里有较差的。没测、只测了一部分、结果过期都不算。 */
+/** 报告里有没有要改的项：有修改建议，或者已测的读数卡里有较差的。没测、只测了一部分、结果过期都不算。
+ * 人声频段缺失（高频、低频）只在带宽提示里说，不算待改项。 */
 export const reportHasFixes = (state) =>
     (state.fixes || []).some((f) => KNOWN_FIXES.includes(f)) || poorVoiceCards(state).length > 0;
 

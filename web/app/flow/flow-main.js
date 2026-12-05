@@ -750,8 +750,9 @@ function start(shell) {
         "wheel",
         (e) => {
             if (!idle() || e.ctrlKey) return;
-            const scroll = e.target.closest?.(".stk__cur");
-            if (scroll && scroll.scrollHeight > scroll.clientHeight + 1) {
+            for (const selector of [".pn__viz[data-low-cut]", ".stk__cur"]) {
+                const scroll = e.target.closest?.(selector);
+                if (!scroll || scroll.scrollHeight <= scroll.clientHeight + 1) continue;
                 const { overflowY } = getComputedStyle(scroll);
                 if (overflowY === "auto" || overflowY === "scroll") return;
             }
