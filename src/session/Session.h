@@ -140,7 +140,7 @@ struct PhraseView
         0; // 当前 results.phrase 所属对照循环的序号（会话内单调递增，区分新一轮第 1 遍与旧循环第 1 遍）
 };
 
-// 带宽区段的三份来源：连接测试句、位置步朗读、安静步底噪；Session 由它们合成区段结果
+// 带宽区段的三份来源：连接步例句、位置步朗读、安静步底噪；Session 由它们合成区段结果
 struct BandwidthTake
 {
     std::optional<core::BandwidthResult> result;

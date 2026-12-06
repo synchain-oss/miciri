@@ -669,7 +669,7 @@ voice::TopCutDiagnostics detectSpeechTopCut12(bool aa16Flag, double noiseCutoffH
     return d;
 }
 
-// 步骤 3a 人声落差确认：截止下方与上方的 1/3 倍频程人声段中位数之差。真的通路截断时人声在截止以上也陡降；
+// 步骤 3a 人声落差确认：截止下方与上方的 1/3 倍频程人声段中位数之差。真的音频路径截断时人声在截止以上也陡降；
 // 只把停顿高频压下去的降噪会在停顿谱上造出假断崖，人声却没有落差。任一侧没有段时为 NaN，按不确认处理。
 double pathSpeechDropDb(const std::array<double, kVoiceSpectrumBands>& speechDb,
                         const std::array<double, kVoiceSpectrumBands>& fEx,

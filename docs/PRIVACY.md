@@ -30,10 +30,11 @@ what the plug-in keeps. If any of it changes, this page changes in the same pull
   distance tests (adjusted gain or changed rooms), the readings used by later steps (speech level and noise floor), the page
   the window was on, the waveform envelopes shown as evidence in the details, and, if you built a reference phrase, the
   numerical features of both reference takes and the latest comparison result.
-- The plug-in does not save audio. The finest envelope slices are about 2 ms long, and each slice keeps only a minimum and a maximum whole number. The envelope shows the loudness and rhythm
-  of speech and gives a rough estimate of how pitch changed. Reference-phrase features are not audio and cannot reproduce
-  the original recording exactly. They capture a rough spectrum and pitch every 10 ms, which specialised tools may use
-  to synthesise similar-sounding speech.
+- The plug-in does not save audio. The finest envelope slices are about 2 ms long, and each slice keeps only
+  a minimum and a maximum whole number. The envelope shows the loudness and rhythm of speech and gives a rough
+  estimate of how pitch changed. Reference-phrase features are not audio and cannot reproduce the original recording
+  exactly. They capture a rough spectrum and pitch every 10 ms, which specialised tools may use to synthesise
+  similar-sounding speech.
 - When you reopen the project the results come back, and the report says at the top that these are the saved results and when
   they were measured.
 - Deleting the reference or the project clears the reference-phrase features. To clear all results, remove the plug-in from
