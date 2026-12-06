@@ -875,9 +875,11 @@ TEST_CASE("高底噪且底噪自身高频下滑时步骤 3b 由人声顶端确�
     {
         // 底噪比人声活动段低约 20 dB 且自身在 12 kHz 以上滚降，噪声悬崖本身会命中 12 kHz 附近；
         // 但全频带人声在 17.8–18.8 kHz 仍有足够能量与信噪比，确认门应拦下步骤 3b。
+        // 这里停顿是干净的（防护通过）：断崖是底噪自己的滚降，不是停顿里混进余音，说明确认门在防护通过时同样需要。
         auto x = naturalSpeech();
         mix(x, rolledPinkAtSnr(x, 4, 20.0, 701));
         const auto a = voice::analyseVoiceBandwidthWithDiag(x, fs);
+        CHECK(a.pauseGuard.passed);
         CHECK(a.topCut.noiseCutoffHz >= b::cutoff_lacking_below_hz);
         CHECK(a.topCut.noiseCutoffHz < b::topcut_noise_aa_min_hz);
         CHECK_FALSE((a.topCut.noiseConfirmSpeechTopRelDb <= b::topcut_noise_confirm_speech_top_max_db &&

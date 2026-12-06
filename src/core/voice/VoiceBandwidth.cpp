@@ -551,10 +551,12 @@ NoiseConfirm12 confirmNoiseTopCut12(const std::array<double, kTopBands>& s12,
     const double speechTopRel = speechTop - sRef;
     const double speechTopDrop = medianSlice(s12, 0, leftLast) - speechTop;
     const double topSnrDb = speechTop - medianSlice(noise12, topFirst, kTopBands - 1);
+    // 读数非有限时无从确认，按栅格无效同样处理：照旧放行，不让这道门悄悄吞掉截断
+    const bool readingsFinite = std::isfinite(speechTopRel) && std::isfinite(speechTopDrop) && std::isfinite(topSnrDb);
     const bool branchA = speechTopRel <= b::topcut_noise_confirm_speech_top_max_db &&
                          speechTopDrop >= b::topcut_noise_confirm_speech_drop_min_db;
     const bool branchB = topSnrDb <= b::topcut_noise_confirm_top_snr_max_db;
-    return {speechTopRel, speechTopDrop, topSnrDb, branchA || branchB};
+    return {speechTopRel, speechTopDrop, topSnrDb, !readingsFinite || branchA || branchB};
 }
 
 // 1/12 倍频程说话谱上端截止检测（步骤 6，归因话筒）；若底噪已检出 ≥16 kHz 抗混叠则直接跳过。
