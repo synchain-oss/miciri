@@ -39,7 +39,7 @@ snap.quietBandwidth = SCENES.bandwidthCutoff().quietBandwidth;
 run.eq(resultModel(snap, "quiet").bandwidth?.state, "cutoff", "安静断崖独立于合成的人声结论");
 snap.results.bandwidth.source = "sentence";
 snap.speechBandwidth = null;
-run.eq(resultModel(snap, "position").voiceBandwidth, null, "位置页不借用测试句结论");
+run.eq(resultModel(snap, "position").voiceBandwidth, null, "位置页不借用例句结论");
 for (const [reason, key] of Object.entries({
     "sample-rate": "rate",
     "low-level": "level",

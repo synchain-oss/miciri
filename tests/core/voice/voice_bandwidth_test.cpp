@@ -1204,7 +1204,7 @@ TEST_CASE("截止上方叠加嘶声、停顿降噪与无停顿时的人声高频
         CHECK_FALSE((a.result.state == VoiceBandwidthState::Lacking && a.result.cause == VoiceBandwidthCause::Path));
     }
 
-    SECTION("真的 4 kHz 通路截断：人声落差足够，仍判 Lacking/Path")
+    SECTION("真的 4 kHz 音频路径截断：人声落差足够，仍判 Lacking/Path")
     {
         const auto a = voice::analyseVoiceBandwidthWithDiag(butterworthLowpass3db(room(), 4, 4000.0, fs), fs);
         CHECK(a.pauseGuard.passed);

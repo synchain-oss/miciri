@@ -695,13 +695,13 @@ TEST_CASE("低频判断不了时保留前面的低频结论，也不通知宿主
     CHECK(lowCutOf().state == LowCutState::LowCut);
     CHECK(lowCutOf().lowCutHz == 305.0);
 
-    // 高频有结论的一遍替换了测试句，但低频判断不了：低频缺失仍保留
+    // 高频有结论的一遍替换了例句，但低频判断不了：低频缺失仍保留
     auto lacking = bandwidthOutput(core::BandwidthSource::Sentence, core::BandwidthState::Lacking);
     lacking.results.bandwidth->lowCut = {LowCutState::Unknown, LowCutReason::NoPause, 0.0, 0.0};
     SessionTestAccess::complete(s, StepId::Connect, lacking);
     CHECK(lowCutOf().state == LowCutState::LowCut);
 
-    // 后做的朗读判断不了，不压过测试句里的结论；朗读给出结论时取最近的结论
+    // 后做的朗读判断不了，不压过例句里的结论；朗读给出结论时取最近的结论
     auto speech = bandwidthOutput(core::BandwidthSource::Speech, core::BandwidthState::Unknown);
     speech.results.bandwidth->lowCut = {LowCutState::Unknown, LowCutReason::NoiseMasked, 0.0, 0.0};
     SessionTestAccess::complete(s, StepId::Position, speech);
@@ -711,7 +711,7 @@ TEST_CASE("低频判断不了时保留前面的低频结论，也不通知宿主
     CHECK(lowCutOf().state == LowCutState::Ok);
 }
 
-TEST_CASE("测试句和朗读取最近的人声结论，安静断崖可独立回退", "[bandwidth-merge]")
+TEST_CASE("例句和朗读取最近的人声结论，安静断崖可独立回退", "[bandwidth-merge]")
 {
     using core::BandwidthSource;
     using core::BandwidthState;
