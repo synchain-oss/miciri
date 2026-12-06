@@ -163,11 +163,13 @@ and a very light clap may not be taken as one.
 ## 判档的数值大多还没有用真实录音标定
 
 `thresholds.json` 里每个阈值都标着状态：`pending`（规格起始值）、`synthetic`（合成信号验证过）或 `calibrated`（在真实录音上核对过）。
-按实录标定的只有少数几项（削波检查的电平下限、电流声与啸叫的几项判据），其余仍待标定；各状态各有多少项，见 [ALGORITHMS.md](ALGORITHMS.md)
+按实录标定的只有少数几项（削波检查的电平下限、电流声与啸叫的几项判据，以及人声带宽的 `voice_bandwidth.topcut_speech_left_snr_min_db`），其余仍待标定；各状态各有多少项，见 [ALGORITHMS.md](ALGORITHMS.md)
 里阈值表开头的计数（由 `thresholds.json` 生成）。
+`voice_bandwidth.topcut_speech_left_snr_min_db` 的依据是公开实录语料（DAPS、VibraVox），只覆盖“不该触发”的一侧：
+还缺真实话筒上端截止的实录正例，对真截止的检出损失只在合成信号上量过。
 读数本身可以参考；档位（优秀、一般、较差；房混是干、正常、房混较大、房混严重）只是起始判断，不是认证，也不能代替耳朵。房间混响只测 500 Hz 以上。
 
-现有的实录样本是 2026 年 11 月的一批录音：3 间房、2 位说话人、2 支话筒。说话人和话筒是一一绑定的，分不开“人的差别”和“话筒的差别”；
+现有的实录样本是 2026 年 11 月的一批录音：3 间房、2 位说话人、2 支话筒（人声带宽的那一项阈值另用公开语料复核，见上）。说话人和话筒是一一绑定的，分不开“人的差别”和“话筒的差别”；
 房间里没有很干的，也没有很大的空间。样本能说明什么、不能说明什么，见 [ALGORITHMS.md](ALGORITHMS.md)。
 
 D/R、喷麦、齿音、口水音按两条线分成优秀、一般、较差。这几条线是经验值，不是标准，也没有验证为质量界线：落在较差不等于录不了，
@@ -178,13 +180,17 @@ D/R、喷麦、齿音、口水音按两条线分成优秀、一般、较差。�
 ## Most thresholds are not yet calibrated on real recordings
 
 Every threshold in `thresholds.json` carries a state: `pending` (a starting value), `synthetic` (checked with synthetic signals)
-or `calibrated` (checked on real recordings). Only a few are calibrated so far (the level floor of the clipping check and some of
-the hum and whistle checks); the rest are still waiting. How many thresholds are in each state is the count at the top of the
+or `calibrated` (checked on real recordings). Only a few are calibrated so far (the level floor of the clipping check, some of
+the hum and whistle checks, and `voice_bandwidth.topcut_speech_left_snr_min_db` of the voice bandwidth check); the rest are still waiting.
+`voice_bandwidth.topcut_speech_left_snr_min_db` rests on public real recordings (DAPS, VibraVox) and covers only the side where the check
+should not fire: there are still no real recordings of a microphone with a true top-end cutoff, and the loss in detecting a true cutoff
+has been measured on synthetic signals only. How many thresholds are in each state is the count at the top of the
 threshold table in [ALGORITHMS.md](ALGORITHMS.md), which is generated from `thresholds.json`. The numbers are useful as readings;
 the bands (excellent, fair, poor; dry, normal, strong reverb, severe reverb) are starting judgements, not a certification, and they do not replace
 your ears. Room reverberation is measured above 500 Hz only.
 
-The real recordings so far are one batch from November 2026: 3 rooms, 2 speakers, 2 microphones. Each speaker used one microphone,
+The real recordings so far are one batch from November 2026: 3 rooms, 2 speakers, 2 microphones (the voice bandwidth threshold above was
+also checked on public corpora). Each speaker used one microphone,
 so the difference between people cannot be told from the difference between microphones; there is no very dry room and no very
 large space. What the batch does and does not show is written in [ALGORITHMS.md](ALGORITHMS.md).
 

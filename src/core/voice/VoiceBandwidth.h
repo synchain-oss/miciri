@@ -64,7 +64,10 @@ struct VoiceBandwidth
 
 struct VoiceBandwidthOptions
 {
-    // 不依赖停顿的极端缺高频判据。输入确定是人声（距离步读例句）时开；连接步的输入可能是测试音、低次谐波或电流声，必须关。
+    // 不依赖停顿的极端缺高频判据（步骤 9）。默认开，因为主要输入是人声朗读。
+    // analyseVoiceBandwidth 与 voice::analyseVoiceBandwidthWithDiag 的 options 都有默认实参，不传就是开；
+    // 所以输入不一定是人声的调用方必须显式设为 false（测试音、低次谐波、贝斯、电流声这类输入，
+    // 把“测不出”改判成“缺高频”会误导）。
     bool noPauseLacking = true;
 };
 

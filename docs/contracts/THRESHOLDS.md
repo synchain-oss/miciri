@@ -41,6 +41,8 @@ double w = miciri::thr::noise::frame_ms;  // 数值一律 double
 `no_signal`、`channel_check`、`gain`、`noise`、`hum`、`device_processing`：值来自合成验证，少数起始值标 `pending`。
 其中 `gain.flat_min_peak_dbfs` 与电流声的 `f0_accept_hz`、`whistle_max_hz`、`whistle_min_dbfs`、`slight_below_over_floor_db`、
 `slight_below_dbfs` 已按实录标成 `calibrated`（2026-11-21，值不变）；啸叫的两项和 `slight_below_dbfs` 只有不触发一侧的录音。
+`voice_bandwidth.topcut_speech_left_snr_min_db` 也标 `calibrated`（2026-12-06），依据是公开实录语料（DAPS、VibraVox），只覆盖不该触发的一侧，
+还缺真实话筒上端截止的实录正例。
 `clap`：拍手的检测、分段、噪声窗、削波与截断，房间与位置共用，值来自合成验证。
 `reverb`、`direct_ratio`、`direction`：规格里的档界与判据是起始值，标 `pending`；实现用的窗长与块长来自合成验证。方向的电平保护（`quiet_percentile`、`guard_min_level_dbfs`、`guard_min_over_quiet_db`）是工程起始值，也标 `pending`，待实录标定。
 `plosive`、`sibilance`、`click`：规格里的起始值，全部 `pending`；口水音的残差倍数、高频背景门限是按实录调整过的起始值，仍未标定；喷麦的低基频界还没有值（`null`）。

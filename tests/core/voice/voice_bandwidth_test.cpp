@@ -360,6 +360,36 @@ TEST_CASE("路径截断检测、高频异常档与 30 段频谱色调")
         CHECK(r.measures.spectrumTone[28] == SpectrumTone::Missing); // 16 kHz
     }
 
+    SECTION("12.5 kHz 路径截断叠加 18.8 kHz 转换器单音：1/12 倍频程底噪断崖不成立，只靠 p1_fc 判 Cutoff/Path")
+    {
+        // 截断之后转换器带进一个听不见的单音（-85 dBFS，正落在 1/12 倍频程最高一段 18.8 kHz 的中心），
+        // 底噪最高一段被它托回通带电平，1/12 倍频程底噪断崖不成立；1/3 倍频程路径截断只看到 16 kHz，不受影响。
+        // 单音从 -95 到 -75 dBFS 结论都一样，这里取中间。
+        const auto cut = butterworthLowpass3db(withPink(fullbandUtterance(fs)), 8, 12500.0, fs);
+        const auto noTone = voice::analyseVoiceBandwidthWithDiag(cut, fs);
+        REQUIRE(noTone.topCut.noiseCutoffHz >= b::cutoff_lacking_below_hz); // 对照：没有单音时底噪断崖成立
+
+        auto x = cut;
+        const double toneHz = 1000.0 * std::pow(10.0, 51.0 / 40.0);
+        const double toneAmp = std::sqrt(2.0) * fromDb(-85.0);
+        for (std::size_t i = 0; i < x.size(); ++i)
+            x[i] += toneAmp * std::sin(2.0 * kPi * toneHz * static_cast<double>(i) / fs);
+        const auto a = voice::analyseVoiceBandwidthWithDiag(x, fs);
+        CHECK(a.pauseGuard.passed);
+        CHECK_FALSE(a.topCut.aa16Flag);
+        CHECK(a.topCut.noiseCutoffHz == 0.0);
+        // 人声顶端确认照样要过（分支 A：顶端人声低、且比 4–8.9 kHz 低得多）
+        CHECK(a.topCut.noiseConfirmSpeechTopRelDb <= b::topcut_noise_confirm_speech_top_max_db);
+        CHECK(a.topCut.noiseConfirmSpeechTopDropDb >= b::topcut_noise_confirm_speech_drop_min_db);
+        // 底噪断崖为 0 时 Cutoff/Path 只能来自 p1_fc ≥ 10 kHz，cutoffHz 就是 p1_fc
+        CHECK(a.result.state == VoiceBandwidthState::Cutoff);
+        CHECK(a.result.cause == VoiceBandwidthCause::Path);
+        CHECK(a.result.unknownReason == VoiceBandwidthUnknown::None);
+        CHECK(a.result.measures.cutoffHz >= b::cutoff_lacking_below_hz);
+        CHECK(a.result.measures.cutoffHz < b::cutoff_detect_max_hz);
+        CHECK(a.result.measures.lackingFromHz == a.result.measures.cutoffHz);
+    }
+
     SECTION("8 阶 13 kHz 话筒低通只作用于人声：判 Cutoff/Mic，cutoffHz 在 12–14.5 kHz")
     {
         const auto x = withPink(bandwidthLowpass(fullbandUtterance(fs), 8, 13000.0));
@@ -373,6 +403,44 @@ TEST_CASE("路径截断检测、高频异常档与 30 段频谱色调")
         CHECK(r.measures.spectrumTone[16] == SpectrumTone::Ok); // 1 kHz
         CHECK(r.measures.spectrumTone[28] == SpectrumTone::Missing); // 16 kHz
         CHECK(r.measures.spectrumTone[29] == SpectrumTone::Missing); // 20 kHz
+    }
+
+    SECTION("同样的 13 kHz 话筒低通配偏暗底噪、左侧信噪比约 20 dB：其余条件都满足，也不判上端截止")
+    {
+        // 偏暗的底噪（粉红噪声经 4 阶 6 kHz 低通）抬到让 4–8.9 kHz 的左侧信噪比落在原门槛 15 dB 与现门槛之间。
+        // 左侧信噪比不够高时，说话人自身高频陡降加设备偏暗与真截止分不开，步骤 6 宁可不报。
+        const auto speech = bandwidthLowpass(fullbandUtterance(fs), 8, 13000.0);
+        const auto withDarkFloor = [&speech, fs](double noiseDb) {
+            auto x = speech;
+            mix(x, butterworthLowpass3db(pinkNoise(x.size(), fromDb(noiseDb), 404), 4, 6000.0, fs));
+            return x;
+        };
+        const auto a = voice::analyseVoiceBandwidthWithDiag(withDarkFloor(-35.0), fs);
+        const auto& t = a.topCut;
+        CHECK(t.leftSnrDb >= 15.0); // 原门槛
+        CHECK(t.leftSnrDb < b::topcut_speech_left_snr_min_db);
+        // 步骤 6 的其余 8 项条件都满足，拦下它的只有左侧信噪比
+        CHECK_FALSE(t.aa16Flag);
+        CHECK(t.headroomDb >= b::topcut_speech_headroom_min_db);
+        CHECK(t.slopeDiffDbOct >= b::topcut_speech_slope_diff_min_db_oct);
+        CHECK(t.rightSlopeDbOct >= b::topcut_speech_right_slope_min_db_oct);
+        CHECK(t.attBotDb >= b::topcut_speech_att_bot_min_db);
+        CHECK(t.att16kDb >= b::topcut_speech_att_16k_min_db);
+        CHECK(t.botRelDb <= b::topcut_speech_bot_rel_max_db);
+        CHECK(t.hingeHz <= b::topcut_speech_hinge_max_hz);
+        CHECK(t.topCutHz >= b::cutoff_lacking_below_hz);
+        CHECK(t.topCutHz < b::topcut_speech_detect_max_hz);
+        CHECK_FALSE(t.triggered);
+        CHECK(a.result.state != VoiceBandwidthState::Cutoff);
+        CHECK(a.result.state == VoiceBandwidthState::Ok);
+        CHECK(a.result.measures.cutoffHz == 0.0);
+
+        // 对照：同一底噪降 10 dB，左侧信噪比回到门槛以上，照旧判 Cutoff/Mic
+        const auto quieter = voice::analyseVoiceBandwidthWithDiag(withDarkFloor(-45.0), fs);
+        CHECK(quieter.topCut.leftSnrDb >= b::topcut_speech_left_snr_min_db);
+        CHECK(quieter.topCut.triggered);
+        CHECK(quieter.result.state == VoiceBandwidthState::Cutoff);
+        CHECK(quieter.result.cause == VoiceBandwidthCause::Mic);
     }
 
     SECTION("8 阶 13 kHz 低通同时作用于人声与底噪：判 Cutoff/Path")
