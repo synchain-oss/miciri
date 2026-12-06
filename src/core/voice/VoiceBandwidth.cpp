@@ -116,6 +116,17 @@ constexpr std::size_t kIqrBands = kBandIqrLast - kBandIqrFirst + 1;
 static_assert(kBand200 < kVoiceSpectrumBands && kBand1000 < kVoiceSpectrumBands && kBand200 <= kBand1000);
 static_assert(kBandIqrFirst < kVoiceSpectrumBands && kBandIqrLast < kVoiceSpectrumBands &&
               kBandIqrFirst <= kBandIqrLast);
+// 步骤 3c、步骤 7 否决用到的频段索引，由 thresholds.json 推出。
+constexpr std::size_t kBandEdgeDeadFirst = spectrumBandIndex(b::edge_dead_start_hz[0]);
+constexpr std::size_t kBandEdgeDeadLast = spectrumBandIndex(b::edge_dead_start_hz[1]);
+constexpr std::size_t kBandEdgeMidFirst = spectrumBandIndex(b::edge_mid_band_hz[0]);
+constexpr std::size_t kBandEdgeMidLast = spectrumBandIndex(b::edge_mid_band_hz[1]);
+constexpr std::size_t kBandOkVetoFirst = spectrumBandIndex(b::ok_veto_min_hz);
+// 死带起点往下要看两段活带，所以起点至少是第 3 段
+static_assert(kBandEdgeDeadFirst >= 3 && kBandEdgeDeadFirst <= kBandEdgeDeadLast &&
+              kBandEdgeDeadLast < kVoiceSpectrumBands);
+static_assert(kBandEdgeMidFirst <= kBandEdgeMidLast && kBandEdgeMidLast < kVoiceSpectrumBands);
+static_assert(kBandOkVetoFirst < kVoiceSpectrumBands);
 constexpr std::size_t kFitBands = kBand16k - kBand1000 + 1; // 1.0–16 kHz 共 13 段
 constexpr std::size_t kFitMidFirst = 2; // 相对 1 kHz：1.6 kHz
 constexpr std::size_t kFitMidLast = 5; // 相对 1 kHz：3.15 kHz
@@ -658,11 +669,144 @@ voice::TopCutDiagnostics detectSpeechTopCut12(bool aa16Flag, double noiseCutoffH
     return d;
 }
 
+// 步骤 3a 人声落差确认：截止下方与上方的 1/3 倍频程人声段中位数之差。真的通路截断时人声在截止以上也陡降；
+// 只把停顿高频压下去的降噪会在停顿谱上造出假断崖，人声却没有落差。任一侧没有段时为 NaN，按不确认处理。
+double pathSpeechDropDb(const std::array<double, kVoiceSpectrumBands>& speechDb,
+                        const std::array<double, kVoiceSpectrumBands>& fEx,
+                        const std::array<bool, kVoiceSpectrumBands>& bandValid, double cutoffHz)
+{
+    std::vector<double> below;
+    std::vector<double> above;
+    for (std::size_t i = 0; i < kVoiceSpectrumBands; ++i)
+    {
+        if (std::isfinite(speechDb[i]) && fEx[i] >= cutoffHz / b::path_confirm_below_div[0] &&
+            fEx[i] <= cutoffHz / b::path_confirm_below_div[1])
+            below.push_back(speechDb[i]);
+        if (bandValid[i] && fEx[i] >= b::path_confirm_above_mult[0] * cutoffHz &&
+            fEx[i] <= b::path_confirm_above_mult[1] * cutoffHz)
+            above.push_back(speechDb[i]);
+    }
+    if (below.empty() || above.empty())
+        return std::numeric_limits<double>::quiet_NaN();
+    return dsp::median(std::move(below)) - dsp::median(std::move(above));
+}
+
+struct SpeechEdge
+{
+    bool detected = false;
+    std::size_t deadStart = 0;
+    std::size_t top = 0;
+    double midSnrDb = std::numeric_limits<double>::quiet_NaN();
+    double fcHz = 0.0;
+};
+
+// 步骤 3c：人声谱减底噪谱从最高有效段往低频连成的“死带”（人声不再高出停顿）。截止之后叠加的嘶声会把停顿谱的断崖填平，
+// 3a/3b 都看不见，但人声在截止以上同样不再高出停顿；死带起点落在 4–10 kHz 段、下方两段人声明显高出停顿、
+// 中频信噪比够高时，在过渡带内插出人声余量降到一半的频率作截止估计。
+SpeechEdge detectSpeechEdge(const std::array<double, kVoiceSpectrumBands>& speechDb,
+                            const std::array<double, kVoiceSpectrumBands>& noiseDb,
+                            const std::array<double, kVoiceSpectrumBands>& fEx)
+{
+    SpeechEdge e;
+    std::array<double, kVoiceSpectrumBands> snr;
+    snr.fill(std::numeric_limits<double>::quiet_NaN()); // 无效段为 NaN：不当成死带，也过不了活带检查
+    bool anyValid = false;
+    for (std::size_t i = 0; i < kVoiceSpectrumBands; ++i)
+    {
+        if (!std::isfinite(speechDb[i]) || !std::isfinite(noiseDb[i]))
+            continue;
+        snr[i] = speechDb[i] - noiseDb[i];
+        e.top = i;
+        anyValid = true;
+    }
+    if (!anyValid || e.top < kBandEdgeMidLast)
+        return e;
+    std::size_t d = e.top + 1;
+    while (d >= 1 && snr[d - 1] <= b::edge_dead_max_db)
+        --d;
+    e.deadStart = d;
+    std::vector<double> mid;
+    for (std::size_t i = kBandEdgeMidFirst; i <= kBandEdgeMidLast; ++i)
+        if (std::isfinite(snr[i]))
+            mid.push_back(snr[i]);
+    if (mid.empty())
+        return e;
+    e.midSnrDb = dsp::median(std::move(mid));
+    const auto minBands = static_cast<std::size_t>(b::edge_dead_min_bands);
+    if (d > e.top || e.top - d + 1 < minBands || d < kBandEdgeDeadFirst || d > kBandEdgeDeadLast)
+        return e;
+    for (std::size_t i = d; i <= e.top; ++i)
+        if (!(snr[i] >= b::edge_dead_min_db))
+            return e;
+    if (!(snr[d - 2] >= b::edge_alive2_min_db) || !(snr[d - 3] >= b::edge_alive3_min_db) ||
+        !(e.midSnrDb >= b::edge_mid_snr_min_db))
+        return e;
+    const double half = snr[d - 2] * b::edge_cross_frac;
+    double fc = fEx[d - 1];
+    for (std::size_t i = d - 2; i < d; ++i)
+    {
+        if (snr[i] >= half && half > snr[i + 1])
+        {
+            const double t = (snr[i] - half) / (snr[i] - snr[i + 1]);
+            fc = std::exp2(std::log2(fEx[i]) + t * (std::log2(fEx[i + 1]) - std::log2(fEx[i])));
+            break;
+        }
+    }
+    e.detected = true;
+    e.fcHz = fc;
+    return e;
+}
+
+// 步骤 7 否决：16 kHz 起的各有效段人声都不高出停顿时，高频被底噪或嘶声盖住，不能确认是正常人声。
+bool okVetoedByMaskedTop(const std::array<double, kVoiceSpectrumBands>& speechDb,
+                         const std::array<double, kVoiceSpectrumBands>& noiseDb,
+                         const std::array<bool, kVoiceSpectrumBands>& bandValid)
+{
+    bool any = false;
+    for (std::size_t i = kBandOkVetoFirst; i < kVoiceSpectrumBands; ++i)
+    {
+        if (!bandValid[i])
+            continue;
+        any = true;
+        if (!(speechDb[i] - noiseDb[i] <= b::ok_veto_top_snr_max_db))
+            return false;
+    }
+    return any;
+}
+
+// 名义中心落在 [loHz, hiHz] 内的有效人声段中位数，相对 S_ref；没有有效段时为 NaN。
+double speechBandMedianRel(const std::array<double, kVoiceSpectrumBands>& speechDb, const std::array<double, 2>& hz,
+                           double sRef)
+{
+    std::vector<double> v;
+    for (std::size_t i = 0; i < kVoiceSpectrumBands; ++i)
+        if (kVoiceSpectrumHz[i] >= hz[0] && kVoiceSpectrumHz[i] <= hz[1] && std::isfinite(speechDb[i]))
+            v.push_back(speechDb[i]);
+    if (v.empty())
+        return std::numeric_limits<double>::quiet_NaN();
+    return dsp::median(std::move(v)) - sRef;
+}
+
+// 无停顿判据报缺高频时的起点：从 12.5 kHz 往 4 kHz 回溯连续“比参考低过门槛”的最低一段，回溯不到时取第一组的首段。
+double noPauseLackingFromHz(const std::array<double, kVoiceSpectrumBands>& speechDb, double sRef)
+{
+    double fromHz = 0.0;
+    for (std::size_t i = kBand12500; i >= kBand4000; --i)
+    {
+        if (std::isfinite(speechDb[i]) && speechDb[i] - sRef <= b::nopause_lacking_rel_max_db)
+            fromHz = kVoiceSpectrumHz[i];
+        else
+            break;
+    }
+    return fromHz > 0.0 ? fromHz : b::nopause_m58_band_hz[0];
+}
+
 double computeLackingFromHz(const VoiceBandwidth& r, const std::array<double, kVoiceSpectrumBands>& speechDb,
                             const std::array<double, kVoiceSpectrumBands>& noiseDb)
 {
+    // cutoff 与带截止估计的 lacking（3a 路径截断、3c 人声边缘）都从截止估计起算
     if (r.state == VoiceBandwidthState::Cutoff ||
-        (r.state == VoiceBandwidthState::Lacking && r.cause == VoiceBandwidthCause::Path && r.measures.cutoffHz > 0.0))
+        (r.state == VoiceBandwidthState::Lacking && r.measures.cutoffHz > 0.0))
         return r.measures.cutoffHz;
     if (r.state != VoiceBandwidthState::Lacking)
         return 0.0;
@@ -718,7 +862,8 @@ std::size_t topBandIndex(double hz)
     return static_cast<std::size_t>(std::clamp<long long>(j, 0, static_cast<long long>(kTopBands - 1)));
 }
 
-BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& samples, double sampleRate)
+BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& samples, double sampleRate,
+                                                const VoiceBandwidthOptions& options)
 {
     BandwidthAnalysis analysis;
     auto& result = analysis.result;
@@ -950,12 +1095,15 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
     m.hfOverNoiseDb = db(hf) - noiseHfDb;
     m.noiseTiltDb = noiseHfDb - db(noiseMid);
 
+    auto& edge = analysis.edge;
+    bool judged = false; // 走到了完整判定（停顿检查之后），色调与缺失起点照常计算
     if (hasInvalidSamples)
         result.unknownReason = VoiceBandwidthUnknown::InvalidInput;
     else if (m.quietFrames < b::quiet_min_frames || m.quietGapDb < b::quiet_gap_min_db)
         result.unknownReason = VoiceBandwidthUnknown::NoPause;
     else
     {
+        judged = true;
         const double sRef = speechRefDb(m.spectrumSpeechDb);
         // 停顿防护通过时，3a/3b 改用洁净安静帧统计量；未通过时跳过 3a，3b 仍用最低 20% 帧并在触发时将归因留空。
         const double cutoffWideDb = pg.passed ? pg.wideCleanDb : wideQuietDb;
@@ -968,8 +1116,10 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
         if (topGridValid)
             analysis.topCut = detectSpeechTopCut12(n12Cliff.aa16Flag, n12Cliff.cutoffHz, s12, n12, x12, fEx12, sRef);
 
-        // 完整判定顺序：3a 路径 < 10 kHz（仅停顿防护通过）→ 3b 噪声上端 10–15.75 kHz（需人声顶端确认）→
-        // 4 擦音不足 → 5 原缺高频 → 6 说话谱上端截止 → 7 正常 → 8 低电平（停顿不足或最低 20% 混进人声时改报缺少停顿）。
+        // 完整判定顺序：3a 路径 < 10 kHz（仅停顿防护通过，需人声落差确认）→ 3b 噪声上端 10–15.75 kHz（需人声顶端确认）→
+        // 3c 人声高出停顿的边缘（停顿可信时）→ 4 擦音不足 → 5 原缺高频 → 6 说话谱上端截止 →
+        // 7 正常（16 kHz 起人声不高出停顿时改报高频被盖住）→ 8 低电平（停顿不足或最低 20% 混进人声时改报缺少停顿）。
+        // 最后 9 不依赖停顿的极端缺高频：本要报缺少停顿、低电平或擦音不足时才看，且只在选项 noPauseLacking 开时生效。
         bool topCutConfirmed = true;
         if (topGridValid)
         {
@@ -979,7 +1129,20 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
             analysis.topCut.noiseConfirmTopSnrDb = nc.topSnrDb;
             topCutConfirmed = nc.confirmed;
         }
-        if (pg.passed && p1Fc > 0.0 && p1Fc < b::cutoff_lacking_below_hz)
+        bool pathCut = pg.passed && p1Fc > 0.0 && p1Fc < b::cutoff_lacking_below_hz;
+        if (pathCut)
+        {
+            edge.pathDropDb = pathSpeechDropDb(m.spectrumSpeechDb, fEx, bandValid, p1Fc);
+            pathCut = edge.pathDropDb >= b::path_confirm_drop_min_db; // NaN 不确认
+        }
+        const SpeechEdge se = detectSpeechEdge(m.spectrumSpeechDb, m.spectrumNoiseDb, fEx);
+        edge.edgeGate = pg.passed && wideQuietDb - pg.wideCleanDb <= b::pause_guard_low_level_diff_db;
+        edge.edgeDetected = se.detected;
+        edge.deadStart = se.deadStart;
+        edge.top = se.top;
+        edge.midSnrDb = se.midSnrDb;
+        edge.edgeFcHz = se.fcHz;
+        if (pathCut)
         {
             result.state = VoiceBandwidthState::Lacking;
             result.cause = VoiceBandwidthCause::Path;
@@ -990,6 +1153,14 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
             result.state = VoiceBandwidthState::Cutoff;
             result.cause = pg.passed ? VoiceBandwidthCause::Path : VoiceBandwidthCause::Unknown;
             m.cutoffHz = n12Cliff.cutoffHz > 0.0 ? n12Cliff.cutoffHz : p1Fc;
+        }
+        else if (edge.edgeGate && se.detected)
+        {
+            // 嘶声可能来自设备也可能来自通路，归因留空
+            result.state =
+                se.fcHz < b::cutoff_lacking_below_hz ? VoiceBandwidthState::Lacking : VoiceBandwidthState::Cutoff;
+            result.cause = VoiceBandwidthCause::Unknown;
+            m.cutoffHz = se.fcHz;
         }
         else if (m.sibilantFrames < b::sibilant_min_frames)
             result.unknownReason = VoiceBandwidthUnknown::FewSibilants;
@@ -1012,21 +1183,53 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
             m.cutoffHz = analysis.topCut.topCutHz;
         }
         else if (m.hfRatioDb >= b::hf_ratio_boundary_db && m.hfOverNoiseDb >= b::ok_hf_over_noise_min_db)
-            result.state = VoiceBandwidthState::Ok;
+        {
+            edge.okVetoed = okVetoedByMaskedTop(m.spectrumSpeechDb, m.spectrumNoiseDb, bandValid);
+            if (edge.okVetoed)
+                result.unknownReason = VoiceBandwidthUnknown::HfMasked;
+            else
+                result.state = VoiceBandwidthState::Ok;
+        }
         else if (!pg.passed || wideQuietDb - pg.wideCleanDb > b::pause_guard_low_level_diff_db)
             result.unknownReason = VoiceBandwidthUnknown::NoPause;
         else
             result.unknownReason = VoiceBandwidthUnknown::LowLevel;
-
-        m.lackingFromHz = computeLackingFromHz(result, m.spectrumSpeechDb, m.spectrumNoiseDb);
-        m.spectrumTone = computeSpectrumTone(result, fEx);
     }
+
+    // 不依赖停顿的极端缺高频：只看说话谱本身（底噪只会让它偏高，不会造成误报），5–8 kHz 与 10–12.5 kHz 两组人声
+    // 都比 200–1000 Hz 峰值低过门槛才判缺。只在本要报缺少停顿、低电平或擦音不足时生效，不推翻其他结论。
+    if (options.noPauseLacking && !hasInvalidSamples)
+    {
+        const double sRef = speechRefDb(m.spectrumSpeechDb);
+        edge.m58Db = speechBandMedianRel(m.spectrumSpeechDb, b::nopause_m58_band_hz, sRef);
+        edge.m1012Db = speechBandMedianRel(m.spectrumSpeechDb, b::nopause_m1012_band_hz, sRef);
+        const bool open = result.state == VoiceBandwidthState::Unknown &&
+                          (result.unknownReason == VoiceBandwidthUnknown::NoPause ||
+                           result.unknownReason == VoiceBandwidthUnknown::LowLevel ||
+                           result.unknownReason == VoiceBandwidthUnknown::FewSibilants);
+        edge.noPauseLacking = open && edge.m58Db <= b::nopause_lacking_rel_max_db &&
+                              (!std::isfinite(edge.m1012Db) || edge.m1012Db <= b::nopause_lacking_rel_max_db);
+        if (edge.noPauseLacking)
+        {
+            result.state = VoiceBandwidthState::Lacking;
+            result.cause = VoiceBandwidthCause::Unknown;
+            result.unknownReason = VoiceBandwidthUnknown::None;
+            m.cutoffHz = 0.0;
+        }
+    }
+    if (edge.noPauseLacking)
+        m.lackingFromHz = noPauseLackingFromHz(m.spectrumSpeechDb, speechRefDb(m.spectrumSpeechDb));
+    else if (judged)
+        m.lackingFromHz = computeLackingFromHz(result, m.spectrumSpeechDb, m.spectrumNoiseDb);
+    if (judged || edge.noPauseLacking)
+        m.spectrumTone = computeSpectrumTone(result, fEx);
     return analysis;
 }
 } // namespace voice
 
-VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double sampleRate)
+VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double sampleRate,
+                                     const VoiceBandwidthOptions& options)
 {
-    return voice::analyseVoiceBandwidthWithDiag(samples, sampleRate).result;
+    return voice::analyseVoiceBandwidthWithDiag(samples, sampleRate, options).result;
 }
 } // namespace miciri::core

@@ -62,6 +62,13 @@ struct VoiceBandwidth
     VoiceBandwidthUnknown unknownReason = VoiceBandwidthUnknown::None;
 };
 
+struct VoiceBandwidthOptions
+{
+    // 不依赖停顿的极端缺高频判据。输入确定是人声（距离步读例句）时开；连接步的输入可能是测试音、低次谐波或电流声，必须关。
+    bool noPauseLacking = true;
+};
+
 // 整段单声道录音，由调用方选声道，在工作线程上分析。
-VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double sampleRate);
+VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double sampleRate,
+                                     const VoiceBandwidthOptions& options = {});
 } // namespace miciri::core

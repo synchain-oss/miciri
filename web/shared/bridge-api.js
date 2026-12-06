@@ -406,6 +406,7 @@ export const ENUM_BANDWIDTH_UNKNOWN = [
     "few-sibilants",
     "low-level",
     "invalid-input",
+    "hf-masked",
 ];
 export const SNAPSHOT_PHRASE = [
     "mode",

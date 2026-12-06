@@ -263,9 +263,12 @@ MICIRI_DEFINE_ENUM(BandwidthState, MICIRI_ENUM_BandwidthState)
 MICIRI_DEFINE_ENUM(BandwidthSource, MICIRI_ENUM_BandwidthSource)
 #define MICIRI_ENUM_VoiceBandwidthCause(X) X(Unknown, "unknown") X(Path, "path") X(Mic, "mic")
 MICIRI_DEFINE_ENUM(VoiceBandwidthCause, MICIRI_ENUM_VoiceBandwidthCause)
+// hf-masked 是追加的取值（只加在末尾，已存工程里的下标不变）：本应判正常，但 16 kHz 起各段人声都不高出停顿，
+// 高频被底噪或嘶声盖住，分不清是正常人声还是截断
 #define MICIRI_ENUM_VoiceBandwidthUnknown(X)                                                                         \
     X(None, "none") X(SampleRate, "sample-rate") X(TooShort, "too-short") X(NoPause, "no-pause")                         \
-        X(FewSibilants, "few-sibilants") X(LowLevel, "low-level") X(InvalidInput, "invalid-input")
+        X(FewSibilants, "few-sibilants") X(LowLevel, "low-level") X(InvalidInput, "invalid-input")                       \
+            X(HfMasked, "hf-masked")
 MICIRI_DEFINE_ENUM(VoiceBandwidthUnknown, MICIRI_ENUM_VoiceBandwidthUnknown)
 // 参考句对照：结论、提示、测不出原因、当前模式、建参考失败原因
 #define MICIRI_ENUM_PhraseState(X) \
