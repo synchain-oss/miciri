@@ -5,7 +5,7 @@
 //   ② 文字溢出自己的盒子（不换行的字比盒子宽，压到邻居上）；
 //   ③ 文字超出窗口，且不在可滚动的容器里；
 //   ④ 文字被别的元素盖住（中心点命中的不是它自己、祖先或后代，例如按钮压在下一张卡的标签上）；
-//   ⑤ 两个互不嵌套的文字元素的文字框相交。
+//   ⑤ 两个互不嵌套的文字元素的文字框相交（可滚动容器里的字只算容器可视区以内的部分：滚出去的字看不见，压不到容器外的字）。
 // 打开着模态窗（aria-modal）时只量最上面那一层：背景被它盖住、被 inert，被盖住是有意的。
 // 只读计算样式与几何，不改页面。窗口按设计盒大小（1120×700）开，量到的就是设计坐标。
 // 判读函数 layoutProblems 是纯函数（smoke-layout-core 用坏样例与正例核对）：采集给原始记录，这里挑问题。
@@ -74,9 +74,17 @@ export function readLayout(page, docExpr, win) {
             }
             if (x1 <= x0 || y1 <= y0) continue;
             let inScroll = false;
+            let clip = null;
             for (let a = el.parentElement; a; a = a.parentElement) {
                 const c = w.getComputedStyle(a);
-                if ((c.overflowY === "auto" || c.overflowY === "scroll") && a.scrollHeight > a.clientHeight + 1) { inScroll = true; break; }
+                if ((c.overflowY === "auto" || c.overflowY === "scroll") && a.scrollHeight > a.clientHeight + 1) {
+                    inScroll = true;
+                    // 滚动容器的可视区（内边框以内、滚动条以外）：滚出去的字被它裁掉，看不见
+                    const r = a.getBoundingClientRect();
+                    const l = r.left + a.clientLeft, t = r.top + a.clientTop;
+                    clip = [l, t, l + a.clientWidth, t + a.clientHeight];
+                    break;
+                }
             }
             const box = el.getBoundingClientRect();
             const inside = x1 <= W && y1 <= H && x0 >= 0 && y0 >= 0;
@@ -87,6 +95,7 @@ export function readLayout(page, docExpr, win) {
                 rect: [x0, y0, x1, y1],
                 spill: Math.max(0, box.left - x0, x1 - box.right),
                 inScroll,
+                clip,
                 off: x1 > W + 1 || y1 > H + 1 || x0 < -1 || y0 < -1,
                 // 盖住它的得是另一块有字的元素：整张卡上的透明点击层、没有文字的装饰层不算
                 covered: !!hit && !(hit === el || el.contains(hit) || hit.contains(el)) && hit.textContent.trim() !== "",
@@ -111,6 +120,17 @@ export function overlapSize(a, b) {
 export function overlapArea(a, b) {
     const [w, h] = overlapSize(a, b);
     return w * h;
+}
+
+/**
+ * 文字框里看得见的那一块：在可滚动容器里的字只算容器可视区以内的部分（clip 是那块可视区，不在滚动容器里为 null）。
+ * 滚出可视区的字被容器裁掉，在画面上不可能压到容器外的字（例如页脚）；仍在可视区里的部分照常参与相交判断。
+ */
+export function visibleRect(item) {
+    const [x0, y0, x1, y1] = item.rect;
+    if (!item.clip) return item.rect;
+    const [l, t, r, b] = item.clip;
+    return [Math.max(x0, l), Math.max(y0, t), Math.min(x1, r), Math.min(y1, b)];
 }
 
 /**
@@ -143,7 +163,7 @@ export function layoutProblems(got, opt = {}) {
             const b = got.items[j];
             if (opt.ignoreOverlap) continue;
             if (a.anc.includes(b.id) || b.anc.includes(a.id)) continue;
-            const [w, h] = overlapSize(a.rect, b.rect);
+            const [w, h] = overlapSize(visibleRect(a), visibleRect(b));
             if (w > overlapMin && h > overlapMin)
                 out.push(`文字相交：${a.sig} ${JSON.stringify(a.text)} 与 ${b.sig} ${JSON.stringify(b.text)}`);
         }

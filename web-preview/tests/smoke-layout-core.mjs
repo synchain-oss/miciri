@@ -6,7 +6,7 @@
 // 用法：node web-preview/tests/smoke-layout-core.mjs [仓库根]
 
 import { createRun } from "./lib/harness.mjs";
-import { layoutProblems, overlapArea, overlapSize } from "./lib/layout.mjs";
+import { layoutProblems, overlapArea, overlapSize, visibleRect } from "./lib/layout.mjs";
 
 const run = createRun("版面判读（layout）");
 
@@ -16,6 +16,7 @@ const item = (over = {}) => ({
     rect: [10, 10, 100, 30],
     spill: 0,
     inScroll: false,
+    clip: null,
     off: false,
     covered: false,
     id: 0,
@@ -78,6 +79,31 @@ run.eq(
     [],
     "正例：弹出层盖在背景上，字框相交是有意的（ignoreOverlap）",
 );
+// 滚动容器里的字：滚出可视区的部分被裁掉，不会压到容器外的字（页脚）；仍在可视区里的部分照常判
+const footer = item({ id: 2, rect: [50, 105, 150, 125], sig: "button.ver", text: "Synchain 0.1.0" });
+const scrolled = item({ id: 3, rect: [60, 108, 140, 124], sig: "span.v", text: "+1,4 dB", inScroll: true });
+run.eq(
+    layoutProblems(got([footer, { ...scrolled, clip: [0, 0, 200, 100] }])),
+    [],
+    "正例：滚出可视区下缘的字与容器外的页脚字框重叠，看不见，不算相交",
+);
+run.eq(layoutProblems(got([footer, scrolled])).length, 1, "反例：同样的位置不在滚动容器里（没有 clip）就算相交");
+run.eq(
+    layoutProblems(got([footer, { ...scrolled, clip: [0, 0, 200, 116] }])).length,
+    1,
+    "反例：滚动容器的可视区盖到页脚时，看得见的那一截相交照样查出",
+);
+run.eq(
+    layoutProblems(got([a, { ...b, inScroll: true, clip: [0, 0, 200, 200] }])).length,
+    1,
+    "反例：都在可视区里的两个字框相交照样查出",
+);
+run.eq(
+    visibleRect(item({ rect: [0, 90, 50, 120], clip: [0, 0, 100, 100] })),
+    [0, 90, 50, 100],
+    "可视部分：裁到容器下缘",
+);
+run.eq(visibleRect(item({ rect: [0, 90, 50, 120], clip: null })), [0, 90, 50, 120], "可视部分：不在滚动容器里不裁");
 run.eq(overlapSize([0, 0, 10, 10], [5, 5, 15, 15]), [5, 5], "相交尺寸：5×5");
 run.eq(overlapSize([0, 0, 10, 10], [20, 0, 30, 10]), [0, 0], "相交尺寸：不相交是 0×0");
 run.eq(overlapArea([0, 0, 10, 10], [5, 5, 15, 15]), 25, "相交面积：5×5");

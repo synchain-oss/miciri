@@ -3,6 +3,7 @@
 // 参考句对照页用的预览快照夹具：覆盖无参考、建参考、参考已建、一致/差异提示、句子不匹配、测不出与循环中各场景。
 // 所有字段均按桥契约表校验，数值仅作占位。
 
+import { ENUM_PHRASE_CHECK_ITEM } from "../../web/shared/bridge-api.js";
 import { rejudgePhrase, withResult } from "./results.js";
 import { buildSnapshot, idlePhrase, idleLive } from "./snapshot.js";
 
@@ -41,7 +42,7 @@ const nullMeasures = {
     distanceLevelLimitDb: null,
 };
 
-// 供参考句对照界面开发与冒烟使用的 10 个场景
+// 供参考句对照界面开发与冒烟使用的 11 个场景
 export const PHRASE_SCENES = {
     // 1. 无参考
     noRef: () => base(),
@@ -139,6 +140,26 @@ export const PHRASE_SCENES = {
                 f0DeltaSemitones: -0.1,
                 roomDeltaDb: 1.1,
                 rate: 0.99,
+                takeIndex: 1,
+                tone: "amber",
+            },
+        ),
+
+    // 7b. 七项全选，通过、不通过与缺测混在一起：低频与语速超出（语速出到标尺端点外），高频缺测，其余通过
+    mixed: () =>
+        base(
+            { ...refMeta, status: "done", takeIndex: 1, loopSeq: 1, checks: [...ENUM_PHRASE_CHECK_ITEM] },
+            {
+                state: "different",
+                unknownReason: "none",
+                hint: "none",
+                levelDeltaDb: 1.4,
+                lowDeltaDb: -2.1,
+                highDeltaDb: null,
+                alphaDeltaDb: 0.6,
+                f0DeltaSemitones: -0.4,
+                roomDeltaDb: 0.3,
+                rate: 1.6,
                 takeIndex: 1,
                 tone: "amber",
             },
