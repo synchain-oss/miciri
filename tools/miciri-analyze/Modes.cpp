@@ -180,6 +180,7 @@ std::string_view voiceStateName(VoiceBandwidthState s)
 
 Obj voiceBandwidthJson(const std::vector<double>& x, double sr)
 {
+    // voice-bandwidth 模式把整个文件当一段朗读，所以不传选项，不依赖停顿的缺高频判据按默认值开
     const voice::BandwidthAnalysis a = voice::analyseVoiceBandwidthWithDiag(x, sr);
     const VoiceBandwidth& r = a.result;
     const auto& m = r.measures;
