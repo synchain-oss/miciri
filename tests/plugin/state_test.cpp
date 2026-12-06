@@ -184,11 +184,10 @@ TEST_CASE("a step done in processor A comes back in processor B, before B is pre
     saver.join();
     REQUIRE(runsOf(a, StepId::Connect) == 1);
     {
-        // 这段合成人声只有 2 kHz 以下的谐波，5–12.5 kHz 比参考低 55 dB 以上，高频判“缺”（不依赖停顿的判据）；
-        // 低频给出了“正常”：带宽结论变了，按规则算工程改动
+        // 这段合成人声测不出高频（没有齿音），但低频给出了“正常”：带宽结论变了，按规则算工程改动
         const auto view = a.session().view();
         REQUIRE(view.results.bandwidth);
-        CHECK(view.results.bandwidth->verdict.state == miciri::core::BandwidthState::Lacking);
+        CHECK(view.results.bandwidth->verdict.state == miciri::core::BandwidthState::Unknown);
         CHECK(view.results.bandwidth->lowCut.state == miciri::core::LowCutState::Ok);
     }
     dispatch();

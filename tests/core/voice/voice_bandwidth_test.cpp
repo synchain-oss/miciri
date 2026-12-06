@@ -1106,12 +1106,14 @@ TEST_CASE("截止上方叠加嘶声、停顿降噪与无停顿时的人声高频
         mix(x, hissBelowSpeech(natural, -30.0, 811));
         const auto a = voice::analyseVoiceBandwidthWithDiag(x, fs);
         const auto& m = a.result.measures;
-        // 走到了步骤 7：正常的两个条件都成立，且 16、20 kHz 段人声减底噪都不超过否决上限
+        // 走到了步骤 7：正常的两个条件都成立，且否决起点与 20 kHz 段人声减底噪都不超过否决上限
         CHECK(m.sibilantFrames >= b::sibilant_min_frames);
         CHECK(m.hfRatioDb >= b::hf_ratio_boundary_db);
         CHECK(m.hfOverNoiseDb >= b::ok_hf_over_noise_min_db);
-        CHECK(m.spectrumSpeechDb[28] - m.spectrumNoiseDb[28] <= b::ok_veto_top_snr_max_db);
-        CHECK(m.spectrumSpeechDb[29] - m.spectrumNoiseDb[29] <= b::ok_veto_top_snr_max_db);
+        const std::size_t vetoFirst = spectrumBandOf(b::ok_veto_min_hz);
+        const std::size_t vetoLast = spectrumBandOf(20000.0);
+        CHECK(m.spectrumSpeechDb[vetoFirst] - m.spectrumNoiseDb[vetoFirst] <= b::ok_veto_top_snr_max_db);
+        CHECK(m.spectrumSpeechDb[vetoLast] - m.spectrumNoiseDb[vetoLast] <= b::ok_veto_top_snr_max_db);
         CHECK(a.edge.okVetoed);
         CHECK(a.result.state == VoiceBandwidthState::Unknown);
         CHECK(a.result.unknownReason == VoiceBandwidthUnknown::HfMasked);
@@ -1142,6 +1144,45 @@ TEST_CASE("截止上方叠加嘶声、停顿降噪与无停顿时的人声高频
         CHECK(full.edge.m58Db > b::nopause_lacking_rel_max_db);
         CHECK_FALSE(full.edge.noPauseLacking);
         CHECK(full.result.unknownReason == VoiceBandwidthUnknown::NoPause);
+    }
+
+    SECTION("选项关闭（接通步）：同一段没有停顿、2 kHz 起陡降的信号不报缺高频，原因与没有这条判据时一致")
+    {
+        const auto x = butterworthLowpass3db(sustainedVoice(fs, 5.0), 8, 2000.0, fs);
+        VoiceBandwidthOptions off;
+        off.noPauseLacking = false;
+        const auto a = voice::analyseVoiceBandwidthWithDiag(x, fs, off);
+        CHECK(voice::analyseVoiceBandwidthWithDiag(x, fs).result.state == VoiceBandwidthState::Lacking);
+        CHECK_FALSE(a.edge.noPauseLacking);
+        CHECK(a.result.state == VoiceBandwidthState::Unknown);
+        CHECK(a.result.unknownReason == VoiceBandwidthUnknown::NoPause);
+        CHECK(a.result.measures.lackingFromHz == 0.0);
+        CHECK(a.result.measures.cutoffHz == 0.0);
+        CHECK(analyseVoiceBandwidth(x, fs, off).state == VoiceBandwidthState::Unknown);
+    }
+
+    SECTION("选项关闭：测试音与低次谐波这类非人声输入仍报 unknown")
+    {
+        VoiceBandwidthOptions off;
+        off.noPauseLacking = false;
+        const auto n = static_cast<std::size_t>(5.0 * fs);
+        std::vector<double> t1k(n);
+        std::vector<double> t440(n);
+        std::vector<double> harm(n);
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            const double t = static_cast<double>(i) / fs;
+            t1k[i] = 0.25 * std::sin(2.0 * kPi * 1000.0 * t);
+            t440[i] = 0.25 * std::sin(2.0 * kPi * 440.0 * t);
+            for (int h = 1; h <= 8; ++h)
+                harm[i] += 0.05 * std::sin(2.0 * kPi * 110.0 * static_cast<double>(h) * t);
+        }
+        for (const auto* sig : {&t1k, &t440, &harm})
+        {
+            const auto r = analyseVoiceBandwidth(*sig, fs, off);
+            CHECK(r.state == VoiceBandwidthState::Unknown);
+            CHECK(r.unknownReason != VoiceBandwidthUnknown::None);
+        }
     }
 
     SECTION("停顿里只压低 4 kHz 以上（频谱型降噪）：停顿谱出现假断崖，人声却没有落差，3a 不判 Lacking/Path")

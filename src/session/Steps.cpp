@@ -433,7 +433,10 @@ double quietMinSeconds()
 
 core::BandwidthResult voiceBandwidth(const std::vector<double>& samples, double rate, core::BandwidthSource source)
 {
-    const auto voice = core::analyseVoiceBandwidth(samples, rate);
+    // 不依赖停顿的缺高频判据只在朗读步开：接通步的输入可能不是人声，那里“测不出”不能改判成“缺高频”
+    core::VoiceBandwidthOptions options;
+    options.noPauseLacking = source == core::BandwidthSource::Speech;
+    const auto voice = core::analyseVoiceBandwidth(samples, rate, options);
     core::BandwidthResult result;
     result.verdict.source = source;
     result.verdict.cause = voice.cause;

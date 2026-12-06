@@ -89,5 +89,6 @@ void evaluatePauseGuard(PauseGuardDiagnostics& pg, const std::vector<double>& wi
 double interquartileRange(std::vector<double> values);
 // 将频率（Hz）换算为 28 段 1/12 倍频程高段栅格（4–19 kHz）中最近频带的索引并夹紧到有效范围。
 std::size_t topBandIndex(double hz);
-BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& samples, double sampleRate);
+BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& samples, double sampleRate,
+                                                const VoiceBandwidthOptions& options = {});
 } // namespace miciri::core::voice

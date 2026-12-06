@@ -679,7 +679,8 @@ double pathSpeechDropDb(const std::array<double, kVoiceSpectrumBands>& speechDb,
     std::vector<double> above;
     for (std::size_t i = 0; i < kVoiceSpectrumBands; ++i)
     {
-        if (fEx[i] >= cutoffHz / b::path_confirm_below_div[0] && fEx[i] <= cutoffHz / b::path_confirm_below_div[1])
+        if (std::isfinite(speechDb[i]) && fEx[i] >= cutoffHz / b::path_confirm_below_div[0] &&
+            fEx[i] <= cutoffHz / b::path_confirm_below_div[1])
             below.push_back(speechDb[i]);
         if (bandValid[i] && fEx[i] >= b::path_confirm_above_mult[0] * cutoffHz &&
             fEx[i] <= b::path_confirm_above_mult[1] * cutoffHz)
@@ -707,7 +708,8 @@ SpeechEdge detectSpeechEdge(const std::array<double, kVoiceSpectrumBands>& speec
                             const std::array<double, kVoiceSpectrumBands>& fEx)
 {
     SpeechEdge e;
-    std::array<double, kVoiceSpectrumBands> snr{};
+    std::array<double, kVoiceSpectrumBands> snr;
+    snr.fill(std::numeric_limits<double>::quiet_NaN()); // 无效段为 NaN：不当成死带，也过不了活带检查
     bool anyValid = false;
     for (std::size_t i = 0; i < kVoiceSpectrumBands; ++i)
     {
@@ -723,15 +725,20 @@ SpeechEdge detectSpeechEdge(const std::array<double, kVoiceSpectrumBands>& speec
     while (d >= 1 && snr[d - 1] <= b::edge_dead_max_db)
         --d;
     e.deadStart = d;
-    e.midSnrDb = dsp::median(std::vector<double>(snr.begin() + static_cast<std::ptrdiff_t>(kBandEdgeMidFirst),
-                                                 snr.begin() + static_cast<std::ptrdiff_t>(kBandEdgeMidLast + 1)));
+    std::vector<double> mid;
+    for (std::size_t i = kBandEdgeMidFirst; i <= kBandEdgeMidLast; ++i)
+        if (std::isfinite(snr[i]))
+            mid.push_back(snr[i]);
+    if (mid.empty())
+        return e;
+    e.midSnrDb = dsp::median(std::move(mid));
     const auto minBands = static_cast<std::size_t>(b::edge_dead_min_bands);
     if (d > e.top || e.top - d + 1 < minBands || d < kBandEdgeDeadFirst || d > kBandEdgeDeadLast)
         return e;
     for (std::size_t i = d; i <= e.top; ++i)
-        if (snr[i] < b::edge_dead_min_db)
+        if (!(snr[i] >= b::edge_dead_min_db))
             return e;
-    if (snr[d - 2] < b::edge_alive2_min_db || snr[d - 3] < b::edge_alive3_min_db ||
+    if (!(snr[d - 2] >= b::edge_alive2_min_db) || !(snr[d - 3] >= b::edge_alive3_min_db) ||
         !(e.midSnrDb >= b::edge_mid_snr_min_db))
         return e;
     const double half = snr[d - 2] * b::edge_cross_frac;
@@ -855,7 +862,8 @@ std::size_t topBandIndex(double hz)
     return static_cast<std::size_t>(std::clamp<long long>(j, 0, static_cast<long long>(kTopBands - 1)));
 }
 
-BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& samples, double sampleRate)
+BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& samples, double sampleRate,
+                                                const VoiceBandwidthOptions& options)
 {
     BandwidthAnalysis analysis;
     auto& result = analysis.result;
@@ -1111,7 +1119,7 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
         // 完整判定顺序：3a 路径 < 10 kHz（仅停顿防护通过，需人声落差确认）→ 3b 噪声上端 10–15.75 kHz（需人声顶端确认）→
         // 3c 人声高出停顿的边缘（停顿可信时）→ 4 擦音不足 → 5 原缺高频 → 6 说话谱上端截止 →
         // 7 正常（16 kHz 起人声不高出停顿时改报高频被盖住）→ 8 低电平（停顿不足或最低 20% 混进人声时改报缺少停顿）。
-        // 最后，本要报缺少停顿、低电平或擦音不足时，再看不依赖停顿的极端缺高频判据。
+        // 最后 9 不依赖停顿的极端缺高频：本要报缺少停顿、低电平或擦音不足时才看，且只在选项 noPauseLacking 开时生效。
         bool topCutConfirmed = true;
         if (topGridValid)
         {
@@ -1190,7 +1198,7 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
 
     // 不依赖停顿的极端缺高频：只看说话谱本身（底噪只会让它偏高，不会造成误报），5–8 kHz 与 10–12.5 kHz 两组人声
     // 都比 200–1000 Hz 峰值低过门槛才判缺。只在本要报缺少停顿、低电平或擦音不足时生效，不推翻其他结论。
-    if (!hasInvalidSamples)
+    if (options.noPauseLacking && !hasInvalidSamples)
     {
         const double sRef = speechRefDb(m.spectrumSpeechDb);
         edge.m58Db = speechBandMedianRel(m.spectrumSpeechDb, b::nopause_m58_band_hz, sRef);
@@ -1219,8 +1227,9 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
 }
 } // namespace voice
 
-VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double sampleRate)
+VoiceBandwidth analyseVoiceBandwidth(const std::vector<double>& samples, double sampleRate,
+                                     const VoiceBandwidthOptions& options)
 {
-    return voice::analyseVoiceBandwidthWithDiag(samples, sampleRate).result;
+    return voice::analyseVoiceBandwidthWithDiag(samples, sampleRate, options).result;
 }
 } // namespace miciri::core
