@@ -533,6 +533,32 @@ NoiseCliff12 detectNoiseCliff12(double wideQuietDb, const std::array<double, kTo
     return {};
 }
 
+struct NoiseConfirm12
+{
+    double speechTopRelDb = std::numeric_limits<double>::quiet_NaN();
+    double speechTopDropDb = std::numeric_limits<double>::quiet_NaN();
+    double topSnrDb = std::numeric_limits<double>::quiet_NaN();
+    bool confirmed = false;
+};
+
+// 步骤 3b 人声顶端确认：高底噪且底噪自身在高频下滑时，需由 17.8–18.8 kHz 人声明显衰减或贴近底噪来印证截断。
+NoiseConfirm12 confirmNoiseTopCut12(const std::array<double, kTopBands>& s12,
+                                    const std::array<double, kTopBands>& noise12, double sRef)
+{
+    const std::size_t topFirst = voice::topBandIndex(b::topcut_noise_speech_top_min_hz);
+    const std::size_t leftLast = voice::topBandIndex(b::topcut_speech_left_snr_max_hz);
+    const double speechTop = medianSlice(s12, topFirst, kTopBands - 1);
+    const double speechTopRel = speechTop - sRef;
+    const double speechTopDrop = medianSlice(s12, 0, leftLast) - speechTop;
+    const double topSnrDb = speechTop - medianSlice(noise12, topFirst, kTopBands - 1);
+    // 读数非有限时无从确认，按栅格无效同样处理：照旧放行，不让这道门悄悄吞掉截断
+    const bool readingsFinite = std::isfinite(speechTopRel) && std::isfinite(speechTopDrop) && std::isfinite(topSnrDb);
+    const bool branchA = speechTopRel <= b::topcut_noise_confirm_speech_top_max_db &&
+                         speechTopDrop >= b::topcut_noise_confirm_speech_drop_min_db;
+    const bool branchB = topSnrDb <= b::topcut_noise_confirm_top_snr_max_db;
+    return {speechTopRel, speechTopDrop, topSnrDb, !readingsFinite || branchA || branchB};
+}
+
 // 1/12 倍频程说话谱上端截止检测（步骤 6，归因话筒）；若底噪已检出 ≥16 kHz 抗混叠则直接跳过。
 voice::TopCutDiagnostics detectSpeechTopCut12(bool aa16Flag, double noiseCutoffHz,
                                               const std::array<double, kTopBands>& s12,
@@ -942,15 +968,24 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
         if (topGridValid)
             analysis.topCut = detectSpeechTopCut12(n12Cliff.aa16Flag, n12Cliff.cutoffHz, s12, n12, x12, fEx12, sRef);
 
-        // 完整判定顺序：3a 路径 < 10 kHz（仅停顿防护通过）→ 3b 噪声上端 10–15.75 kHz → 4 擦音不足 → 5 原缺高频 →
-        // 6 说话谱上端截止 → 7 正常 → 8 低电平（停顿不足或最低 20% 混进人声时改报缺少停顿）。
+        // 完整判定顺序：3a 路径 < 10 kHz（仅停顿防护通过）→ 3b 噪声上端 10–15.75 kHz（需人声顶端确认）→
+        // 4 擦音不足 → 5 原缺高频 → 6 说话谱上端截止 → 7 正常 → 8 低电平（停顿不足或最低 20% 混进人声时改报缺少停顿）。
+        bool topCutConfirmed = true;
+        if (topGridValid)
+        {
+            const NoiseConfirm12 nc = confirmNoiseTopCut12(s12, cutoffN12P50, sRef);
+            analysis.topCut.noiseConfirmSpeechTopRelDb = nc.speechTopRelDb;
+            analysis.topCut.noiseConfirmSpeechTopDropDb = nc.speechTopDropDb;
+            analysis.topCut.noiseConfirmTopSnrDb = nc.topSnrDb;
+            topCutConfirmed = nc.confirmed;
+        }
         if (pg.passed && p1Fc > 0.0 && p1Fc < b::cutoff_lacking_below_hz)
         {
             result.state = VoiceBandwidthState::Lacking;
             result.cause = VoiceBandwidthCause::Path;
             m.cutoffHz = p1Fc;
         }
-        else if (n12Cliff.cutoffHz > 0.0 || p1Fc >= b::cutoff_lacking_below_hz)
+        else if (topCutConfirmed && (n12Cliff.cutoffHz > 0.0 || p1Fc >= b::cutoff_lacking_below_hz))
         {
             result.state = VoiceBandwidthState::Cutoff;
             result.cause = pg.passed ? VoiceBandwidthCause::Path : VoiceBandwidthCause::Unknown;

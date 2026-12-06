@@ -246,6 +246,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Fixed
 
+- Voice high-frequency analysis: full-band speech in high background noise (especially when the noise floor itself rolls off in the highs) is no longer falsely reported as a ~12–13 kHz cutoff; the noise-cliff branch now requires confirmation from the upper speech band.
+
 - Keep report cards readable with low-frequency guidance in Chinese, English, and French. A fresh low-frequency warning stays visible when the high-frequency result expires.
 
 - Voice high-frequency analysis: short, continuous readings without a real pause no longer mistake trailing voice for an
