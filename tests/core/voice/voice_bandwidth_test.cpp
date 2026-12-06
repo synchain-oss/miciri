@@ -1146,7 +1146,7 @@ TEST_CASE("截止上方叠加嘶声、停顿降噪与无停顿时的人声高频
         CHECK(full.result.unknownReason == VoiceBandwidthUnknown::NoPause);
     }
 
-    SECTION("选项关闭（接通步）：同一段没有停顿、2 kHz 起陡降的信号不报缺高频，原因与没有这条判据时一致")
+    SECTION("选项关闭（连接步）：同一段没有停顿、2 kHz 起陡降的信号不报缺高频，原因与没有这条判据时一致")
     {
         const auto x = butterworthLowpass3db(sustainedVoice(fs, 5.0), 8, 2000.0, fs);
         VoiceBandwidthOptions off;

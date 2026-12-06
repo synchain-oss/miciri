@@ -64,7 +64,7 @@ struct VoiceBandwidth
 
 struct VoiceBandwidthOptions
 {
-    // 不依赖停顿的极端缺高频判据。输入确定是人声（朗读步）时开；接通步的输入可能是测试音、低次谐波或电流声，必须关。
+    // 不依赖停顿的极端缺高频判据。输入确定是人声（距离步读例句）时开；连接步的输入可能是测试音、低次谐波或电流声，必须关。
     bool noPauseLacking = true;
 };
 
