@@ -994,7 +994,7 @@ export default {
         "flow.bw.lowcut.path":
             "Votre voix manque nettement de graves. Les fréquences sous environ {hz}\u00a0Hz semblent coupées dans le trajet audio, souvent par le mode appel ou un filtre coupe-bas intégré. Vérifiez votre appareil d’entrée et sa connexion.",
         "flow.bw.lowcut.voice":
-            "Votre voix manque nettement de graves, avec presque plus de voix sous environ {hz}\u00a0Hz. C’est souvent dû à un filtre coupe-bas intégré au micro ou à l’appareil. Vérifiez votre appareil d’entrée et sa connexion.",
+            "Votre voix manque nettement de graves, avec presque aucune voix sous environ {hz}\u00a0Hz. C’est souvent dû à un filtre coupe-bas intégré au micro ou à l’appareil. Vérifiez votre appareil d’entrée et sa connexion.",
         "flow.bw.voice.cutoff":
             "Anomalie dans les aigus\u202f: presque rien de la voix ne passe au-dessus d’environ {khz}\u00a0kHz. Cela peut venir de la limite du micro lui-même ou du trajet audio (appareil, type de connexion et fréquence d’échantillonnage).",
         "flow.bw.voice.path":

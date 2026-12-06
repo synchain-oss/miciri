@@ -96,7 +96,7 @@ try {
             lowLabel: "Environ 300 Hz",
             phoneHigh: "environ 3,4 kHz",
             lowPath: "coupées dans le trajet audio",
-            lowVoice: "presque plus de voix sous",
+            lowVoice: "presque aucune voix sous",
             pillLow: "Graves manquants",
         },
     })) {
