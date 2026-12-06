@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { el } from "../../shared/dom.js";
+import { el, svg } from "../../shared/dom.js";
 import { fixed, integer, withUnit } from "../../shared/numfmt.js";
 import { signed } from "../flow/flow-core.js";
 import { ENUM_PHRASE_CHECK_ITEM } from "../../shared/bridge-api.js";
@@ -8,16 +8,50 @@ import { PHRASE_PRESETS, phraseFailure, phrasePreset, phraseResult } from "./phr
 
 export const phraseEntry = (ctx) => button(ctx.t, "entry", "phrase.title", () => ctx.go("phrase"));
 
-function button(t, part, key, click, { primary, disabled, pressed, describedby, ariaDisabled } = {}) {
+function button(t, part, key, click, { primary, disabled, pressed, describedby } = {}) {
     return el("button", {
         type: "button",
         class: primary ? "sc-btn sc-btn--cta sc-btn--lg" : "sc-btn",
         text: t(key),
         disabled,
-        aria: { pressed, describedby, disabled: ariaDisabled },
+        aria: { pressed, describedby },
         data: { part: `phrase-${part}`, glow: "1" },
         on: { click },
     });
+}
+
+// 小锁：最后一项亮着却点不灭时，代替指示灯告诉用户“这一项锁住了”，不只靠鼠标形状
+function lockIcon() {
+    return svg(
+        "svg",
+        { class: "phr__lock", viewBox: "0 0 10 12", aria: { hidden: "true" } },
+        svg("rect", { x: "1.5", y: "5.2", width: "7", height: "5.6", rx: "1.3" }),
+        svg("path", { d: "M3.1 5.2V3.7a1.9 1.9 0 0 1 3.8 0v1.5" }),
+    );
+}
+
+/**
+ * 可点亮的玻璃开关：评估项与预设分段钮共用。亮灭只由 aria-pressed 表达，样式也只认它，读屏和画面是同一个真源。
+ * locked（最后一项）与 inert（命令在路上）都挂 aria-disabled、点了不发命令；只有 locked 换成小锁，
+ * 免得每次改选项时所有按钮闪一下锁。fieldset 整体 disabled（录音中）时按钮是原生禁用，不走这里。
+ */
+function toggle(t, part, key, click, { on, locked = false, inert = false, cls, lamp = false }) {
+    return el(
+        "button",
+        {
+            type: "button",
+            class: cls,
+            aria: { pressed: on ? "true" : "false", disabled: locked || inert ? "true" : undefined },
+            data: { part: `phrase-${part}`, glow: "1", locked },
+            on: {
+                click: () => {
+                    if (!locked && !inert) click();
+                },
+            },
+        },
+        lamp ? (locked ? lockIcon() : el("i", { class: "phr__lamp", aria: { hidden: "true" } })) : null,
+        el("span", { text: t(key) }),
+    );
 }
 
 function checkControls(t, checks, command, disabled, pending) {
@@ -29,107 +63,168 @@ function checkControls(t, checks, command, disabled, pending) {
         el(
             "div",
             { class: "phr__presets" },
-            Object.entries(PHRASE_PRESETS).map(([id, items]) =>
-                button(
-                    t,
-                    "preset-" + id,
-                    "phrase.preset." + id,
-                    () => {
-                        if (!pending) command("setPhraseChecks", items);
-                    },
-                    { pressed: preset === id, ariaDisabled: pending || undefined },
+            el(
+                "div",
+                { class: "phr__seg" },
+                Object.entries(PHRASE_PRESETS).map(([id, items]) =>
+                    toggle(t, "preset-" + id, "phrase.preset." + id, () => command("setPhraseChecks", items), {
+                        on: preset === id,
+                        inert: pending,
+                        cls: "phr__seg-btn",
+                    }),
                 ),
             ),
-            el("span", {
-                role: "status",
-                data: { part: "phrase-preset-custom" },
-                text: preset === "custom" ? t("phrase.preset.custom") : "",
-            }),
+            // 只读的状态标记：当前选择不等于任何预设时出现；不是自定义时没有子节点，:empty 让它不占位
+            el(
+                "span",
+                { class: "phr__custom", role: "status", data: { part: "phrase-preset-custom" } },
+                preset === "custom"
+                    ? [el("i", { class: "phr__custom-dot", aria: { hidden: "true" } }), t("phrase.preset.custom")]
+                    : null,
+            ),
         ),
         el(
             "div",
-            { class: "phr__choices" },
+            { class: "phr__toggles" },
             ENUM_PHRASE_CHECK_ITEM.map((id) => {
-                const selected = checks.includes(id);
-                const locked = pending || (selected && checks.length === 1);
-                return el(
-                    "label",
-                    {},
-                    el("input", {
-                        type: "checkbox",
-                        checked: selected,
-                        aria: { disabled: locked || undefined },
-                        data: { part: "phrase-check-" + id },
-                        on: {
-                            click: (event) => {
-                                if (locked) event.preventDefault();
-                            },
-                            change: (event) =>
-                                command(
-                                    "setPhraseChecks",
-                                    ENUM_PHRASE_CHECK_ITEM.filter((item) =>
-                                        item === id ? event.target.checked : checks.includes(item),
-                                    ),
-                                ),
-                        },
-                    }),
-                    t("phrase.measure." + id),
+                const on = checks.includes(id);
+                return toggle(
+                    t,
+                    "check-" + id,
+                    "phrase.measure." + id,
+                    () =>
+                        command(
+                            "setPhraseChecks",
+                            ENUM_PHRASE_CHECK_ITEM.filter((item) => (item === id ? !on : checks.includes(item))),
+                        ),
+                    { on, locked: on && checks.length === 1, inert: pending, cls: "phr__toggle", lamp: true },
                 );
             }),
         ),
     );
 }
 
+const dbOr = (t, value) => (Number.isFinite(value) ? withUnit(signed(value), "dB") : t("phrase.measure.missing"));
+
 function reading(t, row, result) {
     const { id, delta } = row;
-    const db = (value) => (Number.isFinite(value) ? withUnit(signed(value), "dB") : t("phrase.measure.missing"));
     if (id === "distance")
-        return t("phrase.check.distance-reading", { level: db(result.levelDeltaDb), low: db(result.lowDeltaDb) });
+        return t("phrase.check.distance-reading", {
+            level: dbOr(t, result.levelDeltaDb),
+            low: dbOr(t, result.lowDeltaDb),
+        });
     if (!Number.isFinite(delta)) return t("phrase.measure.missing");
     if (id === "pitch") return t("phrase.semitones", { n: signed(delta) });
     if (id === "rate") return t("phrase.rate-value", { n: integer(delta * 100) });
-    return db(delta);
+    return dbOr(t, delta);
 }
 
-function tolerance(t, row, result) {
+// 合格区间的文字（浮层里用）：对称项写成 −容差 … +容差；语速按 log2 容差换回百分比，两端不对称
+// （例如 log2 容差 0.25 时是 84% … 119%）。远近不是单一容差，另由 distanceTip 给两条门限。
+function tolerance(t, row) {
     const { id, limit } = row;
-    const db = (value) => (Number.isFinite(value) ? withUnit(fixed(value, 1), "dB") : t("phrase.measure.missing"));
-    if (id === "distance")
-        return t("phrase.check.limit", {
-            n: t("phrase.check.distance-reading", {
-                level: db(result.distanceLevelLimitDb),
-                low: db(result.distanceLowSupportDb),
-            }),
-        });
     if (!Number.isFinite(limit)) return null;
     if (id === "rate")
-        return t("phrase.check.rate-limit", { min: integer(100 * 2 ** -limit), max: integer(100 * 2 ** limit) });
-    const value = id === "pitch" ? t("phrase.semitones", { n: fixed(limit, 1) }) : db(limit);
-    return t("phrase.check.limit", { n: "±" + value });
+        return t("phrase.rate-value", {
+            n: t("phrase.tip.span", { min: integer(100 * 2 ** -limit), max: integer(100 * 2 ** limit) }),
+        });
+    const span = t("phrase.tip.span", { min: signed(-limit), max: signed(limit) });
+    return id === "pitch" ? t("phrase.semitones", { n: span }) : withUnit(span, "dB");
 }
 
-function checkLine(t, row, result) {
-    const { id, status, position } = row;
-    const limit = tolerance(t, row, result);
+// 远近的两条读数与各自的门限，加一句判定规则：只给数不给规则，用户看不懂为什么音量差了 5 dB 还算“没动”。
+// 规则只写一行：浮层要能放在第一行上方或下方而不盖住上面那排开关
+function distanceTip(t, result) {
+    const gate = (value) =>
+        Number.isFinite(value) ? t("phrase.tip.threshold", { n: withUnit(fixed(value, 1), "dB") }) : null;
+    return {
+        pairs: [
+            [t("phrase.axis.level", { n: dbOr(t, result.levelDeltaDb) }), gate(result.distanceLevelLimitDb)],
+            [t("phrase.axis.low", { n: dbOr(t, result.lowDeltaDb) }), gate(result.distanceLowSupportDb)],
+        ],
+        note: t("phrase.tip.distance-rule"),
+        lead: "value",
+    };
+}
+
+// 浮层：平时透明但留在无障碍树里（读屏的浏览模式照样读得到），悬停或键盘聚焦到这一行时显出来。
+// 深色底挂 dk，与电平表的悬停提示同一套配方，小字字重按深色面处理。
+function tip(t, row, result, id) {
+    const range = tolerance(t, row);
+    const body =
+        row.id === "distance"
+            ? distanceTip(t, result)
+            : {
+                  pairs: [
+                      [t("phrase.tip.actual"), reading(t, row, result)],
+                      range ? [t("phrase.tip.range"), range] : null,
+                  ].filter(Boolean),
+                  note: null,
+                  lead: "label",
+              };
     return el(
         "div",
-        { class: "phr__row", data: { measure: id, status } },
-        el("span", { text: t("phrase.measure." + id) }),
-        el("strong", { text: t("phrase.check." + status) }),
+        { id, class: "phr__tip dk", role: "tooltip", data: { lead: body.lead } },
         el(
-            "span",
-            { class: "phr__reading" },
-            position === null
-                ? null
-                : el(
-                      "span",
-                      { class: "phr__track", aria: { hidden: true } },
-                      el("i", { class: "phr__zone" }),
-                      el("i", { class: "phr__needle", style: { "--position": position + "%" } }),
-                  ),
-            el("span", { text: reading(t, row, result) }),
-            limit ? el("small", { text: limit }) : null,
+            "div",
+            { class: "phr__tip-grid" },
+            body.pairs.map(([a, b]) => [el("span", { text: a }), b ? el("span", { text: b }) : el("span")]),
         ),
+        body.note ? el("p", { class: "phr__tip-note", text: body.note }) : null,
+    );
+}
+
+// 标尺：左侧区 · 中间合格区 · 右侧区。中点是 0，绿区是 ±1 倍容差，两端是 ±2 倍；出界时点停在端点，
+// 由 data-clamp 画出往外的小箭头。两侧区的种类来自 phrase-core：普通项两侧都不合格；远近的两侧看这一遍的低频，
+// 不合格的一侧在端头标“近”或“远”，低频没跟着变的一侧仍合格（画得比中间浅），低频缺测时两侧是未知
+function track(t, row) {
+    const { sides, mark } = row;
+    const side = (at) => {
+        const kind = sides[at];
+        const word = kind === "closer" || kind === "farther" ? t("phrase.chart." + kind) : null;
+        return el("i", { class: "phr__side", data: { at, side: kind } }, word ? el("span", { text: word }) : null);
+    };
+    return el(
+        "span",
+        { class: "phr__chart phr__track", aria: { hidden: "true" }, data: { zone: mark?.zone } },
+        side("lo"),
+        el("i", { class: "phr__zone" }),
+        side("hi"),
+        mark
+            ? el("i", { class: "phr__dot", data: { clamp: mark.clamp }, style: { "--x": `${mark.position}%` } })
+            : null,
+    );
+}
+
+function value(t, row, result, id) {
+    if (row.id !== "distance") return el("span", { id, class: "phr__value", text: reading(t, row, result) });
+    return el(
+        "span",
+        { id, class: "phr__value phr__value--pair" },
+        el("span", { text: t("phrase.axis.level", { n: dbOr(t, result.levelDeltaDb) }) }),
+        el("span", { text: t("phrase.axis.low", { n: dbOr(t, result.lowDeltaDb) }) }),
+    );
+}
+
+// 一行：项目名 · 结果 · 图 · 实际值；合格区间收进浮层。行可聚焦（键盘也能看浮层），
+// 读屏的名字是这一行的四样常显内容，描述指向浮层。
+function checkLine(t, row, result) {
+    const { id, status } = row;
+    const ref = (k) => `phrase-${id}-${k}`;
+    return el(
+        "div",
+        {
+            class: "phr__row",
+            role: "group",
+            tabindex: "0",
+            aria: { labelledby: [ref("name"), ref("status"), ref("value")].join(" "), describedby: ref("tip") },
+            data: { part: "phrase-row-" + id, measure: id, status },
+        },
+        el("span", { id: ref("name"), class: "phr__name", text: t("phrase.measure." + id) }),
+        el("strong", { id: ref("status"), class: "phr__status", text: t("phrase.check." + status) }),
+        track(t, row),
+        value(t, row, result, ref("value")),
+        tip(t, row, result, ref("tip")),
     );
 }
 
@@ -177,11 +272,24 @@ function comparisonCard(t, result, checks, detailsOpen) {
             "div",
             { class: "phr__result-foot" },
             readings(t, model.details, result, detailsOpen),
-            model.checked.some((row) => row.position !== null)
-                ? el("span", { class: "phr__legend", text: t("phrase.tolerance") })
-                : null,
+            legends(t, model.checked),
         ),
     );
+}
+
+// 图例：有图就说明绿区；远近条上出现浅绿斜纹（音量过了门限、低频没跟着变，仍合格）时再说明斜纹，免得被读成“快出界了”。
+function legends(t, rows) {
+    const items = [];
+    if (rows.some((row) => row.sides)) items.push(el("span", { class: "phr__legend", text: t("phrase.tolerance") }));
+    if (rows.some((row) => row.id === "distance" && [row.sides?.lo, row.sides?.hi].includes("level-only")))
+        items.push(
+            el("span", {
+                class: "phr__legend phr__legend--level-only",
+                data: { part: "phrase-legend-level-only" },
+                text: t("phrase.legend.level-only"),
+            }),
+        );
+    return items.length ? el("span", { class: "phr__legends" }, items) : null;
 }
 
 export function renderPhrase(state, ctx) {

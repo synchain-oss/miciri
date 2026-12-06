@@ -54,32 +54,180 @@
 .phr__checks {
     min-inline-size: 0;
     margin: 0;
-    padding: var(--sp-8) var(--sp-12);
-    border: 1px solid var(--focus-on-glass);
+    padding: var(--sp-8) var(--sp-12) var(--sp-12);
+    border: 1px solid var(--card-border);
     border-radius: var(--r-lg);
 }
 .phr__presets,
-.phr__choices {
+.phr__toggles {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: var(--sp-8) var(--sp-12);
+    gap: var(--sp-8) var(--sp-10);
 }
-.phr__choices {
-    margin-top: var(--sp-8);
+.phr__toggles {
+    gap: var(--sp-8);
+    margin-top: var(--sp-10);
 }
-.phr__choices label {
+/* 循环朗读这类普通按钮的按下态；评估项与预设的开关另有点亮配方（见下） */
+.phr .sc-btn[aria-pressed="true"] {
+    background: rgba(var(--sem-violet), 0.18);
+    border-color: var(--focus-on-glass);
+}
+
+/* ---- 可点亮的玻璃开关（评估项）与预设分段钮 ----
+   熄灭：玻璃数据卡的配方（底 .10、描边 .24、内高光），字用 --txt-ui，比点亮时浅一档；
+   点亮：底换成更亮更实的白玻璃，只带一丝粉调，描边与外发光都很淡，字回到 --txt-1。
+   两态主要靠底的明暗与指示灯的空心、实心区分，不靠颜色浓。 */
+.phr__seg {
+    display: inline-flex;
+    gap: var(--sp-2);
+    padding: var(--sp-2);
+    border-radius: var(--r-pill);
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    box-shadow: var(--card-inset);
+}
+.phr__toggle,
+.phr__seg-btn {
     display: inline-flex;
     align-items: center;
-    gap: var(--sp-4);
+    gap: var(--sp-6);
+    border-radius: var(--r-pill);
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+    box-shadow: var(--card-inset);
+    color: var(--txt-ui);
+    font-family: var(--ff-sans);
+    font-size: var(--fs-130);
+    font-weight: var(--fw-ui);
+    line-height: 1.3;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        translate var(--dur-1) var(--ease),
+        background var(--dur-1) var(--ease),
+        border-color var(--dur-1) var(--ease),
+        box-shadow var(--dur-1) var(--ease),
+        color var(--dur-1) var(--ease);
 }
-.phr__choices input:focus-visible {
+.phr__toggle {
+    padding: var(--sp-5) var(--sp-13) var(--sp-5) var(--sp-10);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+}
+/* 分段里的两枚不各自带底：外框就是那块玻璃，熄灭的一枚透出它 */
+.phr__seg-btn {
+    padding: var(--sp-4) var(--sp-16);
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+}
+.phr__toggle:not(:disabled, [aria-disabled="true"]):hover {
+    translate: 0 -1px;
+    color: var(--txt-1);
+    background: var(--w-20);
+    box-shadow: var(--sh-sm), var(--card-inset);
+}
+.phr__seg-btn:not(:disabled, [aria-disabled="true"]):hover {
+    color: var(--txt-1);
+    background: var(--w-20);
+}
+.phr__toggle[aria-pressed="true"],
+.phr__seg-btn[aria-pressed="true"] {
+    color: var(--txt-1);
+    background: linear-gradient(180deg, rgba(var(--lit), 0.14), rgba(var(--lit), 0.05)), rgba(var(--wh), 0.58);
+    border-color: rgba(var(--lit), 0.42);
+    box-shadow:
+        0 0 8px rgba(var(--lit), 0.26),
+        var(--sh-xs),
+        inset 0 1px 0 rgba(var(--wh), 0.9);
+}
+.phr__toggle[aria-pressed="true"]:not(:disabled, [aria-disabled="true"]):hover,
+.phr__seg-btn[aria-pressed="true"]:not(:disabled, [aria-disabled="true"]):hover {
+    background: linear-gradient(180deg, rgba(var(--lit), 0.16), rgba(var(--lit), 0.06)), rgba(var(--wh), 0.7);
+    box-shadow:
+        0 0 10px rgba(var(--lit), 0.34),
+        var(--sh-sm),
+        inset 0 1px 0 rgba(var(--wh), 0.95);
+}
+.phr__toggle:focus-visible,
+.phr__seg-btn:focus-visible {
     outline: 2px solid var(--focus-on-glass);
     outline-offset: 2px;
 }
-.phr [aria-pressed="true"] {
-    background: rgba(var(--sem-violet), 0.18);
-    border-color: var(--focus-on-glass);
+/* 命令在路上或最后一项：点了没反应，鼠标形状先说出来 */
+.phr__toggle[aria-disabled="true"],
+.phr__seg-btn[aria-disabled="true"] {
+    cursor: not-allowed;
+}
+/* 录音中整组原生禁用：整体淡下去，亮着的仍看得出亮着 */
+.phr__toggle:disabled,
+.phr__seg-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+/* 指示灯：熄灭是空心小圈，点亮是实心的小点（整颗按钮上唯一一处实色的粉） */
+.phr__lamp {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 1.5px solid rgba(var(--txt-1-rgb), 0.32);
+    transition:
+        background var(--dur-1) var(--ease),
+        box-shadow var(--dur-1) var(--ease),
+        border-color var(--dur-1) var(--ease);
+}
+[aria-pressed="true"] > .phr__lamp {
+    border-color: rgb(var(--lit));
+    background: rgb(var(--lit));
+    box-shadow: 0 0 3px rgba(var(--lit), 0.5);
+}
+.phr__lock {
+    flex: none;
+    width: 9px;
+    height: 11px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.3;
+    stroke-linecap: round;
+}
+/* 锁住的最后一项：仍是亮着的，但不发光、描边改虚线，和可点的亮钮分开 */
+.phr__toggle[data-locked] {
+    border-style: dashed;
+    box-shadow:
+        var(--sh-xs),
+        inset 0 1px 0 rgba(var(--wh), 0.9);
+}
+
+/* “自定义”：只读的小标记，比按钮小一号、不浮起、玻璃底；粉色小点与亮着的开关上的指示灯同色，说明它说的是那组开关 */
+.phr__custom {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-5);
+    padding: var(--sp-2) var(--sp-8) var(--sp-2) var(--sp-6);
+    border-radius: var(--r-pill);
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+    color: var(--txt-label);
+    font-family: var(--ff-mono);
+    font-size: var(--fs-110);
+    font-weight: var(--fw-ui);
+    letter-spacing: var(--mono-ls-tag);
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.phr__custom:empty {
+    display: none;
+}
+.phr__custom-dot {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgb(var(--lit));
 }
 .phr__round {
     white-space: nowrap;
@@ -99,62 +247,282 @@
     color: var(--tn-ink);
     font-size: var(--fs-160);
 }
+/* 四列对齐靠 subgrid：每一行自己是一个可悬停、可聚焦的盒子，列宽又跨行一致（图都一样宽，0 点上下对齐） */
 .phr__check-results {
     display: grid;
-    gap: var(--sp-4);
-    margin: var(--sp-4) 0;
+    grid-template-columns: max-content max-content minmax(8rem, 1fr) max-content;
+    column-gap: var(--sp-16);
+    row-gap: var(--sp-2);
+    margin: var(--sp-4) calc(-1 * var(--sp-8));
 }
 .phr__row {
+    position: relative;
+    grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: minmax(4em, 1fr) minmax(5em, 1fr) minmax(0, 4fr);
+    grid-template-columns: subgrid;
     align-items: center;
-    gap: var(--sp-12);
+    min-height: 24px;
+    padding: var(--sp-2) var(--sp-8);
+    line-height: 1.3;
+    border: 1px solid transparent;
+    border-radius: var(--r-sm);
+    outline: none;
+    transition:
+        translate var(--dur-1) var(--ease),
+        background var(--dur-1) var(--ease),
+        border-color var(--dur-1) var(--ease),
+        box-shadow var(--dur-1) var(--ease);
 }
-.phr__reading {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--sp-4) var(--sp-8);
+.phr__row:is(:hover, :focus-visible) {
+    z-index: 1;
+    translate: 0 -1px;
+    background: var(--w-20);
+    border-color: var(--card-border);
+    box-shadow: var(--sh-sm), var(--card-inset);
 }
-.phr__reading small {
-    color: var(--txt-ui);
-    font-size: var(--fs-125);
+.phr__row:focus-visible {
+    outline: 2px solid var(--focus-on-glass);
+    outline-offset: 1px;
+}
+.phr__status {
+    white-space: nowrap;
+    color: var(--ink-gray);
+}
+.phr__row[data-status="pass"] .phr__status {
+    color: var(--ink-green);
+}
+.phr__row[data-status="fail"] .phr__status {
+    color: var(--ink-amber);
+}
+.phr__value {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.phr__value--pair {
+    display: grid;
+    line-height: 1.3;
+}
+
+/* ---- 图：合格区间 + 这一遍的位置 ----
+   每一项都是同一把一维标尺：中间 50% 是一倍容差以内的合格区，两侧各 25% 是一倍到两倍。
+   色调与判定一一对应：绿是合格区，琥珀是不通过的区；点的深色芯配白圈，落在绿上、琥珀上都看得清。
+   色值收在这几个变量里，过期时整组换成灰。 */
+.phr__chart {
+    position: relative;
+    display: block;
+    --dot-ink: var(--txt-1);
+    --fail-fill: rgba(var(--sem-amber), 0.28);
+    --fail-ink: var(--ink-amber);
+    --ok-fill: var(--zone-ok);
+    --ok-edge: var(--zone-ok-edge);
+    --unknown-hatch: rgba(var(--sem-gray), 0.34);
+    transition: filter var(--dur-1) var(--ease);
 }
 .phr__track {
-    position: relative;
-    display: flex;
-    align-items: center;
-    height: 8px;
-    flex: 1 0 3rem;
-    margin-inline: var(--sp-2);
-    border-radius: var(--r-lg);
-    background: rgba(var(--sem-gray), 0.25);
+    height: 10px;
+    border-radius: var(--r-pill);
+    background: rgba(var(--wh), 0.12);
+    box-shadow: inset 0 1px 2px rgba(var(--ink), 0.12);
 }
 .phr__zone {
     position: absolute;
     inset: 0 25%;
-    background: var(--zone-ok);
-    border-inline: 1px solid var(--zone-ok-edge);
+    background: var(--ok-fill);
+    border-inline: 1px solid var(--ok-edge);
 }
-.phr__needle {
+/* 两侧区：普通项两侧都不合格；远近看这一遍的低频（phrase-core 的 distanceSides）。
+   不通过的区与合格区各画各的、互不叠：绿叠在琥珀上会发浑，和电平表目标区间的绿对不上。 */
+.phr__side {
     position: absolute;
-    left: var(--position);
-    width: 3px;
-    height: 14px;
-    transform: translateX(-50%);
-    border-radius: var(--r-lg);
-    background: var(--txt-1);
+    top: 0;
+    bottom: 0;
+    width: 25%;
+    font-style: normal;
 }
-.phr__result[data-stale] .phr__zone {
-    background: rgba(var(--sem-gray), 0.32);
-    border-color: var(--sem-gray-ink);
+.phr__side[data-at="lo"] {
+    left: 0;
+    border-radius: var(--r-pill) 0 0 var(--r-pill);
 }
-.phr__result[data-stale] .phr__needle,
+.phr__side[data-at="hi"] {
+    right: 0;
+    border-radius: 0 var(--r-pill) var(--r-pill) 0;
+}
+.phr__side:is([data-side="fail"], [data-side="closer"], [data-side="farther"]) {
+    background: var(--fail-fill);
+}
+/* 远近：音量变了但低频没跟着变，仍合格。用合格区的绿画斜纹，比中间的实心绿浅一档，读得出“合格，但和中间不是一回事” */
+.phr__side[data-side="level-only"] {
+    background: repeating-linear-gradient(-45deg, var(--ok-fill) 0 2px, transparent 2px 5px);
+}
+/* 低频缺测：这一侧算不算挪了不知道，画灰色斜纹，不给判断 */
+.phr__side[data-side="unknown"] {
+    background: repeating-linear-gradient(-45deg, var(--unknown-hatch) 0 1px, transparent 1px 4px);
+}
+/* “近”“远”挂在不通过那一侧的端头下方：标尺只有 10px 高，字放不进去；靠端头对齐，不会伸出标尺两端。
+   远近这一行的读数是两行，行比标尺高，这行小字落在行内的空白里，不把行撑高 */
+.phr__side > span {
+    position: absolute;
+    top: calc(100% + 3px);
+    font-family: var(--ff-mono);
+    font-size: var(--fs-105);
+    font-weight: var(--fw-ui);
+    line-height: 1;
+    color: var(--fail-ink);
+    white-space: nowrap;
+}
+.phr__side[data-at="lo"] > span {
+    left: 2px;
+}
+.phr__side[data-at="hi"] > span {
+    right: 2px;
+}
+/* 0 点（和参考一样）的细刻线 */
+.phr__track::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -2px;
+    bottom: -2px;
+    width: 1px;
+    translate: -50% 0;
+    background: rgba(var(--txt-1-rgb), 0.28);
+}
+.phr__dot {
+    position: absolute;
+    left: var(--x);
+    top: 50%;
+    z-index: 1;
+    width: 11px;
+    height: 11px;
+    box-sizing: border-box;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: var(--dot-ink);
+    border: 2px solid rgba(var(--wh), 0.92);
+    box-shadow: var(--sh-xs);
+    transition: scale var(--dur-1) var(--ease);
+}
+/* 出界：点停在端点，往出界的方向多一个小三角 */
+.phr__dot[data-clamp]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    border: 4px solid transparent;
+}
+.phr__dot[data-clamp="hi"]::after {
+    left: calc(100% + 1px);
+    border-right-width: 0;
+    border-left-color: var(--dot-ink);
+}
+.phr__dot[data-clamp="lo"]::after {
+    right: calc(100% + 1px);
+    border-left-width: 0;
+    border-right-color: var(--dot-ink);
+}
+.phr__row:is(:hover, :focus-visible) .phr__dot {
+    scale: 1.2;
+}
+
+/* 缺测：区间照画、不画点，整条标尺褪色（用饱和度而不是透明度：“近”“远”的字仍要清楚） */
+.phr__row[data-status="unknown"] .phr__chart {
+    filter: saturate(0.15);
+}
+
+/* 过期：整卡转灰 */
+.phr__result[data-stale] .phr__chart {
+    --dot-ink: var(--sem-gray-ink);
+    --fail-fill: rgba(var(--sem-gray), 0.16);
+    --fail-ink: var(--ink-gray);
+    --ok-fill: rgba(var(--sem-gray), 0.32);
+    --ok-edge: var(--sem-gray-ink);
+}
+.phr__result[data-stale] .phr__status {
+    color: var(--ink-gray);
+}
 .phr__result[data-stale] .phr__legend::before {
     background: var(--sem-gray-ink);
 }
 .phr__result[data-stale] {
     color: var(--ink-gray);
+}
+
+/* ---- 悬停与聚焦的浮层：具体数值与合格区间 ----
+   右对齐，不伸出页面右缘。一般放在行的上方：上面有上一行和卡头，往上开不会把结果卡撑高。
+   第一行例外，往下开：它上面只有卡头，往上开会越过卡片盖住评估项那排开关。
+   平时只是透明（不是 display:none），读屏的浏览模式照样能读到区间。 */
+.phr__tip {
+    position: absolute;
+    right: var(--sp-8);
+    bottom: calc(100% + var(--sp-4));
+    z-index: 6;
+    width: max-content;
+    max-width: min(calc(100% - var(--sp-16)), 360px);
+    box-sizing: border-box;
+    padding: var(--sp-6) var(--sp-10);
+    border-radius: var(--r-micro);
+    background: var(--dark-menu);
+    border: 1px solid rgba(var(--wh), 0.16);
+    box-shadow: var(--dark-toast-shadow);
+    color: var(--txt-dark-2);
+    font-family: var(--ff-mono);
+    font-size: var(--fs-105);
+    font-weight: var(--fw-ui);
+    line-height: 15px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    opacity: 0;
+    translate: 0 3px;
+    pointer-events: none;
+    transition:
+        opacity var(--dur-1) var(--ease),
+        translate var(--dur-1) var(--ease);
+}
+.phr__row:first-child .phr__tip {
+    top: calc(100% + var(--sp-4));
+    bottom: auto;
+    translate: 0 -3px;
+}
+.phr__row:is(:hover, :focus-visible) .phr__tip {
+    opacity: 1;
+    translate: 0 0;
+}
+.phr__tip-grid {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    gap: 1px var(--sp-10);
+}
+/* 一维项左列是“实际 / 合格”这类标签，远近左列是读数本身，淡的一列跟着换 */
+.phr__tip[data-lead="label"] .phr__tip-grid > span:nth-child(odd),
+.phr__tip[data-lead="value"] .phr__tip-grid > span:nth-child(even) {
+    color: var(--txt-dark-3);
+}
+/* 规则说明按一行写，浮层最宽到上面的上限；万一超宽就在里面折行，不把浮层撑出卡片 */
+.phr__tip-note {
+    margin: var(--sp-4) 0 0;
+    white-space: normal;
+    color: var(--txt-dark-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .phr__toggle,
+    .phr__seg-btn,
+    .phr__lamp,
+    .phr__row,
+    .phr__chart,
+    .phr__dot,
+    .phr__tip {
+        transition: none;
+    }
+    .phr__toggle:not(:disabled, [aria-disabled="true"]):hover,
+    .phr__row:is(:hover, :focus-visible),
+    .phr__tip,
+    .phr__row:first-child .phr__tip {
+        translate: none;
+    }
+    .phr__row:is(:hover, :focus-visible) .phr__dot {
+        scale: none;
+    }
 }
 .phr__legend,
 .phr__readings {
@@ -172,6 +540,21 @@
     height: 8px;
     border-radius: var(--r-lg);
     background: var(--zone-ok-edge);
+}
+.phr__legends {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--sp-4) var(--sp-12);
+}
+/* 斜纹色块和远近条两侧的“仍合格”斜纹同一画法，只是条纹取描边色，小色块里才看得清 */
+.phr__legend--level-only::before {
+    background: repeating-linear-gradient(-45deg, var(--zone-ok-edge) 0 2px, transparent 2px 4px);
+    box-shadow: inset 0 0 0 1px var(--zone-ok-edge);
+}
+.phr__result[data-stale] .phr__legend--level-only::before {
+    background: repeating-linear-gradient(-45deg, var(--sem-gray-ink) 0 2px, transparent 2px 4px);
+    box-shadow: inset 0 0 0 1px var(--sem-gray-ink);
 }
 .phr__readings summary {
     cursor: pointer;
