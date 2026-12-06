@@ -71,10 +71,15 @@ export function voiceSpectrumAria(bw) {
 export function voiceSpectrumModel(bw, bands) {
     if (!hasVoiceSpectrum(bw, bands)) return null;
     const hz = bands.voiceSpectrumHz;
+    // 高频过期且有低频结论时，曲线来自另一遍过期的录音。
     const speech =
-        Array.isArray(bw.spectrumSpeechDb) && bw.spectrumSpeechDb.length === hz.length ? bw.spectrumSpeechDb : [];
+        !bw.stale && Array.isArray(bw.spectrumSpeechDb) && bw.spectrumSpeechDb.length === hz.length
+            ? bw.spectrumSpeechDb
+            : [];
     const noise =
-        Array.isArray(bw.spectrumNoiseDb) && bw.spectrumNoiseDb.length === hz.length ? bw.spectrumNoiseDb : [];
+        !bw.stale && Array.isArray(bw.spectrumNoiseDb) && bw.spectrumNoiseDb.length === hz.length
+            ? bw.spectrumNoiseDb
+            : [];
     const tone = Array.isArray(bw.spectrumTone) && bw.spectrumTone.length === hz.length ? bw.spectrumTone : [];
     const mid = speech.filter((v, i) => Number.isFinite(v) && hz[i] >= REF_LO_HZ && hz[i] <= REF_HI_HZ);
     const reference = mid.length ? mid : speech.filter(Number.isFinite);

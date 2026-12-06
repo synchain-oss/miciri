@@ -121,9 +121,13 @@ status: frozen
 - 根上追加 `nav`（`SNAPSHOT_NAV`，在 `restored` 之前）：页面经 `setNav` 上报、留在处理器里的页面级位置，重开窗口、重开工程时用来决定首屏，
   见“重开窗口回到上次的页面”。
 - 根上追加 `phrase`（`SNAPSHOT_PHRASE`，在 `restored` 之后）：参考句对照独立页的运行状态与参考元数据，见下文“参考句对照”。
-- 根上末尾追加 `quietBandwidth`，`connect` 末尾追加 `bandwidth`，形状同 `RESULT_BANDWIDTH` 加公共字段，没有测量为 null。
-  前者给最近一次安静测量的原始结论、读数与自己的过期标志，后者给最近一轮接通的人声尝试（即使该轮测不出，也供接通页说明原因）。
-  连接页对无法识别的人声不确定理由使用通用的测不出文案。报告与电平卡读 `results.bandwidth`，安静步的频谱读 `quietBandwidth`。
+- 根上追加 `quietBandwidth` 和 `speechBandwidth`（按此顺序），`connect` 末尾追加 `bandwidth`。
+  三者形状同 `RESULT_BANDWIDTH` 加公共字段，没有测量时为 `null`。
+  `quietBandwidth` 给最近一次安静测量的原始结论、读数与自己的过期标志。安静步的频谱读它。
+  `connect.bandwidth` 给最近一轮接通的人声尝试（即使该轮测不出，也供接通页说明原因）。
+  连接页对无法识别的人声不确定理由使用通用的测不出文案。
+  `speechBandwidth` 给最近一次距离步朗读的人声分析。低频过期时，`lowCutState` 为 `unknown`，`lowCutReason` 为 `none`，`lowCutHz` 和 `f0Hz` 为 `null`。
+  距离页的高频、低频结论和频谱图均读 `speechBandwidth`。报告与电平卡读 `results.bandwidth`。
   `bands` 末尾追加 `voiceHfRatioLackingDb`（人声高频相对中频的档界）与 `voiceSpectrumHz`（30 段 1/3 倍频程的名义中心频率，25 Hz 至 20 kHz）。
 
 ## 流程页用的追加字段（`bands`、`live`）

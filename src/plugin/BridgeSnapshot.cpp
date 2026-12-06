@@ -102,6 +102,7 @@ juce::var buildBridgeSnapshot(MiciriProcessor& processor, const juce::String& ho
     root->setProperty("restored", parsed.getProperty("restored", false));
     root->setProperty("phrase", part("phrase"));
     root->setProperty("quietBandwidth", parsed.getProperty("quietBandwidth", {}));
+    root->setProperty("speechBandwidth", parsed.getProperty("speechBandwidth", {}));
     return juce::var(root);
 }
 } // namespace miciri

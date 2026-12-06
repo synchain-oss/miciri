@@ -291,7 +291,6 @@ try {
                 "读屏能获知低频截止",
             );
             run.eq(await pageLayoutProblems(page, doc, win), [], `${lang} ${scene}：连接页不裁字、不压字`);
-            await page.eval(`${mock}.mutate(s => { s.results.bandwidth.source = "speech"; })`);
             await go("position");
             await page.waitFor(`!!${q(part("position-bandwidth"))}`);
             await page.eval(`Promise.all(${q(".stk__track")}.getAnimations().map(a => a.finished))`);
@@ -333,8 +332,13 @@ try {
         );
 
         await open(lang, "bandwidthPhone");
+        const lowOnly = SCENES.bandwidthLowCut().speechBandwidth;
         await page.eval(`${mock}.mutate(s => {
-            for (const bw of [s.connect.bandwidth, s.results.bandwidth]) bw.stale = true;
+            for (const bw of [s.connect.bandwidth, s.results.bandwidth]) {
+                bw.stale = true;
+                bw.spectrumTone = ${JSON.stringify(lowOnly.spectrumTone.map((tone) => (tone === "missing" ? tone : "none")))};
+            }
+            s.speechBandwidth = ${JSON.stringify({ ...lowOnly, state: "unknown" })};
         })`);
         const checkOnlyLow = (message, place) =>
             run.check(

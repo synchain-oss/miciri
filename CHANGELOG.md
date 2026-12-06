@@ -260,6 +260,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Fixed
 
+- The Distance page now draws its voice spectrum from its own reading. When the high-frequency result expires, the spectrum hides the expired voice and noise-floor curves.
+
 - Voice high-frequency analysis now catches a 4–8 kHz cutoff even when hiss above the cutoff fills in the noise-floor cliff, reporting missing highs with an unknown cause and an approximate cutoff. When the bands from 16 kHz up never rise above the pauses, it reports the new unknown reason `hf-masked` instead of a possibly wrong "ok". Very dark recordings without usable pauses (for example in-ear or throat pickups and narrowband audio) are reported as missing highs instead of unknown, but only in the Distance step, where the example sentence is read; the Connect step does not use this rule, so test tones, low harmonics or hum there stay unknown. A cutoff seen only in the pauses, as left by noise suppression that lowers the highs between phrases, is no longer reported as a path cutoff unless the voice drops off as well ([contract change](docs/contract-changes/20261206-voice-hiss-edge.md)).
 
 - Voice high-frequency analysis: full-band speech in high background noise (especially when the noise floor itself rolls off in the highs) is no longer falsely reported as a ~12–13 kHz cutoff; the noise-cliff branch now requires confirmation from the upper speech band.
