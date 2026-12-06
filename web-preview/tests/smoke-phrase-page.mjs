@@ -287,6 +287,13 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 ),
                 lang + "：最后一项显示小锁",
             );
+            run.eq(
+                await page.eval(
+                    `(() => { const others = [...${doc}.querySelectorAll(".phr__toggle")].filter(b => b !== ${part("phrase-check-distance")}); return [others.length > 0, others.filter(b => b.hasAttribute("data-locked") || !!b.querySelector(".phr__lock")).length]; })()`,
+                ),
+                [true, 0],
+                lang + "：没锁的按钮不带 data-locked 属性、没有小锁（样式只认锁住的那个）",
+            );
             const setCalls = `${mock}.calls.filter(c => c.name === "setPhraseChecks").length`;
             const callsBeforeLocked = await page.eval(setCalls);
             await click("phrase-check-distance");
@@ -475,6 +482,13 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 `${lang}：出界的点停在端点，并标出出界方向`,
             );
             run.eq(
+                await page.eval(
+                    `[...${doc}.querySelectorAll(".phr__dot[data-clamp]")].map(d => d.closest(".phr__row").dataset.measure)`,
+                ),
+                ["rate"],
+                `${lang}：没出界的点不带 data-clamp 属性（箭头样式只认出界的点）`,
+            );
+            run.eq(
                 await page.eval(`(() => {
                     const r = ${part("phrase-row-distance")};
                     const others = ${part("phrase-row-level")}.querySelector(".phr__track").getBoundingClientRect();
@@ -596,6 +610,25 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 await pageLayoutProblems(page, doc, win, { ignoreCovered: true, ignoreOverlap: true }),
                 [],
                 `${lang}：聚焦的浮层不裁字、不出界`,
+            );
+            // Esc 收起浮层，焦点不动；接着往后按 Tab 能离开结果行（不成键盘陷阱），离开后浮层收起、Esc 标记清掉
+            await pressKey("Escape", "Escape", 27);
+            await page.waitFor(`getComputedStyle(${tipOf("pitch")}).opacity === "0"`);
+            run.eq(
+                await page.eval(`${doc}.activeElement === ${part("phrase-row-pitch")}`),
+                true,
+                `${lang}：Esc 收起浮层，焦点仍在这一行`,
+            );
+            let left = false;
+            for (let i = 0; i < 12 && !left; i++) {
+                await pressKey("Tab", "Tab", 9);
+                left = await page.eval(`!${doc}.activeElement?.closest(".phr__check-results")`);
+            }
+            run.check(left, `${lang}：Tab 能从结果行继续往后走，不困在结果区`);
+            run.eq(
+                await page.eval(`${part("phrase-row-pitch")}.hasAttribute("data-tip-hidden")`),
+                false,
+                `${lang}：焦点离开后清掉 Esc 标记，下次聚焦照常出浮层`,
             );
             // 低频缺测：远近两侧画成未知，不标近远；电平测到了，点照画
             await page.eval(`${mock}.mutate(s => {

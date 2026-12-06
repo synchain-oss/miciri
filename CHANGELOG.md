@@ -106,7 +106,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   this take's change in lows went past its threshold in the same direction, and is otherwise drawn as a lighter striped
   pass area that a legend under the results explains, so the dot lands in a failing area exactly when the take counts
   as moved. Hovering over a row,
-  or moving to it with Tab, lifts it slightly and shows the exact value and pass range; the always-visible tolerance line
+  or moving to it with Tab, lifts it slightly and shows the exact value and pass range (Esc hides it); the always-visible tolerance line
   moved into that popover. The pitch hint now says to turn Pitch off instead of unchecking it. Chinese, English, and
   French changed together.
 - Wording after the maintainer's review of the new strings: the input pill's hint for a cutoff found in the noise floor

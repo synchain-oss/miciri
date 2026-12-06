@@ -219,6 +219,14 @@ function checkLine(t, row, result) {
             tabindex: "0",
             aria: { labelledby: [ref("name"), ref("status"), ref("value")].join(" "), describedby: ref("tip") },
             data: { part: "phrase-row-" + id, measure: id, status },
+            // 浮层可以用 Esc 收起而不必挪开焦点或鼠标；焦点离开或鼠标移出后恢复
+            on: {
+                keydown: (e) => {
+                    if (e.key === "Escape") e.currentTarget.dataset.tipHidden = "1";
+                },
+                blur: (e) => delete e.currentTarget.dataset.tipHidden,
+                mouseleave: (e) => delete e.currentTarget.dataset.tipHidden,
+            },
         },
         el("span", { id: ref("name"), class: "phr__name", text: t("phrase.measure." + id) }),
         el("strong", { id: ref("status"), class: "phr__status", text: t("phrase.check." + status) }),

@@ -487,6 +487,9 @@
     opacity: 1;
     translate: 0 0;
 }
+.phr__row[data-tip-hidden] .phr__tip {
+    opacity: 0;
+}
 .phr__tip-grid {
     display: grid;
     grid-template-columns: max-content max-content;
