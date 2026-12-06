@@ -865,7 +865,7 @@ TEST_CASE("高底噪且底噪自身高频下滑时步骤 3b 由人声顶端确�
     };
     // 粉红底噪经 12 kHz 低通与 80 Hz 高通，按语音活动段 RMS 低 snrDb 定电平。
     const auto rolledPinkAtSnr = [fs, &activeRms, &normalizeRms](const std::vector<double>& refSpeech, int lpOrder,
-                                                                double snrDb, std::uint64_t seed) {
+                                                                 double snrDb, std::uint64_t seed) {
         auto n = butterworthLowpass3db(pinkNoise(refSpeech.size(), 1.0, seed), lpOrder, 12000.0, fs);
         n = voice::filtered(voice::highpass(2, 80.0, fs), n);
         return normalizeRms(std::move(n), activeRms(refSpeech) * fromDb(-snrDb));
