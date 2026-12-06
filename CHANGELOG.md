@@ -97,6 +97,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- The voice low- and high-frequency notices now say that almost none of the voice comes through below or above the
+  estimated frequency, instead of "almost no sound", since these checks look at the voice itself.
 - Record page: the items to assess are now glass toggle buttons; when on, a button turns to brighter glass with a faint
   violet tint and its indicator dot fills in (the last one left on is locked and shows a small lock). Speech and Singing
   form a segmented control, and a small read-only "Custom" tag appears when the selection matches neither preset. Every
