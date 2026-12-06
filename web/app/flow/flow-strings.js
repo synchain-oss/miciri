@@ -7,7 +7,7 @@ export default {
     zh: {
         "flow.bw.title": "高频上限",
         "flow.bw.cutoff":
-            "高频在约 {khz} kHz 处被截断。可能选错了输入设备、用了蓝牙或电话模式，或者设备的采样率设得太低。请检查一下设备设置。",
+            "高频在约 {khz} kHz 处被截断。可能选错了输入设备、用了通话模式，或者设备的采样率设得太低。请检查一下设备设置。",
         "flow.bw.quietCutoff": "底噪在约 {khz} kHz 以上消失，疑似音频路径中高频被截断。",
         "flow.bw.caption": "示意：安静时的底噪频谱形状",
         "flow.bw.approx": "约 {khz} kHz",
@@ -24,7 +24,7 @@ export default {
             "人声中的低频明显偏少，约 {hz} Hz 以下几乎没有声音，可能是话筒或设备自带的低切。请检查输入设备和连接方式。",
         "flow.bw.voice.cutoff":
             "高频发现异常：约 {khz} kHz 以上几乎没有声音。可能是话筒本身的上限或被音频路径影响（设备、连接方式和采样率）。",
-        "flow.bw.voice.path": "人声中的高频明显偏少，疑似高频在音频路径中被截断。请检查输入设备、连接方式和采样率。",
+        "flow.bw.voice.path": "人声中的高频明显偏少，疑似在音频路径中被截断。请检查输入设备、连接方式和采样率。",
         "flow.bw.voice.path.khz":
             "人声中的高频明显偏少，约 {khz} kHz 以上疑似在音频路径中被截断。请检查输入设备、连接方式和采样率。",
         "flow.bw.voice.mic":
@@ -37,7 +37,7 @@ export default {
         "flow.bw.pill.lowcut": "低频缺失",
         "flow.bw.pill.cutoff": "高频异常",
         "flow.bw.report.cutoff": "高频发现异常：约 {khz} kHz 以上几乎没有声音，可能是话筒上限或音频路径问题。",
-        "flow.bw.report.path": "人声中的高频明显偏少，疑似音频路径中高频被截断。请检查输入设备、连接方式和采样率。",
+        "flow.bw.report.path": "人声中的高频明显偏少，疑似在音频路径中被截断。请检查输入设备、连接方式和采样率。",
         "flow.bw.report.path.khz":
             "人声中的高频明显偏少，约 {khz} kHz 以上疑似在音频路径中被截断。请检查输入设备、连接方式和采样率。",
         "flow.bw.report.mic":
@@ -466,7 +466,7 @@ export default {
     en: {
         "flow.bw.title": "High-frequency limit",
         "flow.bw.cutoff":
-            "High frequencies are cut off at about {khz} kHz. You may have selected the wrong input device, used Bluetooth or phone mode, or set the sample rate too low. Check your device settings.",
+            "High frequencies are cut off at about {khz} kHz. You may have selected the wrong input device, used call mode, or set the sample rate too low. Check your device settings.",
         "flow.bw.quietCutoff":
             "The background noise disappears above about {khz} kHz, so high frequencies may be getting cut off in the audio path.",
         "flow.bw.caption": "Illustration of the noise floor spectrum during silence",
@@ -485,7 +485,7 @@ export default {
         "flow.bw.voice.cutoff":
             "High-frequency anomaly: almost nothing comes through above about {khz} kHz. This may be the mic’s own limit or an effect of the audio path (device, connection type and sample rate).",
         "flow.bw.voice.path":
-            "Your voice is clearly missing high frequencies. They may be getting cut off in the audio path. Check the input device, connection type and sample rate.",
+            "Your voice is clearly missing high frequencies: they seem to be cut off in the audio path. Check the input device, connection type and sample rate.",
         "flow.bw.voice.path.khz":
             "Your voice is clearly missing high frequencies: above about {khz} kHz they seem to be cut off in the audio path. Check the input device, connection type and sample rate.",
         "flow.bw.voice.mic":
@@ -503,7 +503,7 @@ export default {
         "flow.bw.report.cutoff":
             "High-frequency anomaly: almost nothing comes through above about {khz} kHz; this may be the mic’s limit or the audio path.",
         "flow.bw.report.path":
-            "Your voice is clearly missing high frequencies. They may be getting cut off in the audio path. Check the input device, the connection type and the sample rate.",
+            "Your voice is clearly missing high frequencies: they seem to be cut off in the audio path. Check the input device, connection type and sample rate.",
         "flow.bw.report.path.khz":
             "Your voice is clearly missing high frequencies: above about {khz} kHz they seem to be cut off in the audio path. Check the input device, connection type and sample rate.",
         "flow.bw.report.mic":
@@ -977,7 +977,7 @@ export default {
     fr: {
         "flow.bw.title": "Limite des hautes fréquences",
         "flow.bw.cutoff":
-            "Les hautes fréquences sont coupées vers {khz}\u00a0kHz. Le périphérique d’entrée sélectionné peut être le mauvais, le mode Bluetooth ou téléphonique peut être actif, ou la fréquence d’échantillonnage peut être trop basse. Vérifiez les réglages du périphérique.",
+            "Les hautes fréquences sont coupées vers {khz}\u00a0kHz. Le périphérique d’entrée sélectionné peut être le mauvais, le mode appel peut être actif, ou la fréquence d’échantillonnage peut être trop basse. Vérifiez les réglages du périphérique.",
         "flow.bw.quietCutoff":
             "Le bruit de fond disparaît au-dessus d’environ {khz}\u00a0kHz\u202f: les hautes fréquences sont peut-être coupées dans le trajet audio.",
         "flow.bw.caption": "Schéma du spectre du bruit de fond au repos",
@@ -998,7 +998,7 @@ export default {
         "flow.bw.voice.cutoff":
             "Anomalie dans les aigus\u202f: presque rien ne passe au-dessus d’environ {khz}\u00a0kHz. Cela peut venir de la limite du micro lui-même ou du trajet audio (appareil, type de connexion et fréquence d’échantillonnage).",
         "flow.bw.voice.path":
-            "Votre voix manque nettement de hautes fréquences. Elles sont peut-être coupées dans le trajet audio. Vérifiez l’appareil d’entrée, le type de connexion et la fréquence d’échantillonnage.",
+            "Votre voix manque nettement de hautes fréquences\u202f: elles semblent coupées dans le trajet audio. Vérifiez l’appareil d’entrée, le type de connexion et la fréquence d’échantillonnage.",
         "flow.bw.voice.path.khz":
             "Votre voix manque nettement de hautes fréquences\u202f: au-dessus d’environ {khz}\u00a0kHz, elles semblent coupées dans le trajet audio. Vérifiez l’appareil d’entrée, le type de connexion et la fréquence d’échantillonnage.",
         "flow.bw.voice.mic":
@@ -1017,7 +1017,7 @@ export default {
         "flow.bw.report.cutoff":
             "Anomalie dans les aigus\u202f: presque rien ne passe au-dessus d’environ {khz}\u00a0kHz, cela peut venir du micro ou du trajet audio.",
         "flow.bw.report.path":
-            "Votre voix manque nettement de hautes fréquences. Elles sont peut-être coupées dans le trajet audio. Vérifiez l’appareil d’entrée, le type de connexion et la fréquence d’échantillonnage.",
+            "Votre voix manque nettement de hautes fréquences\u202f: elles semblent coupées dans le trajet audio. Vérifiez l’appareil d’entrée, le type de connexion et la fréquence d’échantillonnage.",
         "flow.bw.report.path.khz":
             "Votre voix manque nettement de hautes fréquences\u202f: au-dessus d’environ {khz}\u00a0kHz, elles semblent coupées dans le trajet audio. Vérifiez l’appareil d’entrée, le type de connexion et la fréquence d’échantillonnage.",
         "flow.bw.report.mic":
