@@ -56,7 +56,7 @@ try {
             lowLabel: "约 300 Hz",
             phoneHigh: "约 3.4 kHz",
             lowPath: "在音频路径中被切掉",
-            lowVoice: "以下几乎没有声音",
+            lowVoice: "以下几乎没有人声",
             pillLow: "低频缺失",
         },
         en: {
@@ -76,7 +76,7 @@ try {
             lowLabel: "About 300 Hz",
             phoneHigh: "about 3.4 kHz",
             lowPath: "cut in the audio path",
-            lowVoice: "almost no sound below",
+            lowVoice: "almost none of your voice below",
             pillLow: "Missing lows",
         },
         fr: {
@@ -96,7 +96,7 @@ try {
             lowLabel: "Environ 300 Hz",
             phoneHigh: "environ 3,4 kHz",
             lowPath: "coupées dans le trajet audio",
-            lowVoice: "presque aucun son sous",
+            lowVoice: "presque plus de voix sous",
             pillLow: "Graves manquants",
         },
     })) {
