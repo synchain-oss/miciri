@@ -2338,6 +2338,27 @@
       "date": "2026-12-04",
       "note": "确认底噪悬崖时顶端人声中位数相对 200–1000 Hz 峰值的电平上限（单位 dB），按语料仿真及合成信号验证，待实录复核。"
     },
+    "topcut_noise_confirm_speech_top_max_db": {
+      "value": -50.0,
+      "state": "synthetic",
+      "source": "合成验证：高底噪且底噪自身高频下滑时的误报复核",
+      "date": "2026-12-05",
+      "note": "步骤 3b 人声顶端确认分支 A 要求 17.8–18.8 kHz 人声中位数相对 200–1000 Hz 峰值的电平上限（单位 dB），待实录复核。"
+    },
+    "topcut_noise_confirm_speech_drop_min_db": {
+      "value": 25.0,
+      "state": "synthetic",
+      "source": "合成验证：高底噪且底噪自身高频下滑时的误报复核",
+      "date": "2026-12-05",
+      "note": "步骤 3b 人声顶端确认分支 A 要求 4.0–8.9 kHz 相对 17.8–18.8 kHz 的人声中位数跌落幅度下限（单位 dB），待实录复核。"
+    },
+    "topcut_noise_confirm_top_snr_max_db": {
+      "value": 6.0,
+      "state": "synthetic",
+      "source": "合成验证：高底噪且底噪自身高频下滑时的误报复核",
+      "date": "2026-12-05",
+      "note": "步骤 3b 人声顶端确认分支 B 允许 17.8–18.8 kHz 顶端信噪比不超过该值即确认截断（单位 dB），待实录复核。"
+    },
     "topcut_noise_aa_min_hz": {
       "value": 15750.0,
       "state": "synthetic",

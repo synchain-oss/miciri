@@ -15,6 +15,9 @@ struct TopCutDiagnostics
     bool aa16Flag = false;
     bool triggered = false;
     double noiseCutoffHz = 0.0;
+    double noiseConfirmSpeechTopRelDb = std::numeric_limits<double>::quiet_NaN();
+    double noiseConfirmSpeechTopDropDb = std::numeric_limits<double>::quiet_NaN();
+    double noiseConfirmTopSnrDb = std::numeric_limits<double>::quiet_NaN();
     double leftSnrDb = std::numeric_limits<double>::quiet_NaN();
     double headroomDb = std::numeric_limits<double>::quiet_NaN();
     double slopeDiffDbOct = std::numeric_limits<double>::quiet_NaN();

@@ -816,3 +816,117 @@ TEST_CASE("停顿防护与停顿不足分支")
         CHECK_FALSE(a.pauseGuard.passed);
     }
 }
+
+TEST_CASE("高底噪且底噪自身高频下滑时步骤 3b 由人声顶端确认")
+{
+    const double fs = kVoiceBandwidthRate;
+    const auto activeRms = [fs](const std::vector<double>& x) {
+        const auto win = static_cast<std::size_t>(std::llround(0.02 * fs));
+        const auto hop = static_cast<std::size_t>(std::llround(0.01 * fs));
+        std::vector<double> pw;
+        for (std::size_t i = 0; i + win <= x.size(); i += hop)
+        {
+            double s = 0.0;
+            for (std::size_t k = 0; k < win; ++k)
+                s += x[i + k] * x[i + k];
+            pw.push_back(s / static_cast<double>(win));
+        }
+        const double gate = dsp::percentile(pw, 95.0) * std::pow(10.0, -15.0 / 10.0);
+        double sum = 0.0;
+        std::size_t count = 0;
+        for (double p : pw)
+        {
+            if (p >= gate)
+            {
+                sum += p;
+                ++count;
+            }
+        }
+        return std::sqrt(sum / static_cast<double>(std::max<std::size_t>(1, count)));
+    };
+    const auto normalizeRms = [](std::vector<double> v, double targetRms) {
+        double p = 0.0;
+        for (double s : v)
+            p += s * s;
+        const double gain = targetRms / std::sqrt(p / static_cast<double>(v.size()));
+        for (double& s : v)
+            s *= gain;
+        return v;
+    };
+    // 构造顶端（17.8–18.8 kHz）落在自然人声区间（约 -35..-45 dB）的全频带语音，峰值归一到 -12 dBFS。
+    const auto naturalSpeech = [fs]() {
+        auto s = butterworthLowpass3db(fullbandUtterance(fs), 2, 10000.0, fs);
+        double peak = 0.0;
+        for (double v : s)
+            peak = std::max(peak, std::abs(v));
+        for (double& v : s)
+            v *= fromDb(-12.0) / peak;
+        return s;
+    };
+    // 粉红底噪经 12 kHz 低通与 80 Hz 高通，按语音活动段 RMS 低 snrDb 定电平。
+    const auto rolledPinkAtSnr = [fs, &activeRms, &normalizeRms](const std::vector<double>& refSpeech, int lpOrder,
+                                                                double snrDb, std::uint64_t seed) {
+        auto n = butterworthLowpass3db(pinkNoise(refSpeech.size(), 1.0, seed), lpOrder, 12000.0, fs);
+        n = voice::filtered(voice::highpass(2, 80.0, fs), n);
+        return normalizeRms(std::move(n), activeRms(refSpeech) * fromDb(-snrDb));
+    };
+
+    SECTION("全频带人声配高电平 12 kHz 四阶滚降粉红底噪：不再误判 Cutoff")
+    {
+        // 底噪比人声活动段低约 20 dB 且自身在 12 kHz 以上滚降，噪声悬崖本身会命中 12 kHz 附近；
+        // 但全频带人声在 17.8–18.8 kHz 仍有足够能量与信噪比，确认门应拦下步骤 3b。
+        auto x = naturalSpeech();
+        mix(x, rolledPinkAtSnr(x, 4, 20.0, 701));
+        const auto a = voice::analyseVoiceBandwidthWithDiag(x, fs);
+        CHECK(a.topCut.noiseCutoffHz >= b::cutoff_lacking_below_hz);
+        CHECK(a.topCut.noiseCutoffHz < b::topcut_noise_aa_min_hz);
+        CHECK_FALSE((a.topCut.noiseConfirmSpeechTopRelDb <= b::topcut_noise_confirm_speech_top_max_db &&
+                     a.topCut.noiseConfirmSpeechTopDropDb >= b::topcut_noise_confirm_speech_drop_min_db));
+        CHECK(a.topCut.noiseConfirmTopSnrDb > b::topcut_noise_confirm_top_snr_max_db);
+        CHECK(a.result.state != VoiceBandwidthState::Cutoff);
+        CHECK(a.result.measures.cutoffHz == 0.0);
+    }
+
+    SECTION("同款滚降底噪下人声经 12 kHz 八阶低通：经步骤 3b 仍判 Cutoff 且截止频率在 12 kHz 附近")
+    {
+        auto speech = naturalSpeech();
+        auto n = rolledPinkAtSnr(speech, 4, 20.0, 702);
+        auto x = butterworthLowpass3db(speech, 8, 12000.0, fs);
+        mix(x, n);
+        const auto a = voice::analyseVoiceBandwidthWithDiag(x, fs);
+        CHECK(a.topCut.noiseCutoffHz >= b::cutoff_lacking_below_hz);
+        CHECK(a.topCut.noiseCutoffHz < b::topcut_noise_aa_min_hz);
+        CHECK(a.result.state == VoiceBandwidthState::Cutoff);
+        CHECK(a.result.cause == VoiceBandwidthCause::Path);
+        CHECK(a.result.unknownReason == VoiceBandwidthUnknown::None);
+        CHECK(a.result.measures.cutoffHz == a.topCut.noiseCutoffHz);
+        CHECK(a.result.measures.cutoffHz >= 10500.0);
+        CHECK(a.result.measures.cutoffHz <= 14000.0);
+        CHECK(a.result.measures.lackingFromHz == a.result.measures.cutoffHz);
+    }
+
+    SECTION("高底噪下的真截断：顶端被底噪托过 -50 dB 时由分支 B（顶端信噪比）放行步骤 3b")
+    {
+        // 语音与高频分量较强的滚降白底噪一起受 12 kHz 通路滚降影响（语音 8 阶、底噪 4 阶，停顿差约 19 dB）：
+        // 17.8–18.8 kHz 处语音能量已被底噪淹没（顶端信噪比 <= 6 dB），同时未扣底噪的人声顶端被底噪托在 -50 dB 以上，
+        // 使分支 A 不成立、由分支 B 独立放行步骤 3b。
+        auto speech = naturalSpeech();
+        auto n = butterworthLowpass3db(whiteNoise(speech.size(), 1.0, 703), 4, 12000.0, fs);
+        n = voice::filtered(voice::highpass(2, 80.0, fs), n);
+        n = normalizeRms(std::move(n), activeRms(speech) * fromDb(-19.0));
+        auto x = butterworthLowpass3db(speech, 8, 12000.0, fs);
+        mix(x, n);
+        const auto a = voice::analyseVoiceBandwidthWithDiag(x, fs);
+        CHECK(a.topCut.noiseCutoffHz >= b::cutoff_lacking_below_hz);
+        CHECK(a.topCut.noiseCutoffHz < b::topcut_noise_aa_min_hz);
+        CHECK_FALSE((a.topCut.noiseConfirmSpeechTopRelDb <= b::topcut_noise_confirm_speech_top_max_db &&
+                     a.topCut.noiseConfirmSpeechTopDropDb >= b::topcut_noise_confirm_speech_drop_min_db));
+        CHECK(a.topCut.noiseConfirmTopSnrDb <= b::topcut_noise_confirm_top_snr_max_db);
+        CHECK(a.result.state == VoiceBandwidthState::Cutoff);
+        CHECK(a.result.cause == VoiceBandwidthCause::Path);
+        CHECK(a.result.unknownReason == VoiceBandwidthUnknown::None);
+        CHECK(a.result.measures.cutoffHz == a.topCut.noiseCutoffHz);
+        CHECK(a.result.measures.cutoffHz >= 10500.0);
+        CHECK(a.result.measures.cutoffHz <= 14000.0);
+    }
+}
