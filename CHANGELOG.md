@@ -97,9 +97,12 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
-- The input pill's hint for a cutoff found in the noise floor names call mode instead of Bluetooth or phone mode, and the
-  audio-path notices without a frequency now use the same word order as the ones with one ("… seem to be cut off in the
-  audio path"). Chinese, English, and French changed together.
+- Wording after the maintainer's review of the new strings: the input pill's hint for a cutoff found in the noise floor
+  names call mode instead of Bluetooth or phone mode; the audio-path notices without a frequency, and the noise-floor
+  cutoff line, use the same word order as the ones with one ("… seem to be cut off in the audio path"); the low-cut hint
+  says a built-in low-cut filter is the common cause; on the Record page the check list is titled "Items to assess", a
+  check without a result reads "Not recognized", and the pitch hint was reworded. Chinese, English, and French changed
+  together.
 - The high-frequency anomaly and audio-path notices now ask you to check the connection type instead of naming
   Bluetooth, and the cutoff lines read "above about N kHz they seem to be cut off in the audio path". The Connect page
   asks you to pause briefly before and after reading, and the Record page suggests making the report's adjustments
