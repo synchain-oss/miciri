@@ -83,6 +83,9 @@ status: frozen
 带宽块尾先追加 `e cause`、`e unknownReason`、`b` 有人声读数。有人声读数时依次写 `u8` 有限数值位掩码、
 五个 `f64`（`hfRatioDb`、`midOverNoiseDb`、`hfOverNoiseDb`、`noiseTiltDb`、`quietGapDb`，缺测写 0、读回为 NaN）、
 三个非负 `i32`（`sibilantFrames`、`activeFrames`、`quietFrames`）。
+`unknownReason` 的取值表在末尾追加了 `hf-masked`（下标 7，本应判 `ok` 但高频被底噪或嘶声盖住），已有取值的下标不变：
+读回时的取值范围随枚举表放宽到 0–7（写入时它和其他缺测理由一样只随 `unknown` 出现）；不认识它的旧版本读到下标 7 按“比自己新”处理，
+整份不读、原样写回（见“读的规则”），`abi` 仍为 1。
 
 位置 0 的块尾接着写 `b`（保留的测试句比朗读新），再依次写测试句、朗读、底噪各自的一份测量。
 每份以 `b` 是否存在开头，存在时接 `b stale` 与 `e state`。人声再接与块尾相同的原因、缺测理由与人声读数。

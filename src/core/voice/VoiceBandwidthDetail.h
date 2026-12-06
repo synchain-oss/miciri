@@ -42,11 +42,33 @@ struct PauseGuardDiagnostics
     double wideCleanDb = std::numeric_limits<double>::quiet_NaN();
 };
 
+// 人声高出停顿的边缘（步骤 3c）、正常结论的否决、3a 人声落差确认与无停顿极端缺失判据的诊断读数，
+// 只供测试与排查，不进入结果契约与桥快照。
+struct EdgeDiagnostics
+{
+    // 步骤 3c：死带起点与最高有效段（30 段 1/3 倍频程下标，未找到死带时 deadStart = top + 1）、中频信噪比与截止估计
+    bool edgeGate = false;
+    bool edgeDetected = false;
+    std::size_t deadStart = 0;
+    std::size_t top = 0;
+    double midSnrDb = std::numeric_limits<double>::quiet_NaN();
+    double edgeFcHz = 0.0;
+    // 步骤 7 否决：本应判正常时 16 kHz 起各有效段人声都不高出停顿
+    bool okVetoed = false;
+    // 步骤 3a 人声落差（截止下方减上方的人声段中位数），3a 没命中时为 NaN
+    double pathDropDb = std::numeric_limits<double>::quiet_NaN();
+    // 无停顿判据：两组高频人声段相对 200–1000 Hz 峰值的中位数
+    double m58Db = std::numeric_limits<double>::quiet_NaN();
+    double m1012Db = std::numeric_limits<double>::quiet_NaN();
+    bool noPauseLacking = false;
+};
+
 struct BandwidthAnalysis
 {
     VoiceBandwidth result;
     TopCutDiagnostics topCut;
     PauseGuardDiagnostics pauseGuard;
+    EdgeDiagnostics edge;
 };
 
 // 频带两端按 bin 覆盖比例积分。擦音段按首末真帧之间的长度计数。
