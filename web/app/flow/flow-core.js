@@ -1480,10 +1480,10 @@ export function resultModel(state, id) {
             r.sibilance && resultCards.sib(r.sibilance, x),
             r.click && resultCards.mouth(r.click, x),
         ].filter(Boolean);
-        const bw = r.bandwidth;
+        // 距离页只认本步朗读的那份分析，高频、低频、频谱图都来自同一遍录音。
+        const bw = state.speechBandwidth;
+        const speechBw = bw && !bw.stale && ["ok", "cutoff", "lacking"].includes(bw.state);
         const voiceLowCut = lowCutMessage(bw);
-        // 合成区段的 source 属于高频，不能拿它过滤独立的低频结论。
-        const speechBw = bw?.source === "speech" && !bw.stale && ["ok", "cutoff", "lacking"].includes(bw.state);
         return {
             cards,
             cols: 2,
@@ -1497,7 +1497,6 @@ export function resultModel(state, id) {
                     .filter((c) => c.tip && !(closer && c.tip.id === "dr"))
                     .map((c) => act(`flow.tip.s.${c.tip.id}`)),
             ],
-            // 高频这行只认本步朗读的结论；低频独立判定，有结论就显示。低频缺失要在图上画截止虚线，所以有低频结论时照样画图
             voiceBandwidth: speechBw ? voiceBandwidthMessage(bw) : null,
             voiceLowCut,
             voiceSpectrum: (speechBw || voiceLowCut) && hasVoiceSpectrum(bw, state.bands) ? bw : null,

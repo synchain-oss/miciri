@@ -25,6 +25,7 @@
 #include "core/room/ClapSynth.h"
 #include "level/Dsp.h"
 #include "core/voice/VoiceSynth.h"
+#include "session/MiniJson.h"
 #include "session/ProjectState.h"
 #include "session/Session.h"
 #include "session/Steps.h"
@@ -377,6 +378,44 @@ session::StepOutput bandwidthOutput(core::BandwidthSource source, core::Bandwidt
     return out;
 }
 } // namespace
+
+TEST_CASE("the speech bandwidth snapshot follows the distance take", "[bandwidth-merge]")
+{
+    using core::BandwidthSource;
+    using core::BandwidthState;
+    session::Session s;
+    s.prepare(kFs, 1);
+    const auto snapshot = [&s] { return JsonReader(session::snapshotJson(s.view())).parse(); };
+    const auto sentence = bandwidthOutput(BandwidthSource::Sentence, BandwidthState::Lacking);
+    SessionTestAccess::complete(s, StepId::Connect, sentence);
+    CHECK(snapshot()["speechBandwidth"].kind == JsonNode::Kind::Null);
+
+    auto speech = bandwidthOutput(BandwidthSource::Speech, BandwidthState::Unknown);
+    speech.results.bandwidth->voice.emplace();
+    speech.results.bandwidth->lowCut = {core::LowCutState::LowCut, core::LowCutReason::Path, 311.0, 120.0};
+    SessionTestAccess::complete(s, StepId::Position, speech);
+    const auto fresh = snapshot();
+    const auto& bw = fresh["speechBandwidth"];
+    CHECK(bw.keys() == fresh["connect"]["bandwidth"].keys());
+    CHECK(bw["source"].text == "speech");
+    CHECK(bw["state"].text == "unknown");
+    CHECK(bw["lowCutState"].text == "lowcut");
+    CHECK(bw["lowCutReason"].text == "path");
+    CHECK(bw["lowCutHz"].number == 311.0);
+    CHECK_FALSE(bw["stale"].flag);
+    CHECK(fresh["results"]["bandwidth"]["source"].text == "sentence");
+
+    s.reportChange(core::ChangeKind::Position);
+    SessionTestAccess::complete(s, StepId::Connect, sentence);
+    const auto expired = snapshot();
+    const auto& stale = expired["speechBandwidth"];
+    CHECK(stale["stale"].flag);
+    CHECK(stale["lowCutState"].text == "unknown");
+    CHECK(stale["lowCutReason"].text == "none");
+    CHECK(stale["lowCutHz"].kind == JsonNode::Kind::Null);
+    CHECK(stale["f0Hz"].kind == JsonNode::Kind::Null);
+    CHECK_FALSE(expired["results"]["bandwidth"]["stale"].flag);
+}
 
 TEST_CASE("有声的结论优先于安静底噪，底噪正常不能判人声正常", "[bandwidth-merge]")
 {

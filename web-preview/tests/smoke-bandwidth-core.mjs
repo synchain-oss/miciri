@@ -26,6 +26,7 @@ for (const state of ["ok", "unknown"]) {
 }
 for (const cause of ["path", "mic", "unknown"]) {
     snap.results.bandwidth = { state: "lacking", source: "speech", cause };
+    snap.speechBandwidth = { ...snap.results.bandwidth };
     run.eq(resultModel(snap, "position").voiceBandwidth?.key, `flow.bw.voice.${cause}`, "朗读结果显示归因");
     run.eq(
         bandwidthNotice(snap)[0]?.key,
@@ -37,6 +38,7 @@ for (const cause of ["path", "mic", "unknown"]) {
 snap.quietBandwidth = SCENES.bandwidthCutoff().quietBandwidth;
 run.eq(resultModel(snap, "quiet").bandwidth?.state, "cutoff", "安静断崖独立于合成的人声结论");
 snap.results.bandwidth.source = "sentence";
+snap.speechBandwidth = null;
 run.eq(resultModel(snap, "position").voiceBandwidth, null, "位置页不借用测试句结论");
 for (const [reason, key] of Object.entries({
     "sample-rate": "rate",
@@ -98,12 +100,6 @@ run.eq(
     null,
     "过期的 cutoff 不显示",
 );
-
-// 位置步朗读结果也支持 cutoff 与人声频谱
-const speechCut = SCENES.bandwidthSpeech();
-speechCut.results.bandwidth = { ...voiceCut.results.bandwidth, source: "speech" };
-run.eq(resultModel(speechCut, "position").voiceBandwidth?.key, "flow.bw.voice.cutoff", "位置步支持朗读 cutoff");
-run.check(!!resultModel(speechCut, "position").voiceSpectrum, "位置步朗读有频谱时透传频谱数据");
 
 // 人声频谱图纯模型：正常、截断、缺失、过期、全 null
 run.check(hasVoiceSpectrum(path4k.connect.bandwidth, path4k.bands), "4 kHz 场景具备有效人声频谱");
@@ -186,7 +182,6 @@ for (const cause of ["unknown", "", undefined]) {
     );
 }
 const lowCut = SCENES.bandwidthLowCut();
-lowCut.results.bandwidth.source = "speech";
 run.eq(
     resultModel(lowCut, "position").voiceLowCut,
     { key: "flow.bw.lowcut.path", vars: { hz: "300" } },
@@ -203,7 +198,7 @@ run.eq(
 run.check(!reportHasFixes(lowCut) && !reportHasFixes(path4k), "频段缺失（低频、高频）只在带宽提示里说，不算待改项");
 const lowWithoutHigh = {
     ...lowCut,
-    results: { ...lowCut.results, bandwidth: { ...lowCut.results.bandwidth, state: "unknown", source: "noise" } },
+    speechBandwidth: { ...lowCut.speechBandwidth, state: "unknown" },
 };
 run.eq(resultModel(lowWithoutHigh, "position").voiceBandwidth, null, "位置步高频缺测时没有高频结论");
 run.eq(
@@ -212,13 +207,13 @@ run.eq(
     "位置步低频判定独立于高频的状态和来源",
 );
 for (const lowCutHz of [undefined, null, 0, -300, "300", Infinity, NaN]) {
-    const bw = { ...lowCut.results.bandwidth, lowCutHz };
-    const s = { ...lowCut, results: { ...lowCut.results, bandwidth: bw } };
+    const bw = { ...lowCut.speechBandwidth, lowCutHz };
+    const s = { ...lowCut, speechBandwidth: bw };
     run.eq(resultModel(s, "position").voiceLowCut, null, `无效低频截止 ${lowCutHz} 不生成提示`);
     run.eq(voiceSpectrumModel(bw, s.bands)?.lowCutHz, null, `无效低频截止 ${lowCutHz} 不生成标记`);
 }
 const expired = staled(SCENES.bandwidthPhone(), "position");
-for (const bw of [expired.connect.bandwidth, expired.results.bandwidth]) {
+for (const bw of [expired.connect.bandwidth, expired.results.bandwidth, expired.speechBandwidth]) {
     run.eq(
         [bw.stale, bw.lowCutState, bw.lowCutReason, bw.lowCutHz, bw.f0Hz],
         [true, "unknown", "none", null, null],
@@ -239,13 +234,33 @@ run.eq(
     "模拟调了增益：低频结论保持有效",
 );
 run.check(lowCutMessage(gained.results.bandwidth) !== null, "调了增益后报告仍给低频提示");
-// 距离页高频这行只认本步朗读：高频来自连接页例句时，即使有低频缺失也不显示高频结论，低频照样显示
-{
-    const bw = { ...lowCut.results.bandwidth, source: "sentence", state: "lacking" };
-    const s = { ...lowCut, results: { ...lowCut.results, bandwidth: bw } };
-    const m = resultModel(s, "position");
-    run.eq(m.voiceBandwidth, null, "高频来自例句时距离页不显示高频结论");
-    run.eq(m.voiceLowCut, resultModel(lowCut, "position").voiceLowCut, "高频来自例句时距离页照样显示低频结论");
-    run.check(m.voiceSpectrum !== null, "高频来自例句时距离页仍画频谱图（低频虚线要画在图上）");
-}
+run.eq(
+    [gained.speechBandwidth.stale, gained.speechBandwidth.lowCutState, gained.speechBandwidth.lowCutHz],
+    [phone.speechBandwidth.stale, "lowcut", phone.speechBandwidth.lowCutHz],
+    "模拟调了增益：距离页的朗读结论不过期",
+);
+
+const splitTake = SCENES.bandwidthPhone();
+splitTake.results.bandwidth = { ...splitTake.results.bandwidth, state: "cutoff", source: "sentence" };
+splitTake.speechBandwidth = {
+    ...lowCut.speechBandwidth,
+    state: "unknown",
+    source: "speech",
+};
+const splitPosition = resultModel(splitTake, "position");
+const splitChart = voiceSpectrumModel(splitPosition.voiceSpectrum, splitTake.bands);
+run.eq(splitPosition.voiceBandwidth, null, "距离页不显示例句的高频结论");
+run.eq([splitChart?.cutoffHz, splitChart?.lowCutHz], [0, 300], "距离页频谱只画本步低频截止");
+run.eq(splitChart?.speech, splitTake.speechBandwidth.spectrumSpeechDb, "距离页人声曲线用本步朗读");
+run.eq(splitChart?.noise, splitTake.speechBandwidth.spectrumNoiseDb, "距离页底噪曲线用本步朗读");
+run.eq(splitChart?.tone, splitTake.speechBandwidth.spectrumTone, "距离页色带用本步朗读");
+
+const ownCutoff = { ...voiceCut.connect.bandwidth, source: "speech" };
+const cutoffPosition = resultModel({ ...splitTake, speechBandwidth: ownCutoff }, "position");
+run.eq(cutoffPosition.voiceBandwidth?.key, "flow.bw.voice.cutoff", "距离页显示本步高频截止结论");
+run.eq(voiceSpectrumModel(cutoffPosition.voiceSpectrum, splitTake.bands)?.cutoffHz, 13000, "距离页画本步高频截止");
+
+const staleChart = voiceSpectrumModel({ ...splitTake.results.bandwidth, stale: true }, splitTake.bands);
+run.eq([staleChart?.speech, staleChart?.noise], [[], []], "高频过期时不画旧的人声和底噪曲线");
+run.eq([staleChart?.cutoffHz, staleChart?.lowCutHz], [0, 300], "高频过期时仍画有效的低频截止");
 run.finish();

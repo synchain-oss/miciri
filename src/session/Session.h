@@ -166,8 +166,9 @@ struct SessionView
     bool restored = false; // 结果来自工程状态，恢复之后还没有新做完接通以外的任何一步
     core::AllResults results;
     core::AllResults previous; // 每一项被新结果换下来之前的那一次（“上次→现在”），跟着工程状态存
-    // 连接页显示最近一次测试句的尝试（测不出时区段仍保留更早的结论）；安静步页只画底噪的那份
-    BandwidthTake sentenceBandwidth, quietBandwidth;
+    // 连接页显示最近一次例句的尝试（测不出时区段仍保留更早的结论）；安静步页只画底噪的那份；
+    // 距离页只用本步朗读的那份，高频、低频与频谱图来自同一遍录音
+    BandwidthTake sentenceBandwidth, quietBandwidth, speechBandwidth;
     std::optional<core::DirectionAnalysis> direction; // 最近一次方向步的分析：确认的那一对与较小的优势
     SectionSet stale{};
     Live live;

@@ -611,6 +611,11 @@ std::string snapshotJson(const SessionView& v, core::MicType mic)
         put(j, *v.quietBandwidth.result, v.quietBandwidth.stale);
     else
         j.null();
+    j.key("speechBandwidth");
+    if (v.speechBandwidth.result)
+        put(j, *v.speechBandwidth.result, v.speechBandwidth.stale);
+    else
+        j.null();
     j.close();
     return j.str();
 }

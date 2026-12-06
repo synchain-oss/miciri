@@ -209,6 +209,7 @@ export function buildSnapshot(o = {}) {
             restored: false,
             phrase: idlePhrase(),
             quietBandwidth: null,
+            speechBandwidth: null,
         },
         "snapshot",
     );

@@ -784,6 +784,9 @@ SessionView Session::view() const
     if (v.sentenceBandwidth.result && v.sentenceBandwidth.lowCutStale)
         v.sentenceBandwidth.result->lowCut = {};
     v.quietBandwidth = bandwidth_.noise;
+    v.speechBandwidth = bandwidth_.speech;
+    if (v.speechBandwidth.result && v.speechBandwidth.lowCutStale)
+        v.speechBandwidth.result->lowCut = {};
     v.direction = direction_;
     v.stale = stale_;
     v.live = live_;

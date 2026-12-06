@@ -110,7 +110,6 @@ try {
         await frame.waitForSelector('[data-part="voice-spectrum"] .bw__label', { state: "visible" });
         await audit("连接页（13 kHz 高频异常）");
         const phone = SCENES.bandwidthPhone();
-        phone.results.bandwidth.source = "speech";
         await page.evaluate(
             ([snap, lang]) => {
                 window.__MICIRI_MOCK__.mutate((s) => {

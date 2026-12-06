@@ -94,7 +94,7 @@ function sentenceScene(patch = {}) {
 function lowCutScene(highCutHz = 0) {
     const lowCutHz = 300;
     const f0Hz = 140;
-    return sentenceScene({
+    const s = sentenceScene({
         ...(highCutHz > 0
             ? { state: "lacking", cause: "path", voiceCutoffHz: highCutHz, lackingFromHz: highCutHz }
             : {}),
@@ -106,6 +106,8 @@ function lowCutScene(highCutHz = 0) {
         spectrumNoiseDb: voiceSpectrumNoise(highCutHz || Infinity, lowCutHz),
         spectrumTone: voiceSpectrumTone(highCutHz, lowCutHz, f0Hz),
     });
+    s.speechBandwidth = { ...s.connect.bandwidth, source: "speech" };
+    return s;
 }
 
 /** 场景：名字对应报告里的情形。 */
@@ -195,7 +197,11 @@ export const SCENES = {
         s.quietBandwidth = s.results.bandwidth;
         return s;
     },
-    bandwidthSpeech: () => withSection(SCENES.ready(), "bandwidth", { source: "speech" }),
+    bandwidthSpeech: () => {
+        const s = withSection(SCENES.ready(), "bandwidth", { source: "speech" });
+        s.speechBandwidth = { ...s.results.bandwidth };
+        return s;
+    },
     noDistance: () => {
         const s = SCENES.ready();
         s.steps.position.status = "idle";

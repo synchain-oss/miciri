@@ -106,7 +106,8 @@ juce::var referenceSnapshot(MiciriProcessor& processor_, const juce::String& hos
                        {"nav", navVar},
                        {"restored", parsed.getProperty("restored", false)},
                        {"phrase", part("phrase")},
-                       {"quietBandwidth", parsed.getProperty("quietBandwidth", {})}});
+                       {"quietBandwidth", parsed.getProperty("quietBandwidth", {})},
+                       {"speechBandwidth", parsed.getProperty("speechBandwidth", {})}});
 }
 // ---- 参照到此 ----
 
