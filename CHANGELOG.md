@@ -12,6 +12,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
+- The input meter now also marks the loudest plosive and the loudest sibilant from the Distance step, as dots outside the tube next to the mouth-click dot. Both are absolute peak levels measured during analysis: the unfiltered sample peak of the heaviest plosive, and the sample peak of the loudest sibilant above 3 kHz. The bridge and saved projects carry them as `loudestDbfs`; projects saved by older versions show no dots until the step is run again ([contract change](docs/contract-changes/20261206-meter-plosive-sibilance-peaks.md)).
 - Show a gentle note when voice highs are rated normal but sound dark. The note uses a −26 dB spectral ratio threshold, below which fewer than 1% of unfiltered natural voices fell in corpus simulations ([contract change](docs/contract-changes/20261206-voice-hf-dark-hint.md)).
 
 - Show missing lows in the voice spectrum with pale-red shading, a dashed cutoff marker, and localized guidance on Connect, Distance, the report, and the input meter.

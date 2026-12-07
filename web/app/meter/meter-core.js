@@ -113,9 +113,17 @@ const hasDone = (state, stepId) => {
     return !!s && (s.status === "done" || s.status === "stale");
 };
 
+// 位置步的三个管外圆点：区段、次数字段。“最响一次”都是原生量的绝对峰值（dBFS），见桥契约
+const DOTS = [
+    ["mouth", "click", "count"],
+    ["plosive", "plosive", "events"],
+    ["sibilance", "sibilance", "events"],
+];
+
 /**
- * 电平管上的结果标记。底噪和电流声是管内区间（从管底到均值，峰值只在悬停时画），口水音是管外的圆点。
- * 只在相应步骤有结果后出现；房间、齿音不上管。电流声检出就是红色，不跟卡片档位。
+ * 电平管上的结果标记。底噪和电流声是管内区间（从管底到均值，峰值只在悬停时画），口水音、喷麦、齿音是管外的圆点
+ * （各自最响一次的峰值）。只在相应步骤有结果后出现；房间（直混比是比值，没有电平）不上管。
+ * 电流声检出就是红色，不跟卡片档位；圆点跟卡片档位，不分档（无色）的画灰色。
  * @returns {Array<{id: string, kind: "band"|"dot", mean: number, peak?: number, f?: number, tone: string, stale: boolean}>}
  */
 export function markList(state) {
@@ -142,32 +150,50 @@ export function markList(state) {
             });
         }
     }
-    // 0 次时“最响一次”不是测量值（原生留 0），不画圆点
-    if (hasDone(state, "position") && r.click && r.click.count > 0 && isNum(r.click.loudestDbfs)) {
-        out.push({
-            id: "mouth",
-            kind: "dot",
-            mean: r.click.loudestDbfs,
-            tone: r.click.tone,
-            stale: staleOf(state, "position", r.click),
-        });
+    // 0 次时“最响一次”不是测量值（原生留 0），读回的旧工程没有这一项（null），都不画圆点
+    if (hasDone(state, "position")) {
+        for (const [id, name, countKey] of DOTS) {
+            const sec = r[name];
+            if (!sec || !(sec[countKey] > 0) || !isNum(sec.loudestDbfs)) continue;
+            out.push({
+                id,
+                kind: "dot",
+                mean: sec.loudestDbfs,
+                tone: sec.tone && sec.tone !== "none" ? sec.tone : "gray",
+                stale: staleOf(state, "position", sec),
+            });
+        }
     }
     return out;
 }
 
 /**
- * 标签的纵向位置（px，从管底算）：按均值排序，相邻不足 LABEL_GAP 时向上错开。
+ * 标签的纵向位置（px，从管底算，标签中心）：按均值排序，相邻不足 LABEL_GAP 时向上错开。
+ * avoid 是同一列里目标区的标签（中心与半高，px，与返回值同一坐标）：标签碰到它时挪到它下面或上面，哪边近挪哪边，
+ * 下面放不下就上面（喷麦的峰值常落在目标区里）。推过管顶（满刻度的位置）时从管顶往下排回来，次序与间距不变，
+ * 碰到目标区的标签就跳到它下面（喷麦的峰值也常贴近满刻度）。
  * @param {Array<{mean:number}>} marks
  * @param {number} tubeH 管内可用高度（px）
+ * @param {{y:number, half:number}|null} [avoid]
  * @returns {number[]} 与 marks 同序
  */
-export function layoutLabels(marks, tubeH) {
+export function layoutLabels(marks, tubeH, avoid = null) {
     const ys = marks.map((m) => TUBE_PAD + ratio(m.mean) * (tubeH - 2 * TUBE_PAD));
     const order = ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b]);
-    for (let n = 1; n < order.length; n++) {
-        const lo = order[n - 1];
-        const hi = order[n];
-        if (ys[hi] - ys[lo] < LABEL_GAP) ys[hi] = ys[lo] + LABEL_GAP;
+    // 标签中心落在 (below, above) 里就和目标区的标签相交
+    const below = avoid ? avoid.y - avoid.half - LABEL_GAP / 2 : 0;
+    const above = avoid ? avoid.y + avoid.half + LABEL_GAP / 2 : 0;
+    const hits = (y) => !!avoid && y > below && y < above;
+    let prev = -Infinity;
+    for (const i of order) {
+        let y = Math.max(ys[i], prev + LABEL_GAP);
+        if (hits(y)) y = y - below <= above - y && below >= prev + LABEL_GAP ? below : above;
+        ys[i] = y;
+        prev = y;
+    }
+    for (let n = order.length - 1, cap = tubeH - TUBE_PAD; n >= 0 && ys[order[n]] > cap; n--) {
+        ys[order[n]] = hits(cap) ? below : cap;
+        cap = ys[order[n]] - LABEL_GAP;
     }
     return ys;
 }

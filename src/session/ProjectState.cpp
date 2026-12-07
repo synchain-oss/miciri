@@ -329,12 +329,35 @@ void fields(A& a, core::DirectRatioResult& r)
 {
     a(r.measures.drDb, r.measures.lowerBoundOnly, r.verdict.severity, r.verdict.graded);
 }
+// 喷麦、齿音块尾追加的“最响一次”峰值（loudestDbfs）：u8 有限数值位掩码（只用位 0）加一个 f64，非有限数写 0、位 0 为 0。
+// 旧版本写的块到这里就完了：读成 NaN（没量过），快照写 null，电平管不画圆点。不能留默认的 0：
+// 那是 0 dBFS，events 又大于 0，圆点会画到管顶。位掩码的读写规则与别处一样走 finiteFields，这里只多“块尾缺失”这一步
+template<class Mask, std::size_t N>
+void finiteFields(Out& out, const std::array<double*, N>& values);
+template<class Mask, std::size_t N>
+void finiteFields(In& in, const std::array<double*, N>& values);
+
+void loudestTail(Out& out, double& loudestDbfs)
+{
+    finiteFields<std::uint8_t>(out, std::array{&loudestDbfs});
+}
+void loudestTail(In& in, double& loudestDbfs)
+{
+    if (in.left() == 0)
+    {
+        loudestDbfs = std::numeric_limits<double>::quiet_NaN();
+        return;
+    }
+    finiteFields<std::uint8_t>(in, std::array{&loudestDbfs});
+}
+
 template<class A>
 void fields(A& a, core::PlosiveResult& r)
 {
     auto& v = r.verdict;
     a(r.measures.worstRatioDb, r.measures.events, v.severity, v.lowSensitivity, v.eventsOverModerate,
       v.eventsOverHeavy);
+    loudestTail(a, r.measures.loudestDbfs);
 }
 template<class A>
 void fields(A& a, core::SibilanceResult& r)
@@ -342,6 +365,7 @@ void fields(A& a, core::SibilanceResult& r)
     auto& m = r.measures;
     a(m.midHighDb, m.highDb, m.effectiveBandwidthHz, m.events, m.highOverVowelDb, m.vowelEvents, r.verdict.severity,
       r.verdict.highBandDisabled, r.verdict.graded);
+    loudestTail(a, m.loudestDbfs);
 }
 template<class A>
 void fields(A& a, core::ClickResult& r)

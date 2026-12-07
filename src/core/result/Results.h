@@ -244,6 +244,9 @@ struct PlosiveMeasures
 {
     double worstRatioDb = 0.0; // 取最大值，不取中位数
     std::int64_t events = 0;
+    // 最重的那一下（worstRatioDb 所在的音节）在起音峰值窗口里的宽带样本峰值，dBFS，电平管外的圆点。
+    // 不滤波：喷麦的爆发主要在低频，电平管量的是整段信号的峰值。events 为 0 时不是测量值，留默认的 0：先看 events
+    double loudestDbfs = 0.0;
 };
 struct PlosiveVerdict
 {
@@ -264,6 +267,9 @@ struct SibilanceMeasures
     // 近讲效应让它随距离的方向不稳，不作距离证据（距离用同一增益下的电平）。vowelEvents 为 0 时不是测量值
     double highOverVowelDb = 0.0;
     std::int64_t vowelEvents = 0;
+    // 最响的一次擦音的峰值，dBFS，电平管外的圆点：先在 3-6 kHz 频带的下沿高通（去掉紧挨着的元音、低频与浊擦音的基频），
+    // 再取擦音所在各帧覆盖的样本里的峰值，各擦音取最大。events 为 0 时不是测量值，留默认的 0：先看 events
+    double loudestDbfs = 0.0;
 };
 struct SibilanceVerdict
 {

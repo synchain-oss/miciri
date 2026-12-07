@@ -236,6 +236,7 @@ void put(Json& j, const PlosiveResult& r, bool stale)
     j.key("severity").wire(r.verdict.severity).key("lowSensitivity").boolean(r.verdict.lowSensitivity);
     j.key("eventsOverModerate").integer(r.verdict.eventsOverModerate);
     j.key("eventsOverHeavy").integer(r.verdict.eventsOverHeavy);
+    j.key("loudestDbfs").num(r.measures.loudestDbfs); // events 为 0 时不是测量值；读回的旧工程没有这一项，写 null
     common(j, r, toneOf(r.verdict), stale);
     j.close();
 }
@@ -249,6 +250,7 @@ void put(Json& j, const SibilanceResult& r, bool stale)
     j.key("severity").wire(r.verdict.severity).key("highBandDisabled").boolean(r.verdict.highBandDisabled);
     j.key("highOverVowelDb").num(m.highOverVowelDb).key("vowelEvents").integer(m.vowelEvents);
     j.key("graded").boolean(r.verdict.graded);
+    j.key("loudestDbfs").num(m.loudestDbfs); // 同喷麦：events 为 0 时不是测量值，旧工程读回为 null
     common(j, r, toneOf(r.verdict), stale); // 比不了（不分档）时无色
     j.close();
 }

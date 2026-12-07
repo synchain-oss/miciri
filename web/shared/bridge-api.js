@@ -177,6 +177,8 @@ export const RESULT_PLOSIVE = [
     "lowSensitivity",
     "eventsOverModerate",
     "eventsOverHeavy",
+    // 追加：最重的那一下的宽带样本峰值（dBFS），电平管外的圆点；events 为 0 时不是测量值，旧工程读回为 null
+    "loudestDbfs",
 ];
 export const RESULT_SIBILANCE = [
     "midHighDb",
@@ -188,6 +190,8 @@ export const RESULT_SIBILANCE = [
     "highOverVowelDb",
     "vowelEvents",
     "graded",
+    // 追加：最响一次擦音高通后的样本峰值（dBFS），口径同上
+    "loudestDbfs",
 ];
 export const RESULT_CLICK = ["perMinute", "loudestRelDb", "loudestDbfs", "analysedSeconds", "count", "severity"];
 export const RESULT_DIRECTION = [

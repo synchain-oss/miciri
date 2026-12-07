@@ -636,6 +636,59 @@ try {
     run.check((await text(".lt-tip")).length > 0, "提示里有读数");
     await checkLegibility(run, page, FD, "左栏结果标记");
 
+    // ---- ⑤a 管外的圆点：口水音、喷麦、齿音各自最响一次的峰值 ----
+    const dotKeys = () => page.eval(`[...${FD}.querySelectorAll(".lt-mk")].map((e) => e.dataset.k)`);
+    run.eq(await dotKeys(), ["mouth", "plosive", "sibilance"], "位置步做完：管外有口水音、喷麦、齿音三个圆点");
+    const hoverDot = async (k) => {
+        await page.eval(
+            `(() => { ${q(`.lt-mk[data-k="${k}"]`)}.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })); })()`,
+        );
+        await page.waitFor(`!${q(".lt-tip")}.hidden && ${q(".lt-tip")}.textContent.includes("dBFS")`, {
+            label: `悬停 ${k} 圆点出现提示`,
+        });
+        return text(".lt-tip");
+    };
+    run.check((await hoverDot("plosive")).includes("最响的喷麦"), "悬停喷麦圆点：写“最响的喷麦”和读数");
+    run.check((await hoverDot("sibilance")).includes("最响的齿音"), "悬停齿音圆点：写“最响的齿音”和读数");
+    run.check((await hoverDot("mouth")).includes("最响的口水音"), "悬停口水音圆点：仍是“最响的口水音”");
+    const meterAria = () => page.eval(`${q('[data-part="meter"]')}.getAttribute("aria-label")`);
+    run.check(
+        /喷麦 −?\d/.test(await meterAria()) && /齿音 −?\d/.test(await meterAria()),
+        "读屏文字的结果标记带上喷麦和齿音",
+    );
+    // 三个峰值挤在一起：标签按现有的错开逻辑往上排，互不压住
+    await call(
+        `mutate((s) => { s.results.click.loudestDbfs = -20; s.results.plosive.loudestDbfs = -20.4; s.results.sibilance.loudestDbfs = -20.8; })`,
+    );
+    await page.waitFor(`${q('.lt-mk__lb[data-k="plosive"]')}?.textContent.includes("20.4")`, {
+        label: "改成挨得很近的三个峰值",
+    });
+    const overlaps = await page.eval(`(() => {
+        const r = [...${FD}.querySelectorAll(".lt-mk__lb")].map((e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+        let n = 0;
+        for (let i = 1; i < r.length; i++) if (r[i].top < r[i - 1].bottom - 0.5) n++;
+        return n;
+    })()`);
+    run.eq(overlaps, 0, "三个圆点电平很接近：标签互相错开，不压住");
+    // 过期跟各自区段：只有齿音过期（调过增益）时只有它的圆点变虚线灰
+    await call(`mutate((s) => { s.results.sibilance.stale = true; })`);
+    await page.waitFor(`${q('.lt-mk[data-k="sibilance"]')}?.dataset.st === "stale"`, { label: "齿音过期" });
+    run.eq(
+        await page.eval(`[...${FD}.querySelectorAll(".lt-mk")].map((e) => e.dataset.k + ":" + e.dataset.st)`),
+        ["mouth:fresh", "plosive:fresh", "sibilance:stale"],
+        "只有齿音过期：只有它的圆点过期",
+    );
+    // 0 次（原生留的 0 不是测量值）与旧工程读回的 null：不画
+    await call(`mutate((s) => { s.results.plosive.events = 0; s.results.plosive.loudestDbfs = 0; })`);
+    await page.waitFor(`!${q('.lt-mk[data-k="plosive"]')}`, { label: "喷麦 0 次：圆点消失" });
+    await call(`mutate((s) => { s.results.sibilance.loudestDbfs = null; })`);
+    await page.waitFor(`!${q('.lt-mk[data-k="sibilance"]')}`, { label: "齿音没有最响一次：圆点消失" });
+    run.eq(await dotKeys(), ["mouth"], "喷麦 0 次、齿音读回为 null：只剩口水音");
+    await call(
+        `mutate((s) => { s.results.plosive.events = 6; s.results.plosive.loudestDbfs = -9.6; s.results.sibilance.loudestDbfs = -24.8; s.results.sibilance.stale = false; s.results.click.loudestDbfs = -32.4; })`,
+    );
+    await page.waitFor(`${FD}.querySelectorAll(".lt-mk").length === 3`, { label: "换回原样" });
+
     // ---- ⑤b 自动推进：各段首尾相接，没有“开始”“结束”（宿主测试的探针就是这样） ----
     await loadPage("?phases=auto");
     await call(`mutate((s) => { s.connect.signalState = "ok"; })`);

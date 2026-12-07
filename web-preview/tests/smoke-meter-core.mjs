@@ -5,7 +5,8 @@
 //   ② 均方根只是淡色内层：不影响液面和峰值线，且不高于液面；
 //   ③ 人声式的读数序列（每次读取间的峰值忽高忽低）：液面最高处与峰值线一致，不再被均方根拉低一截；
 //   ④ 远距离条的接线：液面只看峰值，源码里不再用均方根喂液面；
-//   ⑤ 反例：把液面改回按均方根画，这里的断言会变红。
+//   ⑤ 反例：把液面改回按均方根画，这里的断言会变红；
+//   ⑥ 管外的圆点（口水音、喷麦、齿音）：出现、不出现（没做完、0 次、旧工程没有这一项）、过期、标签错开与不出管顶。
 //
 // 用法：node web-preview/tests/smoke-meter-core.mjs [仓库根]
 
@@ -77,5 +78,97 @@ for (const peak of syllable) {
     oldMax = Math.max(oldMax, old.db);
 }
 run.check(oldMax < -2 - 10, "反例：按均方根喂液面，最高处低于真峰值一大截");
+
+// ---- ⑥ 管外的圆点：口水音、喷麦、齿音各自最响一次的峰值 ----
+const { markList, layoutLabels, ratio, LABEL_GAP, TUBE_PAD } = meter;
+const sec = (extra) => ({ tone: "green", reliability: "trusted", retestReason: "none", stale: false, ...extra });
+const withSteps = (results, status = "done") => ({ steps: { position: { status } }, results });
+const DONE = {
+    click: sec({ count: 3, loudestDbfs: -32.4 }),
+    plosive: sec({ events: 12, loudestDbfs: -4.2, tone: "amber" }),
+    sibilance: sec({ events: 8, loudestDbfs: -24.8, tone: "none" }),
+};
+const ids = (state) => markList(state).map((m) => m.id);
+run.eq(
+    markList(withSteps(DONE)).map((m) => [m.id, m.kind, m.mean, m.tone, m.stale]),
+    [
+        ["mouth", "dot", -32.4, "green", false],
+        ["plosive", "dot", -4.2, "amber", false],
+        ["sibilance", "dot", -24.8, "gray", false],
+    ],
+    "位置步做完：三个管外圆点在各自的峰值上，颜色跟卡片档位，不分档（无色）的画灰色",
+);
+run.eq(ids(withSteps(DONE, "idle")), [], "位置步没做完：没有圆点");
+run.eq(ids({ results: DONE }), [], "没有步骤状态：没有圆点");
+run.eq(
+    ids(withSteps({ ...DONE, plosive: sec({ events: 0, loudestDbfs: 0 }) })),
+    ["mouth", "sibilance"],
+    "喷麦 0 次：原生留的 0 不是测量值，不画（不然会画在满刻度上）",
+);
+run.eq(
+    ids(withSteps({ ...DONE, sibilance: sec({ events: 0, loudestDbfs: 0, reliability: "retest", tone: "none" }) })),
+    ["mouth", "plosive"],
+    "齿音 0 次、要再测：不画",
+);
+run.eq(
+    ids(withSteps({ ...DONE, plosive: sec({ events: 12, loudestDbfs: null }), sibilance: sec({ events: 8 }) })),
+    ["mouth"],
+    "旧工程读回没有最响一次（null 或没有这个键）：不画",
+);
+run.eq(ids(withSteps({ click: DONE.click })), ["mouth"], "没有喷麦、齿音区段：只有口水音");
+run.eq(
+    markList(withSteps({ ...DONE, sibilance: { ...DONE.sibilance, stale: true } })).map((m) => m.stale),
+    [false, false, true],
+    "只有齿音过期（调过增益）：只有它的圆点过期",
+);
+run.check(
+    markList(withSteps(DONE, "stale")).every((m) => m.stale),
+    "位置步过期（挪过位置）：三个圆点都过期",
+);
+
+// 标签错开：三个峰值很接近时按 LABEL_GAP 往上错开；挤到满刻度附近时从管顶往下排，不推出管
+const TUBE = 348;
+const gapsOk = (ys) => {
+    const s = [...ys].sort((a, b) => a - b);
+    return s.every((y, i) => i === 0 || y - s[i - 1] >= LABEL_GAP - 1e-9);
+};
+const near = layoutLabels([{ mean: -24.8 }, { mean: -25.3 }, { mean: -25.6 }], TUBE);
+run.check(gapsOk(near), "电平很接近的三个标签互相错开 LABEL_GAP");
+run.eq(near[2], TUBE_PAD + ratio(-25.6) * (TUBE - 2 * TUBE_PAD), "最低的那个留在自己的电平上");
+run.check(near[0] > near[1] && near[1] > near[2], "错开后上下次序与电平一致");
+const top = layoutLabels([{ mean: -0.3 }, { mean: -0.8 }, { mean: -1.1 }, { mean: -57 }], TUBE);
+run.check(Math.max(...top) <= TUBE - TUBE_PAD + 1e-9, "挤在满刻度附近：最上面的标签停在管顶");
+run.check(gapsOk(top), "挤在满刻度附近仍互相错开");
+run.check(top[0] > top[1] && top[1] > top[2], "从管顶往下排，次序不变");
+run.eq(top[3], TUBE_PAD + ratio(-57) * (TUBE - 2 * TUBE_PAD), "离得远的标签不受影响");
+// 反例：只往上推不往回排（旧做法），最上面的标签会出管
+{
+    const ys = [-0.3, -0.8, -1.1].map((db) => TUBE_PAD + ratio(db) * (TUBE - 2 * TUBE_PAD)).sort((a, b) => a - b);
+    for (let n = 1; n < ys.length; n++) if (ys[n] - ys[n - 1] < LABEL_GAP) ys[n] = ys[n - 1] + LABEL_GAP;
+    run.check(ys[2] > TUBE - TUBE_PAD, "反例：只往上推时最上面的标签超出管顶");
+}
+
+// 绕开目标区的标签（−12..−6，中心 −9 dBFS，半高 17 px）：标签中心不落进它上下各加半个 LABEL_GAP 的范围
+const AV = { y: TUBE_PAD + ratio(-9) * TUBE, half: 17 };
+const BELOW = AV.y - AV.half - LABEL_GAP / 2;
+const ABOVE = AV.y + AV.half + LABEL_GAP / 2;
+const clear = (ys) => ys.every((y) => y <= BELOW + 1e-9 || y >= ABOVE - 1e-9);
+const at = (db) => TUBE_PAD + ratio(db) * (TUBE - 2 * TUBE_PAD);
+run.check(at(-9.6) > BELOW && at(-9.6) < ABOVE, "前提：−9.6 dBFS 的标签不挪就压在目标区的标签上");
+const inZone = layoutLabels([{ mean: -32.4 }, { mean: -9.6 }, { mean: -24.8 }], TUBE, AV);
+run.check(clear(inZone) && gapsOk(inZone), "峰值落在目标区里：标签挪开，仍互相错开");
+run.eq(inZone[1], BELOW, "离下沿近：挪到目标区标签的下面");
+run.eq([inZone[0], inZone[2]], [at(-32.4), at(-24.8)], "不碰目标区的标签不动");
+const upper = layoutLabels([{ mean: -7 }], TUBE, AV);
+run.eq(upper[0], ABOVE, "离上沿近：挪到目标区标签的上面");
+const crowded = layoutLabels([{ mean: -14 }, { mean: -9.6 }], TUBE, AV);
+run.check(crowded[0] <= BELOW && crowded[1] === ABOVE, "下面已有标签放不下：挪到上面");
+run.check(clear(crowded) && gapsOk(crowded), "挪到上面后不碰目标区，仍互相错开");
+const topZone = layoutLabels([{ mean: -0.3 }, { mean: -0.8 }, { mean: -1.1 }], TUBE, AV);
+run.check(clear(topZone) && gapsOk(topZone), "挤在满刻度附近、从管顶往下排时也跳过目标区的标签");
+run.check(topZone[0] > topZone[1] && topZone[1] > topZone[2], "跳过目标区后次序不变");
+run.eq(layoutLabels([{ mean: -9.6 }], TUBE), [at(-9.6)], "没有目标区（avoid 缺省）时不挪");
+// 反例：不传 avoid，−9.6 dBFS 的标签就落在目标区标签的范围里
+run.check(!clear(layoutLabels([{ mean: -9.6 }], TUBE)), "反例：不绕开时标签和目标区的标签相交");
 
 run.finish();

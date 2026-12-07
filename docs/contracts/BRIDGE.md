@@ -94,6 +94,8 @@ status: frozen
   数组量（`t20Sec`、`bandPnrDb`、`bandR2`、`levelDb`、`brightnessDb`）是 JSON 数组。
   `directRatio` 是 `drDb`、`lowerBoundOnly`、`severity`、`graded`；`plosive` 末尾是 `eventsOverModerate`、`eventsOverHeavy`（超过一般、较差那条线的音节数），
   `sibilance` 末尾是 `graded`。三档的规则见 `RESULT.md` 的“三档与推荐距离”。
+  `plosive` 与 `sibilance` 再在末尾追加 `loudestDbfs`（最响一次的峰值，dBFS；口径见“电平管外的圆点”）：`events` 为 0 时不是测量值（为 0），
+  读回的旧工程没有这一项时为 `null`。只追加，桥版本仍为 7。
   `distance` 的字段：`closeEvidence`、`farEvidence` 是重测后指向更近、更远的项数；`drDeltaDb`、`plosiveDeltaDb`、`sibilanceDeltaDb`
   是“现在减上次”（dB），对应的 `drSign`、`plosiveSign`、`sibilanceSign`（`ENUM_DISTANCE_SIGN`）是 `not-compared`、`gain-changed`、
   `room-changed` 时不是测量值（为 0），界面不显示数值；`empiricalLimitM` 是按 T20 估的经验距离上限（米，经验值，没有 T20 时为 0）；
@@ -317,6 +319,24 @@ status: frozen
 - 建参考共 2 遍（`live.rounds` 为 2），两遍互比通过对齐且特征未超存储上限后存为参考（只存特征）并清掉旧的 `results.phrase`。采样率超出 8–768 kHz（`phrase.sample_rate_hz`）时 `startPhraseRef` 与 `startPhraseCheck` 均回 `disabled`。
 - 对照为连续循环（`live.rounds` 为 0）：每遍完成后立即更新 `results.phrase`、`phrase.takeIndex` 与 `phrase.loopSeq`（新结果覆盖旧结果），继续下一遍；调 `stopPhraseLoop` 结束循环并保留最近一遍结果，调 `cancelStep` 取消并恢复开始前的状态与旧结果（运行期间上报的过期标记保留）。窗口关闭（编辑器析构）时自动停掉进行中的对照循环并保留最后一次对照结果；建参考关窗照旧继续。
 - `deletePhraseRef` 删除参考特征并清掉 `results.phrase`；参考句运行中回 `busy`。
+
+## 电平管外的圆点（追加：`plosive.loudestDbfs`、`sibilance.loudestDbfs`）
+
+左栏电平管的刻度是绝对电平。位置步的三项各给一个“最响一次”的绝对峰值，画成管外的圆点，和管上人声的峰值放在一起看：
+增益不变、人声峰值保持在目标区间时，看得出喷麦、齿音、口水音离满刻度和人声有多远。直混比是比值、没有电平，不上管。
+
+- `click.loudestDbfs`（口水音）：见下一节，约 `click.highpass_hz` 高通之后的峰值。
+- `plosive.loudestDbfs`（喷麦）：最重的那一下（`worstRatioDb` 所在的音节）起音峰值窗口里不滤波的样本峰值。窗口就是量瞬态比时取低频峰值的那一段
+  （起音前后 `plosive.peak_window_ms`，按包络帧覆盖的样本算）。取最重的一下而不取峰值最大的音节：字表里每个音节都是一个事件，峰值最大的
+  多半只是元音最响的那个字。不滤波：爆发的能量主要在低频，电平管量的是整段信号，滤掉低频就和管上的峰值对不上了。
+- `sibilance.loudestDbfs`（齿音）：各擦音所在帧覆盖的样本，先经 `sibilance.mid_high_band_hz` 下沿（现为 3 kHz）的巴特沃斯高通
+  （`sibilance.peak_filter_order` 阶），再取峰值，各擦音里取最大。要先滤波：擦音帧只要求 3-12 kHz 比 200-1500 Hz 高，200 Hz 以下
+  （呼吸、闷响、浊擦音的基频）不看，首尾两帧和并进来的帧间空隙还会盖到紧挨着的元音，这些成分的样本峰值往往比擦音本身大，
+  不滤波的峰值就成了元音或闷响的。高通而不是 3-12 kHz 带通：12 kHz 以上也是擦音的能量，采样率低时（例如 22.05 kHz）带通的上沿也放不下。
+- 三项都是样本峰值，在分析采样率上量（最高 48 kHz，更高的先整数倍抽取）；管上的液面是真峰值，同一段信号的样本峰值只会比它低一点。
+  喷麦、口水音的分析不随增益过期（瞬态比、每分钟次数与增益无关），改了增益之后这两个圆点仍按原样画，位置是改增益之前的电平。
+- 次数为 0（`click.count`、`plosive.events`、`sibilance.events`）时不是测量值（为 0）；读回的旧工程没有后两项，为 `null`。这两种情况界面都不画圆点。
+  颜色跟卡片的 `tone`，不分档（`none`）时画灰色；过期按位置步与各自区段的 `stale`，和口水音一样。
 
 ## 口水音的口径与三档的显示
 

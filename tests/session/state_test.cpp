@@ -340,6 +340,16 @@ TEST_CASE("a state with every step done reads back into a new session with the s
     CHECK(back.context.signalSeenBefore == saved.context.signalSeenBefore);
     CHECK(back.channelPromptDismissed);
     CHECK(back.unknown.empty());
+    // 喷麦、齿音的最响一次（块尾追加的字段）是测出来的值，原样读回
+    REQUIRE(v.results.plosive);
+    REQUIRE(v.results.sibilance);
+    REQUIRE(v.results.plosive->measures.events > 0);
+    REQUIRE(v.results.sibilance->measures.events > 0);
+    CHECK(back.results.plosive->measures.loudestDbfs == v.results.plosive->measures.loudestDbfs);
+    CHECK(back.results.sibilance->measures.loudestDbfs == v.results.sibilance->measures.loudestDbfs);
+    CHECK(back.previous.plosive->measures.loudestDbfs == v.previous.plosive->measures.loudestDbfs);
+    CHECK(std::isfinite(v.results.plosive->measures.loudestDbfs));
+    CHECK(v.results.sibilance->measures.loudestDbfs < 0.0);
 
     session::Session b;
     b.restore(back);
@@ -1245,6 +1255,90 @@ TEST_CASE("direction indices and counts out of their range are bad data, not a n
     CHECK(out.results.plosive->measures.events == 0);
     CHECK(out.results.plosive->verdict.eventsOverHeavy == 0);
     CHECK(out.results.distance->measures.farEvidence == 0);
+}
+
+TEST_CASE("the loudest plosive and sibilant peaks read back; an older block without them reads as not measured")
+{
+    // 喷麦、齿音块尾追加的最响一次：u8 位掩码（只用位 0）加一个 f64。旧版本写的块到 eventsOverHeavy、graded 为止，
+    // 读回是 NaN（没量过，快照写 null、电平管不画），不当坏数据；不能读成 0：events 大于 0 时那是 0 dBFS 的圆点
+    using session::Section;
+    using session::state::Read;
+    const Bytes small = smallState();
+    session::SavedState out;
+    auto read = [&out](const Bytes& b) { return session::state::decode(b.data(), b.size(), out); };
+    auto rslt = [](Section s) { return Bytes{0, static_cast<std::uint8_t>(s), 0, 0, 0}; };
+    constexpr std::uint8_t kLight = 0; // Severity::Light
+
+    // 旧版本的喷麦块：worstRatioDb、events、severity、lowSensitivity、eventsOverModerate、eventsOverHeavy
+    Bytes plosive = rslt(Section::Plosive);
+    appendF64(plosive, 12.5);
+    appendLe(plosive, 5, 8);
+    plosive.push_back(kLight);
+    plosive.push_back(0);
+    appendLe(plosive, 1, 8);
+    appendLe(plosive, 0, 8);
+    // 旧版本的齿音块：midHighDb、highDb、effectiveBandwidthHz、events、highOverVowelDb、vowelEvents、severity、
+    // highBandDisabled、graded
+    Bytes sibilance = rslt(Section::Sibilance);
+    for (const double v : {-30.0, -28.0, 16000.0})
+        appendF64(sibilance, v);
+    appendLe(sibilance, 6, 8);
+    appendF64(sibilance, -6.0);
+    appendLe(sibilance, 6, 8);
+    sibilance.push_back(kLight);
+    sibilance.push_back(0);
+    sibilance.push_back(1);
+    REQUIRE(read(withChunk(withChunk(small, "RSLT", plosive), "RSLT", sibilance)) == Read::Loaded);
+    CHECK(out.results.plosive->measures.worstRatioDb == 12.5);
+    CHECK(out.results.plosive->measures.events == 5);
+    CHECK(std::isnan(out.results.plosive->measures.loudestDbfs));
+    CHECK(out.results.sibilance->measures.events == 6);
+    CHECK(out.results.sibilance->verdict.graded);
+    CHECK(std::isnan(out.results.sibilance->measures.loudestDbfs));
+    // 读回的旧工程接着存：没量过的写成位 0 为 0，再读还是没量过
+    REQUIRE(read(session::state::encode(out)) == Read::Loaded);
+    CHECK(std::isnan(out.results.plosive->measures.loudestDbfs));
+    CHECK(std::isnan(out.results.sibilance->measures.loudestDbfs));
+
+    // 新块：位 0 为 1 读回原值，为 0 是没量过；块尾再多出来的字节（以后的版本追加的）不看
+    auto tail = [](Bytes block, std::uint8_t mask, double v) {
+        block.push_back(mask);
+        appendF64(block, v);
+        return block;
+    };
+    REQUIRE(read(withChunk(small, "RSLT", tail(plosive, 1, -2.5))) == Read::Loaded);
+    CHECK(out.results.plosive->measures.loudestDbfs == -2.5);
+    REQUIRE(read(withChunk(small, "RSLT", tail(sibilance, 1, -17.25))) == Read::Loaded);
+    CHECK(out.results.sibilance->measures.loudestDbfs == -17.25);
+    REQUIRE(read(withChunk(small, "RSLT", tail(plosive, 0, 0.0))) == Read::Loaded);
+    CHECK(std::isnan(out.results.plosive->measures.loudestDbfs));
+    auto longer = tail(plosive, 1, -2.5);
+    longer.push_back(7);
+    REQUIRE(read(withChunk(small, "RSLT", longer)) == Read::Loaded);
+    CHECK(out.results.plosive->measures.loudestDbfs == -2.5);
+    // 位掩码用了别的位、尾巴只写了一半、值不是有限数：哪一版都写不出来，是坏数据
+    CHECK(read(withChunk(small, "RSLT", tail(plosive, 2, -2.5))) == Read::Blank);
+    CHECK(read(withChunk(small, "RSLT", tail(plosive, 1, std::numeric_limits<double>::infinity()))) == Read::Blank);
+    Bytes half = plosive;
+    half.push_back(1);
+    appendLe(half, 0, 4);
+    CHECK(read(withChunk(small, "RSLT", half)) == Read::Blank);
+
+    // 写的一侧：有值的原样写，非有限数写成没量过；“上次”那一份同样
+    session::SavedState w;
+    core::PlosiveResult pr;
+    pr.measures.events = 4;
+    pr.measures.loudestDbfs = -3.25;
+    w.results.plosive = pr;
+    w.previous.plosive = pr;
+    core::SibilanceResult sr;
+    sr.measures.events = 6;
+    sr.measures.loudestDbfs = std::numeric_limits<double>::quiet_NaN();
+    w.results.sibilance = sr;
+    REQUIRE(read(session::state::encode(w)) == Read::Loaded);
+    CHECK(out.results.plosive->measures.loudestDbfs == -3.25);
+    CHECK(out.previous.plosive->measures.loudestDbfs == -3.25);
+    CHECK(std::isnan(out.results.sibilance->measures.loudestDbfs));
 }
 
 TEST_CASE("a step's done time below 0 or beyond 2^53 is bad data, and the writer keeps it inside")
