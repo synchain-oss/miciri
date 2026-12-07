@@ -99,14 +99,23 @@ Obj directRatioJson(const std::vector<double>& x, double sr)
 Obj plosiveJson(const std::vector<double>& x, double sr)
 {
     const PlosiveResult r = analysePlosive(x, sr);
-    Obj out = envelope(r, Obj().add("worstRatioDb", r.measures.worstRatioDb).add("events", r.measures.events),
+    Obj out = envelope(r,
+                       Obj()
+                           .add("worstRatioDb", r.measures.worstRatioDb)
+                           .add("events", r.measures.events)
+                           .add("loudestDbfs", r.measures.loudestDbfs),
                        Obj()
                            .add("severity", toString(r.verdict.severity))
                            .add("lowSensitivity", r.verdict.lowSensitivity)
                            .add("eventsOverModerate", r.verdict.eventsOverModerate)
                            .add("eventsOverHeavy", r.verdict.eventsOverHeavy));
     out.addRaw("eventList", listOf(plosiveEvents(x, sr), [](const PlosiveEvent& e) {
-                   return Obj().add("startSec", e.startSec).add("endSec", e.endSec).add("ratioDb", e.ratioDb).str();
+                   return Obj()
+                       .add("startSec", e.startSec)
+                       .add("endSec", e.endSec)
+                       .add("ratioDb", e.ratioDb)
+                       .add("peakDbfs", e.peakDbfs)
+                       .str();
                }));
     return out;
 }
@@ -122,7 +131,8 @@ Obj sibilanceJson(const std::vector<double>& x, double sr)
                            .add("effectiveBandwidthHz", m.effectiveBandwidthHz)
                            .add("events", m.events)
                            .add("highOverVowelDb", m.highOverVowelDb)
-                           .add("vowelEvents", m.vowelEvents),
+                           .add("vowelEvents", m.vowelEvents)
+                           .add("loudestDbfs", m.loudestDbfs),
                        Obj()
                            .add("severity", toString(r.verdict.severity))
                            .add("highBandDisabled", r.verdict.highBandDisabled)
@@ -135,6 +145,7 @@ Obj sibilanceJson(const std::vector<double>& x, double sr)
                        .add("highDb", e.highDb)
                        .add("hasVowel", e.hasVowel)
                        .add("highOverVowelDb", e.highOverVowelDb)
+                       .add("peakDbfs", e.peakDbfs)
                        .str();
                }));
     return out;

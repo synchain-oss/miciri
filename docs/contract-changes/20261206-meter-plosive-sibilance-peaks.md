@@ -14,6 +14,7 @@
 | 工程状态的 `RSLT` 喷麦、齿音块 | 块尾各加 `u8` 有限数值位掩码（只用位 0）与 `f64 loudestDbfs`；只追加，`abi` 仍为 1 |
 | `thresholds.json` | 新增 `sibilance.peak_filter_order`（4，`pending`，与喷麦、口水音的滤波阶数相同）：齿音取峰值前那道高通的阶数。已有阈值的数值不变 |
 | 界面 | `markList` 加管外圆点 `plosive`、`sibilance`，新词条 `meter.mk.plosive`、`meter.mk.sibilance`、`meter.mk.tip.plosive`、`meter.mk.tip.sibilance`；`layoutLabels` 让结果标签绕开同一列的目标区标签（喷麦的峰值常落在目标区里） |
+| 命令行工具 `miciri-analyze` | `plosive`、`sibilance` 两种模式的 `measures` 末尾加 `loudestDbfs`，`eventList` 每项加 `peakDbfs`（这个事件的峰值，口径同下），方便对照圆点的读数 |
 
 喷麦、齿音的判定、档位与已有的 measures 都没有变。
 
