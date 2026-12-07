@@ -68,10 +68,12 @@ inline constexpr auto kResultReverb =
 // 版本 3：位置步四项分三档，D/R 加 severity 与 graded，喷麦加超过两条线的音节数，齿音加 graded，去掉三项的
 // overReference
 inline constexpr auto kResultDirectRatio = names("drDb", "lowerBoundOnly", "severity", "graded");
-inline constexpr auto kResultPlosive =
-    names("worstRatioDb", "events", "severity", "lowSensitivity", "eventsOverModerate", "eventsOverHeavy");
-inline constexpr auto kResultSibilance = names("midHighDb", "highDb", "effectiveBandwidthHz", "events", "severity",
-                                               "highBandDisabled", "highOverVowelDb", "vowelEvents", "graded");
+// 喷麦、齿音末尾追加 loudestDbfs：最响一次的峰值（dBFS），电平管外的圆点
+inline constexpr auto kResultPlosive = names("worstRatioDb", "events", "severity", "lowSensitivity",
+                                             "eventsOverModerate", "eventsOverHeavy", "loudestDbfs");
+inline constexpr auto kResultSibilance =
+    names("midHighDb", "highDb", "effectiveBandwidthHz", "events", "severity", "highBandDisabled", "highOverVowelDb",
+          "vowelEvents", "graded", "loudestDbfs");
 inline constexpr auto kResultClick =
     names("perMinute", "loudestRelDb", "loudestDbfs", "analysedSeconds", "count", "severity");
 inline constexpr auto kResultDirection = names("levelDb", "brightnessDb", "currentIndex", "bestOtherAdvantageDb",

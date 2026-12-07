@@ -778,6 +778,13 @@
       "source": "规格起始值：与实录分析同一种取法",
       "date": null,
       "note": "the vowel level is the mean of this share of the loudest kept frames"
+    },
+    "peak_filter_order": {
+      "value": 4,
+      "state": "pending",
+      "source": "工程起始值：与喷麦、口水音的滤波阶数相同",
+      "date": null,
+      "note": "order of the Butterworth highpass at the lower edge of mid_high_band_hz applied before the loudest sibilant's sample peak is taken"
     }
   },
   "click": {

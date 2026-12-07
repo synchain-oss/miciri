@@ -263,7 +263,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 
 <!-- prettier-ignore-start -->
 <!-- thresholds:begin 以下由 scripts/gen-algorithms.mjs 按 thresholds.json 生成，不要手改 -->
-共 610 项，分 21 组：合成验证 234 项、待标定 369 项、实录标定 7 项。
+共 611 项，分 21 组：合成验证 234 项、待标定 370 项、实录标定 7 项。
 
 ### `no_signal`
 
@@ -532,6 +532,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 | `vowel_within_db` | 12 | 待标定 | 规格起始值：与实录分析同一种取法 | and are within this of the loudest frame in the window |
 | `vowel_kept_min_ms` | 20 | 待标定 | 规格起始值：与实录分析同一种取法，原为 5 ms 帧距下的 4 帧，按毫秒写 | fewer kept frames: this fricative has no vowel reference; converted to spectrum frames with the actual hop |
 | `vowel_loudest_frac` | 0.5 | 待标定 | 规格起始值：与实录分析同一种取法 | the vowel level is the mean of this share of the loudest kept frames |
+| `peak_filter_order` | 4 | 待标定 | 工程起始值：与喷麦、口水音的滤波阶数相同 | order of the Butterworth highpass at the lower edge of mid_high_band_hz applied before the loudest sibilant's sample peak is taken |
 
 ### `click`
 

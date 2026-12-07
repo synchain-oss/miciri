@@ -51,6 +51,19 @@ void addThump(std::vector<double>& x, double fs, double startSec, double seconds
     }
 }
 
+// 第 i 个音节（字表里起音在 0.5 + 1.1 i 秒）前后一段里不滤波的样本峰值，dBFS。这一段从起音前 30 ms 到起音后
+// 200 ms，盖住分析用的起音峰值窗口（起音前 20 ms 到起音后 150 ms 再加一帧），爆发和元音的开头都在里面
+double syllablePeakDbfs(const std::vector<double>& x, double fs, int i)
+{
+    const double t = 0.5 + 1.1 * static_cast<double>(i);
+    const auto from = static_cast<std::size_t>((t - 0.03) * fs);
+    const auto to = std::min(x.size(), static_cast<std::size_t>((t + 0.2) * fs));
+    double peak = 0.0;
+    for (std::size_t k = from; k < to; ++k)
+        peak = std::max(peak, std::fabs(x[k]));
+    return 20.0 * std::log10(peak);
+}
+
 double medianRatio(const std::vector<core::PlosiveEvent>& events)
 {
     std::vector<double> r;
@@ -112,6 +125,28 @@ TEST_CASE("喷麦：读数取一遍字表的最大值，一个喷的字就够", 
     CHECK(r.measures.events == 12);
     REQUIRE_FALSE(r.evidence.marks.empty());
     CHECK(r.evidence.marks[7].kind == core::EvidenceKind::Plosive);
+}
+
+TEST_CASE("喷麦：电平管上的最响一次是最重那一下的宽带样本峰值", "[voice][plosive]")
+{
+    const double fs = 48000.0;
+    // 第 8 个字喷（爆发约 0.75 满刻度，远高于元音约 0.26）：读数就是这个音节起音附近不滤波的样本峰值。
+    // 48 kHz 不抽取，分析用的样本就是输入本身，所以和直接量的峰值逐位相同（容差 1e-9 dB 只留给对数的舍入）
+    auto x = wordList(fs, listWithOnePop(8.0));
+    const auto popped = core::analysePlosive(x, fs);
+    const double expected = syllablePeakDbfs(x, fs, 7);
+    INFO("loudest " << popped.measures.loudestDbfs << " expected " << expected);
+    CHECK(popped.measures.loudestDbfs == within(expected, 1e-9));
+    CHECK(popped.measures.loudestDbfs > 20.0 * std::log10(0.3) + 4.0); // 是爆发的峰值，不是元音的
+
+    // 第 4 个字不喷、元音却响得多（约 1.5 满刻度，整段最响的样本在它上面）：读数仍取最重的那一下（第 8 个字），
+    // 不取峰值最大的音节，也不取整段的峰值
+    addVowel(x, fs, 0.5 + 1.1 * 3.0 + 0.02, 0.3, 140.0, 1.5);
+    const auto loudVowel = core::analysePlosive(x, fs);
+    REQUIRE(loudVowel.measures.events == 12);
+    CHECK(loudVowel.measures.worstRatioDb == within(popped.measures.worstRatioDb, 1e-9));
+    CHECK(loudVowel.measures.loudestDbfs == within(expected, 1e-9));
+    CHECK(syllablePeakDbfs(x, fs, 3) > loudVowel.measures.loudestDbfs + 3.0);
 }
 
 TEST_CASE("喷麦：爆发越强比值越大", "[voice][plosive]")
@@ -238,18 +273,21 @@ TEST_CASE("喷麦：同一段录音整体衰减不改变比值", "[voice][plosiv
     const auto soft = core::analysePlosive(wordList(fs, listWithOnePop(8.0), 0.25), fs);
     CHECK(soft.measures.events == loud.measures.events);
     CHECK(soft.measures.worstRatioDb == within(loud.measures.worstRatioDb, 0.5));
+    // 最响一次是绝对电平：跟着整体衰减走 12.04 dB（乘 0.25 在浮点里是精确的，容差只留给对数的舍入）
+    CHECK(loud.measures.loudestDbfs - soft.measures.loudestDbfs == within(-20.0 * std::log10(0.25), 1e-6));
 }
 
 TEST_CASE("喷麦：各采样率结果一致", "[voice][plosive]")
 {
-    const double reference =
-        core::analysePlosive(wordList(48000.0, listWithOnePop(8.0)), 48000.0).measures.worstRatioDb;
+    const auto reference = core::analysePlosive(wordList(48000.0, listWithOnePop(8.0)), 48000.0).measures;
     for (double fs : kRates)
     {
         const auto r = core::analysePlosive(wordList(fs, listWithOnePop(8.0)), fs);
-        INFO("fs " << fs << " worst " << r.measures.worstRatioDb);
+        INFO("fs " << fs << " worst " << r.measures.worstRatioDb << " loudest " << r.measures.loudestDbfs);
         CHECK(r.measures.events == 12);
-        CHECK(r.measures.worstRatioDb == within(reference, 1.0));
+        CHECK(r.measures.worstRatioDb == within(reference.worstRatioDb, 1.0));
+        // 峰值在爆发的 60 Hz 上：换采样率、高于 48 kHz 先抽取都只挪一点采样点的位置，留 0.5 dB
+        CHECK(r.measures.loudestDbfs == within(reference.loudestDbfs, 0.5));
     }
 }
 
@@ -260,6 +298,7 @@ TEST_CASE("喷麦：没有起音时要求再测，NaN 与 Inf 不让分析失效
     CHECK(quiet.measures.events == 0);
     CHECK(quiet.confidence.level == core::Reliability::Retest);
     CHECK(quiet.confidence.reason == core::RetestReason::TooShort);
+    CHECK(quiet.measures.loudestDbfs == 0.0); // 0 次：不是测量值，留默认的 0（上层先看 events）
 
     auto x = wordList(fs, listWithOnePop(kPopDb));
     const auto clean = core::analysePlosive(x, fs);
@@ -268,6 +307,7 @@ TEST_CASE("喷麦：没有起音时要求再测，NaN 与 Inf 不让分析失效
     const auto dirty = core::analysePlosive(x, fs);
     CHECK(std::isfinite(dirty.measures.worstRatioDb));
     CHECK(dirty.measures.events == clean.measures.events);
+    CHECK(dirty.measures.loudestDbfs == within(clean.measures.loudestDbfs, 1e-9)); // 坏样本当 0，不进峰值
 }
 
 TEST_CASE("喷麦：22.05 kHz 也能切出音节", "[voice][plosive]")

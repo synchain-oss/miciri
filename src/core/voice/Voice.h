@@ -8,11 +8,12 @@
 //       一遍字表取所有音节里最大的那个，不取中位数：不喷的字（t、k 开头）会把中位数稀释掉。
 //       起音后面的元音稳态要明显高出底噪才算音节：只有低频闷响、后面只剩底噪的起音不算。
 //       按最重的一下分三档（经验值的线），另数超过两条线的音节；实录里没有一个阈值能同时分开两个人的近与远，
-//       档位只是起始判断。
+//       档位只是起始判断。最重的那一下另给起音峰值窗口里的宽带样本峰值（dBFS），画在电平管上。
 //       低基频时灵敏度下降的标记（lowSensitivity）要等低基频的界有实录依据，现在不设。
 // 齿音：按谱重心、平坦度与高频能量找擦音段，量 3-6 kHz 与 6-12 kHz 减去底噪后的绝对电平（dBFS），
 //       电平只供同一增益下两次测试之间的 A/B 比较；按 6-12 kHz 对紧随其后元音的比值分三档（经验值的线），
 //       比值受近讲效应影响、挪远时反而可能变大，所以不作距离证据。比不了时不分档。
+//       最响的一次擦音另给 3 kHz 高通之后的样本峰值（dBFS），画在电平管上。
 // 有效带宽：从 bandwidth_search_from_hz 起每 bandwidth_step_hz 一个频点，说话高出底噪 bandwidth_over_noise_db 的
 //       最高频点；连续 bandwidth_stop_points
 //       个频点不满足才停。底噪是带内帧功率的低百分位（bandwidth_noise_percentile）。
@@ -36,6 +37,7 @@ struct PlosiveEvent
     double startSec = 0.0;
     double endSec = 0.0;
     double ratioDb = 0.0; // 起音段低频峰值相对同音节元音稳态的低频电平
+    double peakDbfs = 0.0; // 同一个起音峰值窗口（peak_window_ms 覆盖的各帧）里不滤波的样本峰值
 };
 std::vector<PlosiveEvent> plosiveEvents(const std::vector<double>& samples, double sampleRate);
 PlosiveResult analysePlosive(const std::vector<double>& samples, double sampleRate);
@@ -52,6 +54,8 @@ struct SibilantEvent
     // 200-4000 Hz 平均功率。帧不够时没有元音参考，hasVowel 为 false
     bool hasVowel = false;
     double highOverVowelDb = 0.0;
+    // mid_high_band_hz 下沿的高通（peak_filter_order 阶）之后，这个擦音各帧覆盖的样本里的峰值，dBFS
+    double peakDbfs = 0.0;
 };
 std::vector<SibilantEvent> sibilantEvents(const std::vector<double>& samples, double sampleRate);
 // 从搜索起点就没有高出底噪时为 0（没有可报的带宽）

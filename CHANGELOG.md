@@ -12,6 +12,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
+- The input meter now also marks the loudest plosive and the loudest sibilant from the Distance step, as dots outside the tube next to the mouth-click dot. Both are absolute peak levels measured during analysis: the unfiltered sample peak of the heaviest plosive, and the sample peak of the loudest sibilant above 3 kHz. The bridge and saved projects carry them as `loudestDbfs`; projects saved by older versions show no dots until the step is run again ([contract change](docs/contract-changes/20261206-meter-plosive-sibilance-peaks.md)).
+
 - Show missing lows in the voice spectrum with pale-red shading, a dashed cutoff marker, and localized guidance on Connect, Distance, the report, and the input meter.
 
 - Added independent voice low-cut detection to bandwidth results, with cutoff and fundamental-frequency estimates, spectrum shading, and project-state support. Above 96 kHz, a longer analysis window preserves low-frequency resolution, and unavailable results distinguish unsupported sample rates, short inputs, and invalid samples.

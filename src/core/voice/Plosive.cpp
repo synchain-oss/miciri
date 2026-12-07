@@ -92,6 +92,12 @@ std::vector<PlosiveEvent> plosiveEvents(const std::vector<double>& samples, doub
         if (peakTo <= peakFrom || v1 - v0 < frames(p::vowel_min_ms))
             continue;
         const double peak = *std::max_element(low.begin() + peakFrom, low.begin() + peakTo);
+        // 同一窗口各帧覆盖的样本里不滤波的峰值：和电平管量的是同一个信号，爆发的低频也算进去
+        const auto sampleFrom = static_cast<std::size_t>(peakFrom) * hop;
+        const auto sampleTo = std::min(static_cast<std::size_t>(peakTo - 1) * hop + n, x.size());
+        double samplePeak = 0.0;
+        for (std::size_t i = sampleFrom; i < sampleTo; ++i)
+            samplePeak = std::max(samplePeak, std::fabs(x[i]));
 
         // 元音稳态：起音之后最响的几帧（比该段最响帧低不超过 vowel_within_db）
         const double loudest = *std::max_element(vowel.begin() + v0, vowel.begin() + v1);
@@ -116,6 +122,7 @@ std::vector<PlosiveEvent> plosiveEvents(const std::vector<double>& samples, doub
         // 最后一个音节加上帧长可能越过录音结尾，证据不标到录音之外
         e.endSec = std::min(static_cast<double>(end) * static_cast<double>(hop), static_cast<double>(x.size())) / rate;
         e.ratioDb = peak - reference;
+        e.peakDbfs = dsp::amplitudeToDb(samplePeak);
         events.push_back(e);
     }
     return events;
@@ -131,10 +138,11 @@ PlosiveResult analysePlosive(const std::vector<double>& samples, double sampleRa
         r.confidence = retest(RetestReason::TooShort);
         return r;
     }
-    double worst = events.front().ratioDb;
+    const PlosiveEvent* worst = &events.front();
     for (const auto& e : events)
     {
-        worst = std::max(worst, e.ratioDb);
+        if (e.ratioDb > worst->ratioDb)
+            worst = &e;
         r.verdict.eventsOverModerate += e.ratioDb > p::moderate_above_db ? 1 : 0;
         r.verdict.eventsOverHeavy += e.ratioDb > p::heavy_above_db ? 1 : 0;
         r.evidence.marks.push_back({EvidenceKind::Plosive, e.startSec, e.endSec, e.ratioDb, -1});
@@ -142,9 +150,11 @@ PlosiveResult analysePlosive(const std::vector<double>& samples, double sampleRa
     voice::keepStrongest(r.evidence.marks, static_cast<std::size_t>(p::evidence_max_marks));
     // 分档按最重的一下（经验值的线），较差还要至少 heavy_min_events 个音节超过较差的线；界面写明“取最重的一下”和
     // 超过线的音节数
-    r.measures.worstRatioDb = worst;
-    r.verdict.severity =
-        gradePlosive(worst, r.verdict.eventsOverHeavy, p::moderate_above_db, p::heavy_above_db, p::heavy_min_events);
+    r.measures.worstRatioDb = worst->ratioDb;
+    // 电平管上的“最响的喷麦”取最重的那一下，不取峰值最大的音节：每个音节都是一个事件，最响的音节多半只是元音最响
+    r.measures.loudestDbfs = worst->peakDbfs;
+    r.verdict.severity = gradePlosive(worst->ratioDb, r.verdict.eventsOverHeavy, p::moderate_above_db,
+                                      p::heavy_above_db, p::heavy_min_events);
     return r;
 }
 } // namespace miciri::core

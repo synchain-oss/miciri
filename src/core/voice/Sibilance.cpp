@@ -18,7 +18,23 @@ struct Analysis
     voice::Spectrogram spec;
     std::vector<double> wideDb; // 每帧宽带电平
     std::vector<double> noise; // 底噪谱：最安静那部分帧的平均
+    std::vector<double> x; // 分析采样率上的样本，擦音的峰值从这里取
+    double rate = 0.0;
 };
+
+// 擦音 [first, last] 帧覆盖的样本里的峰值（dBFS）。hf 是 mid_high_band_hz 下沿高通之后的信号：
+// 事件帧只要求 3-12 kHz 比 200-1500 Hz 高，200 Hz 以下（呼吸、闷响、浊擦音的基频）不看，首尾帧与帧间的空隙还可能
+// 带上紧挨着的元音；这些成分的样本峰值往往比擦音本身大，不滤波的峰值就成了元音或闷响的峰值
+double sibilantPeakDbfs(const std::vector<double>& hf, const voice::Spectrogram& spec, double rate, std::size_t first,
+                        std::size_t last)
+{
+    const auto hop = static_cast<std::size_t>(std::llround(spec.hopSeconds * rate));
+    const std::size_t to = std::min(last * hop + spec.frameLength, hf.size());
+    double peak = 0.0;
+    for (std::size_t i = first * hop; i < to; ++i)
+        peak = std::max(peak, std::fabs(hf[i]));
+    return dsp::amplitudeToDb(peak);
+}
 
 // 擦音结束后紧随的元音的 200-4000 Hz 功率；帧不够时返回 0。
 // 时间从擦音结束（最后一帧 last 的末尾，与 SibilantEvent::endSec 同一基准）算起：
@@ -54,9 +70,8 @@ double vowelPower(const std::vector<double>& vowel, const std::vector<double>& c
 Analysis analyse(const std::vector<double>& samples, double sampleRate)
 {
     Analysis a;
-    double rate = 0.0;
-    const auto x = voice::prepare(samples, sampleRate, s::analysis_rate_max_hz, rate);
-    a.spec = voice::spectrogram(x, rate, s::frame_ms, s::hop_ms);
+    a.x = voice::prepare(samples, sampleRate, s::analysis_rate_max_hz, a.rate);
+    a.spec = voice::spectrogram(a.x, a.rate, s::frame_ms, s::hop_ms);
     if (a.spec.power.empty())
         return a;
     for (const auto& p : a.spec.power)
@@ -144,6 +159,10 @@ std::vector<SibilantEvent> events(const Analysis& a)
     for (const auto& p : spec.power)
         vowel.push_back(voice::bandSum(p, spec.binHz, s::reference_band_hz[0], s::reference_band_hz[1]));
     const double keepFrac = dsp::dbToPower(s::noise_subtract_floor_db);
+    std::vector<double> hf;
+    if (!found.spans.empty())
+        hf = voice::filtered(voice::highpass(static_cast<int>(s::peak_filter_order), s::mid_high_band_hz[0], a.rate),
+                             a.x);
     std::vector<SibilantEvent> out;
     for (const auto& [first, last] : found.spans)
     {
@@ -163,6 +182,7 @@ std::vector<SibilantEvent> events(const Analysis& a)
         e.endSec = static_cast<double>(last) * spec.hopSeconds + spec.frameSeconds;
         e.midHighDb = voice::bandLevelDb(mid / frames, spec);
         e.highDb = voice::bandLevelDb(high / frames, spec);
+        e.peakDbfs = sibilantPeakDbfs(hf, spec, a.rate, first, last);
         if (const double v =
                 vowelPower(vowel, found.centroids, last, spec.hopSeconds * 1000.0, spec.frameSeconds * 1000.0);
             v > 0.0)
@@ -247,8 +267,10 @@ SibilanceResult analyseSibilance(const std::vector<double>& samples, double samp
         return r;
     }
     std::vector<double> mid, high, overVowel;
+    double loudest = found.front().peakDbfs;
     for (const auto& e : found)
     {
+        loudest = std::max(loudest, e.peakDbfs);
         mid.push_back(e.midHighDb);
         high.push_back(e.highDb);
         if (e.hasVowel)
@@ -260,6 +282,8 @@ SibilanceResult analyseSibilance(const std::vector<double>& samples, double samp
     // 绝对电平只用于同一增益下的 A/B 比较（距离标尺），不分档
     r.measures.midHighDb = dsp::median(mid);
     r.measures.highDb = dsp::median(high);
+    // 电平管上的“最响的齿音”：各擦音高通后峰值的最大值，不分档
+    r.measures.loudestDbfs = loudest;
     // 分档按对元音的比值（经验值的线）：高频项关闭时不比（6-12 kHz 本来就测不到），没有元音参考时也比不了
     r.measures.vowelEvents = static_cast<std::int64_t>(overVowel.size());
     if (!overVowel.empty())

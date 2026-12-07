@@ -37,6 +37,12 @@ const MICS = [
     ["headset", "meter.mic.headset"],
 ];
 const LANES = ["L", "R"];
+/** 管外圆点悬停时那一行的词条：各自“最响一次”的峰值。 */
+const DOT_TIPS = {
+    mouth: "meter.mk.tip.loudest",
+    plosive: "meter.mk.tip.plosive",
+    sibilance: "meter.mk.tip.sibilance",
+};
 
 /**
  * @param {{host: HTMLElement, bridge: object, shell: object}} o shell 提供 t、onState、showToast
@@ -267,8 +273,8 @@ export function createMeterCard(o) {
                 el("div", {}, el("b", { text: withUnit(`${fmtDb(zone.lo, 0)}..${fmtDb(zone.hi, 0)}`, "dBTP") })),
                 key("meter.mk.tip.zone"),
             ];
-        } else if (id === "mouth") {
-            rows = [key("meter.mk.mouth"), db("meter.mk.tip.loudest", mk.mean)];
+        } else if (mk.kind === "dot") {
+            rows = [key(`meter.mk.${id}`), db(DOT_TIPS[id], mk.mean)];
         } else {
             rows = [
                 mk.f ? val(`meter.mk.${id}`, withUnit(Math.round(mk.f), "Hz")) : key(`meter.mk.${id}`),
@@ -300,11 +306,18 @@ export function createMeterCard(o) {
     function renderMarks() {
         const tubeH = lanes.L.node.querySelector(".lt__tube").offsetHeight || 356;
         const list = markList(state);
-        const sig = JSON.stringify([list, analysedLane(state), tubeH]);
+        // 目标区的标签和结果标记的标签在同一列：结果标记的标签绕开它（喷麦的峰值常落在目标区里）。
+        // 它的中心按 meter.css 里 .lt-zonelbl > span 的定位算（4px + zmid × (管高 − 8px)）
+        const zone = targetZone(state && state.bands);
+        const avoid =
+            zone && !zoneText.hidden
+                ? { y: 4 + ratio((zone.lo + zone.hi) / 2) * (tubeH - 8), half: zoneText.offsetHeight / 2 }
+                : null;
+        const sig = JSON.stringify([list, analysedLane(state), tubeH, avoid]);
         if (sig === signature) return;
         signature = sig;
         hideTip();
-        const ys = layoutLabels(list, tubeH - 8);
+        const ys = layoutLabels(list, tubeH - 8, avoid);
         currentMarks = list.map((m, i) => ({ ...m, y: ys[i] }));
         marks.replaceChildren();
         for (const id of LANES) lanes[id].bands.replaceChildren();

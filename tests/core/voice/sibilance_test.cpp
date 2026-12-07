@@ -39,6 +39,33 @@ double bandDb(double rms, double loHz, double hiHz, double fs)
     return 10.0 * std::log10(rms * rms * (hiHz - loHz) / (fs / 2.0));
 }
 
+// 各擦音所在样本里 3 kHz 高通（mid_high_band_hz 的下沿，peak_filter_order 阶）之后的峰值取最大，dBFS。
+// 独立地按事件的起止时间换回样本下标：起点是第一帧的开头，终点是最后一帧的末尾
+double loudestSibilantDbfs(const std::vector<double>& x, double fs)
+{
+    namespace s = thr::sibilance;
+    const auto hf = core::voice::filtered(
+        core::voice::highpass(static_cast<int>(s::peak_filter_order), s::mid_high_band_hz[0], fs), x);
+    double peak = 0.0;
+    for (const auto& e : core::sibilantEvents(x, fs))
+    {
+        const auto from = static_cast<std::size_t>(std::llround(e.startSec * fs));
+        const auto to = std::min(hf.size(), static_cast<std::size_t>(std::llround(e.endSec * fs)));
+        for (std::size_t i = from; i < to; ++i)
+            peak = std::max(peak, std::fabs(hf[i]));
+    }
+    return 20.0 * std::log10(peak);
+}
+
+// 一段里不滤波的样本峰值，dBFS
+double rawPeakDbfs(const std::vector<double>& x, double fs, double fromSec, double toSec)
+{
+    double peak = 0.0;
+    for (auto i = static_cast<std::size_t>(fromSec * fs); i < static_cast<std::size_t>(toSec * fs) && i < x.size(); ++i)
+        peak = std::max(peak, std::fabs(x[i]));
+    return 20.0 * std::log10(peak);
+}
+
 // 正弦组成的“说话”：0.5 s 有、0.5 s 无，交替两次；幅度按 1/f 递减，直到 topHz
 std::vector<double> bandLimitedSpeech(double fs, double topHz)
 {
@@ -77,6 +104,46 @@ TEST_CASE("齿音：固定增益下的绝对电平随录音电平变化，不随
     CHECK(louderVowels.measures.events == base.measures.events);
     CHECK(louderVowels.measures.midHighDb == within(base.measures.midHighDb, 0.3));
     CHECK(louderVowels.measures.highDb == within(base.measures.highDb, 0.3));
+    // 最响一次的峰值同样：跟着整体衰减走 6.02 dB（乘 0.5 在浮点里是精确的，容差只留给对数的舍入），元音变响时不变
+    CHECK(base.measures.loudestDbfs - softer.measures.loudestDbfs == within(-20.0 * std::log10(0.5), 1e-6));
+    CHECK(louderVowels.measures.loudestDbfs == within(base.measures.loudestDbfs, 0.3));
+}
+
+TEST_CASE("齿音：电平管上的最响一次是擦音段 3 kHz 高通后的样本峰值，各擦音取最大", "[voice][sibilance]")
+{
+    const double fs = 48000.0;
+    const auto x = sibilantTake(fs, 0.3);
+    const auto r = core::analyseSibilance(x, fs);
+    REQUIRE(r.measures.events == 6);
+    // 与独立按事件起止量的高通峰值一致：48 kHz 不抽取，分析用的样本就是输入本身（容差 1e-9 dB 只留给对数的舍入）
+    CHECK(r.measures.loudestDbfs == within(loudestSibilantDbfs(x, fs), 1e-9));
+    // 和擦音本身的峰值差不多：白噪声去掉 3 kHz 以下只少 1/8 的功率（−0.6 dB），高通前后的峰值还有随机的出入，
+    // 六个擦音里取最大，留 1.5 dB
+    double raw = -300.0;
+    for (int i = 0; i < 6; ++i)
+        raw = std::max(raw, rawPeakDbfs(x, fs, 0.5 + 1.2 * i, 0.65 + 1.2 * i));
+    INFO("loudest " << r.measures.loudestDbfs << " raw burst peak " << raw);
+    CHECK(r.measures.loudestDbfs == within(raw, 1.5));
+}
+
+TEST_CASE("齿音：紧挨着的响元音不进最响一次的峰值", "[voice][sibilance]")
+{
+    // 擦音一结束元音就起（“sa”），元音的峰值比擦音高 10 dB 以上。擦音最后一帧会盖到元音的开头，
+    // 不滤波的峰值就成了元音的；高通之后元音只剩 3 kHz 以上很弱的几个谐波，读数与没有元音时相差不到 1 dB
+    const double fs = 48000.0;
+    std::vector<double> alone = whiteNoise(static_cast<std::size_t>(8.0 * fs), 3e-5, 21);
+    for (int i = 0; i < 6; ++i)
+        addNoiseBurst(alone, fs, 0.5 + 1.2 * i, 0.15, kHissRms, 100 + static_cast<std::uint64_t>(i));
+    auto withVowel = alone;
+    for (int i = 0; i < 6; ++i)
+        addVowel(withVowel, fs, 0.65 + 1.2 * i, 0.3, 140.0, 0.9);
+    const auto a = core::analyseSibilance(alone, fs);
+    const auto v = core::analyseSibilance(withVowel, fs);
+    INFO("alone " << a.measures.loudestDbfs << " with vowel " << v.measures.loudestDbfs);
+    REQUIRE(a.measures.events == 6);
+    REQUIRE(v.measures.events == 6);
+    CHECK(v.measures.loudestDbfs == within(a.measures.loudestDbfs, 1.0));
+    CHECK(rawPeakDbfs(withVowel, fs, 0.65, 0.95) > v.measures.loudestDbfs + 6.0);
 }
 
 TEST_CASE("齿音：对元音的比值随元音变化，分档按比值", "[voice][sibilance][grade]")
@@ -140,6 +207,7 @@ TEST_CASE("齿音：只有元音时没有事件，要求再测", "[voice][sibila
     const auto r = core::analyseSibilance(x, fs);
     CHECK(r.measures.events == 0);
     CHECK(r.confidence.reason == core::RetestReason::TooShort);
+    CHECK(r.measures.loudestDbfs == 0.0); // 0 次：不是测量值，留默认的 0（上层先看 events）
 }
 
 TEST_CASE("有效带宽：高出底噪 10 dB 的最高频率，不按能量占比", "[voice][sibilance][bandwidth]")

@@ -35,6 +35,7 @@ Values measure()
     const auto p = core::analysePlosive(wordList(fs, {-200.0, 8.0, -200.0, 2.0, -200.0, 12.0}), fs);
     v.emplace_back("plosive.worstRatioDb", p.measures.worstRatioDb);
     v.emplace_back("plosive.events", static_cast<double>(p.measures.events));
+    v.emplace_back("plosive.loudestDbfs", p.measures.loudestDbfs);
 
     std::vector<double> s = whiteNoise(static_cast<std::size_t>(5.0 * fs), 3e-5, 81);
     addSineBand(s, fs, 100.0, 9000.0, 50.0, 0.05, 0.3, 0.9, 82);
@@ -45,6 +46,7 @@ Values measure()
     v.emplace_back("sibilance.highDb", sib.measures.highDb);
     v.emplace_back("sibilance.effectiveBandwidthHz", sib.measures.effectiveBandwidthHz);
     v.emplace_back("sibilance.events", static_cast<double>(sib.measures.events));
+    v.emplace_back("sibilance.loudestDbfs", sib.measures.loudestDbfs);
     // 擦音后面跟着元音：6-12 kHz 对元音的比值（分档用）
     std::vector<double> sv = whiteNoise(static_cast<std::size_t>(5.0 * fs), 3e-5, 95);
     for (int i = 0; i < 4; ++i)
@@ -74,10 +76,12 @@ Values measure()
 const Values kGolden{
     {"plosive.worstRatioDb", 17.9464915157},
     {"plosive.events", 6.0},
+    {"plosive.loudestDbfs", 1.52624335431},
     {"sibilance.midHighDb", -35.8715245976},
     {"sibilance.highDb", -32.6307838659},
     {"sibilance.effectiveBandwidthHz", 23500.0},
     {"sibilance.events", 4.0},
+    {"sibilance.loudestDbfs", -10.685760998},
     {"sibilance.highOverVowelDb", -9.85130907526},
     {"sibilance.vowelEvents", 4.0},
     {"click.count", 4.0},
