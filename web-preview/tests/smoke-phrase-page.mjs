@@ -300,6 +300,18 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 [true, 0],
                 lang + "：没锁的按钮不带 data-locked 属性、没有小锁（样式只认锁住的那个）",
             );
+            // 锁住的最后一项：仍是亮着的白玻璃底，但不画渐变描边环（::before），改成虚线边；熄灭的也没有环。读计算样式，不改页面
+            const ringOf = (sel) => `${doc}.defaultView.getComputedStyle(${sel}, "::before").content !== "none"`;
+            run.eq(
+                await page.eval(`[
+                    ${ringOf(part("phrase-check-distance"))},
+                    ${doc}.defaultView.getComputedStyle(${part("phrase-check-distance")}).borderTopStyle,
+                    ${doc}.defaultView.getComputedStyle(${part("phrase-check-distance")}).backgroundColor,
+                    ${ringOf(q('.phr__toggle[aria-pressed="false"]'))},
+                ]`),
+                [false, "dashed", "rgba(255, 255, 255, 0.72)", false],
+                lang + "：锁住的最后一项是白玻璃底加虚线边、没有描边环；熄灭的没有环",
+            );
             const setCalls = `${mock}.calls.filter(c => c.name === "setPhraseChecks").length`;
             const callsBeforeLocked = await page.eval(setCalls);
             await click("phrase-check-distance");
@@ -315,6 +327,17 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 await page.eval(part("phrase-result") + ".querySelector('h3').textContent"),
                 words["phrase.result.different"],
                 lang + "：切回说话，恢复音量判定",
+            );
+            // 亮着的开关与分段钮同一套样子：白玻璃底、深紫字、渐变描边环
+            run.eq(
+                await page.eval(
+                    `[${part("phrase-preset-speech")}, ${q('.phr__toggle[aria-pressed="true"]')}].map((b) => {
+                        const cs = ${doc}.defaultView.getComputedStyle(b);
+                        return [${doc}.defaultView.getComputedStyle(b, "::before").content !== "none", cs.color, cs.backgroundColor];
+                    })`,
+                ),
+                Array.from({ length: 2 }, () => [true, "rgb(76, 68, 120)", "rgba(255, 255, 255, 0.72)"]),
+                lang + "：亮着的分段钮与开关是白玻璃底、深紫字加渐变描边环",
             );
 
             // 评估项是七个开关按钮：亮灭只看 aria-pressed；说话与唱歌是一组分段按钮；自定义是只读标记

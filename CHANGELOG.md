@@ -100,11 +100,21 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- Report: the distance card leads with its conclusion: an icon, one word (Closer, Farther, Unchanged, Mixed, Not comparable,
+  Not compared) and a short note such as "2/3 readings agree" or "Move, then re-test". On the ruler, "Last" and "Now" are
+  written on the dots with an arrow from last to now, replacing the "dashed last · solid now" legend. The three readings are
+  compact chips (name, arrow, dB, or a dash before there is anything to compare); their full names, what they measure and
+  why a reading cannot be compared are in the hover note and the screen-reader text, which also keeps the full sentence.
+  The recommended distance is one chip, "Suggested 15 cm" with its range. The "maybe too far" hint is a short amber tag and
+  line, with the full sentence on hover. The card uses light lavender gradients, a mauve for farther, and amber only for that
+  hint. Chinese, English, and French changed together.
+- Record page: a check that is on is now a whiter glass button with a thin lavender-to-pink gradient ring, a faint
+  violet-pink glow, deep violet text and a filled violet-to-pink dot, instead of solid deep violet with white text. The
+  Speech and Singing switch uses the same look, and the locked last item has a dashed mauve border.
 - The voice low- and high-frequency notices now say that almost none of the voice comes through below or above the
   estimated frequency, instead of "almost no sound", since these checks look at the voice itself.
-- Record page: the items to assess are now glass toggle buttons; when on, a button turns to solid deep violet with white
-  text and its indicator dot fills in white, so it stands out from the glass of the buttons that are off (the last one left
-  on is locked and shows a small lock). Speech and Singing
+- Record page: the items to assess are now glass toggle buttons; when on, a button lights up and its indicator dot fills
+  in, so it stands out from the glass of the buttons that are off (the last one left on is locked and shows a small lock). Speech and Singing
   form a segmented control, and a small read-only "Custom" tag appears when the selection matches neither preset. Every
   selected item now draws its pass range and where this take landed, using the same scale as before (zero in the middle,
   ±1× tolerance in green, ends at ±2×, an arrow when off the end). Reading speed is drawn on a log2 scale. Distance uses
@@ -228,8 +238,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - Mouth-click card: it says how many seconds of recording the rate per minute was counted over (both word lists and the natural
   reading, pauses included). The loudest click, measured above 2 kHz, is now only in the details, where it is given against your average speech
   level; the details used to call that level the speech peak.
-- The distance card names what each reading compares: plosives take the heaviest pop, and sibilance compares the 6–12 kHz level
-  (3–6 kHz when the high band is off) at the same gain, not the ratio to the vowel. The sibilance details say why: closer to the
+- The distance card names what each reading compares (in each reading's hover note): plosives take the heaviest pop, and
+  sibilance compares the 6–12 kHz level (3–6 kHz when the high band is off) at the same gain, not the ratio to the vowel. The sibilance details say why: closer to the
   mic the vowel grows more than the hiss, so the ratio can even rise when you move back.
 - Bridge API version 3: the position readings carry their grade, the old reference flags and reference values are gone, and the
   snapshot gives the two lines of each grade instead.

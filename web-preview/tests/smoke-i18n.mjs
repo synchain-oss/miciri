@@ -169,7 +169,6 @@ export const TERM_RULES = {
                 "report.chg.pos",
                 ...RESTORED_KEYS,
                 "report.fx.rs2.h",
-                "report.dist.aria",
                 "detail.ev.aria.ev",
                 "phrase.action.try-again",
             ],

@@ -82,9 +82,6 @@
     min-height: 180px;
     grid-template-rows: minmax(min-content, 1fr);
 }
-.rp[data-low-cut="1"] .dist__summary {
-    min-height: 0;
-}
 .rp[data-low-cut="1"] .rp__grid {
     grid-template-rows: minmax(min-content, 0.93fr) minmax(min-content, 1.07fr);
     min-height: min-content;
@@ -298,157 +295,359 @@
     white-space: nowrap;
 }
 
-/* ---- 距离卡（前后对比） ---- */
+/* ---- 距离卡（前后对比）：结论先行 ----
+   顶上一行是图标、结论词、一句很短的补充；下面是示意标尺、三项读数的胶囊，卡底是推荐距离。
+   整张卡只用轻的薰衣草渐变，不用大块纯白，也不用近黑：薄纱件（小圆标、胶囊、推荐条、标签）是很浅的薰衣草盖在方向色上，
+   小字取够 4.5:1 的中深紫或紫灰，结论词是 20px 粗体的中紫渐变字（大字至少 3:1）。
+   方向色只表示方向、不表示好坏：更近是薰衣草（--lit、--acc-link-on-glass），更远是藕紫（--dist-far）；琥珀只给“可能太远”的提示。
+   下面的色值只给这张卡用。对比度按偏保守的卡面 #c6bfd5（比这张卡实际所在的位置更深）估算，胶囊与标签的薄纱底更亮，只会更高。 */
 .dist {
+    --dc-hi: 241, 236, 250; /* 薄纱的亮端：很浅的薰衣草 */
+    --dc-ink: var(--sem-violet-ink); /* #4c4478：胶囊、推荐条、标签的字，约 4.9:1 */
+    --dc-ink-neutral: #4a4562; /* 紫灰：补充、两端的近远、中性胶囊的字，约 5.1:1 */
+    --dc-far-ink: #5e3d66; /* 藕紫墨：指向更远的胶囊的字，约 5.1:1 */
+    --dc-edge: var(--acc-link-on-glass-rgb); /* 中紫细边（107,95,160），各处按透明度取用 */
+    --dc-ring: #554a8a; /* “现在”珠子的外圈：比中紫深一点，在轨道上看得清 */
+    --dc-line: #5d5293; /* 上次 → 现在连线的箭头端 */
+    --dc-line-end: #a99fd2; /* 连线的“上次”端，淡紫 */
+    --dc-dot: radial-gradient(circle at 35% 30%, #f4f0fc 0, #cdc3ea 42%, #9d92c8 100%); /* “现在”的淡紫珠子 */
+    --dc-glow: 0 0 0 3px rgba(var(--lit), 0.3), 0 0 10px rgba(var(--lit), 0.6); /* 珠子的薰衣草柔光 */
+    --dc-lb-a: #eee8f9; /* “现在”标签底的渐变两端 */
+    --dc-lb-b: #d6ccef;
+    --dc-near-a: #54498c; /* 结论词渐变：更近（两端约 4.4 与 3.5:1） */
+    --dc-near-b: #64589a;
+    --dc-far-a: #5e3d66; /* 结论词渐变：更远（约 5.1 与 4.0:1） */
+    --dc-far-b: #6e4c77;
+    --dc-neu-a: #57507a; /* 结论词渐变：没变、方向不一致、无法比较、还没比较、未测试（约 4.2 与 3.4:1） */
+    --dc-neu-b: #655e82;
     display: flex;
     flex-direction: column;
-    gap: var(--sp-3);
-    padding: var(--sp-6) var(--sp-12);
+    padding: var(--sp-10) var(--sp-14) var(--sp-12);
     min-width: 0;
     border-radius: var(--r-callout);
+    color: var(--dc-ink);
+}
+/* 方向上下文：--dc-tc 是薄纱底下透出的方向色（rgb 分量），--dc-tink 是字色，--dc-w-* 是结论词的渐变 */
+.dist [data-dir] {
+    --dc-tc: var(--lit);
+    --dc-tink: var(--dc-ink-neutral);
+    --dc-w-a: var(--dc-neu-a);
+    --dc-w-b: var(--dc-neu-b);
+}
+.dist [data-dir="near"] {
+    --dc-tc: var(--acc-link-on-glass-rgb);
+    --dc-tink: var(--dc-ink);
+    --dc-w-a: var(--dc-near-a);
+    --dc-w-b: var(--dc-near-b);
+}
+.dist [data-dir="far"] {
+    --dc-tc: var(--dist-far);
+    --dc-tink: var(--dc-far-ink);
+    --dc-w-a: var(--dc-far-a);
+    --dc-w-b: var(--dc-far-b);
 }
 .dist__eb {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--sp-6);
-    min-height: 22px;
+    /* 定高：右上角的小标签在缩放时可能比 20px 高出一点，不能把下面的标尺与读数往下推 */
+    height: 20px;
+    flex: none;
 }
 .dist__eb .sc-pill {
-    padding-block: var(--sp-2);
+    padding: var(--sp-2) var(--sp-9);
+    gap: var(--sp-5);
+    font-size: var(--fs-95);
+    cursor: help;
 }
-.dist__summary {
+[title]:is(.dist__hint, .dist__cmp, .ev, .dist__rec) {
+    cursor: help;
+}
+
+/* 结论一行：小圆标、结论词、靠右的补充 */
+.dist__verdict {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-8);
+    min-width: 0;
+    margin-top: var(--sp-6);
+}
+.dist__ic {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(var(--dc-hi), 0.7), rgba(var(--dc-hi), 0.25)), rgba(var(--dc-tc), 0.2);
+    border: 1px solid rgba(var(--dc-edge), 0.55);
+    color: var(--dc-w-a);
+}
+.dist__w {
+    flex: none;
+    font-family: var(--ff-grotesk);
+    font-size: var(--fs-200);
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--dc-w-a);
+}
+/* 渐变字：不支持把背景裁成字形时退回实色（上面的 color），字不会变透明 */
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+    .dist__w {
+        padding: var(--sp-2) 0;
+        margin: calc(-1 * var(--sp-2)) 0;
+        background: linear-gradient(100deg, var(--dc-w-a), var(--dc-w-b));
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+}
+.dist__sub {
+    min-width: 0;
+    margin-left: auto;
     font-size: var(--fs-110);
     font-weight: var(--fw-ui);
-    line-height: 1.35;
-    /* 给会换行的对比结论和弱提示留同样的空间，标尺与读数从同一高度开始。 */
-    min-height: 3lh;
+    white-space: nowrap;
+    color: var(--dc-ink-neutral);
 }
-.dist__read {
-    margin: 0;
-    color: var(--txt-1);
+/* 提示行的槽：高度固定，有没有提示，标尺与读数都从同一高度开始；没有提示时它就是“上次 / 现在”标签的位置 */
+.dist__note {
+    flex: none;
+    height: 26px;
 }
+.dist__hint {
+    margin: var(--sp-4) 0 0;
+    font-size: var(--fs-110);
+    font-weight: var(--fw-ui);
+    line-height: 15px;
+    white-space: nowrap;
+    color: var(--ink-amber);
+}
+
+/* 示意标尺：近端薰衣草、中段很淡、远端藕紫。位置只示意方向，不是距离 */
 .dist__cmp {
     display: flex;
-    flex-direction: column;
-    gap: var(--sp-3);
+    align-items: center;
+    gap: var(--sp-8);
+    height: 16px;
+    flex: none;
 }
-.dist__ax {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--sp-4);
-    font-family: var(--ff-mono);
-    font-size: var(--fs-95);
+.dist__end {
+    flex: none;
+    font-size: var(--fs-105);
     font-weight: var(--fw-ui);
-    letter-spacing: var(--mono-ls-ui);
-    color: var(--txt-ui);
-    white-space: nowrap;
+    line-height: 1;
+    color: var(--dc-ink-neutral);
 }
 .dist__track {
     position: relative;
-    height: 10px;
-    margin: var(--sp-8) var(--sp-4) var(--sp-4);
+    flex: 1;
+    height: 8px;
     border-radius: var(--r-pill);
-    background: rgba(var(--sem-gray), 0.4);
+    background: linear-gradient(
+        90deg,
+        rgba(var(--lit), 0.72),
+        rgba(var(--lit), 0.26) 46%,
+        rgba(var(--dist-far), 0.2) 54%,
+        rgba(var(--dist-far), 0.55)
+    );
+    box-shadow: inset 0 1px 1.5px rgba(var(--dc-edge), 0.18);
 }
-.dist__mk,
-.dist__ghost {
-    position: absolute;
-    top: -7px;
-    bottom: -7px;
-    left: calc(var(--p) * 100%);
-    width: 4px;
-    margin-left: -2px;
-    border-radius: var(--r-tag);
+/* 方向不一致：轨道整体调淡（不用 opacity，免得把“上次”的标签一起洗淡）；没比过：空轨道 */
+.dist__cmp[data-dir="mixed"] .dist__track {
+    background: linear-gradient(
+        90deg,
+        rgba(var(--lit), 0.34),
+        rgba(var(--lit), 0.12) 46%,
+        rgba(var(--dist-far), 0.12) 54%,
+        rgba(var(--dist-far), 0.32)
+    );
 }
+.dist__cmp[data-off] .dist__track {
+    opacity: 0.35;
+}
+.dist__ghost,
 .dist__mk {
-    background: var(--txt-1);
-    box-shadow: 0 0 0 1.5px var(--slate-bg);
+    position: absolute;
+    top: 50%;
+    left: calc(var(--p) * 100%);
+    box-sizing: border-box;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
 }
-.dist__mk::before,
-.dist__ghost::before {
+/* “上次”：中紫虚线小圈，淡紫渐变底 */
+.dist__ghost {
+    width: 14px;
+    height: 14px;
+    background: linear-gradient(135deg, rgba(var(--dc-hi), 0.8), rgba(var(--lit), 0.35));
+    border: 1.5px dashed var(--acc-link-on-glass);
+}
+/* “现在”：淡紫渐变珠子，中紫细圈加柔光，不要白圈 */
+.dist__mk {
+    width: 16px;
+    height: 16px;
+    background: var(--dc-dot);
+    border: 1.5px solid var(--dc-ring);
+    box-shadow: var(--dc-glow);
+}
+/* 点上的小标签：写在点的正上方；两个点挨得近时各往外让一点，不叠在一起 */
+.dist__lb {
+    position: absolute;
+    bottom: calc(100% + var(--sp-5));
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0 var(--sp-6);
+    border-radius: var(--r-pill);
+    font-size: var(--fs-95);
+    font-style: normal;
+    font-weight: var(--fw-ui);
+    line-height: 15px;
+    white-space: nowrap;
+    color: var(--dc-ink);
+}
+.dist__ghost .dist__lb {
+    background: linear-gradient(135deg, rgba(var(--dc-hi), 0.72), rgba(var(--lit), 0.22));
+    box-shadow: inset 0 0 0 1px rgba(var(--dc-edge), 0.3);
+}
+.dist__mk .dist__lb {
+    font-weight: 600;
+    background: linear-gradient(135deg, var(--dc-lb-a), var(--dc-lb-b));
+    box-shadow:
+        inset 0 0 0 1px rgba(var(--dc-edge), 0.42),
+        0 1px 4px rgba(var(--lit), 0.45);
+}
+.dist__cmp[data-dir="near"] .dist__mk .dist__lb,
+.dist__cmp[data-dir="far"] .dist__ghost .dist__lb {
+    transform: translateX(calc(-50% - var(--sp-6)));
+}
+.dist__cmp[data-dir="near"] .dist__ghost .dist__lb,
+.dist__cmp[data-dir="far"] .dist__mk .dist__lb {
+    transform: translateX(calc(-50% + var(--sp-6)));
+}
+/* 没变：两个点重合，标签一左一右 */
+.dist__cmp[data-dir="same"] .dist__ghost .dist__lb {
+    transform: translateX(calc(-100% - var(--sp-2)));
+}
+.dist__cmp[data-dir="same"] .dist__mk .dist__lb {
+    transform: translateX(var(--sp-2));
+}
+/* 上次 → 现在的连线：箭头在“现在”那一端，箭头端中紫，往“上次”渐淡 */
+.dist__mv {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--a) * 100%);
+    width: calc((var(--b) - var(--a)) * 100%);
+    height: 2px;
+    margin-top: -1px;
+    background: linear-gradient(90deg, var(--dc-line), var(--dc-line-end));
+}
+.dist__mv::before {
     content: "";
     position: absolute;
-    left: 50%;
-    top: -5px;
-    width: 9px;
-    height: 9px;
-    margin-left: -4.5px;
-    transform: rotate(45deg);
-    background: var(--txt-1);
-    box-shadow: 0 0 0 1.5px var(--slate-bg);
+    left: var(--sp-8);
+    top: calc(-1 * var(--sp-3));
+    border: var(--sp-4) solid transparent;
+    border-right: var(--sp-5) solid var(--dc-line);
+    border-left: 0;
 }
-.dist__ghost {
-    border: 1.6px dashed var(--txt-ui);
-    opacity: 0.85;
+.dist__cmp[data-dir="far"] .dist__mv {
+    background: linear-gradient(270deg, var(--dc-line), var(--dc-line-end));
 }
-.dist__ghost::before {
-    background: transparent;
-    border: 1.6px dashed var(--txt-ui);
-    box-shadow: none;
+.dist__cmp[data-dir="far"] .dist__mv::before {
+    left: auto;
+    right: var(--sp-8);
+    border-right: 0;
+    border-left: var(--sp-5) solid var(--dc-line);
 }
-/* 三项读数一项一行：标签带上读的是什么（最重的一下、哪个频段的电平），三格并排放不下 */
+
+/* 三项读数的胶囊：短名、方向箭头、dB。一行等分；英文、法语的名字长，三枚一行放不下时折到第二行，胶囊不压窄、字不出框
+  （卡里在读数和推荐距离之间留了这一行的空） */
 .dist__list {
     display: flex;
-    flex-direction: column;
-    gap: 1px;
-}
-.dist__compare-hint {
-    margin: 0;
-    color: var(--txt-ui);
-}
-.dist .recd {
-    padding: var(--sp-4) var(--sp-8);
+    flex-wrap: wrap;
     gap: var(--sp-6);
-}
-.dist .recd b {
-    font-size: var(--fs-110);
-}
-.dist .recd span {
-    font-size: var(--fs-95);
+    min-width: 0;
+    margin-top: var(--sp-14);
 }
 .ev {
     display: flex;
-    align-items: baseline;
-    gap: var(--sp-8);
-    min-width: 0;
-    padding: 0 var(--sp-7);
-    border-radius: var(--r-xs);
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    min-width: max-content;
+    height: 24px;
+    box-sizing: border-box;
+    padding: 0 var(--sp-6);
+    border-radius: var(--r-pill);
+    background: linear-gradient(135deg, rgba(var(--dc-hi), 0.62), rgba(var(--dc-hi), 0.28)), rgba(var(--dc-tc), 0.12);
+    border: 1px solid rgba(var(--dc-tc), 0.55);
+    color: var(--dc-tink);
+    font-size: var(--fs-105);
+    font-weight: var(--fw-ui);
+    white-space: nowrap;
+}
+.ev[data-dir="near"] {
+    border-color: rgba(var(--dc-edge), 0.6);
+}
+.ev:is([data-dir="same"], [data-dir="na"], [data-dir="none"]) {
+    border-color: rgba(var(--dc-edge), 0.42);
+}
+/* 没比的（占位“—”与“无法比较”）用虚线框 */
+.ev:is([data-dir="na"], [data-dir="none"]) {
+    border-style: dashed;
+}
+.ev__vis {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-4);
+}
+.ev__vis svg {
+    flex: none;
+}
+.ev__sign {
+    font-weight: var(--fw-ui);
+}
+.ev__d {
+    font-size: var(--fs-95);
+    font-weight: var(--fw-ui);
+    letter-spacing: var(--mono-ls-ui);
+}
+
+/* 推荐距离：卡底一枚淡紫薄纱胶囊，左边话筒图标加“推荐 15 cm”，右端是范围 */
+.dist__rec {
+    display: flex;
+    align-items: center;
+    margin-top: auto;
+    padding: var(--sp-6) var(--sp-12);
+    border-radius: var(--r-pill);
+    background: linear-gradient(90deg, rgba(var(--dc-hi), 0.5), rgba(var(--dc-hi), 0.2)), rgba(var(--lit), 0.1);
+    border: 1px solid rgba(var(--dc-edge), 0.4);
+    color: var(--dc-ink);
     font-size: var(--fs-110);
     font-weight: var(--fw-ui);
-    line-height: 1.2;
-    background: linear-gradient(rgba(var(--tn), 0.18), rgba(var(--tn), 0.18)), var(--slate-bg);
-    border: 1px solid rgba(var(--tn), 0.55);
-    color: var(--tn-ink);
+    line-height: 16px;
+    white-space: nowrap;
 }
-.ev[data-has="0"] {
-    background: rgba(var(--wh), 0.16);
-    border: 1px dashed var(--card-border);
-    color: var(--txt-ui);
-}
-.ev[data-has="0"] .sc-dot {
-    background: transparent;
-    border: 1.5px solid var(--txt-ui);
-}
-.ev__k {
+.dist__rec-vis {
     display: flex;
     flex: 1;
     align-items: center;
-    gap: var(--sp-4);
+    gap: var(--sp-6);
     min-width: 0;
 }
-.ev__k span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.dist__rec-vis svg {
+    flex: none;
 }
-.ev__sign {
+.dist__rec b {
     font-weight: 600;
-    white-space: nowrap;
 }
-.ev__d {
-    font-style: normal;
-    white-space: nowrap;
+.dist__rng {
+    margin-left: auto;
+    font-size: var(--fs-95);
+    letter-spacing: var(--mono-ls-ui);
 }
 /* ---- 复制失败时的手动复制窗 ---- */
 .mc-copy__text {

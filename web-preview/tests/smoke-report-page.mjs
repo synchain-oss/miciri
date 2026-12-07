@@ -37,6 +37,7 @@ const ROOT = repoRoot();
 const run = createRun("报告页（页面）");
 if (!findBrowser()) run.skip(NO_BROWSER_HINT);
 const { default: STRINGS } = await import(pathToFileURL(path.join(ROOT, "web/app/report/report-strings.js")).href);
+const { default: FLOW_STRINGS } = await import(pathToFileURL(path.join(ROOT, "web/app/flow/flow-strings.js")).href);
 const { SCENES, restoredFrom } = await import(
     pathToFileURL(path.join(ROOT, "web-preview/mock/report-fixtures.js")).href
 );
@@ -877,6 +878,7 @@ try {
     for (const lang of ["zh", "en"]) {
         const en = lang === "en";
         const qs = en ? "?lang=en" : "";
+        const T = STRINGS[lang];
         await load(qs, "maybeTooFar");
         run.eq(
             [
@@ -888,12 +890,51 @@ try {
             `${lang}：弱提示和空的对比标尺、读数同时显示`,
         );
         run.check(
-            (await text('[data-part="distance"] [data-part="hint"]')).includes(en ? "Maybe too far" : "可能距离太远"),
-            `${lang}：弱提示的字`,
+            (await text('[data-part="distance"] [data-part="hint"]')).includes(en ? "Maybe too far" : "可能太远"),
+            `${lang}：弱提示的小标签是短的`,
+        );
+        // 屏幕上是短的一行，完整原句在悬停说明与读屏文字里
+        run.eq(
+            await page.eval(`(() => {
+                const h = ${dist(".dist__hint")};
+                return [h.querySelector("[aria-hidden]").textContent, h.title, h.querySelector(".sr-only").textContent,
+                    ${dist('[data-part="hint"]')}.title];
+            })()`),
+            [
+                T["report.dist.hint-line"],
+                T["report.dist.hint-read"],
+                T["report.dist.hint-read"],
+                T["report.dist.hint-read"],
+            ],
+            `${lang}：提示行写短句，原句进悬停说明与读屏`,
+        );
+        run.eq(
+            [await text(".dist__w"), await text('.dist [data-part="compare-hint"]')],
+            [T["report.dist.v.pending"], T["report.dist.s.pending"]],
+            `${lang}：提示态的结论是“还没比较”，右边“挪动后请重测”`,
         );
         run.check(
             (await text('[data-part="distance"] [data-part="rec-dist"]')).includes("15 cm"),
             `${lang}：距离卡上写推荐距离`,
+        );
+        // 卡底的推荐距离是短的“推荐 15 cm”加范围，整句与“参考经验值”在悬停说明与读屏文字里；流程页的写法不变
+        const F = FLOW_STRINGS[lang];
+        const recFull = T["report.dist.rec.full"]
+            .replace("{s}", F["flow.rd.r"].replace("{a}", "15").replace("{min}", "10").replace("{max}", "30"))
+            .replace("{note}", F["flow.rd.note"]);
+        run.eq(
+            await page.eval(`(() => {
+                const r = ${dist('[data-part="rec-dist"]')};
+                return [r.querySelector(".dist__rec-vis").textContent, r.title, r.querySelector(".sr-only").textContent];
+            })()`),
+            [
+                T["report.dist.rec"] +
+                    T["report.dist.cm"].replace("{a}", "15") +
+                    T["report.dist.range"].replace("{min}", "10").replace("{max}", "30"),
+                recFull,
+                recFull,
+            ],
+            `${lang}：推荐距离压成一枚胶囊，整句进悬停说明`,
         );
         run.eq(await page.eval(`${q(".fix")}.dataset.tone`), "red", `${lang}：底噪偏大的顶部卡是红的`);
         await click(".fix__btns .sc-btn--cta");
@@ -916,11 +957,49 @@ try {
         await load(qs, "closer");
         const ghost = await mid(".dist__ghost");
         run.check((await mid(".dist__mk")) < ghost, `${lang}：更近：现在的标记在上次的虚影左边`);
-        run.check(
-            (await text('[data-part="distance"]')).includes(en ? "Gain changed" : "增益已调整，无法比较"),
-            `${lang}：调过增益的齿音写“不比”，不假装比过`,
+        run.eq(
+            [
+                await text(".dist__w"),
+                await text(".dist__sub"),
+                await page.eval(`${dist('[data-part="read"]')}.dataset.dir`),
+                await page.eval(`${dist('[data-part="read"] .sr-only')}.textContent`),
+            ],
+            [
+                T["report.dist.v.closer"],
+                T["report.dist.s.closer"].replace("{n}", "2"),
+                "near",
+                FLOW_STRINGS[lang]["flow.pr.e.closer"].replace("{n}", "2"),
+            ],
+            `${lang}：结论先行：结论词、几项指向它；读屏读原来那一句`,
         );
-        run.check((await text('[data-part="distance"]')).includes("+4.1"), `${lang}：比得出来的写差值`);
+        run.eq(
+            [await text(".dist__lb"), await text(".dist__mk .dist__lb")],
+            [T["report.dist.last"], T["report.dist.now"]],
+            `${lang}：“上次”“现在”写在点上，不再有图例`,
+        );
+        // 调过增益的齿音：胶囊写“无法比较”、虚线框，原因与全名进悬停说明，不假装比过
+        const sib = await page.eval(`(() => {
+            const c = ${dist('.ev[data-k="sib"]')};
+            return [c.dataset.dir, c.querySelector(".ev__sign").textContent, c.querySelector(".ev__k").textContent, c.title,
+                c.querySelector(".sr-only").textContent];
+        })()`);
+        const sibFull = T["report.ev.say"]
+            .replace("{k}", T["report.ev.sib"])
+            .replace("{s}", T["report.sign.gain-changed"]);
+        run.eq(
+            sib,
+            ["na", T["report.sign.not-compared"], T["report.ev.s.sib"], sibFull, sibFull],
+            `${lang}：调过增益的齿音写“无法比较”，原因进悬停说明`,
+        );
+        const dr = await page.eval(`(() => {
+            const c = ${dist('.ev[data-k="dr"]')};
+            return [c.dataset.dir, c.querySelector(".ev__d").textContent, !!c.querySelector(".ev__vis svg"), c.title];
+        })()`);
+        run.eq(
+            [dr[0], dr[1].replace(/\s/g, " "), dr[2], dr[3].includes("+4.1")],
+            ["near", "+4.1 dB", true, true],
+            `${lang}：比得出来的写箭头与差值，悬停说明里是全名与变化`,
+        );
         await load(qs, "farther");
         run.check((await mid(".dist__mk")) > (await mid(".dist__ghost")), `${lang}：更远：标记在虚影右边`);
         await load(qs, "noChange");
@@ -945,19 +1024,19 @@ try {
         run.eq(await exists('.dist [data-part="rec-dist"]'), false, `${lang}：耳机麦：距离卡不写推荐距离`);
     }
 
+    // 第五项：没对比时读数里写出的原因（其余写占位“—”），有原因时不再提示“挪动后重测”；第六项：结论的方向（图标与颜色）
     const distanceCases = [
-        ["noDistance", "none", "unknown"],
-        ["ready", "fresh", "unknown"],
-        ["maybeTooFar", "fresh", "maybe-too-far"],
-        ["stalePosition", "stale", "unknown"],
-        ["lowDistance", "low", "closer"],
-        ["closer", "fresh", "closer", true],
-        ["farther", "fresh", "farther", true],
-        ["noChange", "fresh", "no-change", true],
-        ["conflicting", "fresh", "conflicting", true],
-        // 第五项：没对比时读数里写出的原因（其余写占位“—”），有原因时不再提示“挪动后重测”
-        ["distanceGainChanged", "fresh", "unknown", false, ["—", "—", "gain-changed"]],
-        ["distanceRoomChanged", "fresh", "unknown", false, ["room-changed", "room-changed", "room-changed"]],
+        ["noDistance", "none", "unknown", false, null, "none"],
+        ["ready", "fresh", "unknown", false, null, "none"],
+        ["maybeTooFar", "fresh", "maybe-too-far", false, null, "none"],
+        ["stalePosition", "stale", "unknown", false, null, "none"],
+        ["lowDistance", "low", "closer", false, null, "none"],
+        ["closer", "fresh", "closer", true, null, "near"],
+        ["farther", "fresh", "farther", true, null, "far"],
+        ["noChange", "fresh", "no-change", true, null, "same"],
+        ["conflicting", "fresh", "conflicting", true, null, "mixed"],
+        ["distanceGainChanged", "fresh", "unknown", false, ["—", "—", "gain-changed"], "na"],
+        ["distanceRoomChanged", "fresh", "unknown", false, ["room-changed", "room-changed", "room-changed"], "na"],
     ];
     for (const scale of [1, 0.8]) {
         const win = { width: 1120 * scale, height: 700 * scale };
@@ -970,13 +1049,31 @@ try {
                 [win.width, win.height],
                 `${lang} ${scale}：预览窗口大小`,
             );
-            for (const [scene, state, kind, compared = false, why = null] of distanceCases) {
+            for (const [scene, state, kind, compared, why, dir] of distanceCases) {
                 await show(scene, lang);
                 await page.eval(`${FD}.fonts.ready.then(() => 1)`);
                 const label = `${lang} ${scale} ${scene}`;
                 const card = q(".dist");
+                const T = STRINGS[lang];
                 run.eq(await page.eval(`[${card}.dataset.st, ${card}.dataset.kind]`), [state, kind], label);
+                // 结论先行：方向、结论词；未测试用流程页的档位词，比不了写原因，其余没比过的写“还没比较”
+                const word =
+                    state === "none"
+                        ? FLOW_STRINGS[lang]["flow.w.untested"]
+                        : compared
+                          ? T[`report.dist.v.${kind}`]
+                          : T[why ? "report.dist.v.na" : "report.dist.v.pending"];
+                run.eq(
+                    [await page.eval(`${q('.dist [data-part="read"]')}.dataset.dir`), await text(".dist__w")],
+                    [dir, word],
+                    `${label}：结论`,
+                );
                 run.eq(await exists(".dist__cmp .dist__track"), true, `${label}：轨道常驻`);
+                run.eq(
+                    await page.eval(`${q(".dist__cmp")}.getAttribute("aria-hidden")`),
+                    "true",
+                    `${label}：标尺是装饰，读屏不读`,
+                );
                 run.eq(
                     await page.eval(`[...${qa(".dist__list .ev")}].map((e) => e.dataset.k)`),
                     ["dr", "plosive", "sib"],
@@ -984,15 +1081,33 @@ try {
                 );
                 run.eq(await exists(".dist__ghost"), compared, `${label}：有对比才画上次的位置`);
                 run.eq(await exists(".dist__mk"), compared && kind !== "conflicting", `${label}：现在的位置`);
-                run.eq(await exists('[data-part="compare-hint"]'), !compared && !why, `${label}：空状态说明`);
+                run.eq(
+                    await exists('[data-part="compare-hint"]'),
+                    !compared && !why && state !== "none",
+                    `${label}：还没比较时提示挪动后重测（没测过的不提示）`,
+                );
+                // 每项读数：屏幕上的字藏起来，读屏读带全名的隐藏文字，和悬停说明同一句
+                run.eq(
+                    await page.eval(
+                        `[...${qa(".dist__list .ev")}].filter((e) => e.querySelector(".ev__vis").getAttribute("aria-hidden") !== "true" || e.querySelector(".sr-only").textContent !== e.title).length`,
+                    ),
+                    0,
+                    `${label}：读数的读屏文字是全名加变化`,
+                );
                 if (!compared) {
-                    const T = STRINGS[lang];
                     run.eq(
-                        await page.eval(
-                            `[...${qa(".dist__list .ev__sign")}].map((e) => (e.querySelector("[aria-hidden]") || e).textContent)`,
+                        await page.eval(`[...${qa(".dist__list .ev__sign")}].map((e) => e.textContent)`),
+                        (why || ["—", "—", "—"]).map((k) => (k === "—" ? k : T["report.sign.not-compared"])),
+                        why ? `${label}：比不了的写“无法比较”` : `${label}：空状态三项都是占位`,
+                    );
+                    run.eq(
+                        await page.eval(`[...${qa(".dist__list .ev")}].map((e) => e.title)`),
+                        (why || ["—", "—", "—"]).map((k, i) =>
+                            T["report.ev.say"]
+                                .replace("{k}", T[["report.ev.dr", "report.ev.plosive", "report.ev.sib"][i]])
+                                .replace("{s}", T[`report.sign.${k === "—" ? "pending" : k}`]),
                         ),
-                        (why || ["—", "—", "—"]).map((k) => (k === "—" ? k : T[`report.sign.${k}`])),
-                        why ? `${label}：比不了的原因写在读数里` : `${label}：空状态三项都是占位`,
+                        `${label}：原因与全名在悬停说明里`,
                     );
                 }
                 const h = await page.eval(`${card}.offsetHeight`);

@@ -180,11 +180,32 @@ const SIGN_FIELDS = [
     ["plosive", "plosiveSign", "plosiveDeltaDb"],
     ["sib", "sibilanceSign", "sibilanceDeltaDb"],
 ];
+/** 做了对比时结论的方向（决定图标与颜色）：near、far、same、mixed；其余是 na（比不了）与 none（还没比、还没测）。 */
+const VERDICT_DIR = { closer: "near", farther: "far", "no-change": "same", conflicting: "mixed" };
+
+/**
+ * 卡顶那一行结论：一个词加一句很短的补充。完整的句子（read）另给读屏。
+ * 比过：更近、更远（补充写几项指向它）、没变、方向不一致；增益调过或换过房间：无法比较，补充写原因；
+ * 位置还没测：未测试，不加补充；其余（第一次、过期、要再测）：还没比较，提示挪动后重测。
+ */
+function verdictOf(st, shown, n, compared, hint, signs) {
+    if (compared)
+        return {
+            dir: VERDICT_DIR[shown],
+            key: `report.dist.v.${shown}`,
+            sub: { key: `report.dist.s.${shown}`, vars: { n } },
+        };
+    if (st === "none") return { dir: "none", key: "flow.w.untested", sub: null };
+    const why = signs.find((x) => CHANGED_KINDS.includes(x.sign));
+    if (why && !hint) return { dir: "na", key: "report.dist.v.na", sub: { key: `report.dist.s.${why.sign}` } };
+    return { dir: "none", key: "report.dist.v.pending", sub: { key: "report.dist.s.pending" } };
+}
 
 /**
  * 距离卡：标尺和三项读数（D/R、喷麦、齿音）在所有状态下都占位。重测位置之后，按三项的变化说更近、更远、没有明显变化或说不准；
- * 没有可比的前后时标尺是空轨道、读数写占位，增益调过或换过房间时读数写“无法比较”的原因；第一次可能另有“可能离远了”的弱提示。
- * 状态 st：none（位置还没测）、fresh、stale（测量已过期）、low（原生要再测）。read 是一句话，sign 的 delta 是现在减上次（dB）。
+ * 没有可比的前后时标尺是空轨道、读数写占位，增益调过或换过房间时读数写“无法比较”，原因放在悬停说明里；第一次可能另有“可能离远了”的弱提示。
+ * 状态 st：none（位置还没测）、fresh、stale（测量已过期）、low（原生要再测）。read 是一句话（给读屏），verdict 是卡顶的结论词与补充；
+ * 每项读数的 name 是卡上的短名，label 是带说明的全名（悬停与读屏），delta 是现在减上次（dB）。
  */
 export function distanceModel(state) {
     const d = results(state).distance;
@@ -203,13 +224,14 @@ export function distanceModel(state) {
               ? POS_MID
               : null;
     // 齿音这一行比的是同一增益下的电平（6-12 kHz；有一次关了高频项时两次都用 3-6 kHz），不是卡上的比元音；
-    // 为什么不比元音写在齿音的详情里（这张卡在顶部一行，高度固定，放不下说明）
+    // 为什么不比元音写在齿音的详情里（这张卡在顶部一行，高度固定，放不下说明）。卡上只写短名，频段写在全名里
     const mid = [results(state).sibilance, (state.previous || {}).sibilance].some((s) => s && s.highBandDisabled);
     const label = {
         dr: "report.ev.dr",
         plosive: "report.ev.plosive",
         sib: mid ? "report.ev.sib.mid" : "report.ev.sib",
     };
+    const name = { dr: "report.ev.dr", plosive: "report.ev.s.plosive", sib: "report.ev.s.sib" };
     const signs = SIGN_FIELDS.map(([key, sk, dk]) => {
         // 没做前后对比时只保留“增益已调整 / 房间已更换”这类原因，其余写占位
         const sign =
@@ -217,14 +239,22 @@ export function distanceModel(state) {
                 ? d[sk]
                 : "not-compared";
         const directional = sign === "closer" || sign === "farther" || sign === "no-change";
-        return { key, label: label[key], sign, delta: directional && Number.isFinite(d[dk]) ? signed(d[dk]) : null };
+        return {
+            key,
+            name: name[key],
+            label: label[key],
+            sign,
+            delta: directional && Number.isFinite(d[dk]) ? signed(d[dk]) : null,
+        };
     });
+    const hint = fresh && shown === "maybe-too-far";
 
     return {
         st,
         kind: shown,
-        read: d ? { key: `flow.pr.e.${shown}`, vars: { n } } : { key: "report.dist.none" },
-        hint: fresh && shown === "maybe-too-far",
+        read: d ? { key: `flow.pr.e.${shown}`, vars: { n } } : null,
+        verdict: verdictOf(st, shown, n, compared, hint, signs),
+        hint,
         ghost: compared ? POS_MID : null,
         pos,
         compared,

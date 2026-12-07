@@ -706,8 +706,40 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     run.eq(
         near.signs.map((x) => x.label),
         ["report.ev.dr", "report.ev.plosive", "report.ev.sib"],
-        "三项的标签：喷麦写“最重的一下”，齿音写 6-12 kHz 电平（为什么比电平写在齿音详情里）",
+        "三项的全名（悬停与读屏）：喷麦写“最显著的样本”，齿音写 6-12 kHz 电平（为什么比电平写在齿音详情里）",
     );
+    run.eq(
+        near.signs.map((x) => x.name),
+        ["report.ev.dr", "report.ev.s.plosive", "report.ev.s.sib"],
+        "三项在胶囊上写短名：D/R、喷麦、齿音",
+    );
+    // 卡顶的结论：方向、结论词、补充
+    const verdict = (x) => [x.verdict.dir, x.verdict.key, x.verdict.sub && x.verdict.sub.key];
+    run.eq(
+        ["closer", "farther", "noChange", "conflicting"].map((s) => verdict(m(s))),
+        [
+            ["near", "report.dist.v.closer", "report.dist.s.closer"],
+            ["far", "report.dist.v.farther", "report.dist.s.farther"],
+            ["same", "report.dist.v.no-change", "report.dist.s.no-change"],
+            ["mixed", "report.dist.v.conflicting", "report.dist.s.conflicting"],
+        ],
+        "比过：更近、更远、没变、方向不一致各有方向与结论词",
+    );
+    run.eq([near.verdict.sub.vars.n, m("farther").verdict.sub.vars.n], [2, 3], "更近、更远的补充写几项指向它");
+    run.eq(
+        ["distanceGainChanged", "distanceRoomChanged"].map((s) => verdict(m(s))),
+        [
+            ["na", "report.dist.v.na", "report.dist.s.gain-changed"],
+            ["na", "report.dist.v.na", "report.dist.s.room-changed"],
+        ],
+        "增益调过或换过房间：无法比较，补充写原因",
+    );
+    run.eq(
+        ["ready", "maybeTooFar", "lowDistance", "stalePosition"].map((s) => verdict(m(s))),
+        Array.from({ length: 4 }, () => ["none", "report.dist.v.pending", "report.dist.s.pending"]),
+        "第一次、可能离远了、要再测、过期：还没比较，提示挪动后重测",
+    );
+    run.eq(verdict(m("noDistance")), ["none", "flow.w.untested", null], "位置还没测：未测试，不加补充");
     const midNow = core.distanceModel(withSection(SCENES.closer(), "sibilance", { highBandDisabled: true }));
     const midPrev = core.distanceModel({
         ...SCENES.closer(),
@@ -757,7 +789,11 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         "原生要再测：灰，没有标记，三项读数都是占位",
     );
     const none = core.distanceModel(buildSnapshot());
-    run.eq([none.st, none.read.key], ["none", "report.dist.none"], "没测位置：写“还没测”");
+    run.eq(
+        [none.st, none.read, none.verdict.key],
+        ["none", null, "flow.w.untested"],
+        "没测位置：结论写“未测试”，没有对比的句子",
+    );
     const old = core.distanceModel(withSection(SCENES.closer(), "distance", { kind: "too-close" }));
     run.eq([old.kind, old.pos], ["unknown", null], "旧的原生端的 too-close：不认识，按还不够判断写");
     run.eq(JSON.stringify(core.distanceModel(SCENES.closer())).match(/厘米/), null, "距离卡的标尺与读数不写距离数值");
