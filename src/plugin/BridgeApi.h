@@ -82,7 +82,7 @@ inline constexpr auto kResultDistance =
 inline constexpr auto kResultBandwidth =
     names("state", "cutoffHz", "source", "marginDb", "levelDb", "cause", "unknownReason", "hfRatioDb", "midOverNoiseDb",
           "hfOverNoiseDb", "sibilantFrames", "voiceCutoffHz", "lackingFromHz", "spectrumSpeechDb", "spectrumNoiseDb",
-          "spectrumTone", "lowCutState", "lowCutReason", "lowCutHz", "f0Hz");
+          "spectrumTone", "lowCutState", "lowCutReason", "lowCutHz", "f0Hz", "dark");
 inline constexpr auto kResultPhrase = names(
     "state", "unknownReason", "hint", "levelDeltaDb", "lowDeltaDb", "highDeltaDb", "alphaDeltaDb", "f0DeltaSemitones",
     "roomDeltaDb", "rate", "levelLimitDb", "lowLimitDb", "highLimitDb", "alphaLimitDb", "takeIndex", "f0LimitSemitones",

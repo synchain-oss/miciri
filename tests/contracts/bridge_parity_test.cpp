@@ -217,6 +217,12 @@ TEST_CASE("bridge contract: JS and C++ agree, and breaking either side turns it 
     Tables m = js.tables;
     m["RESULT_GAIN"].erase(m["RESULT_GAIN"].begin());
     mustBeRed("JS drops a snapshot field", m, cpp);
+    const auto& bandwidth = js.tables.at("RESULT_BANDWIDTH");
+    REQUIRE_FALSE(bandwidth.empty());
+    CHECK(bandwidth.back() == "dark");
+    m = js.tables;
+    m["RESULT_BANDWIDTH"].pop_back();
+    mustBeRed("JS drops the bandwidth hint field", m, cpp);
     m = js.tables;
     std::swap(m["ENUM_TONE"][1], m["ENUM_TONE"][2]);
     mustBeRed("JS reorders an enum", m, cpp);

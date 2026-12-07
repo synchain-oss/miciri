@@ -828,6 +828,8 @@ TEST_CASE("snapshot JSON has exactly the contract's keys in the contract's order
     CHECK(r["bandwidth"]["spectrumNoiseDb"].kind == JsonNode::Kind::Null);
     CHECK(r["bandwidth"]["spectrumTone"].kind == JsonNode::Kind::Null);
     CHECK(r["bandwidth"]["lowCutHz"].kind == JsonNode::Kind::Null);
+    CHECK(r["bandwidth"]["dark"].kind == JsonNode::Kind::Bool);
+    CHECK_FALSE(r["bandwidth"]["dark"].flag);
     REQUIRE(r["bandwidth"]["levelDb"].items.size() == 26);
     CHECK(r["bandwidth"]["levelDb"].items.back().number == -80.5);
     CHECK(r["reverb"]["t20Sec"].items.size() == 4);

@@ -527,6 +527,22 @@ void bandwidthVoiceFields(A& a, core::BandwidthResult& r)
 }
 
 template<class A>
+void bandwidthDarkFields(A& a, core::BandwidthResult& r, BandwidthInputs* reads)
+{
+    const auto dark = [&a](core::BandwidthResult& result) {
+        auto& v = result.verdict;
+        bool flag = v.state == core::BandwidthState::Ok && v.dark;
+        a(flag);
+        v.dark = v.state == core::BandwidthState::Ok && flag;
+    };
+    dark(r);
+    if (reads && reads->sentence.result)
+        dark(*reads->sentence.result);
+    if (reads && reads->speech.result)
+        dark(*reads->speech.result);
+}
+
+template<class A>
 void bandwidthInputs(A& a, BandwidthInputs& reads)
 {
     a(reads.sentenceLatest);
@@ -830,6 +846,7 @@ Bytes encodeChunks(SavedState s)
             bandwidthLowCut(o, r);
             if (slot == Slot::Results)
                 bandwidthLowCutInputs(o, s.bandwidth);
+            bandwidthDarkFields(o, r, slot == Slot::Results ? &s.bandwidth : nullptr);
         }
         chunk(kRslt, o.bytes);
     };
@@ -977,6 +994,8 @@ Use readResult(In& in, SavedState& s, std::uint8_t slot)
                     bandwidthLowCut(in, r);
                     if (current)
                         bandwidthLowCutInputs(in, s.bandwidth);
+                    if (!in.bad && in.left() > 0)
+                        bandwidthDarkFields(in, r, current ? &s.bandwidth : nullptr);
                 }
             }
             else

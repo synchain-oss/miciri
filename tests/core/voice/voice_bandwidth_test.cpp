@@ -27,6 +27,27 @@ TEST_CASE("人声带宽按人声判缺高频，按底噪区分原因")
         CHECK(r.unknownReason == VoiceBandwidthUnknown::None);
         CHECK(r.measures.hfRatioDb >= -25.0);
         CHECK(r.measures.hfRatioDb <= 0.0);
+        CHECK_FALSE(r.dark);
+    }
+    SECTION("高频平缓衰减到偏暗提示区间")
+    {
+        // 低通正反各一次，与原信号混合以保留低电平的宽带高频。
+        auto lows = bandwidthLowpass(x, 2, 9000.0);
+        std::reverse(lows.begin(), lows.end());
+        lows = bandwidthLowpass(lows, 2, 9000.0);
+        std::reverse(lows.begin(), lows.end());
+        for (double& sample : x)
+            sample *= 0.16;
+        mix(x, lows, 0.84);
+        addBandwidthFloor(x);
+        const auto r = analyseVoiceBandwidth(x, kVoiceBandwidthRate);
+        CHECK(r.measures.hfRatioDb >= b::hf_ratio_boundary_db);
+        CHECK(r.measures.hfRatioDb < b::dark_hint_below_db);
+        CHECK(r.state == VoiceBandwidthState::Ok);
+        CHECK(r.dark);
+        CHECK(r.unknownReason == VoiceBandwidthUnknown::None);
+        CHECK(r.measures.cutoffHz == 0.0);
+        CHECK(r.measures.lackingFromHz == 0.0);
     }
     SECTION("四阶低通只作用于人声")
     {
@@ -36,6 +57,8 @@ TEST_CASE("人声带宽按人声判缺高频，按底噪区分原因")
         CHECK(r.state == VoiceBandwidthState::Lacking);
         CHECK(r.cause == VoiceBandwidthCause::Mic);
         CHECK(r.unknownReason == VoiceBandwidthUnknown::None);
+        CHECK(r.measures.hfRatioDb < b::hf_ratio_boundary_db);
+        CHECK_FALSE(r.dark);
     }
     SECTION("陡低通作用于人声和底噪")
     {
@@ -1185,6 +1208,7 @@ TEST_CASE("截止上方叠加嘶声、停顿降噪与无停顿时的人声高频
         CHECK(a.edge.okVetoed);
         CHECK(a.result.state == VoiceBandwidthState::Unknown);
         CHECK(a.result.unknownReason == VoiceBandwidthUnknown::HfMasked);
+        CHECK_FALSE(a.result.dark);
         CHECK(m.cutoffHz == 0.0);
         CHECK(m.lackingFromHz == 0.0);
     }

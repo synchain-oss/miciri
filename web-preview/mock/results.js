@@ -194,6 +194,7 @@ const BUILDERS = {
                 lowCutReason: "none",
                 lowCutHz: null,
                 f0Hz: null,
+                dark: false,
             },
             "none",
         ),
