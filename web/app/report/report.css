@@ -318,7 +318,7 @@
     --dc-near-b: #64589a;
     --dc-far-a: #5e3d66; /* 结论词渐变：更远（约 5.1 与 4.0:1） */
     --dc-far-b: #6e4c77;
-    --dc-neu-a: #57507a; /* 结论词渐变：没变、方向不一致、无法比较、还没比较、未测试（约 4.2 与 3.4:1） */
+    --dc-neu-a: #57507a; /* 结论词渐变：一致、方向不一致、无法比较、未比较、未测试（约 4.2 与 3.4:1） */
     --dc-neu-b: #655e82;
     display: flex;
     flex-direction: column;
@@ -405,12 +405,15 @@
         -webkit-text-fill-color: transparent;
     }
 }
+/* 补充句放不下时在结论词右侧折成两行、右对齐；不缩字号、不加省略号 */
 .dist__sub {
     min-width: 0;
     margin-left: auto;
     font-size: var(--fs-110);
     font-weight: var(--fw-ui);
-    white-space: nowrap;
+    line-height: 13px; /* 两行正好 26px，与左边图标等高，卡内其余行不被推动 */
+    text-align: right;
+    text-wrap: balance;
     color: var(--dc-ink-neutral);
 }
 /* 提示行的槽：高度固定，有没有提示，标尺与读数都从同一高度开始；没有提示时它就是“上次 / 现在”标签的位置 */
@@ -527,7 +530,7 @@
 .dist__cmp[data-dir="far"] .dist__mk .dist__lb {
     transform: translateX(calc(-50% + var(--sp-6)));
 }
-/* 没变：两个点重合，标签一左一右 */
+/* 一致：两个点重合，标签一左一右 */
 .dist__cmp[data-dir="same"] .dist__ghost .dist__lb {
     transform: translateX(calc(-100% - var(--sp-2)));
 }
