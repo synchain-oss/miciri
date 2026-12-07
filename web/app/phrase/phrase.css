@@ -164,9 +164,10 @@
     outline: 2px solid var(--focus-on-glass);
     outline-offset: 2px;
 }
-/* 点亮的开关聚焦：深色焦点框紧挨着深紫底会糊在一起，先垫一圈白（宽度同 outline-offset），框画在白圈外面 */
-.phr__toggle[aria-pressed="true"]:focus-visible,
-.phr__seg-btn[aria-pressed="true"]:focus-visible {
+/* 点亮的开关聚焦：深色焦点框紧挨着深紫底会糊在一起，先垫一圈白（宽度同 outline-offset），框画在白圈外面。
+   前面加 .phr 是为了和上面的悬停规则一样具体、又排在它后面：聚焦时鼠标停在上面，白圈也不被悬停的阴影盖掉 */
+.phr .phr__toggle[aria-pressed="true"]:focus-visible,
+.phr .phr__seg-btn[aria-pressed="true"]:focus-visible {
     box-shadow:
         0 0 0 2px rgba(var(--wh), 0.92),
         var(--sh-xs);
