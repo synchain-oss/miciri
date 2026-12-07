@@ -176,14 +176,10 @@ function tip(t, row, result, id) {
 
 // 标尺：左侧区 · 中间合格区 · 右侧区。中点是 0，绿区是 ±1 倍容差，两端是 ±2 倍；出界时点停在端点，
 // 由 data-clamp 画出往外的小箭头。两侧区的种类来自 phrase-core：普通项两侧都不合格；远近的两侧看这一遍的低频，
-// 不合格的一侧在端头标“近”或“远”，低频没跟着变的一侧仍合格（画得比中间浅），低频缺测时两侧是未知
-function track(t, row) {
+// 不合格的一侧只靠颜色表达（往哪边挪由结果卡顶上的提示说），低频没跟着变的一侧仍合格（画得比中间浅），低频缺测时两侧是未知
+function track(row) {
     const { sides, mark } = row;
-    const side = (at) => {
-        const kind = sides[at];
-        const word = kind === "closer" || kind === "farther" ? t("phrase.chart." + kind) : null;
-        return el("i", { class: "phr__side", data: { at, side: kind } }, word ? el("span", { text: word }) : null);
-    };
+    const side = (at) => el("i", { class: "phr__side", data: { at, side: sides[at] } });
     return el(
         "span",
         { class: "phr__chart phr__track", aria: { hidden: "true" }, data: { zone: mark?.zone } },
@@ -230,7 +226,7 @@ function checkLine(t, row, result) {
         },
         el("span", { id: ref("name"), class: "phr__name", text: t("phrase.measure." + id) }),
         el("strong", { id: ref("status"), class: "phr__status", text: t("phrase.check." + status) }),
-        track(t, row),
+        track(row),
         value(t, row, result, ref("value")),
         tip(t, row, result, ref("tip")),
     );

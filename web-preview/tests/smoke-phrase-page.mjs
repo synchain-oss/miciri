@@ -25,6 +25,7 @@ const checkKeys = [
     "phrase.check.pass",
     "phrase.check.fail",
     "phrase.check.unknown",
+    "phrase.check.pending",
     "phrase.check.distance-reading",
     "phrase.tip.actual",
     "phrase.tip.range",
@@ -33,15 +34,20 @@ const checkKeys = [
     "phrase.tip.distance-rule",
     "phrase.axis.level",
     "phrase.axis.low",
-    "phrase.chart.closer",
-    "phrase.chart.farther",
     "phrase.legend.level-only",
 ];
+// 远近标尺端头不再标“近”“远”（方向由结果卡顶上的提示和标尺颜色说），两个词条已删
+const retiredKeys = ["phrase.chart.closer", "phrase.chart.farther"];
 for (const [lang, words] of Object.entries(phraseWords)) {
     run.eq(
         checkKeys.filter((key) => !words[key]),
         [],
         `${lang}：确认项文案齐全`,
+    );
+    run.eq(
+        retiredKeys.filter((key) => key in words),
+        [],
+        `${lang}：远近标尺端头的“近”“远”词条已删`,
     );
 }
 
@@ -495,13 +501,14 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                     const tr = r.querySelector(".phr__track").getBoundingClientRect();
                     return [
                         r.querySelector(".phr__track").dataset.zone,
-                        [...r.querySelectorAll(".phr__side")].map(s => s.textContent),
+                        [...r.querySelectorAll(".phr__side")].map(s => s.dataset.side),
+                        r.querySelector(".phr__track").textContent,
                         tr.height === others.height && tr.left === others.left && tr.width === others.width,
                         ${doc}.querySelectorAll(".phr__plane, .phr__corner, .phr__pass").length,
                     ];
                 })()`),
-                ["center", [words["phrase.chart.farther"], ""], true, 0],
-                `${lang}：远近是和别的行同高同宽的标尺；低频大降，左侧标“远”，点在中间`,
+                ["center", ["farther", "level-only"], "", true, 0],
+                `${lang}：远近是和别的行同高同宽的标尺；低频大降，左侧是“远”的不合格区，点在中间；标尺上不写字`,
             );
             run.eq(await page.eval(`${q(".phr__row small")}`), null, `${lang}：行里不再常显容差小字（挪进浮层）`);
             run.eq(
@@ -651,24 +658,87 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 `${lang}：低频缺测时远近两侧是未知，不标近远，点照画`,
             );
 
-            // 近了的一遍：右侧是“近”的不合格区，点落在里面；“近”字挂在右端下方，不出标尺两端、不把行撑高
+            // 设置改了、旧结果过期：选中的每一行都改写“待测试”，不再沿用旧的通过与不通过；字用中性灰（不是绿、不是琥珀）；
+            // 读屏名字里的状态也跟着写；标尺与点照旧画（读数是真的），整条标尺褪色
+            const rowStates = () =>
+                page.eval(`(() => {
+                    const ink = ${doc}.createElement("i");
+                    ink.style.color = "var(--ink-gray)";
+                    ${doc}.body.append(ink);
+                    const gray = getComputedStyle(ink).color;
+                    ink.remove();
+                    return {
+                        gray,
+                        rows: [...${doc}.querySelectorAll(".phr__row")].map((r) => {
+                            const st = r.querySelector(".phr__status");
+                            return {
+                                id: r.dataset.measure,
+                                status: r.dataset.status,
+                                text: st.textContent,
+                                color: getComputedStyle(st).color,
+                                // 读屏名字是“项目名 状态 实际值”三段，第二段是状态
+                                spoken: r.getAttribute("aria-labelledby").split(" ").map((i) => ${doc}.getElementById(i).textContent)[1],
+                                dot: !!r.querySelector(".phr__dot"),
+                                filter: getComputedStyle(r.querySelector(".phr__chart")).filter,
+                            };
+                        }),
+                    };
+                })()`);
+            const fresh = await rowStates();
+            const colorOf = (id) => fresh.rows.find((r) => r.id === id).color;
+            run.check(
+                new Set([colorOf("level"), colorOf("rate"), fresh.gray]).size === 3,
+                `${lang}：未过期时通过、不通过与中性灰是三种字色（下面比对过期后的字色才有意义）`,
+            );
+            await page.eval(`${mock}.mutate(s => { s.results.phrase.stale = true; })`);
+            await page.waitFor(`${part("phrase-result")}?.dataset.tone === "gray"`);
+            const stale = await rowStates();
+            run.eq(
+                stale.rows.map((r) => [r.id, r.status, r.text, r.color === stale.gray, r.spoken]),
+                fresh.rows.map((r) => [
+                    r.id,
+                    "pending",
+                    words["phrase.check.pending"],
+                    true,
+                    words["phrase.check.pending"],
+                ]),
+                `${lang}：过期时每一行状态写“待测试”，字色是中性灰，读屏名字里的状态也是“待测试”`,
+            );
+            run.eq(
+                [stale.rows.map((r) => r.dot), stale.rows.map((r) => r.filter)],
+                [fresh.rows.map((r) => r.dot), stale.rows.map(() => "saturate(0.15)")],
+                `${lang}：过期时标尺与点照旧画，整条标尺按褪色处理`,
+            );
+
+            // 近了的一遍：右侧是“近”的不合格区，点落在里面；标尺上不写“近”“远”，方向只靠结果卡顶上的提示与标尺颜色
             await show(lang, "closer");
             run.eq(
                 await page.eval(`(() => {
                     const r = ${part("phrase-row-distance")};
-                    const row = r.getBoundingClientRect();
                     const tr = r.querySelector(".phr__track").getBoundingClientRect();
-                    const word = r.querySelector('.phr__side[data-at="hi"] > span').getBoundingClientRect();
                     const dot = r.querySelector(".phr__dot").getBoundingClientRect();
                     return [
                         r.querySelector(".phr__track").dataset.zone,
-                        [...r.querySelectorAll(".phr__side")].map(s => s.textContent),
-                        word.left >= tr.left && word.right <= tr.right && word.top >= dot.bottom && word.bottom <= row.bottom,
+                        [...r.querySelectorAll(".phr__side")].map(s => [s.dataset.side, s.textContent, s.childElementCount]),
+                        r.querySelector(".phr__track").textContent,
                         (dot.left + dot.right) / 2 >= tr.left + tr.width * 0.75,
                     ];
                 })()`),
-                ["closer", ["", words["phrase.chart.closer"]], true, true],
-                `${lang}：近了的一遍，右侧标“近”，点落在右侧区`,
+                [
+                    "closer",
+                    [
+                        ["level-only", "", 0],
+                        ["closer", "", 0],
+                    ],
+                    "",
+                    true,
+                ],
+                `${lang}：近了的一遍，右侧是不合格区、点落在里面，标尺上没有“近”“远”字`,
+            );
+            run.eq(
+                await page.eval(`${q(".phr__result > p")}?.textContent`),
+                words["phrase.action.closer"],
+                `${lang}：近了的方向由结果卡顶上的提示说`,
             );
 
             await show(lang, "noRef");

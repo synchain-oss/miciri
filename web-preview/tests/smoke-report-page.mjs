@@ -133,6 +133,27 @@ try {
         return bad;
     })()`);
     run.eq(await fitReport(), [], "报告里的卡片都在主区内、内容不溢出（卡内不滚动）");
+    // “下一步：录音”在“最该改”卡内容区的右下角：靠右缘；整个在建议文字与按钮列的下面（与最后一条建议同一水平或更低），不压它们
+    async function nextProblems(label) {
+        const bad = await page.eval(`(() => {
+            const rect = (s) => ${FD}.querySelector(s).getBoundingClientRect();
+            const fix = rect(".fix");
+            const next = rect('.fix [data-part="report-phrase"]');
+            const acts = rect(".fix__acts");
+            const btns = rect(".fix__btns");
+            const lastAct = ([...${qa(".fix__acts li")}].pop() || ${q(".fix__acts")}).getBoundingClientRect();
+            const pad = parseFloat(${FD}.defaultView.getComputedStyle(${q(".fix")}).paddingRight);
+            const bad = [];
+            if (Math.abs(fix.right - 1 - pad - next.right) > 2) bad.push("没靠内容区右缘");
+            if (next.bottom < lastAct.bottom - 1) bad.push("比最后一条建议高");
+            if (next.top < btns.bottom - 1) bad.push("压住按钮列");
+            if (next.left < acts.right - 1) bad.push("压住建议列表");
+            if (next.bottom > fix.bottom + 1 || next.left < fix.left) bad.push("出了卡片");
+            return bad;
+        })()`);
+        return bad.map((b) => `${label}：${b}`);
+    }
+    run.eq(await nextProblems("veryBoomy"), [], "T20 很混：录音入口在右下角，不压左边的字与按钮列");
 
     // ---- ② 色调与未测 ----
     const tone = (id) => page.eval(`${q(`.rp .rc[data-card="${id}"]`)}.dataset.tone`);
@@ -171,10 +192,15 @@ try {
     await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "direction"`, { label: "小按钮进方向准备页" });
     await load("", "conflicting");
     run.eq(await page.eval(`${q(".fix")}.dataset.tone`), "green", "说不准：距离不进最该改，顶部仍是绿的");
-    run.eq(await page.eval(`${qa(".fix__btns .sc-btn")}.length`), 3, "主按钮下有方向与录音入口");
-    run.check(await exists('.fix__btns [data-part="report-phrase"]'), "conflicting 报告有下一步：录音入口");
-    run.eq(await page.eval(`${q(".fix__btns > :last-child")}.dataset.part`), "report-phrase", "录音入口排在方向之后");
-    await click('.fix__btns .sc-btn:not(.sc-btn--cta):not([data-part="report-phrase"])');
+    run.eq(await page.eval(`${qa(".fix__btns .sc-btn")}.length`), 2, "主按钮下只有方向次按钮，录音入口不在这一列");
+    run.check(await exists('.fix__next [data-part="report-phrase"]'), "conflicting 报告有下一步：录音入口");
+    run.eq(
+        await page.eval(`${q(".fix__row > :last-child")}.className`),
+        "fix__next",
+        "录音入口自己占右列的第二格（右下角），不在主按钮那一列里",
+    );
+    run.eq(await nextProblems("conflicting"), [], "录音入口在右下角，不压左边的字与按钮列");
+    await click(".fix__btns .sc-btn:not(.sc-btn--cta)");
     await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "direction"`, { label: "次要按钮进方向准备页" });
     await load("", "veryBoomy");
     await page.eval(`${M}.mutate((s) => { s.micType = "headset"; })`);
@@ -804,6 +830,7 @@ try {
         ]) {
             await load(lang === "en" ? "?lang=en" : "", scene);
             run.eq(await fitReport(), [], `${lang} 场景 ${scene}：报告里的卡片不溢出`);
+            run.eq(await nextProblems(`${lang} ${scene}`), [], `${lang} 场景 ${scene}：录音入口在右下角、不压字`);
             await checkLegibility(run, page, FD, `${lang} 场景 ${scene}`);
         }
         // 喷麦只有一下超过较差线：一般（琥珀），卡上写 1/19 个字超过较差线，顶部仍是绿的
@@ -1417,6 +1444,11 @@ try {
                 await fitReport(lang === "fr" ? ["top", "icon"] : []),
                 [],
                 `${lang} 场景 ${scene} 加上那一行：报告不溢出`,
+            );
+            run.eq(
+                await nextProblems(`${lang} ${scene}`),
+                [],
+                `${lang} 场景 ${scene} 加上那一行：录音入口在右下角、不压字`,
             );
         }
     }
