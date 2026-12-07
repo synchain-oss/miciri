@@ -45,7 +45,7 @@ for (const [reason, key] of Object.entries({
     "low-level": "level",
     "no-pause": "other",
     "invalid-input": "other",
-    "hf-masked": "other",
+    "hf-masked": "masked",
     future: "other",
 })) {
     run.eq(voiceBandwidthMessage({ state: "unknown", unknownReason: reason })?.key, `flow.bw.unknown.${key}`, reason);

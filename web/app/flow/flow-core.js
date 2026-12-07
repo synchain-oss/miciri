@@ -1315,7 +1315,9 @@ export function voiceBandwidthMessage(bw) {
                 ? "flow.bw.unknown.rate"
                 : reason === "low-level"
                   ? "flow.bw.unknown.level"
-                  : "flow.bw.unknown.other",
+                  : reason === "hf-masked"
+                    ? "flow.bw.unknown.masked"
+                    : "flow.bw.unknown.other",
     };
 }
 

@@ -32,6 +32,7 @@ export default {
         "flow.bw.voice.unknown": "人声中的高频明显偏少。请检查输入设备和采样率，并正对话筒录音。",
         "flow.bw.unknown.level": "声音偏小，无法检测到高频。增益调增后会重新评估。",
         "flow.bw.unknown.other": "无法检测到高频。请完整朗读例句，并且在朗读前后分别短暂停顿。后续测试中会再次评估。",
+        "flow.bw.unknown.masked": "高频被环境底噪或设备底噪掩盖，无法判断高频是否完整。底噪降低后会重新评估。",
         "flow.bw.unknown.rate": "采样率低于 40 kHz，高频信息不足。",
         "flow.bw.pill.lacking": "高频缺失",
         "flow.bw.pill.lowcut": "低频缺失",
@@ -496,6 +497,8 @@ export default {
             "The level is too low to detect high frequencies. They will be checked again once the gain is turned up.",
         "flow.bw.unknown.other":
             "High frequencies could not be detected. Read the whole example sentence, with a short pause before and after. They will be checked again in a later step.",
+        "flow.bw.unknown.masked":
+            "High frequencies are masked by ambient or device noise, so it cannot be judged whether they are complete. They will be checked again once the noise floor is lower.",
         "flow.bw.unknown.rate": "The sample rate is below 40 kHz, so there is not enough high-frequency information.",
         "flow.bw.pill.lacking": "Missing highs",
         "flow.bw.pill.lowcut": "Missing lows",
@@ -1009,6 +1012,8 @@ export default {
             "Le niveau est trop faible pour détecter les hautes fréquences. Elles seront vérifiées à nouveau une fois le gain augmenté.",
         "flow.bw.unknown.other":
             "Les hautes fréquences n’ont pas pu être détectées. Lisez toute la phrase d’exemple, avec une courte pause avant et après. Elles seront vérifiées à nouveau lors d’une étape suivante.",
+        "flow.bw.unknown.masked":
+            "Les hautes fréquences sont masquées par le bruit ambiant ou le bruit de l’appareil\u202f: impossible de juger si elles sont complètes. Elles seront vérifiées à nouveau une fois le bruit de fond réduit.",
         "flow.bw.unknown.rate":
             "La fréquence d’échantillonnage est inférieure à 40\u00a0kHz\u202f: les informations dans les hautes fréquences sont insuffisantes.",
         "flow.bw.pill.lacking": "Aigus manquants",
