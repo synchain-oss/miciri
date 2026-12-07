@@ -7,7 +7,7 @@
 
 import { el } from "../../shared/dom.js";
 import { phraseEntry } from "../phrase/phrase-ui.js";
-import { ctaBtn, ghostBtn, recDistLine, resultCard } from "../flow/flow-ui.js";
+import { ctaBtn, ghostBtn, resultCard } from "../flow/flow-ui.js";
 import { STEP_KEY } from "../flow/flow-core.js";
 import { ic } from "../flow/icons.js";
 import { lowCutFrequency } from "../flow/voice-spectrum.js";
@@ -98,44 +98,110 @@ function fixCard(m, state, ctx) {
     );
 }
 
-/** 前后对比的一项读数：更近、更远、没有明显变化，没比的写原因；比得出来时带上“现在减上次”的 dB。 */
+/** 距离卡里结论与读数的方向图标：更近 ←、更远 →、没变 =、方向不一致 ⇄、无法比较 ⊘、还没比较或未测试是时钟。 */
+const DIR_ICON = { near: "arrow-l", far: "arrow-r", same: "eq", mixed: "swap", na: "na", none: "clock" };
+const SIGN_DIR = { closer: "near", farther: "far", "no-change": "same", "gain-changed": "na", "room-changed": "na" };
+
+/**
+ * 前后对比的一项读数，压成一枚胶囊：短名、方向箭头、“现在减上次”的 dB。还没有可比的上次写占位“—”（虚线框）；
+ * 增益调过、换过房间，或做了对比而这一项没比出来，写“无法比较”，原因放在悬停说明里。
+ * 屏幕上是短名，读屏与悬停读到的是全名（带样本、频段的说明）加变化。
+ */
 function signChip(ctx, c, compared) {
     const { t } = ctx;
-    const on = c.sign === "closer" || c.sign === "farther";
+    const na = c.sign === "not-compared" && compared;
+    const dir = na ? "na" : SIGN_DIR[c.sign] || "none";
+    const state = t(`report.sign.${c.sign === "not-compared" && !compared ? "pending" : c.sign}`);
+    const full = c.delta
+        ? t("report.ev.say.d", { k: t(c.label), s: state, v: c.delta })
+        : t("report.ev.say", { k: t(c.label), s: state });
+    const shown = dir === "none" ? "—" : dir === "na" ? t("report.sign.not-compared") : null;
     return el(
-        "div",
-        { class: "ev", role: "listitem", data: { has: on ? "1" : "0", k: c.key, sign: c.sign } },
+        "span",
+        { class: "ev", role: "listitem", title: full, data: { k: c.key, sign: c.sign, dir } },
         el(
             "span",
-            { class: "ev__k" },
-            el("i", { class: "sc-dot" }),
-            el("span", { text: t(c.label || `report.ev.${c.key}`) }),
+            { class: "ev__vis", aria: { hidden: "true" } },
+            el("span", { class: "ev__k", text: t(c.name) }),
+            dir === "none" ? null : ic(DIR_ICON[dir], 12),
+            shown ? el("b", { class: "ev__sign", text: shown }) : null,
+            c.delta ? el("b", { class: "ev__d sc-num", text: t("report.sign.db", { v: c.delta }) }) : null,
         ),
-        compared || c.sign !== "not-compared"
-            ? el("b", { class: "ev__sign", text: t(`report.sign.${c.sign}`) })
-            : // 没有可比的前后：屏幕上是与语言无关的占位“—”，读屏软件读到的是“无法比较”
-              el(
-                  "b",
-                  { class: "ev__sign" },
-                  el("span", { text: "—", aria: { hidden: "true" } }),
-                  el("span", { class: "sr-only", text: t("report.sign.not-compared") }),
-              ),
-        c.delta ? el("i", { class: "ev__d sc-num", text: t("report.sign.db", { v: c.delta }) }) : null,
+        el("span", { class: "sr-only", text: full }),
     );
 }
 
 /**
- * 距离卡：第一次只有“可能离远了”的弱提示；重测位置之后，一句话读法、一条示意的前后标尺（虚线是上次的位置，
- * 实线是现在，只示意方向，不是距离）、三项读数各自的变化，最后是推荐距离。
+ * 推荐距离：卡底一枚薄纱胶囊，左边“推荐 15 cm”，右边范围；“参考经验值”与整句放在悬停说明和读屏文字里。
+ * 位置步的准备页与结果页用的是 flow-ui 的 recDistLine（整句加说明），这里另写一份短的，那边不受影响。
+ */
+function recPill(rec, ctx) {
+    if (!rec) return null;
+    const { t } = ctx;
+    const full = t("report.dist.rec.full", { s: t(rec.key, rec.vars), note: t("flow.rd.note") });
+    return el(
+        "div",
+        { class: "dist__rec", title: full, data: { part: "rec-dist" } },
+        el(
+            "span",
+            { class: "dist__rec-vis", aria: { hidden: "true" } },
+            ic("mic", 14),
+            el("span", { text: t("report.dist.rec") }),
+            el("b", { class: "sc-num", text: t("report.dist.cm", { a: rec.vars.a }) }),
+            rec.vars.min ? el("span", { class: "dist__rng sc-num", text: t("report.dist.range", rec.vars) }) : null,
+        ),
+        el("span", { class: "sr-only", text: full }),
+    );
+}
+
+/**
+ * 示意的前后标尺：两端写近、远；“上次”是虚线小圈，“现在”是淡紫的珠子，标签直接写在点上，中间一条从上次指向现在的线。
+ * 位置只示意方向（按几项读数指向它挪一到三格），不是距离；方向不一致时只画上次、轨道调淡；没比过时是空轨道。整条是装饰，读屏不读。
+ */
+function distanceTrack(m, ctx) {
+    const { t } = ctx;
+    const moved = m.ghost !== null && m.pos !== null && m.pos !== m.ghost;
+    const lo = moved ? Math.min(m.pos, m.ghost) : 0;
+    const hi = moved ? Math.max(m.pos, m.ghost) : 0;
+    const mark = (cls, p, key) =>
+        el("i", { class: cls, style: { "--p": String(p) } }, el("span", { class: "dist__lb", text: t(key) }));
+    return el(
+        "div",
+        {
+            class: "dist__cmp",
+            title: t("report.dist.axis"),
+            aria: { hidden: "true" },
+            data: { part: "compare", dir: m.verdict.dir, off: m.compared ? null : "1" },
+        },
+        el("span", { class: "dist__end", text: t("report.dist.near") }),
+        el(
+            "div",
+            { class: "dist__track", data: { decor: "1" } },
+            moved ? el("i", { class: "dist__mv", style: { "--a": String(lo), "--b": String(hi) } }) : null,
+            m.ghost !== null ? mark("dist__ghost", m.ghost, "report.dist.last") : null,
+            m.pos !== null ? mark("dist__mk", m.pos, "report.dist.now") : null,
+        ),
+        el("span", { class: "dist__end", text: t("report.dist.far") }),
+    );
+}
+
+/**
+ * 距离卡，结论先行：顶上一行是图标、结论词和一句很短的补充；下面是示意标尺、三项读数的胶囊，卡底是推荐距离。
+ * 第一次可能离远了时右上角有琥珀小标签，结论下面多一行短提示（完整原句在悬停说明与读屏文字里）。
+ * 屏幕上的字压短了，读屏不少：结论后面跟原来那一句读法，每项读数、推荐距离都有完整的隐藏文字。
  */
 function distanceCard(m, ctx) {
     const { t } = ctx;
+    const v = m.verdict;
+    const pending = v.sub?.key === "report.dist.s.pending";
+    // 读屏读完整的一句：比过的是原来那句读法，还没比的是“挪动后请重测距离”；其余（未测试、无法比较）屏幕上的字已经完整
+    const speech = m.compared ? say(t, m.read) : pending ? t("report.dist.compare-hint") : null;
     return el(
         "div",
         {
             class: "dist sc-glass",
             role: "group",
-            aria: { label: t(m.compared ? "report.dist.aria" : "report.dist.t") },
+            aria: { label: t("report.dist.t") },
             data: { part: "distance", st: m.st, kind: m.kind, tone: m.hint ? "amber" : "gray" },
         },
         el(
@@ -145,7 +211,7 @@ function distanceCard(m, ctx) {
             m.hint
                 ? el(
                       "span",
-                      { class: "sc-pill", data: { tone: "amber", part: "hint" } },
+                      { class: "sc-pill", title: t("report.dist.hint-read"), data: { tone: "amber", part: "hint" } },
                       el("i", { class: "sc-dot" }),
                       el("span", { text: t("report.dist.hint") }),
                   )
@@ -156,45 +222,39 @@ function distanceCard(m, ctx) {
         ),
         el(
             "div",
-            { class: "dist__summary" },
-            m.compared || m.explained || m.st === "none" || m.hint
-                ? el("p", {
-                      class: "dist__read",
-                      data: { part: "read" },
-                      text: m.hint ? t("report.dist.hint-read") : say(t, m.read),
+            { class: "dist__verdict", data: { part: "read", dir: v.dir } },
+            el("span", { class: "dist__ic" }, ic(DIR_ICON[v.dir], 14)),
+            el("b", { class: "dist__w", text: t(v.key) }),
+            v.sub
+                ? el("span", {
+                      class: "dist__sub",
+                      aria: speech ? { hidden: "true" } : null,
+                      data: { part: pending ? "compare-hint" : null },
+                      text: say(t, v.sub),
                   })
                 : null,
-            m.compared || m.explained
-                ? null
-                : el("p", {
-                      class: "dist__compare-hint",
-                      data: { part: "compare-hint" },
-                      text: t("report.dist.compare-hint"),
-                  }),
+            speech ? el("span", { class: "sr-only", text: speech }) : null,
         ),
+        // 提示行占一个固定高度的槽：有没有提示，标尺与读数都从同一高度开始
         el(
             "div",
-            { class: "dist__cmp", data: { part: "compare" } },
-            el(
-                "div",
-                { class: "dist__ax" },
-                el("span", { text: t("report.dist.near") }),
-                m.compared ? el("span", { text: t("report.dist.legend") }) : null,
-                el("span", { text: t("report.dist.far") }),
-            ),
-            el(
-                "div",
-                { class: "dist__track", data: { decor: "1" } },
-                m.ghost !== null ? el("i", { class: "dist__ghost", style: { "--p": String(m.ghost) } }) : null,
-                m.pos !== null ? el("i", { class: "dist__mk", style: { "--p": String(m.pos) } }) : null,
-            ),
+            { class: "dist__note" },
+            m.hint
+                ? el(
+                      "p",
+                      { class: "dist__hint", title: t("report.dist.hint-read") },
+                      el("span", { aria: { hidden: "true" }, text: t("report.dist.hint-line") }),
+                      el("span", { class: "sr-only", text: t("report.dist.hint-read") }),
+                  )
+                : null,
         ),
+        distanceTrack(m, ctx),
         el(
             "div",
             { class: "dist__list", role: "list" },
             m.signs.map((c) => signChip(ctx, c, m.compared)),
         ),
-        recDistLine(m.rec, ctx),
+        recPill(m.rec, ctx),
     );
 }
 

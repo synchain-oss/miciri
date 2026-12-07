@@ -77,14 +77,30 @@
 
 /* ---- 可点亮的玻璃开关（评估项）与预设分段钮 ----
    熄灭：玻璃数据卡的配方（底 .10、描边 .24、内高光），字用 --txt-ui，偏暗；指示灯是空心小圈。
-   点亮：深紫实底配白字，指示灯换成白色实心点，一眼和熄灭的玻璃分开；锁住的最后一项仍是亮着的，只是不发光、描边改白色虚线。
-   深紫由 --lit（同一支薰衣草紫）朝深靛紫混出来，保持同一色相：设计变量里的深紫都不合用——--sem-violet-* 是提示卡的字色，
-   --acc-chip-violet 偏灰、与薰衣草底不够拉开。只给这组开关用，不外溢。
-   白字对 --lit-solid 约 7.0:1，对悬停的 --lit-solid-hover 约 6.2:1（WCAG 要求至少 4.5:1）。 */
+   点亮：更白的玻璃底、一圈 1.5px 的浅薰衣草到浅粉渐变描边（和页面背景同一家族，只比底深一点点）、贴边一圈窄白光、
+   外圈一层很淡的紫粉柔光，字换成中深紫，指示灯换成紫到粉的实心点。“亮”主要靠白底、深字和实心点，柔光收得很轻，
+   一排亮着的开关不会晕成一片。锁住的最后一项仍是亮着的，只是不发光、描边改成虚线。只给这组开关用，不外溢。
+   对比度：字 #4c4478 对亮着的白玻璃（.72 叠在页面最深一角 #c2bad2 上，约 #e8e5ee）约 7.5:1；实心点紫端约 4.5:1。 */
 .phr {
-    --lit-solid: color-mix(in srgb, rgb(var(--lit)) 35%, #3b2a8c);
-    --lit-solid-hover: color-mix(in srgb, rgb(var(--lit)) 45%, #3b2a8c);
-    --lit-solid-edge: color-mix(in srgb, rgb(var(--lit)) 25%, #2a1c70);
+    --lit-ink: var(--sem-violet-ink); /* 亮着的字 #4c4478 */
+    --lit-glass: rgba(255, 255, 255, 0.72); /* 亮着的白玻璃底 */
+    --lit-glass-hover: rgba(255, 255, 255, 0.85);
+    --lit-edge-a: #b3a6d6; /* 描边环的浅薰衣草端；不支持遮罩时它就是那条普通的浅紫边 */
+    --lit-edge-b: #ebbccd; /* 描边环的浅粉端 */
+    --lit-rim: rgba(255, 255, 255, 0.35); /* 贴边一圈窄白光，把浅描边从底上托出来 */
+    --lit-glow-a: rgba(150, 136, 210, 0.3); /* 外圈柔光：左上偏紫 */
+    --lit-glow-b: rgba(230, 150, 186, 0.28); /* 外圈柔光：右下偏粉 */
+    --lit-glow-a-hover: rgba(150, 136, 210, 0.38);
+    --lit-glow-b-hover: rgba(230, 150, 186, 0.36);
+    --lit-glow-inner: rgba(230, 150, 186, 0.08); /* 环内侧一层极淡的粉 */
+    --lit-dot: linear-gradient(135deg, var(--sem-violet-icon), #a86a8c); /* 实心指示点：紫 #6a5f9e 到同族加深的粉 */
+    --lit-lock: #b892bc; /* 最后一项的虚线边（渐变做不了虚线，取两端之间的藕粉） */
+    --lit-shadow:
+        0 0 3px var(--lit-rim), -1px -1px 8px var(--lit-glow-a), 1px 1px 9px var(--lit-glow-b),
+        inset 0 0 5px var(--lit-glow-inner), inset 0 1px 0 rgba(var(--wh), 0.95);
+    --lit-shadow-hover:
+        0 0 3px var(--lit-rim), -1px -1px 10px var(--lit-glow-a-hover), 1px 1.5px 11px var(--lit-glow-b-hover),
+        inset 0 0 5px var(--lit-glow-inner), inset 0 1px 0 rgba(var(--wh), 0.95);
 }
 .phr__seg {
     display: inline-flex;
@@ -97,6 +113,7 @@
 }
 .phr__toggle,
 .phr__seg-btn {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: var(--sp-6);
@@ -140,37 +157,57 @@
     color: var(--txt-1);
     background: var(--w-20);
 }
+/* 点亮：边从 1px 加到 1.5px，内边距各减 0.5px，外形尺寸和熄灭时一样，切换时字不跳 */
 .phr__toggle[aria-pressed="true"],
 .phr__seg-btn[aria-pressed="true"] {
-    color: rgb(var(--wh));
-    background: var(--lit-solid);
-    border-color: var(--lit-solid-edge);
-    box-shadow:
-        0 0 8px rgba(var(--lit), 0.45),
-        var(--sh-xs),
-        inset 0 1px 0 rgba(var(--wh), 0.28);
+    color: var(--lit-ink);
+    background: var(--lit-glass);
+    border: 1.5px solid var(--lit-edge-a);
+    box-shadow: var(--lit-shadow);
+}
+.phr__toggle[aria-pressed="true"] {
+    padding: calc(var(--sp-5) - 0.5px) calc(var(--sp-13) - 0.5px) calc(var(--sp-5) - 0.5px) calc(var(--sp-10) - 0.5px);
+}
+.phr__seg-btn[aria-pressed="true"] {
+    padding: calc(var(--sp-4) - 0.5px) calc(var(--sp-16) - 0.5px);
+}
+/* 渐变描边环：::before 盖住 1.5px 的边框区、铺渐变，再用遮罩把中间挖空，只剩一圈环，渐变不透进半透明的底里。
+   WebView2（Chromium）认标准的 mask-composite，WKWebView 认带前缀的 xor；都不认时不画环，留上面那条普通的浅紫边 */
+@supports (mask-composite: exclude) or (-webkit-mask-composite: xor) {
+    .phr__toggle[aria-pressed="true"],
+    .phr__seg-btn[aria-pressed="true"] {
+        border-color: transparent;
+    }
+    .phr__toggle[aria-pressed="true"]::before,
+    .phr__seg-btn[aria-pressed="true"]::before {
+        content: "";
+        position: absolute;
+        inset: -1.5px;
+        padding: 1.5px;
+        border-radius: inherit;
+        background: linear-gradient(135deg, var(--lit-edge-a), var(--lit-edge-b));
+        -webkit-mask:
+            linear-gradient(#000 0 0) content-box,
+            linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask:
+            linear-gradient(#000 0 0) content-box,
+            linear-gradient(#000 0 0);
+        mask-composite: exclude;
+        pointer-events: none;
+    }
 }
 .phr__toggle[aria-pressed="true"]:not(:disabled, [aria-disabled="true"]):hover,
 .phr__seg-btn[aria-pressed="true"]:not(:disabled, [aria-disabled="true"]):hover {
-    color: rgb(var(--wh));
-    background: var(--lit-solid-hover);
-    box-shadow:
-        0 0 10px rgba(var(--lit), 0.55),
-        var(--sh-sm),
-        inset 0 1px 0 rgba(var(--wh), 0.34);
+    color: var(--lit-ink);
+    background: var(--lit-glass-hover);
+    box-shadow: var(--lit-shadow-hover);
 }
+/* 焦点框画在描边环外 2px：亮着的底是浅色，深色的框在上面看得清，不用另垫白圈 */
 .phr__toggle:focus-visible,
 .phr__seg-btn:focus-visible {
     outline: 2px solid var(--focus-on-glass);
     outline-offset: 2px;
-}
-/* 点亮的开关聚焦：深色焦点框紧挨着深紫底会糊在一起，先垫一圈白（宽度同 outline-offset），框画在白圈外面。
-   前面加 .phr 是为了和上面的悬停规则一样具体、又排在它后面：聚焦时鼠标停在上面，白圈也不被悬停的阴影盖掉 */
-.phr .phr__toggle[aria-pressed="true"]:focus-visible,
-.phr .phr__seg-btn[aria-pressed="true"]:focus-visible {
-    box-shadow:
-        0 0 0 2px rgba(var(--wh), 0.92),
-        var(--sh-xs);
 }
 /* 命令在路上或最后一项：点了没反应，鼠标形状先说出来 */
 .phr__toggle[aria-disabled="true"],
@@ -183,7 +220,7 @@
     cursor: not-allowed;
     opacity: 0.55;
 }
-/* 指示灯：熄灭是空心小圈，点亮是白色实心的小点（落在深紫底上） */
+/* 指示灯：熄灭是空心小圈，点亮是紫到粉的实心小点（落在白玻璃底上） */
 .phr__lamp {
     flex: none;
     width: 7px;
@@ -197,9 +234,9 @@
         border-color var(--dur-1) var(--ease);
 }
 [aria-pressed="true"] > .phr__lamp {
-    border-color: rgb(var(--wh));
-    background: rgb(var(--wh));
-    box-shadow: 0 0 4px rgba(var(--wh), 0.55);
+    border-width: 0;
+    background: var(--lit-dot);
+    box-shadow: 0 0 4px rgba(var(--lit), 0.55);
 }
 .phr__lock {
     flex: none;
@@ -210,16 +247,19 @@
     stroke-width: 1.3;
     stroke-linecap: round;
 }
-/* 锁住的最后一项：仍是亮着的深紫底，但不发光、描边改白色虚线（描边与底同色就看不见虚线了），和可点的亮钮分开；小锁跟字一样是白的 */
-.phr__toggle[data-locked] {
-    border-style: dashed;
-    border-color: rgba(var(--wh), 0.78);
-    box-shadow:
-        var(--sh-xs),
-        inset 0 1px 0 rgba(var(--wh), 0.28);
+/* 锁住的最后一项：仍是亮着的白玻璃底，但不发光、没有渐变环，描边改成藕粉虚线，和可点的亮钮分开；小锁取实心点的紫端 */
+.phr__toggle[aria-pressed="true"][data-locked] {
+    border: 1.5px dashed var(--lit-lock);
+    box-shadow: inset 0 1px 0 rgba(var(--wh), 0.9);
+}
+.phr__toggle[aria-pressed="true"][data-locked]::before {
+    content: none;
+}
+.phr__toggle[data-locked] .phr__lock {
+    color: var(--sem-violet-icon);
 }
 
-/* “自定义”：只读的小标记，比按钮小一号、不浮起、玻璃底；小点用亮着的开关的深紫底色，说明它说的是那组开关 */
+/* “自定义”：只读的小标记，比按钮小一号、不浮起、玻璃底；小点用亮着的开关的实心点，说明它说的是那组开关 */
 .phr__custom {
     display: inline-flex;
     align-items: center;
@@ -244,7 +284,7 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--lit-solid);
+    background: var(--lit-dot);
 }
 .phr__round {
     white-space: nowrap;
