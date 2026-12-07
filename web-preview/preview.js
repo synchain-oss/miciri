@@ -39,6 +39,7 @@ window.__MICIRI_MOCK__ = createMockBackend({
 // scene=bandwidth… 打开预置的带宽检查场景。
 const bandwidthPages = {
     bandwidthOk: "connect",
+    bandwidthDark: "connect",
     bandwidthLowCut: "connect",
     bandwidthPhone: "connect",
     bandwidthMic: "connect",

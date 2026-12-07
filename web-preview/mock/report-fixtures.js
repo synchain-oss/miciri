@@ -113,6 +113,7 @@ function lowCutScene(highCutHz = 0) {
 /** 场景：名字对应报告里的情形。 */
 export const SCENES = {
     bandwidthOk: () => sentenceScene(),
+    bandwidthDark: () => sentenceScene({ hfRatioDb: -29, hfOverNoiseDb: 16, dark: true }),
     bandwidthLowCut: () => lowCutScene(),
     bandwidthPhone: () => lowCutScene(3400),
     bandwidthMic: () =>

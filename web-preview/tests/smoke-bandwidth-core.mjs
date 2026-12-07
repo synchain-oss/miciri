@@ -52,6 +52,13 @@ for (const [reason, key] of Object.entries({
 }
 run.eq(bannersFor(snap, "report"), [], "报告页不生成横幅");
 run.eq(voiceBandwidthMessage({ state: "ok", stale: true }), null, "连接页不显示过期的结论");
+const dark = SCENES.bandwidthDark();
+run.eq(voiceBandwidthMessage(dark.connect.bandwidth)?.key, "flow.bw.voice.ok.dark", "正常但偏暗时替换提示");
+run.eq(voiceBandwidthMessage(SCENES.bandwidthOk().connect.bandwidth)?.key, "flow.bw.voice.ok", "不偏暗时照旧");
+run.eq(voiceBandwidthMessage({ state: "ok" })?.key, "flow.bw.voice.ok", "兼容没有偏暗字段的快照");
+run.eq(voiceBandwidthMessage({ ...dark.connect.bandwidth, stale: true }), null, "过期时隐藏偏暗提示");
+run.eq(bandwidthNotice(dark), [], "高频偏暗单独出现时，报告不加提示");
+run.check(!reportHasFixes(dark), "高频偏暗不算待改项");
 run.eq(voiceBandwidthMessage({ state: "lacking", cause: "mic", stale: true }), null, "连接页不显示过期的偏少");
 const voiceNote = (hfRatioDb) => {
     const s = SCENES.bandwidthOk();

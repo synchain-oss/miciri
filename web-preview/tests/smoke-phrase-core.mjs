@@ -68,6 +68,16 @@ if (run.check(typeof phraseResult === "function", "有参考句对照模型")) {
         "过期保留每一项的位置（整卡变灰）",
     );
     run.eq(
+        [...new Set(stale.checked.map((row) => row.status))],
+        ["pending"],
+        "过期时选中的每一项都写“待测试”，不沿用旧的通过与不通过",
+    );
+    run.eq(
+        phraseResult({ ...diff, stale: true }, ["level", "distance"]).details.map((row) => row.status),
+        ["low", "high", "alpha", "pitch", "rate", "room"].map(() => "unchecked"),
+        "过期时没选中的项仍是 unchecked，不被算成待测试",
+    );
+    run.eq(
         phraseResult({ ...diff, highDeltaDb: null }).checked.map((p) => [p.id, p.sides, p.mark === null]),
         [
             ["level", { lo: "fail", hi: "fail" }, false],

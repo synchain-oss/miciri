@@ -1341,7 +1341,7 @@ void Session::complete(StepId id, StepOutput&& out)
         // 过期的结论被同样的新结论替换时，区段也变了：工程里存的过期标志要跟着清掉
         bandwidthEdited = state != core::BandwidthState::Unknown &&
                           (old.state != r.bandwidth->verdict.state || old.cause != r.bandwidth->verdict.cause ||
-                           (wasStale && !stale_[index(Section::Bandwidth)]));
+                           old.dark != r.bandwidth->verdict.dark || (wasStale && !stale_[index(Section::Bandwidth)]));
     }
     else if (id == StepId::Connect && o.bandwidth && bandwidth_.sentence.result &&
              (o.bandwidth->lowCut.state != core::LowCutState::Unknown ||

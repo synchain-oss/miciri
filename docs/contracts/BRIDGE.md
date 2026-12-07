@@ -111,6 +111,7 @@ status: frozen
   `spectrumTone`（30 段色调，`ENUM_SPECTRUM_TONE`：`none`、`ok`、`missing`）；没有人声读数时频率与频谱电平均为 null。色调可单独承载低频缺失，两个分析都没有可用色调时按原有人声读数规则给数组或 null。
   末尾再追加 `lowCutState`（`ENUM_LOWCUT_STATE`：`unknown`、`ok`、`lowcut`）、`lowCutReason`（`ENUM_LOWCUT_REASON`：`none`、`path`、`voice`、`no-pause`、`no-voiced`、`high-f0`、`noise-masked`、`low-level`、`sample-rate`、`too-short`、`invalid-input`），以及 `lowCutHz` 与 `f0Hz`（Hz，缺测为 null）。旧工程与纯底噪测量默认 `unknown / none`。
   快照里的低频结论只来自未过期的低频分析，不受带宽区段 `stale` 影响。带宽区段过期只说明高频结论过期。
+  带宽专属字段末尾追加布尔值 `dark`。仅在选中的人声高频结论为 `ok` 且达到偏暗提示条件时为真。旧快照缺少该字段时按假处理。
   安静步频带曲线从 1 kHz 起，每倍频程 6 带。
   再追加 `phrase`（`RESULT_PHRASE`）：依次为 `state`（`ENUM_PHRASE_STATE`：`unknown`、`rejected`、`consistent`、`different`）、
   `unknownReason`（`ENUM_PHRASE_UNKNOWN_REASON`：`none`、`insufficient-points`、`missing-measures`）、`hint`（`ENUM_PHRASE_HINT`：`none`、`gain-changed`（已停用占位，不再产出）、`closer`、`farther`）、

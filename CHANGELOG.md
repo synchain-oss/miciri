@@ -13,6 +13,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 ### Added
 
 - The input meter now also marks the loudest plosive and the loudest sibilant from the Distance step, as dots outside the tube next to the mouth-click dot. Both are absolute peak levels measured during analysis: the unfiltered sample peak of the heaviest plosive, and the sample peak of the loudest sibilant above 3 kHz. The bridge and saved projects carry them as `loudestDbfs`; projects saved by older versions show no dots until the step is run again ([contract change](docs/contract-changes/20261206-meter-plosive-sibilance-peaks.md)).
+- Show a gentle note when voice highs are rated normal but sound dark. The note uses a −26 dB spectral ratio threshold, below which fewer than 1% of unfiltered natural voices fell in corpus simulations ([contract change](docs/contract-changes/20261206-voice-hf-dark-hint.md)).
 
 - Show missing lows in the voice spectrum with pale-red shading, a dashed cutoff marker, and localized guidance on Connect, Distance, the report, and the input meter.
 
@@ -101,15 +102,18 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 - The voice low- and high-frequency notices now say that almost none of the voice comes through below or above the
   estimated frequency, instead of "almost no sound", since these checks look at the voice itself.
-- Record page: the items to assess are now glass toggle buttons; when on, a button turns to brighter glass with a faint
-  violet tint and its indicator dot fills in (the last one left on is locked and shows a small lock). Speech and Singing
+- Record page: the items to assess are now glass toggle buttons; when on, a button turns to solid deep violet with white
+  text and its indicator dot fills in white, so it stands out from the glass of the buttons that are off (the last one left
+  on is locked and shows a small lock). Speech and Singing
   form a segmented control, and a small read-only "Custom" tag appears when the selection matches neither preset. Every
   selected item now draws its pass range and where this take landed, using the same scale as before (zero in the middle,
   ±1× tolerance in green, ends at ±2×, an arrow when off the end). Reading speed is drawn on a log2 scale. Distance uses
-  the same one-line scale for the level difference: a side beyond the threshold is marked closer or farther only when
+  the same one-line scale for the level difference: a side beyond the threshold is drawn as a failing area only when
   this take's change in lows went past its threshold in the same direction, and is otherwise drawn as a lighter striped
   pass area that a legend under the results explains, so the dot lands in a failing area exactly when the take counts
-  as moved. Hovering over a row,
+  as moved. The ends of the scale carry no text; whether to move closer or farther is said by the hint at the top of the
+  results. When a result is out of date because the settings changed, each row reads "Not tested" instead of Pass or
+  Fail. Hovering over a row,
   or moving to it with Tab, lifts it slightly and shows the exact value and pass range (Esc hides it); the always-visible tolerance line
   moved into that popover. The pitch hint now says to turn Pitch off instead of unchecking it. Chinese, English, and
   French changed together.

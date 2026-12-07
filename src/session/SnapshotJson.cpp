@@ -338,6 +338,7 @@ void put(Json& j, const BandwidthResult& r, bool stale)
     j.key("lowCutState").wire(r.lowCut.state).key("lowCutReason").wire(r.lowCut.reason);
     j.key("lowCutHz").num(r.lowCut.lowCutHz > 0.0 ? r.lowCut.lowCutHz : std::numeric_limits<double>::quiet_NaN());
     j.key("f0Hz").num(r.lowCut.f0Hz > 0.0 ? r.lowCut.f0Hz : std::numeric_limits<double>::quiet_NaN());
+    j.key("dark").boolean(r.verdict.state == BandwidthState::Ok && r.verdict.dark);
     common(j, r, Tone::None, stale);
     j.close();
 }
