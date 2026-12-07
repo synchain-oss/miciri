@@ -263,6 +263,8 @@ export function createMockBackend(o = {}) {
          */
         holdCall(name) {
             if (!BRIDGE_FUNCTIONS.includes(name)) throw new Error(`mock：桥函数 ${name} 不存在`);
+            // 同名再挂一次会覆盖前一道闸，挂在旧闸上的调用就再也放不出来，所以直接报错
+            if (callGates.has(name)) throw new Error(`mock：桥函数 ${name} 已经挂起，先 releaseCall`);
             let release;
             const gate = new Promise((resolve) => {
                 release = resolve;
@@ -282,6 +284,8 @@ export function createMockBackend(o = {}) {
             if (sim.runningStep() === "connect") sim.cancel();
             if (snap.phrase.mode === "compare") sim.stopPhraseLoop();
             listeners.clear();
+            // 旧页面挂起的调用随编辑器一起作废：丢掉闸门，它们永远不执行，不会把过期的操作写进快照；重开的页面不再被挂起
+            callGates.clear();
         },
         calls,
         committedScale: () => committed,
