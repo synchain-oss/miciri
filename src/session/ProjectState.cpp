@@ -531,9 +531,14 @@ void bandwidthDarkFields(A& a, core::BandwidthResult& r, BandwidthInputs* reads)
 {
     const auto dark = [&a](core::BandwidthResult& result) {
         auto& v = result.verdict;
-        bool flag = v.state == core::BandwidthState::Ok && v.dark;
+        const bool ok = v.state == core::BandwidthState::Ok;
+        bool flag = ok && v.dark;
         a(flag);
-        v.dark = v.state == core::BandwidthState::Ok && flag;
+        // 本版本写不出“不是正常却偏暗”，读到就是坏数据，与低频扩展的校验一致；更新的版本写的照旧读成不偏暗
+        if constexpr (std::is_same_v<A, In>)
+            if (flag && !ok && !a.newer)
+                a.bad = true;
+        v.dark = ok && flag;
     };
     dark(r);
     if (reads && reads->sentence.result)

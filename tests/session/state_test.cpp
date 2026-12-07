@@ -621,6 +621,22 @@ TEST_CASE("偏暗扩展之前的正常人声结果读回时没有偏暗提示", 
     CHECK_FALSE(saved.previous.bandwidth->verdict.dark);
 }
 
+TEST_CASE("偏暗扩展拒绝高频不是正常却带偏暗标记的工程字节", "[bandwidth-merge]")
+{
+    session::SavedState original;
+    auto& previous = original.previous.bandwidth.emplace();
+    previous.verdict.state = core::BandwidthState::Lacking;
+    previous.verdict.source = core::BandwidthSource::Sentence;
+    previous.voice.emplace().hfRatioDb = -36.0;
+    auto bytes = session::state::encode(original);
+    // 正例对照：原样读回，末字节就是这份结果的偏暗标记，写的是 0
+    session::SavedState read;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), read) == session::state::Read::Loaded);
+    REQUIRE(bytes.back() == 0);
+    bytes.back() = 1;
+    CHECK(session::state::decode(bytes.data(), bytes.size(), read) == session::state::Read::Blank);
+}
+
 TEST_CASE("低频扩展拒绝结论、理由或截止频率不一致的工程字节", "[bandwidth-merge]")
 {
     using core::LowCutReason;
