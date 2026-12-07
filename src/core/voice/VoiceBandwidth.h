@@ -60,6 +60,7 @@ struct VoiceBandwidth
     VoiceBandwidthState state = VoiceBandwidthState::Unknown;
     VoiceBandwidthCause cause = VoiceBandwidthCause::Unknown;
     VoiceBandwidthUnknown unknownReason = VoiceBandwidthUnknown::None;
+    bool dark = false; // 正常档内的偏暗提示
 };
 
 struct VoiceBandwidthOptions

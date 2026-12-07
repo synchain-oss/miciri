@@ -1188,7 +1188,10 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
             if (edge.okVetoed)
                 result.unknownReason = VoiceBandwidthUnknown::HfMasked;
             else
+            {
                 result.state = VoiceBandwidthState::Ok;
+                result.dark = m.hfRatioDb < b::dark_hint_below_db;
+            }
         }
         else if (!pg.passed || wideQuietDb - pg.wideCleanDb > b::pause_guard_low_level_diff_db)
             result.unknownReason = VoiceBandwidthUnknown::NoPause;

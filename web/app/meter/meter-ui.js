@@ -12,7 +12,7 @@
 import { el } from "../../shared/dom.js";
 import { kHz, withUnit } from "../../shared/numfmt.js";
 import { installMenu } from "../../shared/menu.js";
-import { lowCutMessage } from "../flow/flow-core.js";
+import { lowCutMessage, voiceBandwidthMessage } from "../flow/flow-core.js";
 import {
     advance,
     analysedLane,
@@ -373,7 +373,8 @@ export function createMeterCard(o) {
                 titles.push(t("flow.bw.cutoff", vars));
             } else {
                 bandwidthPill.textContent = t("flow.bw.pill.lowcut");
-                if (high?.state === "ok") titles.push(t("flow.bw.voice.ok"));
+                // 与报告页同一句：偏暗时说偏暗（high 已排除过期，正常时一定有提示）
+                if (high?.state === "ok") titles.push(t(voiceBandwidthMessage(high).key));
             }
             if (low) titles.push(t(low.key, low.vars));
             bandwidthPill.dataset.tone = "amber";

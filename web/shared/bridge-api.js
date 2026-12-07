@@ -395,6 +395,7 @@ export const RESULT_BANDWIDTH = [
     "lowCutReason",
     "lowCutHz",
     "f0Hz",
+    "dark",
 ];
 export const ENUM_BANDWIDTH_STATE = ["unknown", "ok", "cutoff", "lacking"];
 export const ENUM_BANDWIDTH_SOURCE = ["noise", "speech", "sentence"];

@@ -1294,7 +1294,7 @@ export function isVoiceBandwidth(bw) {
 
 export function voiceBandwidthMessage(bw) {
     if (bw?.stale) return null; // 过期的结论不能当成当前结论显示，请用户再读一遍
-    if (bw?.state === "ok") return { key: "flow.bw.voice.ok" };
+    if (bw?.state === "ok") return { key: bw.dark === true ? "flow.bw.voice.ok.dark" : "flow.bw.voice.ok" };
     if (bw?.state === "cutoff") {
         // 人声来源的 cutoff 是 10–16 kHz 高频异常；底噪来源由安静步与报告单独处理。
         if (isVoiceBandwidth(bw) && bw.voiceCutoffHz > 0)

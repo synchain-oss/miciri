@@ -343,6 +343,7 @@ struct BandwidthVerdict
     BandwidthSource source = BandwidthSource::Noise;
     VoiceBandwidthCause cause = VoiceBandwidthCause::Unknown;
     VoiceBandwidthUnknown unknownReason = VoiceBandwidthUnknown::None;
+    bool dark = false;
 };
 struct BandwidthResult : Result<BandwidthMeasures, BandwidthVerdict>
 {

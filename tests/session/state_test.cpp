@@ -569,6 +569,74 @@ TEST_CASE("不含末尾频谱扩展的旧人声带宽块可正常读回，新字
     CHECK(spectrumResult->lowCut.reason == core::LowCutReason::None);
 }
 
+TEST_CASE("人声偏暗提示随区段、独立测量和上次结果读回", "[bandwidth-merge]")
+{
+    using core::BandwidthSource;
+    using core::BandwidthState;
+    session::Session s;
+    auto sentence = bandwidthOutput(BandwidthSource::Sentence, BandwidthState::Ok);
+    sentence.results.bandwidth->voice.emplace().hfRatioDb = -22.0;
+    auto speech = bandwidthOutput(BandwidthSource::Speech, BandwidthState::Ok);
+    speech.results.bandwidth->voice.emplace().hfRatioDb = -29.0;
+    speech.results.bandwidth->verdict.dark = true;
+    SessionTestAccess::complete(s, StepId::Connect, sentence);
+    SessionTestAccess::complete(s, StepId::Position, speech);
+    SessionTestAccess::complete(s, StepId::Position, speech);
+    const auto bytes = session::state::encode(s.save());
+    session::SavedState saved;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), saved) == session::state::Read::Loaded);
+    REQUIRE(saved.results.bandwidth);
+    CHECK(saved.results.bandwidth->verdict.dark);
+    session::Session reopened;
+    reopened.restore(saved);
+    const auto snapshot = JsonReader(session::snapshotJson(reopened.view())).parse();
+    CHECK(snapshot["results"]["bandwidth"]["dark"].flag);
+    CHECK(snapshot["speechBandwidth"]["dark"].flag);
+    CHECK_FALSE(snapshot["connect"]["bandwidth"]["dark"].flag);
+    CHECK(snapshot["previous"]["bandwidth"]["dark"].flag);
+}
+
+TEST_CASE("偏暗扩展之前的正常人声结果读回时没有偏暗提示", "[bandwidth-merge]")
+{
+    session::SavedState original;
+    auto& previous = original.previous.bandwidth.emplace();
+    previous.verdict.state = core::BandwidthState::Ok;
+    previous.verdict.source = core::BandwidthSource::Sentence;
+    previous.voice.emplace().hfRatioDb = -29.0;
+    previous.verdict.dark = true;
+    auto bytes = session::state::encode(original);
+    // 这份工程只有一个 RSLT，位于末尾。移除最后一字节并修正块长与总长。
+    std::size_t last = 16;
+    while (last + 8 + get32(bytes, last + 4) < bytes.size())
+        last += 8 + get32(bytes, last + 4);
+    REQUIRE(std::string(bytes.begin() + last, bytes.begin() + last + 4) == "RSLT");
+    REQUIRE(bytes.back() == 1);
+    put32(bytes, last + 4, get32(bytes, last + 4) - 1);
+    bytes.pop_back();
+    put32(bytes, 12, static_cast<std::uint32_t>(bytes.size() - 16));
+    session::SavedState saved;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), saved) == session::state::Read::Loaded);
+    REQUIRE(saved.previous.bandwidth);
+    CHECK(saved.previous.bandwidth->verdict.state == core::BandwidthState::Ok);
+    CHECK_FALSE(saved.previous.bandwidth->verdict.dark);
+}
+
+TEST_CASE("偏暗扩展拒绝高频不是正常却带偏暗标记的工程字节", "[bandwidth-merge]")
+{
+    session::SavedState original;
+    auto& previous = original.previous.bandwidth.emplace();
+    previous.verdict.state = core::BandwidthState::Lacking;
+    previous.verdict.source = core::BandwidthSource::Sentence;
+    previous.voice.emplace().hfRatioDb = -36.0;
+    auto bytes = session::state::encode(original);
+    // 正例对照：原样读回，末字节就是这份结果的偏暗标记，写的是 0
+    session::SavedState read;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), read) == session::state::Read::Loaded);
+    REQUIRE(bytes.back() == 0);
+    bytes.back() = 1;
+    CHECK(session::state::decode(bytes.data(), bytes.size(), read) == session::state::Read::Blank);
+}
+
 TEST_CASE("低频扩展拒绝结论、理由或截止频率不一致的工程字节", "[bandwidth-merge]")
 {
     using core::LowCutReason;
@@ -580,14 +648,15 @@ TEST_CASE("低频扩展拒绝结论、理由或截止频率不一致的工程字
     session::SavedState read;
     REQUIRE(session::state::decode(bytes.data(), bytes.size(), read) == session::state::Read::Loaded);
 
-    // 上次带宽结果以低频字段收尾，替换这 18 字节以模拟损坏。
+    // 替换上次带宽结果的 18 字节低频扩展，保留其后的偏暗标记。
     const auto rewrite = [&bytes](const core::VoiceLowCut& low) {
         auto out = bytes;
-        out.resize(out.size() - 18);
+        out.resize(out.size() - 19);
         out.push_back(static_cast<std::uint8_t>(low.state));
         out.push_back(static_cast<std::uint8_t>(low.reason));
         appendF64(out, low.lowCutHz);
         appendF64(out, low.f0Hz);
+        out.push_back(bytes.back());
         return out;
     };
     // 正例对照：同样的手法写回自洽的值照常读回，证明替换的确实是低频字段
@@ -773,7 +842,7 @@ TEST_CASE("例句和朗读取最近的人声结论，安静断崖可独立回退
     CHECK(s.view().stale[bw]);
 }
 
-TEST_CASE("接通只有带宽状态、原因或过期标志变化时通知宿主", "[bandwidth-merge]")
+TEST_CASE("接通的人声高频结论或提示变化时通知宿主", "[bandwidth-merge]")
 {
     using core::BandwidthSource;
     using core::BandwidthState;
@@ -817,6 +886,13 @@ TEST_CASE("接通只有带宽状态、原因或过期标志变化时通知宿主
     CHECK(edits == beforeFresh + 1);
     SessionTestAccess::complete(s, StepId::Connect, sentence);
     CHECK(edits == beforeFresh + 1);
+
+    auto ok = bandwidthOutput(BandwidthSource::Sentence, BandwidthState::Ok);
+    SessionTestAccess::complete(s, StepId::Connect, ok);
+    const int beforeDark = edits;
+    ok.results.bandwidth->verdict.dark = true;
+    SessionTestAccess::complete(s, StepId::Connect, ok);
+    CHECK(edits == beforeDark + 1);
 }
 
 TEST_CASE("旧带宽块只保留底噪断崖", "[bandwidth-merge]")

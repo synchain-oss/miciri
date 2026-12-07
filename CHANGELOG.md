@@ -12,6 +12,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
+- Show a gentle note when voice highs are rated normal but sound dark. The note uses a −26 dB spectral ratio threshold, below which fewer than 1% of unfiltered natural voices fell in corpus simulations ([contract change](docs/contract-changes/20261206-voice-hf-dark-hint.md)).
+
 - Show missing lows in the voice spectrum with pale-red shading, a dashed cutoff marker, and localized guidance on Connect, Distance, the report, and the input meter.
 
 - Added independent voice low-cut detection to bandwidth results, with cutoff and fundamental-frequency estimates, spectrum shading, and project-state support. Above 96 kHz, a longer analysis window preserves low-frequency resolution, and unavailable results distinguish unsupported sample rates, short inputs, and invalid samples.

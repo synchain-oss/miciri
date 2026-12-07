@@ -18,6 +18,7 @@ export default {
         "flow.bw.sourceNoise": "底噪",
         "flow.bw.sourceSpeech": "朗读",
         "flow.bw.voice.ok": "人声中的高频正常。",
+        "flow.bw.voice.ok.dark": "人声中的高频偏暗，可能是话筒或设备偏暗，也可能是嗓音本身。",
         "flow.bw.lowcut.path":
             "人声中的低频明显偏少，约 {hz} Hz 以下疑似在音频路径中被切掉，常见于通话模式或设备自带的低切。请检查输入设备和连接方式。",
         "flow.bw.lowcut.voice":
@@ -479,6 +480,8 @@ export default {
         "flow.bw.sourceNoise": "noise floor",
         "flow.bw.sourceSpeech": "speech",
         "flow.bw.voice.ok": "High frequencies in your voice look normal.",
+        "flow.bw.voice.ok.dark":
+            "High frequencies in your voice sound dark. This may come from the mic or device, or simply from your voice.",
         "flow.bw.lowcut.path":
             "Your voice is noticeably weak in the lows. Frequencies below about {hz} Hz may be cut in the audio path, often by call mode or a built-in low-cut filter. Check your input device and how it’s connected.",
         "flow.bw.lowcut.voice":
@@ -994,6 +997,8 @@ export default {
         "flow.bw.sourceNoise": "bruit de fond",
         "flow.bw.sourceSpeech": "lecture",
         "flow.bw.voice.ok": "Les hautes fréquences de votre voix semblent normales.",
+        "flow.bw.voice.ok.dark":
+            "Les hautes fréquences de votre voix semblent sombres. Cela peut venir du micro ou de l’appareil, ou simplement de votre voix.",
         "flow.bw.lowcut.path":
             "Votre voix manque nettement de graves. Les fréquences sous environ {hz}\u00a0Hz semblent coupées dans le trajet audio, souvent par le mode appel ou un filtre coupe-bas intégré. Vérifiez votre appareil d’entrée et sa connexion.",
         "flow.bw.lowcut.voice":
