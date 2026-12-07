@@ -911,7 +911,7 @@ try {
         run.eq(
             [await text(".dist__w"), await text('.dist [data-part="compare-hint"]')],
             [T["report.dist.v.pending"], T["report.dist.s.pending"]],
-            `${lang}：提示态的结论是“还没比较”，右边“挪动后请重测”`,
+            `${lang}：提示态的结论是“未比较”，右边“调整位置后请重测”`,
         );
         run.check(
             (await text('[data-part="distance"] [data-part="rec-dist"]')).includes("15 cm"),
@@ -1024,7 +1024,7 @@ try {
         run.eq(await exists('.dist [data-part="rec-dist"]'), false, `${lang}：耳机麦：距离卡不写推荐距离`);
     }
 
-    // 第五项：没对比时读数里写出的原因（其余写占位“—”），有原因时不再提示“挪动后重测”；第六项：结论的方向（图标与颜色）
+    // 第五项：没对比时读数里写出的原因（其余写占位“—”），有原因时不再提示“调整位置后重测”；第六项：结论的方向（图标与颜色）
     const distanceCases = [
         ["noDistance", "none", "unknown", false, null, "none"],
         ["ready", "fresh", "unknown", false, null, "none"],
@@ -1056,7 +1056,7 @@ try {
                 const card = q(".dist");
                 const T = STRINGS[lang];
                 run.eq(await page.eval(`[${card}.dataset.st, ${card}.dataset.kind]`), [state, kind], label);
-                // 结论先行：方向、结论词；未测试用流程页的档位词，比不了写原因，其余没比过的写“还没比较”
+                // 结论先行：方向、结论词；未测试用流程页的档位词，比不了写原因，其余没比过的写“未比较”
                 const word =
                     state === "none"
                         ? FLOW_STRINGS[lang]["flow.w.untested"]
@@ -1084,7 +1084,7 @@ try {
                 run.eq(
                     await exists('[data-part="compare-hint"]'),
                     !compared && !why && state !== "none",
-                    `${label}：还没比较时提示挪动后重测（没测过的不提示）`,
+                    `${label}：未比较时提示调整位置后重测（没测过的不提示）`,
                 );
                 // 每项读数：屏幕上的字藏起来，读屏读带全名的隐藏文字，和悬停说明同一句
                 run.eq(

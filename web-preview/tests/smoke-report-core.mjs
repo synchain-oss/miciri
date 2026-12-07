@@ -723,7 +723,7 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
             ["same", "report.dist.v.no-change", "report.dist.s.no-change"],
             ["mixed", "report.dist.v.conflicting", "report.dist.s.conflicting"],
         ],
-        "比过：更近、更远、没变、方向不一致各有方向与结论词",
+        "比过：更近、更远、一致、方向不一致各有方向与结论词",
     );
     run.eq([near.verdict.sub.vars.n, m("farther").verdict.sub.vars.n], [2, 3], "更近、更远的补充写几项指向它");
     run.eq(
@@ -737,7 +737,7 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     run.eq(
         ["ready", "maybeTooFar", "lowDistance", "stalePosition"].map((s) => verdict(m(s))),
         Array.from({ length: 4 }, () => ["none", "report.dist.v.pending", "report.dist.s.pending"]),
-        "第一次、可能离远了、要再测、过期：还没比较，提示挪动后重测",
+        "第一次、可能离远了、要再测、过期：未比较，提示调整位置后重测",
     );
     run.eq(verdict(m("noDistance")), ["none", "flow.w.untested", null], "位置还没测：未测试，不加补充");
     const midNow = core.distanceModel(withSection(SCENES.closer(), "sibilance", { highBandDisabled: true }));

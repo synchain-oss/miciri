@@ -98,7 +98,7 @@ function fixCard(m, state, ctx) {
     );
 }
 
-/** 距离卡里结论与读数的方向图标：更近 ←、更远 →、没变 =、方向不一致 ⇄、无法比较 ⊘、还没比较或未测试是时钟。 */
+/** 距离卡里结论与读数的方向图标：更近 ←、更远 →、一致 =、方向不一致 ⇄、无法比较 ⊘、未比较或未测试是时钟。 */
 const DIR_ICON = { near: "arrow-l", far: "arrow-r", same: "eq", mixed: "swap", na: "na", none: "clock" };
 const SIGN_DIR = { closer: "near", farther: "far", "no-change": "same", "gain-changed": "na", "room-changed": "na" };
 
@@ -194,7 +194,7 @@ function distanceCard(m, ctx) {
     const { t } = ctx;
     const v = m.verdict;
     const pending = v.sub?.key === "report.dist.s.pending";
-    // 读屏读完整的一句：比过的是原来那句读法，还没比的是“挪动后请重测距离”；其余（未测试、无法比较）屏幕上的字已经完整
+    // 读屏读完整的一句：比过的是原来那句读法，还没比的是“调整位置后请重测距离”；其余（未测试、无法比较）屏幕上的字已经完整
     const speech = m.compared ? say(t, m.read) : pending ? t("report.dist.compare-hint") : null;
     return el(
         "div",

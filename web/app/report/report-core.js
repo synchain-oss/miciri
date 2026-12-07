@@ -185,8 +185,8 @@ const VERDICT_DIR = { closer: "near", farther: "far", "no-change": "same", confl
 
 /**
  * 卡顶那一行结论：一个词加一句很短的补充。完整的句子（read）另给读屏。
- * 比过：更近、更远（补充写几项指向它）、没变、方向不一致；增益调过或换过房间：无法比较，补充写原因；
- * 位置还没测：未测试，不加补充；其余（第一次、过期、要再测）：还没比较，提示挪动后重测。
+ * 比过：更近、更远（补充写几项指向它）、一致、方向不一致；增益调过或换过房间：无法比较，补充写原因；
+ * 位置还没测：未测试，不加补充；其余（第一次、过期、要再测）：未比较，提示调整位置后重测。
  */
 function verdictOf(st, shown, n, compared, hint, signs) {
     if (compared)
@@ -258,7 +258,7 @@ export function distanceModel(state) {
         ghost: compared ? POS_MID : null,
         pos,
         compared,
-        // 有一项写了“增益已调整 / 房间已更换”时，原因已经在读数里，不再提示“挪动后重测”
+        // 有一项写了“增益已调整 / 房间已更换”时，原因已经在读数里，不再提示“调整位置后重测”
         explained: signs.some((x) => CHANGED_KINDS.includes(x.sign)),
         signs,
         rec: recDistance(state),

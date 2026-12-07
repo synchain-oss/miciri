@@ -100,8 +100,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
-- Report: the distance card leads with its conclusion: an icon, one word (Closer, Farther, Unchanged, Mixed, Not comparable,
-  Not compared) and a short note such as "2/3 readings agree" or "Move, then re-test". On the ruler, "Last" and "Now" are
+- Report: the distance card leads with its conclusion: an icon, one word (Closer, Farther, Consistent, Mixed, Not comparable,
+  Not compared) and a short note such as "2/3 readings agree" or "Adjust position, then re-test". On the ruler, "Last" and "Now" are
   written on the dots with an arrow from last to now, replacing the "dashed last · solid now" legend. The three readings are
   compact chips (name, arrow, dB, or a dash before there is anything to compare); their full names, what they measure and
   why a reading cannot be compared are in the hover note and the screen-reader text, which also keeps the full sentence.

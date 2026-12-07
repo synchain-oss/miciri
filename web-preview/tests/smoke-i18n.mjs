@@ -121,6 +121,8 @@ const ROOM_OK =
 // 报告页顶“工程里存的上次结果”那一行：“动过增益、位置或房间”说的是实际的动作，三个词对着下面“做了调整？”格里的三个按钮
 // （我调了增益、我挪了位置、我换了房间），不是步骤名，位置与房间照写
 const RESTORED_KEYS = ["report.restored", "report.restored.range", "report.restored.undated"];
+// 距离卡上“调整位置后请重测”两句：叫人实际动一动再测，说的是动作，位置照写
+const DIST_RETEST_KEYS = ["report.dist.compare-hint", "report.dist.s.pending"];
 const HUM_KEYS = /^(?:flow\.(?:cd\.hum\.note|qr\.hum\.e|qr\.humweak\.e)|detail\.(?:hum\.e|col\.floor))$/;
 const GRADE_LINE_KEYS = /^flow\.lines\.|^detail\.n\.(?:noise|dr\.lower)$/;
 // 大字页“位置”的自然朗读那一页：{sec} 是这一段的总秒数（倒计时是旁边的大数字），不是剩余秒数，所以句子里不能说“还剩”
@@ -167,6 +169,7 @@ export const TERM_RULES = {
                 "flow.pr.e.unknown",
                 "flow.tip.s.pop-filter",
                 "report.chg.pos",
+                ...DIST_RETEST_KEYS,
                 ...RESTORED_KEYS,
                 "report.fx.rs2.h",
                 "detail.ev.aria.ev",
@@ -213,7 +216,7 @@ export const TERM_RULES = {
             name: "position（步骤与结果应写 distance；人站的地方、实际挪动才写 position）",
             re: /\bposition\b/i,
             strip: /recording position|The position was adjusted|I moved my position|between positions|(?:last|current) position/g,
-            allow: RESTORED_KEYS,
+            allow: [...RESTORED_KEYS, ...DIST_RETEST_KEYS],
         },
         {
             name: "direction（话筒方向检查应写 mic direction；四个朝向的 directions 不动）",
@@ -272,7 +275,7 @@ export const TERM_RULES = {
             name: "position（步骤与结果应写 distance；人站的地方、实际挪动才写 position）",
             re: /\bposition\b/i,
             strip: /position d’enregistrement|La position a été ajustée|de position|entre les positions|position (?:précédente|actuelle)/g,
-            allow: [...RESTORED_KEYS, "phrase.action.try-again"],
+            allow: [...RESTORED_KEYS, ...DIST_RETEST_KEYS, "phrase.action.try-again"],
         },
         {
             name: "orientation（话筒方向检查的句子写 l’orientation du micro）",
