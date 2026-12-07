@@ -13,7 +13,7 @@
 // getEvidence 给合成的证据波形（evidence.js），只在这一步做完过（evidenceRev > 0）时有。
 // setNav 记下页面停在哪一页、从报告发起的重测去哪（nav.js，规则与插件的 NavState.h 相同）：像处理器一样关窗（closeEditor）不丢，
 // 重开窗口的首份快照（requestInitialState）根上的 nav 带着它；新的假后端就是新实例，从接通页开始。
-// calls 记录全部调用，供冒烟断言；它不属于桥契约。
+// calls 记录全部调用，供冒烟断言；holdStart / holdCall 让回执晚到，供冒烟看“命令在路上”的页面。它们都不属于桥契约。
 
 import {
     BRIDGE_EVENTS,
@@ -66,6 +66,8 @@ export function createMockBackend(o = {}) {
     // 挂起中的 startStep：holdStart() 之后的启动等 releaseStart() 才生效，模拟回执晚到
     let startGate = null;
     let releaseGate = null;
+    // 挂起中的任意桥函数：holdCall(name) 之后对它的调用先记进 calls，等 releaseCall(name) 才执行并回执
+    const callGates = new Map();
     let committed = snap.uiScale;
     let pending = false;
     // 页面经 setNav 上报的页面级位置：归“处理器”，关窗不丢（见 nav.js）；快照里的 nav 出快照时换成它
@@ -256,6 +258,23 @@ export function createMockBackend(o = {}) {
             if (release) release();
         },
         /**
+         * 让之后对桥函数 name 的调用先挂起，直到 releaseCall(name)（只测试用；模拟原生回执晚到，
+         * 页面在“命令在路上”期间的样子与行为就能停下来看）。挂起期间的调用照常记进 calls。
+         */
+        holdCall(name) {
+            if (!BRIDGE_FUNCTIONS.includes(name)) throw new Error(`mock：桥函数 ${name} 不存在`);
+            let release;
+            const gate = new Promise((resolve) => {
+                release = resolve;
+            });
+            callGates.set(name, { gate, release });
+        },
+        releaseCall(name) {
+            const hold = callGates.get(name);
+            callGates.delete(name);
+            if (hold) hold.release();
+        },
+        /**
          * 关窗（只测试用）：像插件的编辑器析构那样取消正在跑的接通观察，再丢掉旧页面登记的事件。
          * 快照和结果留着（它们归处理器，不归编辑器），之后重新装载页面就是“再开窗”。
          */
@@ -272,6 +291,8 @@ export function createMockBackend(o = {}) {
         if (typeof impl[name] !== "function") throw new Error(`mock：桥函数 ${name} 没有实现`);
         backend[name] = async (...args) => {
             calls.push({ name, args });
+            const hold = callGates.get(name);
+            if (hold) await hold.gate;
             return impl[name](...args);
         };
     }
