@@ -102,11 +102,14 @@ export function phraseResult(result, checks = PHRASE_PRESETS.speech) {
     const rows = [...ENUM_PHRASE_CHECK_ITEM, "room"].map((id, i) => {
         const checked = checks.includes(id);
         const wireStatus = result.checkStatuses?.[i];
+        // 过期（设置改了、旧读数不再算数）：选中的每一行都改写“待测试”，不再沿用旧的通过与不通过；标尺与点照旧画
         const status = !checked
             ? "unchecked"
-            : ENUM_PHRASE_CHECK_STATUS.slice(1).includes(wireStatus)
-              ? wireStatus
-              : "unknown";
+            : result.stale
+              ? "pending"
+              : ENUM_PHRASE_CHECK_STATUS.slice(1).includes(wireStatus)
+                ? wireStatus
+                : "unknown";
         const delta = id === "pitch" ? result.f0DeltaSemitones : id === "rate" ? result.rate : result[id + "DeltaDb"];
         const limit =
             id === "pitch" ? result.f0LimitSemitones : id === "rate" ? result.rateLimitLog2 : result[id + "LimitDb"];

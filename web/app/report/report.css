@@ -112,11 +112,19 @@
     border-left: 4px solid rgba(var(--tn), 0.85);
     box-shadow: var(--glass-inset);
 }
+/* 卡里有空余高度时，原来靠 eb 与 row 的 auto 外边距把内容块竖直居中；现在 row 要把后一半空余吃下去（见 .fix__row），
+   所以前一半改由这个占位元素吃：两者 flex-grow 相等、占位的基准是 0、row 的基准是内容高，剩下的空余被平分，和原来的居中完全一样。
+   gap 在占位与 eb 之间也会加一份，用负外边距抵掉。没有空余（卡里塞满了）时占位是 0 高，什么都不变。 */
+.fix::before {
+    content: "";
+    flex: 1 1 0;
+    min-height: 0;
+    margin-bottom: calc(-1 * var(--sp-6));
+}
 .fix__eb {
     display: flex;
     align-items: center;
     gap: var(--sp-8);
-    margin-top: auto;
 }
 .fix__eb svg {
     stroke: var(--tn-icon);
@@ -130,15 +138,21 @@
     color: var(--txt-1);
     text-wrap: balance;
 }
+/* 左边是几条建议，右边一列：主按钮（可带一个次按钮）固定在这一块的上沿，“下一步：录音”在右下角。
+   row 吃下卡里的后一半空余：空余落在右列的两格之间，主按钮不动，“下一步：录音”和左边最后一条建议一起落到卡底；
+   没有空余时（建议多、卡塞满）第二格只有它自己那么高，右列还是主按钮在上、“下一步：录音”紧跟在下，建议比右列高时多出来的高度落在两格之间 */
 .fix__row {
-    display: flex;
-    gap: var(--sp-14);
-    align-items: flex-end;
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr;
+    column-gap: var(--sp-14);
     margin-top: var(--sp-6);
-    margin-bottom: auto;
 }
 .fix__acts {
-    flex: 1;
+    grid-column: 1;
+    grid-row: 1 / -1;
+    align-self: end;
     min-width: 0;
     list-style: none;
     margin: 0;
@@ -155,16 +169,27 @@
     color: var(--txt-1);
 }
 .fix__btns {
+    grid-column: 2;
+    grid-row: 1;
     display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: var(--sp-4);
-    flex: none;
 }
 .fix .sc-btn {
     flex: none;
 }
-.fix__btns .sc-btn:not(.sc-btn--cta) {
+/* “下一步：录音”：在文档流里的右列第二格（不是绝对定位），自己占一个格子，所以不会压到左边的字；
+   窄窗口、法语这类长文案只会让右列变宽、左边的建议折行，不会重叠 */
+.fix__next {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: end;
+    justify-self: end;
+    margin-top: var(--sp-4);
+}
+.fix__btns .sc-btn:not(.sc-btn--cta),
+.fix__next .sc-btn {
     padding: var(--sp-4) var(--sp-8);
     font-size: var(--fs-110);
     line-height: 1.25;
