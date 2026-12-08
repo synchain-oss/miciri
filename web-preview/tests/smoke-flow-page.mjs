@@ -670,14 +670,62 @@ try {
         return n;
     })()`);
     run.eq(overlaps, 0, "三个圆点电平很接近：标签互相错开，不压住");
-    // 过期跟各自区段：只有齿音过期（调过增益）时只有它的圆点变虚线灰
+    // 过期：三个圆点都是位置步那一次的绝对电平。调增益前都不过期；报告页“我调了增益”走桥之后三个都变虚线灰，
+    // 悬停与读屏都写“已过期”，喷麦、口水音的卡片不跟着过期；重测位置步后恢复
+    const dotStates = () =>
+        page.eval(`[...${FD}.querySelectorAll(".lt-mk")].map((e) => e.dataset.k + ":" + e.dataset.st)`);
+    const cardStates = () =>
+        page.eval(`["dr", "plosive", "mouth", "sib"].map((k) => {
+            const c = ${FD}.querySelector('.rc[data-card="' + k + '"]');
+            return k + ":" + c?.dataset.st + ":" + c?.dataset.tone;
+        })`);
+    run.eq(await dotStates(), ["mouth:fresh", "plosive:fresh", "sibilance:fresh"], "调增益前：三个圆点都不过期");
+    run.check(!(await meterAria()).includes("已过期"), "调增益前：读屏文字里没有“已过期”");
+    await goStep("position");
+    const cardsBefore = await cardStates();
+    await call(`reportChange("gain")`);
+    await page.waitFor(`${q('.lt-mk[data-k="plosive"]')}?.dataset.st === "stale"`, { label: "调过增益：喷麦圆点过期" });
+    run.eq(
+        await dotStates(),
+        ["mouth:stale", "plosive:stale", "sibilance:stale"],
+        "调过增益：口水音、喷麦、齿音三个圆点都过期",
+    );
+    run.eq(
+        await page.eval(`[...${FD}.querySelectorAll(".lt-mk, .lt-mk__lb")].every((e) => e.dataset.tone === "gray")`),
+        true,
+        "调过增益：三个圆点和标签都画成灰色（和齿音过期的样子一样）",
+    );
+    run.check((await hoverDot("plosive")).includes("已过期"), "调过增益：悬停喷麦圆点写“已过期”");
+    run.check((await hoverDot("mouth")).includes("已过期"), "调过增益：悬停口水音圆点写“已过期”");
+    run.check(
+        /口水音 −?[\d.]+ 已过期/.test(await meterAria()) && /喷麦 −?[\d.]+ 已过期/.test(await meterAria()),
+        "调过增益：读屏文字里口水音、喷麦也带“已过期”",
+    );
+    const cardsAfter = await cardStates();
+    run.check(
+        cardsBefore[3].startsWith("sib:fresh:") && cardsAfter[3].startsWith("sib:stale:"),
+        "调过增益：齿音卡片过期",
+    );
+    run.eq(
+        cardsAfter.slice(0, 3),
+        cardsBefore.slice(0, 3),
+        "调过增益：直混比、喷麦、口水音的卡片不过期，颜色（档位）不变",
+    );
+    run.check(
+        cardsBefore.slice(0, 3).every((c) => /^\w+:fresh:/.test(c)),
+        "前提：调增益前这三张卡片都在、都不过期",
+    );
+    await call(`sim.complete(["position"])`);
+    await page.waitFor(`${q('.lt-mk[data-k="plosive"]')}?.dataset.st === "fresh"`, { label: "重测位置步" });
+    run.eq(
+        await dotStates(),
+        ["mouth:fresh", "plosive:fresh", "sibilance:fresh"],
+        "调增益后重测位置步：三个圆点恢复不过期",
+    );
+    // 只改齿音区段的 stale（位置步仍是 done）：三个圆点照样一起过期
     await call(`mutate((s) => { s.results.sibilance.stale = true; })`);
     await page.waitFor(`${q('.lt-mk[data-k="sibilance"]')}?.dataset.st === "stale"`, { label: "齿音过期" });
-    run.eq(
-        await page.eval(`[...${FD}.querySelectorAll(".lt-mk")].map((e) => e.dataset.k + ":" + e.dataset.st)`),
-        ["mouth:fresh", "plosive:fresh", "sibilance:stale"],
-        "只有齿音过期：只有它的圆点过期",
-    );
+    run.eq(await dotStates(), ["mouth:stale", "plosive:stale", "sibilance:stale"], "齿音区段过期：三个圆点都过期");
     // 0 次（原生留的 0 不是测量值）与旧工程读回的 null：不画
     await call(`mutate((s) => { s.results.plosive.events = 0; s.results.plosive.loudestDbfs = 0; })`);
     await page.waitFor(`!${q('.lt-mk[data-k="plosive"]')}`, { label: "喷麦 0 次：圆点消失" });
