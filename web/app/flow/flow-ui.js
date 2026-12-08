@@ -25,6 +25,7 @@ import {
     visibleSteps,
     voiceBandwidthMessage,
     lowCutMessage,
+    bandwidthTone,
 } from "./flow-core.js";
 import { ic, STATE_ICON } from "./icons.js";
 import { phraseEntry } from "../phrase/phrase-ui.js";
@@ -128,6 +129,45 @@ function banner(b, ctx) {
         ic(b.icon, 16),
         el("span", { class: "sc-banner__text", text: tt(ctx.t, b.key, b.vars) }),
     );
+}
+
+// 人声高频、低频的结论：颜色由 bandwidthTone 决定。“高频正常”是普通文字；其余按颜色各成一个横幅（无法判断是琥珀色，
+// 真问题是红色），按消息原来的顺序排，同色的几条合在一个横幅里，一条一行、只用一个图标（与页面顶部横幅一样用 alert）。
+// 横幅不带 role="alert"：连接页的结论由外壳上常驻的公告区播报，再加一个会念两遍。
+// 每条消息单独成块并带 BANDWIDTH_MESSAGE 类，公告区按块取文字、用换行隔开，不会粘成一句。
+const BANDWIDTH_MESSAGE = "pn__bw-msg";
+function bandwidthNote(messages, t, part) {
+    const line = (tag, { key, vars }) => el(tag, { class: BANDWIDTH_MESSAGE, text: t(key, vars) });
+    const groups = [];
+    for (const m of messages) {
+        const tone = bandwidthTone(m.key);
+        const same = groups.find((g) => g.tone === tone);
+        if (same) same.items.push(m);
+        else groups.push({ tone, items: [m] });
+    }
+    return el(
+        "div",
+        { class: "pn__bandwidth", data: { part } },
+        groups.map(({ tone, items }) =>
+            tone
+                ? el(
+                      "div",
+                      { class: "sc-banner pn__bw-bar", data: { tone } },
+                      ic("alert", 16),
+                      el(
+                          "span",
+                          { class: "sc-banner__text" },
+                          items.map((m) => line("span", m)),
+                      ),
+                  )
+                : items.map((m) => line("p", m)),
+        ),
+    );
+}
+
+/** 结论块里各条消息的文字，用换行隔开（读屏公告区用；块不存在时为空串）。 */
+export function bandwidthNoteText(node) {
+    return node ? [...node.querySelectorAll(`.${BANDWIDTH_MESSAGE}`)].map((n) => n.textContent).join("\n") : "";
 }
 
 /**
@@ -258,9 +298,11 @@ function connectPage(state, ctx) {
     const heard = state.connect?.signalState === "ok";
     const bw = heard ? state.connect.bandwidth : null;
     const messages = [voiceBandwidthMessage(bw), lowCutMessage(bw)].filter(Boolean);
+    // 琥珀条和红条同时出现（无法判断加低频缺失）时，英法两语各占两行，频谱图让出一些高度，按钮才留得在卡片里
+    const twoBars = new Set(messages.map(({ key }) => bandwidthTone(key)).filter(Boolean)).size > 1;
     const spectrum =
         bw && hasVoiceSpectrum(bw, state.bands)
-            ? voiceSpectrumBlock(bw, state.bands, t, { width: 680, height: 102 })
+            ? voiceSpectrumBlock(bw, state.bands, t, { width: 680, height: twoBars ? 84 : 102 })
             : null;
     const panel = el(
         "div",
@@ -268,12 +310,7 @@ function connectPage(state, ctx) {
         col,
         viz,
     );
-    const result = () =>
-        el("p", {
-            class: "pn__bandwidth",
-            data: { part: "connect-bandwidth" },
-            text: messages.map(({ key, vars }) => t(key, vars)).join("\n"),
-        });
+    const result = () => bandwidthNote(messages, t, "connect-bandwidth");
     // 有频谱图时把结论、频谱图和按钮铺成整行，避免三语长文案与 30 段频谱在窄栏里互相挤压。
     const specRow = () => (spectrum ? el("div", { class: "pn__spec" }, result(), spectrum) : null);
     const sentence = () =>
@@ -877,14 +914,7 @@ function resultPage(state, id, m, ctx) {
         lead,
         acts,
         m.voiceBandwidth || m.voiceLowCut
-            ? el("p", {
-                  class: "pn__bandwidth",
-                  data: { part: "position-bandwidth" },
-                  text: [m.voiceBandwidth, m.voiceLowCut]
-                      .filter(Boolean)
-                      .map(({ key, vars }) => t(key, vars))
-                      .join("\n"),
-              })
+            ? bandwidthNote([m.voiceBandwidth, m.voiceLowCut].filter(Boolean), t, "position-bandwidth")
             : null,
         m.voiceSpectrum ? voiceSpectrumBlock(m.voiceSpectrum, state.bands, t, { width: 272, height: 92 }) : null,
         recDistLine(m.rec, ctx),

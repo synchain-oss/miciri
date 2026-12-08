@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { bannersFor, lowCutMessage, resultModel, voiceBandwidthMessage } from "../../web/app/flow/flow-core.js";
+import {
+    bandwidthTone,
+    bannersFor,
+    lowCutMessage,
+    resultModel,
+    voiceBandwidthMessage,
+} from "../../web/app/flow/flow-core.js";
 import flowStrings from "../../web/app/flow/flow-strings.js";
 import {
     REF_HI_HZ,
@@ -50,6 +56,31 @@ for (const [reason, key] of Object.entries({
 })) {
     run.eq(voiceBandwidthMessage({ state: "unknown", unknownReason: reason })?.key, `flow.bw.unknown.${key}`, reason);
 }
+// 连接页与距离页结论的颜色：高频正常是普通文字；无法判断的四条不算毛病，用琥珀色；
+// 其余是真问题，用红色（flow.bw.voice.unknown 是“高频明显偏少、原因不明”，也是红色）。
+const TONES = {
+    "flow.bw.voice.ok": null,
+    "flow.bw.voice.ok.dark": "red",
+    "flow.bw.voice.cutoff": "red",
+    "flow.bw.voice.path": "red",
+    "flow.bw.voice.path.khz": "red",
+    "flow.bw.voice.mic": "red",
+    "flow.bw.voice.unknown": "red",
+    "flow.bw.unknown.rate": "amber",
+    "flow.bw.unknown.level": "amber",
+    "flow.bw.unknown.other": "amber",
+    "flow.bw.unknown.masked": "amber",
+    "flow.bw.lowcut.path": "red",
+    "flow.bw.lowcut.voice": "red",
+};
+for (const [key, tone] of Object.entries(TONES)) run.eq(bandwidthTone(key), tone, `${key} 的颜色`);
+run.eq(
+    Object.keys(flowStrings.zh)
+        .filter((key) => /^flow\.bw\.(voice|unknown|lowcut)\./.test(key))
+        .sort(),
+    Object.keys(TONES).sort(),
+    "两页结论的每个词条都定了颜色",
+);
 run.eq(bannersFor(snap, "report"), [], "报告页不生成横幅");
 run.eq(voiceBandwidthMessage({ state: "ok", stale: true }), null, "连接页不显示过期的结论");
 const dark = SCENES.bandwidthDark();

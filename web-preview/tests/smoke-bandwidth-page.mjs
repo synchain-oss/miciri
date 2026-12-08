@@ -38,10 +38,104 @@ try {
         return read(detailNotes);
     };
     const count = (s) => page.eval(`${doc}.querySelectorAll(${JSON.stringify(s)}).length`);
+    const red = '.sc-banner[data-tone="red"]';
+    const live = part("connect-bandwidth-live");
+    // 结论块：只有“高频正常”是横幅上方的普通文字；无法判断进琥珀条，其余（真问题）进红条。每种颜色一个条，
+    // 按消息顺序排，同色几条合在一个条里，一个图标、一条一行；条不带 role（读屏播报只由公告区负责，否则会念两遍）。
+    // plain 列普通文字里的词，bars 按显示顺序列 [颜色, [每条消息里的一个词]]。
+    // 词条里有不换行空格（法语的 kHz 前），比对前和 read() 一样把空白归一成普通空格。
+    const flat = (s) => s.replace(/\s+/g, " ");
+    const checkNote = async (host, { plain = [], bars = [] }, label) => {
+        const got = await page.eval(`(() => {
+            const box = (n) => n.getBoundingClientRect();
+            const ps = [...${doc}.querySelectorAll(${JSON.stringify(`${host} > p`)})];
+            return {
+                plain: ps.map((n) => n.textContent).join("\\n"),
+                plainBottom: Math.max(-1e9, ...ps.map((n) => box(n).bottom)),
+                bars: [...${doc}.querySelectorAll(${JSON.stringify(`${host} .sc-banner`)})].map((b) => ({
+                    tone: b.dataset.tone,
+                    role: b.getAttribute("role"),
+                    icons: b.querySelectorAll(":scope > svg").length,
+                    top: box(b).top,
+                    lines: [...b.querySelectorAll(".pn__bw-msg")].map((n) => ({
+                        text: n.textContent, top: box(n).top, bottom: box(n).bottom,
+                    })),
+                })),
+            };
+        })()`);
+        const plainText = flat(got.plain);
+        for (const w of plain) run.check(plainText.includes(w), `${label}：「${w}」是普通文字`);
+        for (const [, words] of bars)
+            for (const w of words) run.check(!plainText.includes(w), `${label}：「${w}」不是普通文字`);
+        run.eq(
+            got.bars.map((b) => b.tone),
+            bars.map(([tone]) => tone),
+            `${label}：横幅依次是 ${bars.map(([tone]) => tone).join("、") || "（无）"}`,
+        );
+        bars.forEach(([tone, words], i) => {
+            const b = got.bars[i];
+            if (!b) return;
+            run.check(
+                b.lines.length === words.length && words.every((w, j) => flat(b.lines[j].text).includes(w)),
+                `${label}：${tone} 条里依次是 ${words.join("、")}`,
+            );
+            run.check(
+                b.lines.every((l, j) => j === 0 || l.top >= b.lines[j - 1].bottom - 1),
+                `${label}：${tone} 条里每条各起一行`,
+            );
+            run.eq(b.icons, 1, `${label}：${tone} 条只有一个图标`);
+            run.eq(b.role, null, `${label}：${tone} 条不带 role`);
+        });
+        for (const w of plain)
+            run.check(
+                !got.bars.some((b) => b.lines.some((l) => flat(l.text).includes(w))),
+                `${label}：「${w}」不在横幅里`,
+            );
+        if (plain.length && got.bars.length)
+            run.check(got.plainBottom <= got.bars[0].top, `${label}：普通文字在横幅上方`);
+    };
+    const R = (...words) => ["red", words];
+    const A = (...words) => ["amber", words];
+    // 连接页有频谱图时：所有横幅都在频谱图上方；按钮不越过卡片的内边距（越过就是网格放不下、按钮被往下挤），
+    // 版面不裁字、不压字。按钮的文字框压到卡片外的摘要卡上时 pageLayoutProblems 不一定量得到，所以单独量
+    const checkConnectFit = async (label) => {
+        const fit = await page.eval(`(() => {
+            const box = (n) => n.getBoundingClientRect();
+            const bars = [...${doc}.querySelectorAll(${JSON.stringify(`${line} .sc-banner`)})];
+            const chart = box(${doc}.querySelector(${JSON.stringify(`${spec} svg`)}));
+            const panel = ${doc}.querySelector(${JSON.stringify(part("connect"))});
+            const inner = box(panel).bottom - parseFloat(${win}.getComputedStyle(panel).paddingBottom);
+            const ctas = [...panel.querySelectorAll(":scope > .pn__cta button")];
+            return {
+                barsAboveChart: bars.length > 0 && bars.every((b) => box(b).bottom <= chart.top),
+                overflowPx: ctas.length ? Math.round(Math.max(...ctas.map((b) => box(b).bottom)) - inner) : null,
+            };
+        })()`);
+        run.check(fit.barsAboveChart, `${label}：横幅都在频谱图上方`);
+        run.check(
+            fit.overflowPx !== null && fit.overflowPx <= 1,
+            `${label}：按钮在卡片的内边距以内（超出 ${fit.overflowPx} px）`,
+        );
+        run.eq(await pageLayoutProblems(page, doc, win), [], `${label}：连接页不裁字、不压字`);
+    };
+    // 读屏公告区：逐条消息用换行隔开（与红条改版前一样），连起来就是结论块的全部文字
+    const checkLive = async (words, label) => {
+        await page.waitFor(
+            `${q(live)}?.textContent.replace(/\\s+/g, " ").includes(${JSON.stringify(words[words.length - 1])})`,
+        );
+        const text = await page.eval(`${q(live)}.textContent`);
+        const lines = text.split("\n");
+        run.check(
+            lines.length === words.length && words.every((w, i) => flat(lines[i]).includes(w)),
+            `${label}：公告区逐条播报、消息之间有换行（${JSON.stringify(text)}）`,
+        );
+        run.eq(lines.join(""), await page.eval(`${q(line)}.textContent`), `${label}：公告区包含结论块的全部文字`);
+    };
     for (const [lang, copy] of Object.entries({
         zh: {
             sentence: "四十七，七十四，三十四，四十三。",
             ok: "高频正常",
+            dark: "高频偏暗",
             mic: "话筒本身",
             path75: "约 7.5 kHz",
             path42: "约 4.2 kHz",
@@ -49,6 +143,7 @@ try {
             cutoffKhz: "13 kHz",
             forbidNormal: "正常",
             low: "声音偏小",
+            masked: "底噪掩盖",
             other: "请完整朗读例句",
             pillLacking: "高频缺失",
             pillCutoff: "高频异常",
@@ -62,6 +157,7 @@ try {
         en: {
             sentence: "Six spoons of fresh snow peas.",
             ok: "look normal",
+            dark: "sound dark",
             mic: "mic itself",
             path75: "about 7.5 kHz",
             path42: "about 4.2 kHz",
@@ -69,6 +165,7 @@ try {
             cutoffKhz: "13 kHz",
             forbidNormal: "normal",
             low: "level is too low",
+            masked: "masked by ambient",
             other: "Read the whole example sentence",
             pillLacking: "Missing highs",
             pillCutoff: "High-end anomaly",
@@ -82,6 +179,7 @@ try {
         fr: {
             sentence: "Ça sent le sucre et le citron.",
             ok: "semblent normales",
+            dark: "semblent sombres",
             mic: "micro lui-même",
             path75: "environ 7,5 kHz",
             path42: "environ 4,2 kHz",
@@ -89,6 +187,7 @@ try {
             cutoffKhz: "13 kHz",
             forbidNormal: "normales",
             low: "niveau est trop faible",
+            masked: "sont masquées",
             other: "Lisez toute la phrase d’exemple",
             pillLacking: "Aigus manquants",
             pillCutoff: "Aigus anormaux",
@@ -106,6 +205,7 @@ try {
         run.eq(await count(spec), 0, `${lang}：未听到声音时不画频谱图`);
         const scenes = [
             ["bandwidthOk", copy.ok, false],
+            ["bandwidthDark", copy.dark, false],
             ["bandwidthPath4k", copy.path42, true],
             ["bandwidthPath", copy.path75, true],
             ["bandwidthVoiceCutoff", copy.cutoff, true],
@@ -116,6 +216,13 @@ try {
             await open(lang, scene);
             const message = await read(line);
             run.check(message?.includes(word), `${lang} ${scene}：连接页文案包含 ${word}`);
+            // 高频正常是普通文字；无法判断（声音偏小）进琥珀条；偏暗、高频异常、高频缺失（路径、话筒）进红条
+            const ok = scene === "bandwidthOk";
+            const unknown = scene === "bandwidthUnknown";
+            const note = ok ? { plain: [word] } : { bars: [unknown ? A(word) : R(word)] };
+            await checkNote(line, note, `${lang} ${scene}：连接页`);
+            if (ok || unknown) run.eq(await count(red), 0, `${lang} ${scene}：页面上没有红条`);
+            await checkLive([word], `${lang} ${scene}`);
             if (scene === "bandwidthVoiceCutoff") {
                 run.check(message?.includes(copy.cutoffKhz), `${lang} 13 kHz：连接页写出截止频率`);
                 run.check(!message?.includes(copy.forbidNormal), `${lang} 13 kHz：连接页不出现“${copy.forbidNormal}”`);
@@ -148,6 +255,7 @@ try {
         })`);
         await page.waitFor(`!${q(spec)}`);
         run.eq(await count(spec), 0, `${lang}：过期时不画图`);
+        run.eq(await count(`${line} ${red}`), 0, `${lang}：过期的结论不显示，也没有红条`);
         await page.eval(`${mock}.mutate((s) => {
             s.connect.bandwidth.stale = false;
             s.connect.bandwidth.spectrumSpeechDb = null;
@@ -156,12 +264,17 @@ try {
         })`);
         await page.waitFor(`!!${q(line)} && ${q(line)}.textContent.includes(${JSON.stringify(copy.low)})`);
         run.eq(await count(spec), 0, `${lang}：缺频谱数据时不画图`);
+        // 没有频谱图时结论在左边窄栏里，红条也不能挤坏版面
+        await checkNote(line, { bars: [A(copy.low)] }, `${lang} 缺频谱数据`);
+        run.eq(await pageLayoutProblems(page, doc, win), [], `${lang}：缺频谱数据时连接页不裁字、不压字`);
 
         await page.eval(`window.live = ${q(part("connect-bandwidth-live"))};
             ${mock}.mutate(s => { s.connect.bandwidth.unknownReason = "invalid-input"; })`);
         if (await page.eval(`!!${q(line)}`))
             await page.waitFor(`${q(line)}?.textContent.includes(${JSON.stringify(copy.other)})`);
         run.check((await read(line))?.includes(copy.other), `${lang}：未知理由回退`);
+        await checkNote(line, { bars: [A(copy.other)] }, `${lang} 未知理由回退`);
+        await checkLive([copy.other], `${lang} 未知理由回退`);
         run.eq(
             await page.eval(`window.live?.isConnected && window.live === ${q(part("connect-bandwidth-live"))}`),
             true,
@@ -237,6 +350,25 @@ try {
         run.check((await read(part("position-bandwidth")))?.includes(copy.ok), `${lang}：位置步显示朗读结论`);
         run.eq(await count(`${part("result")} ${spec} svg[role="img"]`), 1, `${lang}：位置步显示朗读频谱图`);
         run.eq(await pageLayoutProblems(page, doc, win), [], `${lang}：位置步不裁字、不压字`);
+        await checkNote(part("position-bandwidth"), { plain: [copy.ok] }, `${lang} 距离页高频正常`);
+        // 没有低频结论时右栏不可聚焦，最长的一条高频警告（话筒缺高频）放进红条后也不能让右栏滚动。
+        // 朗读结果与 results.bandwidth 一起换（和场景夹具一样），页面才会按新结果重画
+        await page.eval(`${mock}.mutate((s) => {
+            const mic = { ...${JSON.stringify(SCENES.bandwidthMic().connect.bandwidth)}, source: "speech" };
+            s.speechBandwidth = mic;
+            s.results.bandwidth = { ...mic };
+        })`);
+        await page.waitFor(`${q(part("position-bandwidth"))}?.textContent.includes(${JSON.stringify(copy.mic)})`);
+        await checkNote(part("position-bandwidth"), { bars: [R(copy.mic)] }, `${lang} 距离页话筒缺高频`);
+        run.eq(
+            await page.eval(`(() => {
+                const v = ${q(`${part("result")} .pn__viz`)};
+                return v.scrollHeight <= v.clientHeight + 1;
+            })()`),
+            true,
+            `${lang}：距离页右栏放得下红条，不需要滚动`,
+        );
+        run.eq(await pageLayoutProblems(page, doc, win), [], `${lang}：距离页带红条不裁字、不压字`);
         await go("quiet");
         await page.waitFor(`${q(part("result"))}?.dataset.step === "quiet"`);
         run.eq(await read(part("bandwidth")), null, "安静步不显示正常块");
@@ -275,6 +407,13 @@ try {
         ]) {
             await open(lang, scene);
             checkLowCopy(await read(line), high, "连接页");
+            // 只有低频缺失时“高频正常”留在红条上方；电话频带的高频缺失和低频缺失合在同一个红条里
+            const note =
+                scene === "bandwidthLowCut"
+                    ? { plain: [high], bars: [R(copy.lowPath)] }
+                    : { bars: [R(high, copy.lowPath)] };
+            await checkNote(line, note, `${lang} ${scene}：连接页`);
+            await checkLive([high, copy.lowPath], `${lang} ${scene}`);
             await checkMarks(frequencies);
             run.check(
                 await page.eval(`[...${doc}.querySelectorAll('${spec} .bw__label')].some(n =>
@@ -295,6 +434,7 @@ try {
             await page.waitFor(`!!${q(part("position-bandwidth"))}`);
             await page.eval(`Promise.all(${q(".stk__track")}.getAnimations().map(a => a.finished))`);
             checkLowCopy(await read(part("position-bandwidth")), high, "距离页");
+            await checkNote(part("position-bandwidth"), note, `${lang} ${scene}：距离页`);
             await checkMarks(frequencies);
             run.eq(await pageLayoutProblems(page, doc, win), [], `${lang} ${scene}：距离页不裁字、不压字`);
 
@@ -330,6 +470,47 @@ try {
             (await read(`${spec} .bw__label`))?.replace(/\s+/g, " ") === copy.lowLabel,
             `${lang}：低频截止四舍五入`,
         );
+
+        // 最长的组合：话筒缺高频加低频缺失。连接页的红条不压住频谱图、不把按钮挤出卡片；
+        // 距离页右栏放不下时可以滚动，而且能用键盘聚焦。
+        await open(lang, "bandwidthLowCut");
+        await page.eval(`${mock}.mutate((s) => {
+            for (const bw of [s.connect.bandwidth, s.speechBandwidth])
+                Object.assign(bw, { state: "lacking", cause: "mic", lackingFromHz: 8000 });
+        })`);
+        await page.waitFor(`${q(line)}?.textContent.includes(${JSON.stringify(copy.mic)})`);
+        await checkNote(line, { bars: [R(copy.mic, copy.lowPath)] }, `${lang} 最长组合：连接页`);
+        await checkConnectFit(`${lang} 最长组合`);
+        await go("position");
+        await page.waitFor(`${q(part("position-bandwidth"))}?.textContent.includes(${JSON.stringify(copy.mic)})`);
+        await page.eval(`Promise.all(${q(".stk__track")}.getAnimations().map(a => a.finished))`);
+        await checkNote(part("position-bandwidth"), { bars: [R(copy.mic, copy.lowPath)] }, `${lang} 最长组合：距离页`);
+        run.eq(
+            await page.eval(`(() => {
+                const v = ${q(`${part("result")} .pn__viz`)};
+                return v.scrollHeight <= v.clientHeight + 1 || v.tabIndex === 0;
+            })()`),
+            true,
+            `${lang} 最长组合：距离页右栏放不下时可用键盘滚动`,
+        );
+        run.eq(await pageLayoutProblems(page, doc, win), [], `${lang} 最长组合：距离页不裁字、不压字`);
+
+        // 无法判断加低频缺失：用现成的低频缺失夹具，把高频改成“被底噪掩盖、无法判断”（无法判断里最长的一条）。
+        // 连接页琥珀条在前、红条在后，各一个；距离页不显示无法判断的高频，只有低频的红条。
+        await open(lang, "bandwidthLowCut");
+        await page.eval(`${mock}.mutate((s) => {
+            for (const bw of [s.connect.bandwidth, s.speechBandwidth, s.results.bandwidth])
+                Object.assign(bw, { state: "unknown", unknownReason: "hf-masked" });
+        })`);
+        await page.waitFor(`${q(line)}?.textContent.replace(/\\s+/g, " ").includes(${JSON.stringify(copy.masked)})`);
+        await checkNote(line, { bars: [A(copy.masked), R(copy.lowPath)] }, `${lang} 无法判断加低频缺失：连接页`);
+        await checkLive([copy.masked, copy.lowPath], `${lang} 无法判断加低频缺失`);
+        await checkConnectFit(`${lang} 无法判断加低频缺失`);
+        await go("position");
+        await page.waitFor(`${q(part("result"))}?.dataset.step === "position"`);
+        await page.eval(`Promise.all(${q(".stk__track")}.getAnimations().map(a => a.finished))`);
+        await checkNote(part("position-bandwidth"), { bars: [R(copy.lowPath)] }, `${lang} 无法判断加低频缺失：距离页`);
+        run.eq(await pageLayoutProblems(page, doc, win), [], `${lang} 无法判断加低频缺失：距离页不裁字、不压字`);
 
         await open(lang, "bandwidthPhone");
         const lowOnly = SCENES.bandwidthLowCut().speechBandwidth;
