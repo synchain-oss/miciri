@@ -412,6 +412,21 @@ export const SCENES = {
         s = withSection(s, "reverb", { reliability: "retest", retestReason: "low-pnr", tone: "none" });
         return { ...s, fixes: [] };
     },
+    /**
+     * D/R 拍手太少：轻拍凑到上限、没削波又量得出的不够 direct_ratio.min_clean_claps 下，带着“拍手太少”往下走。
+     * 原生这时给要再测（few-claps），读数是默认值、不分档；其余三项照常。
+     */
+    drFewClaps: () => {
+        const s = withSection(SCENES.ready(), "directRatio", {
+            drDb: 0,
+            lowerBoundOnly: false,
+            graded: false,
+            reliability: "retest",
+            retestReason: "few-claps",
+            tone: "none",
+        });
+        return { ...s, fixes: [] };
+    },
     /** 调过增益：增益、底噪、电流声、齿音过期。 */
     staleGain: () => ({ ...staled(green(measured()), "gain"), fixes: [] }),
     /** 挪过位置。 */
