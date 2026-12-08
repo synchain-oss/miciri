@@ -1188,6 +1188,51 @@ run.eq(R("position", ["position"]).cards.length, 4, "位置：四张结果卡");
         ["flow.pr.a.closer", "flow.tip.s.angle-soften-de-ess"],
         "可能离远了的动作在前，轻提示在后",
     );
+    run.eq(both.more, null, "两条建议：都列出来，没有“另有”那一行");
+    // 右栏最多列两条：“靠近一点”总在第一条，其余按卡的顺序；多出来的只写条数（一条和两条各用一个键，英文分单复数）
+    const poorAll = (closer) =>
+        R("position", ["position"], (s) => {
+            s.results.directRatio = { ...s.results.directRatio, drDb: 3.3, severity: "heavy", tone: "red" };
+            for (const sec of ["plosive", "sibilance", "click"])
+                s.results[sec] = { ...s.results[sec], severity: "heavy", tone: "red" };
+            s.advice = {
+                ...s.advice,
+                plosive: "pop-filter-or-back-off",
+                sibilance: "angle-soften-de-ess",
+                click: "drink-water",
+                ...(closer ? { distance: "move-closer" } : {}),
+            };
+            if (closer) s.results.distance = { ...s.results.distance, kind: "maybe-too-far" };
+        });
+    run.eq(
+        [poorAll(false).acts.map((a) => a.key), poorAll(false).more],
+        [["flow.tip.s.dr", "flow.tip.s.pop-filter-or-back-off"], { key: "flow.rs.more", vars: { n: 2 } }],
+        "四项较差：右栏只列 D/R 与喷麦两条，另有 2 条（齿音、口水音）",
+    );
+    run.eq(
+        [poorAll(true).acts.map((a) => a.key), poorAll(true).more],
+        [["flow.pr.a.closer", "flow.tip.s.pop-filter-or-back-off"], { key: "flow.rs.more", vars: { n: 2 } }],
+        "可能离远了加三项较差：“靠近一点”在第一条（D/R 不重复），另有 2 条",
+    );
+    const three = R("position", ["position"], (s) => {
+        for (const sec of ["plosive", "sibilance", "click"])
+            s.results[sec] = { ...s.results[sec], severity: "heavy", tone: "red" };
+        s.advice = {
+            ...s.advice,
+            plosive: "pop-filter-or-back-off",
+            sibilance: "angle-soften-de-ess",
+            click: "drink-water",
+        };
+    });
+    run.eq(
+        [three.acts.map((a) => a.key), three.more],
+        [
+            ["flow.tip.s.pop-filter-or-back-off", "flow.tip.s.angle-soften-de-ess"],
+            { key: "flow.rs.more.one", vars: { n: 1 } },
+        ],
+        "三条建议：列前两条，另有 1 条用单数的键",
+    );
+    run.eq([tips.more, dist("no-change").more], [null, null], "两条及以下：没有“另有”那一行");
     run.eq(
         R("position", ["position"], (s) => {
             s.results.distance = { ...s.results.distance, kind: "too-close" };
@@ -1390,6 +1435,11 @@ run.eq(flow.resultModel(snap(), "gain"), null, "没有结果时结果页没有�
     run.check(
         !um.acts.some((a) => a.key === "flow.rr.a.ok") && um.ctas[0].retest === "room",
         "房间读数要再测：不给“房间正常”的动作，主按钮重测房间",
+    );
+    run.eq(
+        [um.side, um.acts.length, "more" in um],
+        [true, 3, false],
+        "房混失败、没有拍手小图时右栏照旧列三条建议：“最多两条”只管距离页",
     );
     // 重开工程读回来的房间失败结果：逐下的判定只在测的时候有、不存，live.claps 是空的。说明句不能写“0 次里只有 0 次有效”，
     // 也不画空的拍手小图

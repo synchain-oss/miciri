@@ -1371,9 +1371,17 @@ export function shortBandwidthMessage(m) {
 }
 
 /**
+ * 距离页右栏最多列几条建议。顺序不是优先级（四项的档界是经验值，不进“最该改”，彼此没有可比的轻重）：
+ * “靠近一点”总在第一条，其余按卡的顺序，和报告顶部卡列较差提示的顺序一致，所以这里留下的就是那边的头几条。
+ * 多出来的只写条数，指到报告里标红的卡：每条提示都在那张卡的详情里，报告顶部卡不一定列全。
+ */
+const POSITION_ACTS_MAX = 2;
+
+/**
  * 一页结果的数据。没有对应结果时返回 null（调用方回退到准备页）。
  * 缺 bands（旧的原生端）时结果页照常画读数，只是没有区间条和依赖档位边界的建议，不退回准备页。
- * @returns {{cards: object[], cols: number, side: boolean, expl: object, acts: object[], viz: object|null, ctas: object[], bars?: Array}}
+ * more：距离页右栏省掉的建议条数那一行（没有省掉时为 null；别的步骤没有这个字段）。
+ * @returns {{cards: object[], cols: number, side: boolean, expl: object, acts: object[], more?: object|null, viz: object|null, ctas: object[], bars?: Array}}
  */
 export function resultModel(state, id) {
     const r = state.results || {};
@@ -1526,19 +1534,20 @@ export function resultModel(state, id) {
         const bw = state.speechBandwidth;
         const speechBw = bw && !bw.stale && ["ok", "cutoff", "lacking"].includes(bw.state);
         const voiceLowCut = lowCutMessage(bw);
+        // 往哪边挪由原生侧的建议决定：只有“可能离远了”会给 move-closer；较差时的提示按卡的顺序接在后面。
+        // 右栏放不下四条完整的提示，这里用短句（完整的在详情里）；已经说了靠近时，D/R 的“靠近一点”不再重复
+        const all = [
+            ...(closer ? [act("flow.pr.a.closer")] : []),
+            ...cards.filter((c) => c.tip && !(closer && c.tip.id === "dr")).map((c) => act(`flow.tip.s.${c.tip.id}`)),
+        ];
+        const more = all.length - POSITION_ACTS_MAX;
         return {
             cards,
             cols: 2,
             side: true,
             expl: act(`flow.pr.e.${shown}`, { n }),
-            // 往哪边挪由原生侧的建议决定：只有“可能离远了”会给 move-closer；较差时的提示按卡的顺序接在后面。
-            // 右栏放不下四条完整的提示，这里用短句（完整的在详情里）；已经说了靠近时，D/R 的“靠近一点”不再重复
-            acts: [
-                ...(closer ? [act("flow.pr.a.closer")] : []),
-                ...cards
-                    .filter((c) => c.tip && !(closer && c.tip.id === "dr"))
-                    .map((c) => act(`flow.tip.s.${c.tip.id}`)),
-            ],
+            acts: all.slice(0, POSITION_ACTS_MAX),
+            more: more > 0 ? act(more === 1 ? "flow.rs.more.one" : "flow.rs.more", { n: more }) : null,
             voiceBandwidth: speechBw ? voiceBandwidthMessage(bw) : null,
             voiceLowCut,
             voiceSpectrum: (speechBw || voiceLowCut) && hasVoiceSpectrum(bw, state.bands) ? bw : null,

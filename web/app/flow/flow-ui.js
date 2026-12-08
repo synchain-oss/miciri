@@ -137,11 +137,19 @@ function banner(b, ctx) {
 // 横幅不带 role="alert"：连接页的结论由外壳上常驻的公告区播报，再加一个会念两遍。
 // 每条消息单独成块并带 BANDWIDTH_MESSAGE 类，公告区按块取文字、用换行隔开，不会粘成一句。
 // short：条里换成短句（距离页右栏），完整的原句一条一行写进条的 title，鼠标停在条上能看到。
+// 读屏不读短句：条里看得见的短句对读屏隐藏，另放一份视觉隐藏的完整原句（title 不一定被读到，短句又丢了原因）。
 const BANDWIDTH_MESSAGE = "pn__bw-msg";
 function bandwidthNote(messages, t, part, { short = false } = {}) {
     const text = ({ key, vars }) => t(key, vars);
-    const line = (tag, m) =>
-        el(tag, { class: BANDWIDTH_MESSAGE, text: text((short && shortBandwidthMessage(m)) || m) });
+    const line = (tag, m, aria = null) =>
+        el(tag, { class: BANDWIDTH_MESSAGE, aria, text: text((short && shortBandwidthMessage(m)) || m) });
+    const barText = (items) =>
+        short
+            ? [
+                  items.map((m) => line("span", m, { hidden: "true" })),
+                  items.map((m) => el("span", { class: "sr-only", text: text(m) })),
+              ]
+            : items.map((m) => line("span", m));
     const groups = [];
     for (const m of messages) {
         const tone = bandwidthTone(m.key);
@@ -162,11 +170,7 @@ function bandwidthNote(messages, t, part, { short = false } = {}) {
                           title: short ? items.map(text).join("\n") : null,
                       },
                       ic("alert", 16),
-                      el(
-                          "span",
-                          { class: "sc-banner__text" },
-                          items.map((m) => line("span", m)),
-                      ),
+                      el("span", { class: "sc-banner__text" }, barText(items)),
                   )
                 : items.map((m) => line("p", m)),
         ),
@@ -828,11 +832,12 @@ function resultPage(state, id, m, ctx) {
     const { t } = ctx;
     const k = STEP_KEY[id];
     const col = el("div", { class: "pn__col" });
-    // 距离页右栏有高频、低频的警告条时收紧间距（flow.css 按 data-bw-warn）
+    // 距离页右栏有高频、低频的警告条或有建议时收紧间距（flow.css 按 data-tight）；别的步骤的右栏不动
     const bwWarn = [m.voiceBandwidth, m.voiceLowCut].some((x) => x && bandwidthTone(x.key));
+    const tight = bwWarn || (id === "position" && m.acts.length > 0);
     const viz = el("div", {
         class: `pn__viz${m.bandwidth ? " pn__viz--bw" : ""}`,
-        data: { "low-cut": m.voiceLowCut ? "1" : null, "bw-warn": bwWarn ? "1" : null },
+        data: { "low-cut": m.voiceLowCut ? "1" : null, tight: tight ? "1" : null },
         tabindex: m.voiceLowCut ? "0" : null,
     });
     const multi = m.cards.length > 1;
@@ -879,6 +884,10 @@ function resultPage(state, id, m, ctx) {
               ),
           )
         : null;
+    // 距离页省掉的建议：一行不编号的普通文字，写条数并指到报告里标红的卡（不带 role，不进公告区）
+    const more = m.more
+        ? el("p", { class: "res__more", data: { part: "acts-more" }, text: tt(t, m.more.key, m.more.vars) })
+        : null;
     const v = m.viz;
     if (v && v.kind === "bands")
         add(
@@ -923,7 +932,8 @@ function resultPage(state, id, m, ctx) {
         m.side ? viz : col,
         lead,
         acts,
-        // 右栏还要放建议、频谱图和推荐距离：高频、低频的警告用短句，和建议一样（完整的原句在条的 title 里）
+        more,
+        // 右栏还要放建议、频谱图和推荐距离：高频、低频的警告用短句，和建议一样（完整的原句在条的 title 里，读屏读完整的）
         m.voiceBandwidth || m.voiceLowCut
             ? bandwidthNote([m.voiceBandwidth, m.voiceLowCut].filter(Boolean), t, "position-bandwidth", {
                   short: true,

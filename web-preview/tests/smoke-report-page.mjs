@@ -760,21 +760,26 @@ try {
             !TIP_WORDS.test(await page.eval(`[...${qa(".res .rc")}].map((c) => c.textContent).join(" ")`)),
             `${lang}：卡片很窄，位置结果页的卡上只有词和数，提示的话只在右侧动作里`,
         );
+        // 右栏最多列两条：四项较差时按卡的顺序只列 D/R、喷麦，齿音、口水音只写“另有 2 条”，指到报告里标红的卡
+        // （原来这里要求四条都列出来）
         const acts = await page.eval(`[...${qa(".res__acts li")}].map((li) => li.textContent)`);
         run.check(
-            acts.length === 4 &&
+            acts.length === 2 &&
                 acts[0].includes(en ? "closer" : "靠近") &&
-                acts[1].includes(en ? "pop filter" : "防喷罩") &&
-                acts[2].includes("15–30°") &&
-                acts[3].includes(en ? "step back" : "退后一点"),
-            `${lang}：位置结果页右侧按卡的顺序列出四条较差时的短提示（D/R、喷麦、齿音、口水音）`,
+                acts[1].includes(en ? "pop filter" : "防喷罩"),
+            `${lang}：位置结果页右侧按卡的顺序只列前两条较差时的短提示（D/R、喷麦）`,
+        );
+        const more = await text('[data-part="acts-more"]');
+        run.check(
+            more.includes(en ? "2 more suggestions" : "另有 2 条建议") && more.includes(en ? "red cards" : "标红的卡"),
+            `${lang}：省掉的齿音、口水音写成一行“另有 2 条”，指到报告里标红的卡`,
         );
         run.eq(
             await page.eval(`(() => {
                 const res = ${q(".res")}.getBoundingClientRect();
                 const bad = [];
                 if (${qa(".res .rc")}.length !== 4) bad.push("卡不是四张");
-                for (const n of ${qa(".res .rc, .res__acts, .recd, .pn__cta .sc-btn")}) {
+                for (const n of ${qa(".res .rc, .res__acts, .res__more, .recd, .pn__cta .sc-btn")}) {
                     const r = n.getBoundingClientRect();
                     if (r.bottom > res.bottom - 1 || r.right > res.right - 1) bad.push(n.className + " 超出结果面板");
                     if (n.scrollHeight > n.clientHeight + 1) bad.push(n.className + " 内容溢出");

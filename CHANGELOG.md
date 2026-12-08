@@ -100,6 +100,14 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- Distance results: the right column lists at most two suggestions. "Move a little closer" always comes first and the
+  rest follow the card order, as in the report. When there are more, an unnumbered line below says how many more
+  there are and points to the red cards in the report: each of those suggestions is in the details of its red (poor)
+  card there. The "you may be far from the mic" note is shortened to "You may be a bit far from the mic. Just a
+  reminder." The column now also uses its tighter spacing whenever it lists suggestions. Together, with zero to four
+  suggestions and any voice finding, the column no longer needs scrolling and the suggested distance stays in view in
+  Chinese, English, and French. Screen readers now read the full voice findings in the column's red bar instead of
+  the short sentences shown on screen; hovering over the bar still shows the full findings.
 - Connect page and Distance results: the voice high- and low-frequency findings are no longer plain text. Problems
   (dark highs, high-frequency anomaly, missing highs, missing lows) appear in a red warning bar; "the highs could not be
   checked" notes are not a problem and appear in an amber bar. Each color gets one bar, in the order of the findings,
@@ -109,10 +117,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   spectrum and the suggested distance, so its red bar states each problem in one short sentence, such as "Your voice
   clearly lacks lows below about 300 Hz."; hovering over the bar shows the full findings, and missing highs,
   high-frequency anomalies and missing lows are also described in full at the top of the report. While that column
-  shows a bar it uses compact padding and tighter spacing, so with up to two suggestions (three in Chinese) it no
-  longer needs scrolling and the suggested distance stays in view; with more suggestions it may still scroll, as
-  before. The voice spectrum keeps its height. The Connect page wording and the screen-reader announcement are
-  unchanged.
+  shows a bar it uses compact padding and tighter spacing. The voice spectrum keeps its height. The Connect page
+  wording and the screen-reader announcement are unchanged.
 - Input meter: the mouth-click, plosive and sibilance dots are all absolute levels from the same Distance run, so they expire together whenever that run's sibilance result expires, for example after you report a gain change. The meter now checks this on the dots themselves instead of relying only on the Distance step's status. In the plug-in the three dots already expired together, because a gain change marks the whole Distance step as expired; the bridge contract wrongly said that the plosive and mouth-click dots stay as they were, and is corrected. The plosive and mouth-click results, their cards and the report stay as they were ([contract change](docs/contract-changes/20261207-meter-dots-stale-after-gain.md)).
 - Report: the distance card leads with its conclusion: an icon, one word (Closer, Farther, Consistent, Mixed, Not comparable,
   Not compared) and a short note such as "2/3 readings agree" or "Adjust position, then re-test". On the ruler, "Last" and "Now" are
