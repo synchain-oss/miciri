@@ -894,6 +894,12 @@ export const SIB_BANDS_HZ = [
 export const hzRange = (b) => withUnit(`${kHz(b[0])}–${kHz(b[1])}`, "kHz");
 /** 口水音检测前的高通频率（Hz），与 thresholds.json 的 click.highpass_hz 同值（冒烟核对）；“最响一次”是它之后的峰值。 */
 export const CLICK_HIGHPASS_HZ = 2000;
+/**
+ * D/R 判“拍手太少”的线：没削波、量得出的轻拍不到这么多下就要再测。与 thresholds.json 的 direct_ratio.min_clean_claps
+ * 同值（冒烟核对），只用来写“有效拍手不到几次”，判据在原生侧。轻拍凑够就自己往下走的下数（live.tapsNeeded）比它多，
+ * 不是这条线，不能拿来写这一句。
+ */
+export const DR_MIN_CLEAN_CLAPS = 2;
 /** 口水音按多少秒说话算的（取整后的文字）；没有、或取整后是 0 时为 null，不写秒数。 */
 export const speechSeconds = (c) => {
     const s = Number.isFinite(c.analysedSeconds) ? Math.round(c.analysedSeconds) : 0;
@@ -1163,6 +1169,8 @@ export const resultCards = {
         word: voiceWord(dr),
         nums: [num(signed(dr.drDb), "dB")],
         note: act(dr.lowerBoundOnly ? "flow.cd.dr.lower" : "flow.cd.dr.note"),
+        // 拍手太少时原因写“有效拍手不到 {need} 次”，结果页与详情都从卡上取这个数
+        need: DR_MIN_CLEAN_CLAPS,
         ...voiceExtras("dr", dr, null, x),
         ...sec(dr),
     }),

@@ -11,8 +11,9 @@
 //   ④ 距离卡：第一次只有“可能离远了”，重测后按三项读数说更近、更远、没有明显变化或说不准；上次的位置是虚影，
 //      标记示意相对距离，不显示距离数值；过期与要再测是灰的；
 //      房间读数要再测时不写档位；
-//   ⑤ 复制结果、方向确认文案（点出两个方向、不写角度）、频率常量与 thresholds.json 同值；
-//   ⑥ 缺 bands 时结果页不退回准备页，设备降噪作废时写设备原因；快照缺字段不写 NaN；方向动作最多占第 3 条；
+//   ⑤ 复制结果、方向确认文案（点出两个方向、不写角度）、频率常量与 D/R 拍手太少的线与 thresholds.json 同值；
+//   ⑥ 缺 bands 时结果页不退回准备页，设备降噪作废时写设备原因，D/R 拍手太少时写需要几次；快照缺字段不写 NaN；
+//      方向动作最多占第 3 条；
 //   ⑦ 反例：检查要能变红；
 //   ⑧ 工程里存的上次结果：只有 restored 为真才有那一行，时刻取最近做完的一步，按界面语言写，不是今年带年份，没有时刻或超出日期范围不写；
 //      各步不在同一天时写日期范围。
@@ -938,6 +939,11 @@ run.eq(
     "齿音频段常量与 thresholds.json 同值",
 );
 run.eq(flow.CLICK_HIGHPASS_HZ, thresholds.click.highpass_hz.value, "口水音高通频率常量与 thresholds.json 同值");
+run.eq(
+    flow.DR_MIN_CLEAN_CLAPS,
+    thresholds.direct_ratio.min_clean_claps.value,
+    "D/R 判拍手太少的线（常量）与 thresholds.json 同值",
+);
 
 // ---- ⑥ 缺 bands、设备降噪作废 ----
 {
@@ -957,6 +963,25 @@ run.eq(flow.CLICK_HIGHPASS_HZ, thresholds.click.highpass_hz.value, "口水音高
     run.eq(core.cardOf("room", gated).why, "flow.cf.why.device", "降噪或噪声门作废且没给原因：写设备原因");
     const few = withSection(s, "reverb", { tMidSec: null, retestReason: "none" });
     run.eq(core.cardOf("room", few).why, "flow.cf.why.fewclaps", "有效拍手不够：写拍手原因");
+    // D/R 拍手太少：原因里的“不到几次”是判拍手太少的那条线，不是轻拍凑够就自己往下走的下数（tapsNeeded）
+    const drFew = SCENES.drFewClaps();
+    const need = thresholds.direct_ratio.min_clean_claps.value;
+    const drCard = core.cardOf("dr", drFew);
+    run.eq(
+        [drCard.retest, drCard.why, drCard.need],
+        [true, "flow.cf.why.fewclaps", need],
+        "D/R 拍手太少（报告）：要再测，写拍手原因，需要几次取 direct_ratio.min_clean_claps",
+    );
+    const drRes = flow.resultModel(drFew, "position").cards.find((c) => c.id === "dr");
+    run.eq(
+        [drRes.why, drRes.need],
+        ["flow.cf.why.fewclaps", need],
+        "D/R 拍手太少（距离步结果页）：需要几次同样取 direct_ratio.min_clean_claps",
+    );
+    run.check(
+        Number.isFinite(drFew.live.tapsNeeded) && drFew.live.tapsNeeded !== need,
+        "前提：夹具里自动收尾的下数（tapsNeeded）和判拍手太少的线不同，取错了能分出来",
+    );
     run.eq(
         flow.prepModel({ ...s, steps: { ...s.steps, gain: { ...s.steps.gain, durationSec: 0 } } }, "gain").sec,
         0,

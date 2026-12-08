@@ -7,7 +7,8 @@
 //   ④ 方向提示：方向卡上的小按钮进方向准备页；耳机麦没有方向卡；
 //   ⑤ 复制结果：剪贴板可用时给提示条，不可用时弹出手动复制窗；
 //   ⑥ 滚轮不会从报告翻回前一步；英文下没有占位符残留与汉字；
-//   ⑦ 详情面板：点卡打开、Esc 与遮罩关闭、焦点还回去；过期卡写明已过期并能重测它所属的步骤；方向有雷达与四行表。
+//   ⑦ 详情面板：点卡打开、Esc 与遮罩关闭、焦点还回去；过期卡写明已过期并能重测它所属的步骤；方向有雷达与四行表；
+//      D/R 拍手太少时报告的卡、详情与距离步结果页都写出需要几次（中英法文）。
 //   ⑧ 按钮措辞（写重测哪一步：重测距离、重测话筒指向）、首次测量、电流声写“高出背景噪声”；
 //   ⑨ 证据画布：按 evidenceRev 取数、图例、Ctrl+滚轮横向缩放、Alt+滚轮与 ↑ ↓ 纵向放大（读数、截断红线、复位）、键盘、快照更新后缩放与焦点不丢、没有证据时整块不渲染；
 //   ⑩ getEvidence 回 no-evidence、回 null、抛错：详情窗照常，没有画布与空框，页面不报错，恢复后能画出来；
@@ -32,9 +33,11 @@ import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
 import { checkLegibility } from "./lib/legibility.mjs";
 import { pageLayoutProblems } from "./lib/layout.mjs";
+import { readText } from "./lib/files.mjs";
 
 const ROOT = repoRoot();
 const run = createRun("报告页（页面）");
+const THRESHOLDS = JSON.parse(readText(ROOT, "thresholds.json"));
 if (!findBrowser()) run.skip(NO_BROWSER_HINT);
 const { default: STRINGS } = await import(pathToFileURL(path.join(ROOT, "web/app/report/report-strings.js")).href);
 const { default: FLOW_STRINGS } = await import(pathToFileURL(path.join(ROOT, "web/app/flow/flow-strings.js")).href);
@@ -353,6 +356,32 @@ try {
     const dt = await text('[data-part="detail"]');
     run.check(!/[{}]|undefined|null|NaN/.test(dt), "英文详情没有占位符残留");
     run.check(!/[一-鿿]/.test(dt), "英文详情里没有汉字");
+
+    // ---- ⑦b D/R 拍手太少：报告的卡、详情、距离步结果页都写出“不到几次”的数字 ----
+    {
+        const need = String(THRESHOLDS.direct_ratio.min_clean_claps.value);
+        const bad = /undefined|NaN|\{\w+\}/;
+        for (const lang of ["zh", "en", "fr"]) {
+            const want = FLOW_STRINGS[lang]["flow.cf.why.fewclaps"].split("{need}").join(need);
+            await load(lang === "zh" ? "" : `?lang=${lang}`, "drFewClaps");
+            const card = await text('.rp .rc[data-card="dr"] .rc__conf');
+            run.check(card.includes(want) && !bad.test(card), `${lang}：报告的 D/R 卡写“${want}”，没有 undefined`);
+            await open("dr");
+            await page.waitFor(`!!${q('[data-part="detail"] .dt__notes')}`, { label: `${lang}：D/R 详情` });
+            const notes = await text('[data-part="detail"] .dt__notes');
+            run.check(notes.includes(want) && !bad.test(notes), `${lang}：D/R 详情的原因写“${want}”，没有 undefined`);
+            await esc();
+            await page.eval(`${q('.step[data-step="position"]')}.click()`);
+            await page.waitFor(`!!${q('[data-part="result"] .rc[data-card="dr"]')}`, {
+                label: `${lang}：距离步结果页`,
+            });
+            const res = await text('[data-part="result"] .rc[data-card="dr"] .rc__conf');
+            run.check(
+                res.includes(want) && !bad.test(res),
+                `${lang}：距离步结果页的 D/R 卡写“${want}”，没有 undefined`,
+            );
+        }
+    }
     // ---- ⑧ 按钮措辞、首次测量、电流声主数值 ----
     await load("", "staleGain");
     await open("sib");

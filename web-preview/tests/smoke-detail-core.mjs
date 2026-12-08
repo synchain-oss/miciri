@@ -4,7 +4,7 @@
 //   ① 每张卡点开后的解释、表格、高亮行、说明；数字都来自快照，不写出 NaN 或 undefined；
 //   ② 底部的按钮：有结果的卡（有效、过期、要再测）都能重测它所属的整步，和卡角的图标同一个动作，按钮写那一步；
 //      底噪与电流声在增益过期时先带上增益；没测过的卡是“去测”（方向写“去测方向”）；方向的表格与雷达；
-//   ③ 缺 bands、口水音 0 次、齿音高频段不可测、T20 作废这几种缺口的写法；
+//   ③ 缺 bands、口水音 0 次、齿音高频段不可测、T20 作废、D/R 拍手太少（三种语言都写出数字）这几种缺口的写法；
 //   ④ “首次测量”：这一步做完不止一次、而本区段没有上次的读数才标；方向数组异常时不画表；
 //   ⑤ 证据画布的配置：哪几张卡画、取哪一步、哪一类是当前类；
 //   ⑥ 反例：检查要能变红。
@@ -14,6 +14,7 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createRun, repoRoot } from "./lib/harness.mjs";
+import { readText } from "./lib/files.mjs";
 
 const ROOT = repoRoot();
 const run = createRun("详情面板逻辑");
@@ -27,6 +28,8 @@ const noClickRef = (s) => ({ ...s, bands: { ...s.bands, clickModeratePerMin: nul
 const { resultsFor } = await at("web-preview/mock/results.js");
 const dict = (await at("web/app/detail/detail-strings.js")).default;
 const flowDict = (await at("web/app/flow/flow-strings.js")).default;
+const { format } = await at("web/shared/i18n.js");
+const thresholds = JSON.parse(readText(ROOT, "thresholds.json"));
 
 const withDir = (s) => {
     const o = structuredClone(s);
@@ -290,6 +293,26 @@ function buildMissingRoom() {
         lowerLow.notes.map((n) => n.key),
         ["detail.n.dr.lower"],
         "D/R 下限低于优秀的线：不分档，不写线，只写为什么不分档",
+    );
+    // D/R 拍手太少：详情的第一句是原因，“不到几次”取判拍手太少的那条线。按三种语言真的填一遍占位符：
+    // 少传这个数时 JSON 会把 undefined 的值丢掉，只看键查不出来
+    const few = detailOf("dr", SCENES.drFewClaps());
+    const need = thresholds.direct_ratio.min_clean_claps.value;
+    run.eq(
+        few.notes[0],
+        { key: "flow.cf.why.fewclaps", vars: { need } },
+        "D/R 拍手太少：详情先写原因，需要几次取 direct_ratio.min_clean_claps",
+    );
+    for (const lang of ["zh", "en", "fr"]) {
+        const line = format(flowDict[lang][few.notes[0].key], few.notes[0].vars);
+        run.check(
+            line.includes(String(need)) && !/undefined|NaN|\{\w+\}/.test(line),
+            `${lang}：D/R 拍手太少的原因写出数字（${line}）`,
+        );
+    }
+    run.check(
+        /undefined/.test(format(flowDict.zh["flow.cf.why.fewclaps"], { need: undefined })),
+        "反例：少传需要几次会写出 undefined，上面的检查查得出来",
     );
 }
 
