@@ -277,6 +277,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Fixed
 
+- Record page: changing a check or switching between the Speech and Singing presets no longer makes "Read aloud", "Loop readings", "Rebuild reference" and "Delete reference" flash dimmed for a moment. While the command is on its way to the plug-in, these buttons keep their look but ignore clicks, so a second command cannot be sent. They are still dimmed when they truly cannot be used, such as while recording or without a signal.
+
 - Voice high-frequency analysis: voices with a naturally steep top end recorded on a dull-sounding device are no longer reported as a microphone cutoff. The speech-spectrum cutoff check now needs the voice at least 24 dB above the noise floor in the 4–9 kHz band (was 15 dB) before it reports one; the new value was checked on public real recordings (DAPS, VibraVox). The trade-off is that about 1.6% of true cutoffs in the synthetic test set are no longer reported; this was measured on synthetic signals only.
 
 - The Distance page now draws its voice spectrum from its own reading. When the high-frequency result expires, the spectrum hides the expired voice and noise-floor curves ([contract change](docs/contract-changes/20261206-speech-bandwidth-snapshot.md)).

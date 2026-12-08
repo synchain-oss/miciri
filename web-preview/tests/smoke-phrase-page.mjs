@@ -93,7 +93,11 @@ if (routesOk && !process.argv.includes("--routes-only")) {
         const q = (selector) => `${doc}?.querySelector(${JSON.stringify(selector)})`;
         const part = (name) => q(sel(name));
         const click = (name) => page.eval(`${part(name)}.click()`);
-        const button = (name) => page.eval(`${part(name)} ? !${part(name)}.disabled : null`);
+        // 可用 = 没有原生禁用，也没挂 aria-disabled（命令在路上时按钮只挂 aria-disabled、点了不发命令）
+        const button = (name) =>
+            page.eval(
+                `${part(name)} ? !${part(name)}.disabled && ${part(name)}.getAttribute("aria-disabled") !== "true" : null`,
+            );
         const rmPart = (name) => q(`#remote [data-part="${name}"]`);
         const rmVisible = () => page.eval(`${q("#shell")}?.getAttribute("data-remote") === "1"`);
         const pressed = (name) => page.eval(`${part(name)}.getAttribute("aria-pressed")`);
@@ -427,6 +431,80 @@ if (routesOk && !process.argv.includes("--routes-only")) {
             );
             await click("phrase-check-rate");
             await page.waitFor(`${part("phrase-preset-speech")}.getAttribute("aria-pressed") === "true"`);
+
+            // 改评估项或切说话与唱歌时，命令在路上的那一会儿：上方的“请朗读”“循环朗读”和底部的重建、删除
+            // 不挂原生 disabled，样子（不透明度、底色、字色、指针）和在途前一样，不会变淡再恢复（看上去闪一下）；
+            // 只挂 aria-disabled，点了不发命令、不改状态。回执到了照常可用。
+            const steady = ["phrase-start", "phrase-loop", "phrase-rebuild", "phrase-delete"];
+            const looks = () =>
+                page.eval(`${JSON.stringify(steady)}.map((name) => {
+                    const b = ${doc}.querySelector('[data-part="' + name + '"]');
+                    const cs = ${doc}.defaultView.getComputedStyle(b);
+                    return [name, b.disabled, cs.opacity, cs.backgroundColor, cs.backgroundImage, cs.color, cs.cursor];
+                })`);
+            const ariaDisabled = () =>
+                page.eval(
+                    `${JSON.stringify(steady)}.map((name) => ${doc}.querySelector('[data-part="' + name + '"]').getAttribute("aria-disabled"))`,
+                );
+            const startCalls = `${mock}.calls.filter(c => c.name === "startPhraseCheck" || c.name === "startPhraseRef").length`;
+            const before = await looks();
+            run.eq(
+                before.map(([name, disabled]) => [name, disabled]),
+                steady.map((name) => [name, false]),
+                lang + "：在途前请朗读、循环朗读、重建与删除都可用",
+            );
+            const startsBefore = await page.eval(startCalls);
+            for (const trigger of ["phrase-check-rate", "phrase-preset-singing"]) {
+                const what = trigger === "phrase-check-rate" ? "改评估项" : "切说话与唱歌";
+                const setsBefore = await page.eval(setCalls);
+                await page.eval(`${mock}.holdCall("setPhraseChecks")`);
+                await click(trigger);
+                // 以开关进入在途态为准（开关本来就只挂 aria-disabled），不拿被测的按钮当等待条件
+                await page.waitFor(`${toggles}.every(b => b.getAttribute("aria-disabled") === "true")`);
+                run.eq(await page.eval(setCalls), setsBefore + 1, `${lang}：${what}发出一条命令，回执挂起`);
+                run.eq(await looks(), before, `${lang}：${what}的命令在路上时，四个按钮不挂原生禁用、样子不变`);
+                run.eq(
+                    await ariaDisabled(),
+                    ["true", "true", "true", "true"],
+                    `${lang}：${what}的命令在路上时挂 aria-disabled`,
+                );
+                const callsHeld = await page.eval(`${mock}.calls.length`);
+                await click("phrase-start");
+                await click("phrase-loop");
+                await click("phrase-rebuild");
+                await click("phrase-delete");
+                run.eq(
+                    [await page.eval(startCalls), await page.eval(`${mock}.calls.length`)],
+                    [startsBefore, callsHeld],
+                    `${lang}：${what}的命令在路上时点请朗读不发开始命令，也不连发别的命令`,
+                );
+                run.eq(
+                    [
+                        await pressed("phrase-loop"),
+                        await page.eval(`!!${part("phrase-cancel-rebuild")}`),
+                        await page.eval(`!!${part("phrase-confirm-delete")}`),
+                    ],
+                    ["false", false, false],
+                    `${lang}：${what}的命令在路上时点循环朗读、重建、删除不改状态`,
+                );
+                await page.eval(`${mock}.releaseCall("setPhraseChecks")`);
+                await page.waitFor(`${toggles}.every(b => !b.hasAttribute("aria-disabled"))`);
+                run.eq(await looks(), before, `${lang}：${what}的回执到了，四个按钮样子照旧`);
+                run.eq(
+                    await Promise.all(steady.map(button)),
+                    steady.map(() => true),
+                    `${lang}：${what}的回执到了，四个按钮恢复可用`,
+                );
+            }
+            run.eq(await pressed("phrase-preset-singing"), "true", lang + "：挂起的切换回执到了照常生效");
+            await click("phrase-loop");
+            run.eq(await pressed("phrase-loop"), "true", lang + "：回执到了循环朗读能按下");
+            await click("phrase-loop");
+            await click("phrase-start");
+            await page.waitFor(`!!${q('#remote .rm[data-step="phrase"][data-struct="phrase:compare"]')}`);
+            run.eq(await page.eval(startCalls), startsBefore + 1, lang + "：回执到了点请朗读发出开始命令");
+            await page.eval(`${rmPart("cancel")}.click()`);
+            await page.waitFor(`${q("#shell")}.getAttribute("data-remote") === "0" && !!${part("phrase-page")}`);
 
             await show(lang, "refReady");
             for (const reason of ["mismatch", "insufficient-points", "changed-during", "interrupted"]) {
@@ -804,7 +882,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
             );
             await page.eval(`${rmPart("cancel")}.click()`);
             await page.waitFor(
-                `${q("#shell")}.getAttribute("data-remote") === "0" && ${part("phrase-start")}?.disabled === false`,
+                `${q("#shell")}.getAttribute("data-remote") === "0" && ${part("phrase-start")}?.disabled === false && !${part("phrase-start")}.hasAttribute("aria-disabled")`,
             );
 
             await click("phrase-start");
@@ -927,7 +1005,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
             await page.waitFor(`!!${rmPart("cancel")}`);
             await page.eval(`${rmPart("cancel")}.click()`);
             await page.waitFor(
-                `${q("#shell")}.getAttribute("data-remote") === "0" && ${part("phrase-delete")}?.disabled === false`,
+                `${q("#shell")}.getAttribute("data-remote") === "0" && ${part("phrase-delete")}?.disabled === false && !${part("phrase-delete")}.hasAttribute("aria-disabled")`,
             );
             await click("phrase-delete");
             run.eq(await button("phrase-confirm-delete"), true, `${lang}：删除先确认`);

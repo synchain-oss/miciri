@@ -8,15 +8,24 @@ import { PHRASE_PRESETS, phraseFailure, phrasePreset, phraseResult } from "./phr
 
 export const phraseEntry = (ctx) => button(ctx.t, "entry", "phrase.title", () => ctx.go("phrase"));
 
-function button(t, part, key, click, { primary, disabled, pressed, describedby } = {}) {
+/**
+ * 页面上的普通按钮。disabled 是真正不能用（录音中、确认框里、没有信号），原生禁用、样子变淡。
+ * inert 是命令在路上：只挂 aria-disabled、点了不发命令，样子不变。命令往返只有几十毫秒，
+ * 用原生禁用的话每次点评估项开关，这些按钮都会变淡又恢复，看上去闪一下；评估项开关本身也是这样处理的。
+ */
+function button(t, part, key, click, { primary, disabled, inert = false, pressed, describedby } = {}) {
     return el("button", {
         type: "button",
         class: primary ? "sc-btn sc-btn--cta sc-btn--lg" : "sc-btn",
         text: t(key),
         disabled,
-        aria: { pressed, describedby },
+        aria: { pressed, describedby, disabled: inert && !disabled ? "true" : undefined },
         data: { part: `phrase-${part}`, glow: "1" },
-        on: { click },
+        on: {
+            click: () => {
+                if (!inert) click();
+            },
+        },
     });
 }
 
@@ -305,7 +314,9 @@ export function renderPhrase(state, ctx) {
     const running = phrase.status === "running";
     const failure = phraseFailure(phrase);
     const act = ui.command;
-    const blocked = ui.pending || ui.blocked || ui.confirm;
+    // 命令在路上（ui.pending）不算“不能用”：按钮照旧可见可点，只是点了不发命令（见 button 的 inert）
+    const blocked = ui.blocked || ui.confirm;
+    const inert = ui.pending;
     const retryReference = failure && !phrase.hasReference;
     const buildKey = retryReference ? "phrase.retry" : "phrase.build";
     const checkKey = ui.loop ? "phrase.loop-start" : "phrase.read-once";
@@ -331,24 +342,26 @@ export function renderPhrase(state, ctx) {
                 ? button(t, "start", captureReference ? buildKey : checkKey, () => act(startCommand), {
                       primary: true,
                       disabled: blocked,
+                      inert,
                       describedby: ui.why ? "phrase-why" : null,
                   })
                 : null,
             !building
                 ? button(t, "loop", "phrase.loop", ui.toggleLoop, {
                       pressed: ui.loop,
-                      disabled: running || ui.pending || ui.confirm,
+                      disabled: running || ui.confirm,
+                      inert,
                   })
                 : null,
             ui.rebuild && !running
-                ? button(t, "cancel-rebuild", "common.cancel", () => ui.prepareRebuild(false), { disabled: ui.pending })
+                ? button(t, "cancel-rebuild", "common.cancel", () => ui.prepareRebuild(false), { inert })
                 : null,
         ),
         !running && ui.why ? el("p", { id: "phrase-why", text: t(ui.why) }) : null,
         !phrase.hasReference && !running && ui.reportHint
             ? el("p", { class: "phr__intro", data: { part: "phrase-report-hint" }, text: t("phrase.report-hint") })
             : null,
-        checkControls(t, checks, act, running || ui.recording, ui.pending),
+        checkControls(t, checks, act, running || ui.recording, inert),
         failure ? el("p", { class: "phr__notice", role: "status", text: t(`phrase.error.${failure}`) }) : null,
         !building && !running && !failure && !result
             ? el("p", { class: "phr__notice", role: "status", data: { part: "phrase-ready" }, text: t("phrase.ready") })
@@ -361,20 +374,21 @@ export function renderPhrase(state, ctx) {
                   ui.confirm
                       ? el("span", { id: "phrase-delete-prompt", text: t("phrase.delete-prompt") })
                       : button(t, "rebuild", "phrase.rebuild", () => ui.prepareRebuild(true), {
-                            disabled: running || ui.pending,
+                            disabled: running,
+                            inert,
                         }),
                   ui.confirm
                       ? button(t, "confirm-delete", "phrase.delete", () => act("deletePhraseRef"), {
                             describedby: "phrase-delete-prompt",
-                            disabled: running || ui.pending,
+                            disabled: running,
+                            inert,
                         })
                       : button(t, "delete", "phrase.delete", () => ui.confirmDelete(true), {
-                            disabled: running || ui.pending,
+                            disabled: running,
+                            inert,
                         }),
                   ui.confirm
-                      ? button(t, "cancel-delete", "common.cancel", () => ui.confirmDelete(false), {
-                            disabled: ui.pending,
-                        })
+                      ? button(t, "cancel-delete", "common.cancel", () => ui.confirmDelete(false), { inert })
                       : null,
               )
             : null,
