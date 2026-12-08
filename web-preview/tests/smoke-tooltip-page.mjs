@@ -16,6 +16,9 @@
 //      按框上的 data-variant 断言，不比像素颜色；从距离卡挪到卡外的重测按钮，配方与小三角一起换；
 //      目标在深色面（.dk）上时两种配方各换深色面版本（墨色加一圈细边，薰衣草不加边）。
 // 另外：页眉右上角临时挂一条提示，核对上方放不下时翻到目标下方、删掉 data-tip 后框消失；
+// 临时造一个滚动容器，键盘 Tab 到起始在视口外的按钮：浏览器把它滚进来时框不收、对准它，再滚一点框跟着挪，
+// 目标滚出视口才收起；鼠标出来的提示遇到滚动照旧收起；
+// 提示开着时在标尺上方插进一块把它挤下去，框跟着下移、小三角仍对准鼠标进入时的横坐标，块拿掉后回到原处；
 // 在 1.5 倍缩放下核对框的字号、内边距跟着放大（与 1 倍时成比例），位置与间距按倍率换算。
 // 没有浏览器时整套跳过（退出码 2），不是通过。
 //
@@ -421,6 +424,109 @@ try {
     checkVariant(gt, "ink", "页眉");
     await page.eval(`delete ${q(".lang")}.dataset.tip`);
     await hiddenSoon("页眉：data-tip 删掉后提示框消失");
+    await away();
+
+    // ---- 键盘 Tab 到视口外的元素：浏览器在 focusin 之后把它滚进视口，那次滚动不能把框收掉 ----
+    // 界面里现有的提示都在视口里，临时造一个贴着窗口下边的小滚动容器：上面一个没有提示的按钮，
+    // 隔一大段空白是带提示的按钮，起始在视口之外；测完就删
+    const sx = await page.eval(`(() => {
+        const d = ${FD};
+        const box = d.createElement("div");
+        box.id = "tt-scroll";
+        Object.assign(box.style, { position: "fixed", left: "40px", bottom: "20px", width: "220px", height: "60px", overflow: "auto" });
+        const a = d.createElement("button");
+        a.id = "tt-scroll-a";
+        a.textContent = "A";
+        const gap = d.createElement("div");
+        gap.style.height = "600px";
+        const b = d.createElement("button");
+        b.id = "tt-scroll-b";
+        b.textContent = "B";
+        b.dataset.tip = ${JSON.stringify(STRINGS.zh["report.dist.axis"])};
+        box.append(a, gap, b);
+        d.body.append(box);
+        box.addEventListener("scroll", () => { box.dataset.scrolls = String(Number(box.dataset.scrolls || 0) + 1); });
+        a.focus();
+        return [b.getBoundingClientRect().top, d.documentElement.clientHeight];
+    })()`);
+    run.check(sx[0] > sx[1], `键盘滚动：带提示的按钮起始在视口之外（顶 ${sx[0].toFixed(0)}，视口高 ${sx[1]}）`);
+    await key("Tab", "Tab", 9);
+    await wait(150);
+    run.eq(
+        await page.eval(`(() => {
+            const box = ${q("#tt-scroll")};
+            return [${FD}.activeElement.id, box.scrollTop > 0, Number(box.dataset.scrolls || 0) > 0, ${tip}.hidden];
+        })()`),
+        ["tt-scroll-b", true, true, false],
+        "键盘滚动：Tab 到视口外的按钮，浏览器把它滚进来，提示框仍开着",
+    );
+    const gS0 = await geom("#tt-scroll-b");
+    run.eq(gS0.text, STRINGS.zh["report.dist.axis"], "键盘滚动：文字是这个按钮的说明");
+    checkGeom(gS0, "键盘滚动（滚进来之后）");
+    checkVariant(gS0, "ink", "键盘滚动");
+    // 再往回滚一点：目标还在视口里，框跟着下移同样的距离、仍对准目标中心
+    await page.eval(`${q("#tt-scroll")}.scrollTop -= 10, 1`);
+    await wait(100);
+    const gS1 = await geom("#tt-scroll-b");
+    run.eq(await isHidden(), false, "键盘滚动：滚一点，目标还在视口里，提示框不收");
+    run.check(
+        Math.abs(gS1.target[1] - gS0.target[1] - 10) <= 0.5 && Math.abs(gS1.tip[1] - gS0.tip[1] - 10) <= 0.5,
+        `键盘滚动：目标与框一起下移 10px（目标 ${(gS1.target[1] - gS0.target[1]).toFixed(1)}，框 ${(gS1.tip[1] - gS0.tip[1]).toFixed(1)}）`,
+    );
+    checkGeom(gS1, "键盘滚动（跟着滚）");
+    // 滚回顶上：目标整个滚出视口，收起
+    await page.eval(`${q("#tt-scroll")}.scrollTop = 0, 1`);
+    await hiddenSoon("键盘滚动：目标滚出视口，提示框收起");
+    // 鼠标出来的照旧在滚动时收起：滚回能看见按钮，焦点挪走，鼠标悬停出框，再发一个原地的 scroll 事件
+    // （不真的滚，免得鼠标底下换了元素，分不清是滚动收的还是离开目标收的）
+    await page.eval(`(() => {
+        const box = ${q("#tt-scroll")};
+        box.scrollTop = box.scrollHeight;
+        ${FD}.getElementById("tt-scroll-b").blur();
+        return 1;
+    })()`);
+    await wait(100);
+    await hover("#tt-scroll-b");
+    await shown("鼠标滚动：悬停按钮，提示框出现");
+    await page.eval(`${q("#tt-scroll")}.dispatchEvent(new Event("scroll")), 1`);
+    run.eq(await isHidden(), true, "鼠标滚动：鼠标出来的提示，滚动时照旧收起");
+    await page.eval(`${q("#tt-scroll")}.remove(), 1`);
+    await away();
+
+    // ---- 提示开着时目标被挤开：框跟着重新定位，小三角仍对准鼠标进入时的横坐标 ----
+    const cmp = '[data-part="compare"]';
+    const inPush = await hover(cmp, 0.3);
+    await shown("挤开目标：悬停标尺");
+    const gP0 = await geom(cmp);
+    // 挤下去的量小于标尺半高：鼠标还停在标尺上，不会因为鼠标底下换了元素而收起
+    const push = Math.max(4, Math.floor((gP0.target[3] - gP0.target[1]) / 3));
+    await page.eval(`(() => {
+        const s = ${FD}.createElement("div");
+        s.id = "tt-push";
+        s.style.height = "${push}px";
+        ${q(cmp)}.before(s);
+        return 1;
+    })()`);
+    await wait(50);
+    const gP1 = await geom(cmp);
+    run.eq(await isHidden(), false, "挤开目标：提示框仍开着");
+    run.check(
+        Math.abs(gP1.target[1] - gP0.target[1] - push) <= 0.5 && Math.abs(gP1.target[0] - gP0.target[0]) <= 0.5,
+        `挤开目标：在目标上方插进 ${push}px 高的块，目标下移 ${(gP1.target[1] - gP0.target[1]).toFixed(1)}px`,
+    );
+    run.check(
+        Math.abs(gP1.tip[1] - gP0.tip[1] - push) <= 0.5 && Math.abs(gP1.tip[0] - gP0.tip[0]) <= 0.5,
+        `挤开目标：框跟着下移同样的距离，左右不动（下移 ${(gP1.tip[1] - gP0.tip[1]).toFixed(1)}px）`,
+    );
+    checkGeom(gP1, "挤开目标后", inPush[2]);
+    await page.eval(`${FD}.getElementById("tt-push").remove(), 1`);
+    await wait(50);
+    const gP2 = await geom(cmp);
+    run.eq(
+        gP2.tip.map((v) => Math.round(v * 2)),
+        gP0.tip.map((v) => Math.round(v * 2)),
+        "挤开目标：块拿掉后，框回到原处",
+    );
     await away();
 
     // ---- 深色面：两种配方各有深色面版本（整个外壳挂上 .dk，模拟深色面） ----

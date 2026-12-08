@@ -178,7 +178,7 @@ try {
         await frame.evaluate(() => document.querySelector('.step[data-step="report"]').click());
         await frame.waitForSelector('[data-part="report-page"]');
         await audit("报告页");
-        // 悬停说明开着时再审一遍：提示框是 role=tooltip，挂在 body 下、外壳之外
+        // 悬停说明开着时再审一遍：提示框 aria-hidden，不带 role，挂在 body 下、外壳之外
         await frame.hover('[data-part="compare"]');
         await frame.waitForSelector('[data-part="tooltip"]', { state: "visible" });
         await audit("报告页（悬停说明开着）");

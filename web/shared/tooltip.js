@@ -9,8 +9,10 @@
 //     不会被卡片的 overflow 裁掉，层级在外壳的所有面板与弹窗之上。
 //   - 鼠标停 300 ms 出现；已经有一个开着时，挪到另一个带提示的元素上立刻换。
 //   - 可聚焦的元素在 :focus-visible 时立刻出现（鼠标点出来的焦点不算）。
-//   - 鼠标离开、失焦、Esc、滚动、滚轮、按下鼠标、窗口失焦、窗口改尺寸时消失；
+//   - 鼠标离开、失焦、Esc、滚轮、按下鼠标、窗口失焦、窗口改尺寸时消失；
 //     目标被重画、从 DOM 里拿掉、被藏起来，或 data-tip 被删掉时也消失（只在开着或等着出现时观察 DOM）。
+//   - 滚动：鼠标出来的消失；键盘出来的跟着目标重新定位，目标滚出视口才消失（见 onScroll）。
+//   - 开着时页面重排把目标挤到别处（上方插进一块内容之类），框跟着重新定位。
 //
 // 配方：默认墨色（ink）。目标外层某个容器声明了 data-tip-variant="lavender"（报告页距离卡）就换薰衣草，
 // 容器里的每个提示都算，不用逐个元素标。框上写 data-variant，样式（连同小三角的颜色）见 shell-glass.css。
@@ -122,6 +124,7 @@ export function installTooltip(doc = globalThis.document, zoomOf = shellFitFacto
     let shown = null; // 提示框此刻属于哪个元素
     let via = null; // 它是怎么出来的："pointer" 或 "focus"
     let shownX = null; // 对准的横坐标：鼠标进入目标时的 clientX；键盘出来的为 null，对准中心
+    let placedAt = null; // 上次定位时目标的矩形 [left, top, right, bottom]
     let hovered = null; // 指针此刻停在哪个带提示的元素上
     let pending = null; // 等着出现的元素
     let timer = 0;
@@ -153,6 +156,7 @@ export function installTooltip(doc = globalThis.document, zoomOf = shellFitFacto
         shown = null;
         via = null;
         shownX = null;
+        placedAt = null;
         if (!tip.hidden) tip.hidden = true;
         watch(false);
     }
@@ -160,6 +164,27 @@ export function installTooltip(doc = globalThis.document, zoomOf = shellFitFacto
     /** 目标还在页面上、看得见：已经拿掉、藏起来（display:none）的不再给它出框。 */
     const alive = (a) => !!a && a.isConnected && a.getClientRects().length > 0;
 
+    const viewOf = () => {
+        const de = doc.documentElement;
+        return { w: de.clientWidth || win.innerWidth, h: de.clientHeight || win.innerHeight };
+    };
+
+    /** 目标至少有一部分在视口里。 */
+    function inView(a) {
+        const r = a.getBoundingClientRect();
+        const v = viewOf();
+        return r.bottom > 0 && r.right > 0 && r.top < v.h && r.left < v.w;
+    }
+
+    /** 目标的矩形与上次定位时不同：被页面重排挤开了，或滚动了。 */
+    function moved(a) {
+        const r = a.getBoundingClientRect();
+        const p = placedAt;
+        return !p || r.left !== p[0] || r.top !== p[1] || r.right !== p[2] || r.bottom !== p[3];
+    }
+
+    // 只写提示框自己的 style 与 data-side：DOM 观察只看 data-tip 与 hidden，而且提示框里的变动在 onMutate 开头就排除了，
+    // 所以在 onMutate 里调它不会自己触发自己（hidden 本来就是 false 时再设 false 也不产生变动）
     function place(a, x) {
         const f = zoomOf() || 1;
         tip.style.zoom = String(f);
@@ -168,13 +193,14 @@ export function installTooltip(doc = globalThis.document, zoomOf = shellFitFacto
         tip.style.top = "0px";
         tip.hidden = false;
         const box = tip.getBoundingClientRect();
-        const de = doc.documentElement;
-        const p = placeTip(
-            a.getBoundingClientRect(),
-            { w: box.width, h: box.height },
-            { w: de.clientWidth || win.innerWidth, h: de.clientHeight || win.innerHeight },
-            { gap: TIP_GAP_PX * f, edge: TIP_GAP_PX * f, inset: TIP_ARROW_INSET_PX * f, x },
-        );
+        const ar = a.getBoundingClientRect();
+        placedAt = [ar.left, ar.top, ar.right, ar.bottom];
+        const p = placeTip(ar, { w: box.width, h: box.height }, viewOf(), {
+            gap: TIP_GAP_PX * f,
+            edge: TIP_GAP_PX * f,
+            inset: TIP_ARROW_INSET_PX * f,
+            x,
+        });
         tip.style.left = `${(p.left / f).toFixed(2)}px`;
         tip.style.top = `${(p.top / f).toFixed(2)}px`;
         tip.style.setProperty("--tip-ax", `${(p.arrowX / f).toFixed(2)}px`);
@@ -226,6 +252,17 @@ export function installTooltip(doc = globalThis.document, zoomOf = shellFitFacto
         const next = shown.getAttribute("data-tip");
         if (!next || !alive(shown)) hide();
         else if (next !== text.textContent) show(shown, via, shownX);
+        // 文字没变、目标还在，但被挤到了别处：框跟着重新定位，仍对准原来的横坐标。
+        // 没挪就不动框：电平读数这类高频更新也会走到这里，不必每次都重写框的样式
+        else if (moved(shown)) place(shown, shownX);
+    }
+
+    // 滚动：鼠标出来的收起。键盘出来的不收：Tab 到视口外的元素时，浏览器在 focusin 之后才把它滚进视口，
+    // 那次滚动不能把刚出来的框收掉。框跟着目标重新定位；目标整个滚出视口才收起。
+    function onScroll() {
+        if (via !== "focus") hide();
+        else if (!alive(shown) || !inView(shown)) hide();
+        else if (moved(shown)) place(shown, shownX);
     }
 
     // 只在进入一个新的带提示元素时记下横坐标；在同一个元素里挪（包括挪到它的子元素上）不更新
@@ -271,7 +308,7 @@ export function installTooltip(doc = globalThis.document, zoomOf = shellFitFacto
         [doc, "focusout", onFocusOut, undefined],
         [doc, "keydown", onKey, true],
         [doc, "pointerdown", hide, capture],
-        [doc, "scroll", hide, capture],
+        [doc, "scroll", onScroll, capture],
         [doc, "wheel", hide, capture],
         [win, "blur", hide, undefined],
         [win, "resize", hide, undefined],
