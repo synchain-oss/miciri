@@ -133,6 +133,7 @@ run.eq(
     ],
     "齿音 0 次不画圆点，它的区段过期照样让另外两个圆点过期",
 );
+// 只测 markList 自己的规则：真实快照里口水音区段过期时位置步已是 stale（三个圆点都会过期），这里位置步仍是 done
 run.eq(
     markList(withSteps({ ...DONE, click: { ...DONE.click, stale: true } })).map((m) => m.stale),
     [true, false, false],
