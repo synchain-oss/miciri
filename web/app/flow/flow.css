@@ -220,15 +220,22 @@
     font-size: var(--fs-150);
     font-weight: 600;
 }
+/* 人声高频、低频的结论：正常的一句是普通文字，其余按颜色（无法判断琥珀、真问题红）各成一个横幅（.pn__bw-bar），一条一行 */
 .pn__bandwidth {
-    margin: 0;
+    display: grid;
+    gap: var(--sp-6);
     font-size: var(--fs-125);
     line-height: 1.45;
     color: var(--txt-1);
-    white-space: pre-line;
 }
 .pn__bandwidth:empty {
     display: none;
+}
+.pn__bandwidth p {
+    margin: 0;
+}
+.pn__bw-bar .pn__bw-msg {
+    display: block;
 }
 .pn__steps {
     list-style: none;
@@ -450,6 +457,10 @@
 .panel[data-part="connect"][data-spectrum="1"] .pn__phones {
     padding: var(--sp-6) var(--sp-11);
     max-width: none;
+}
+/* 结论的横幅与上面的耳机提示用同样的紧凑内边距：法语两条结论各占两行时，按钮仍留在卡片里 */
+.panel[data-part="connect"][data-spectrum="1"] .pn__bw-bar {
+    padding: var(--sp-6) var(--sp-11);
 }
 .panel[data-part="connect"][data-spectrum="1"] .pn__viz {
     width: auto;
@@ -995,6 +1006,21 @@
 }
 .res[data-side="1"] .res__acts {
     gap: var(--sp-6);
+}
+/* 右栏的人声警告条与连接页一样用紧凑内边距。右栏有警告条时（data-bw-warn），各块之间、右栏上下内边距、
+   频谱图上方与推荐距离的留白再收一些：警告条加建议、频谱图与推荐距离时，右栏少滚动或不滚动 */
+.res[data-side="1"] .pn__bw-bar {
+    padding: var(--sp-6) var(--sp-11);
+}
+.res[data-side="1"] .pn__viz[data-bw-warn="1"] {
+    gap: var(--sp-6);
+    padding: var(--sp-10) var(--sp-14);
+}
+.res[data-side="1"] .pn__viz[data-bw-warn="1"] .bw--voice {
+    padding-top: var(--sp-4);
+}
+.res[data-side="1"] .pn__viz[data-bw-warn="1"] .recd {
+    padding: var(--sp-6) var(--sp-12);
 }
 /* 推荐距离：静态建议 */
 .recd {

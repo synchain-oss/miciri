@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { bannersFor, lowCutMessage, resultModel, voiceBandwidthMessage } from "../../web/app/flow/flow-core.js";
+import {
+    bandwidthTone,
+    bannersFor,
+    lowCutMessage,
+    resultModel,
+    shortBandwidthMessage,
+    voiceBandwidthMessage,
+} from "../../web/app/flow/flow-core.js";
 import flowStrings from "../../web/app/flow/flow-strings.js";
 import {
     REF_HI_HZ,
@@ -50,6 +57,62 @@ for (const [reason, key] of Object.entries({
 })) {
     run.eq(voiceBandwidthMessage({ state: "unknown", unknownReason: reason })?.key, `flow.bw.unknown.${key}`, reason);
 }
+// 连接页与距离页结论的颜色：高频正常是普通文字；无法判断的四条不算毛病，用琥珀色；
+// 其余是真问题，用红色（flow.bw.voice.unknown 是“高频明显偏少、原因不明”，也是红色）。
+const TONES = {
+    "flow.bw.voice.ok": null,
+    "flow.bw.voice.ok.dark": "red",
+    "flow.bw.voice.cutoff": "red",
+    "flow.bw.voice.path": "red",
+    "flow.bw.voice.path.khz": "red",
+    "flow.bw.voice.mic": "red",
+    "flow.bw.voice.unknown": "red",
+    "flow.bw.unknown.rate": "amber",
+    "flow.bw.unknown.level": "amber",
+    "flow.bw.unknown.other": "amber",
+    "flow.bw.unknown.masked": "amber",
+    "flow.bw.lowcut.path": "red",
+    "flow.bw.lowcut.voice": "red",
+};
+for (const [key, tone] of Object.entries(TONES)) run.eq(bandwidthTone(key), tone, `${key} 的颜色`);
+run.eq(
+    Object.keys(flowStrings.zh)
+        .filter((key) => /^flow\.bw\.(voice|unknown|lowcut)\./.test(key))
+        .sort(),
+    Object.keys(TONES).sort(),
+    "两页结论的每个词条都定了颜色",
+);
+// 距离页右栏的短句：每条红色的结论都有短句，变量沿用原句；高频正常与无法判断没有短句（照原句显示）。
+// 短句的键三种语言都要有，占位符与原句一致（原句带频率的，短句也带）
+const SHORT = {
+    "flow.bw.voice.ok.dark": "flow.bw.s.dark",
+    "flow.bw.voice.cutoff": "flow.bw.s.cutoff",
+    "flow.bw.voice.path": "flow.bw.s.lacking",
+    "flow.bw.voice.mic": "flow.bw.s.lacking",
+    "flow.bw.voice.unknown": "flow.bw.s.lacking",
+    "flow.bw.voice.path.khz": "flow.bw.s.lacking.khz",
+    "flow.bw.lowcut.path": "flow.bw.s.lowcut",
+    "flow.bw.lowcut.voice": "flow.bw.s.lowcut",
+};
+const holes = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
+for (const [key, tone] of Object.entries(TONES)) {
+    const vars = { khz: "7.5", hz: 300 };
+    const short = shortBandwidthMessage({ key, vars });
+    run.eq(short, tone === "red" ? { key: SHORT[key], vars } : null, `${key} 的短句`);
+    if (!short) continue;
+    for (const lang of ["zh", "en", "fr"]) {
+        const text = flowStrings[lang][short.key];
+        run.check(typeof text === "string" && text.length > 0, `${short.key} 有 ${lang} 词条`);
+        run.eq(holes(text ?? ""), holes(flowStrings[lang][key]), `${short.key} 的 ${lang} 占位符与 ${key} 一致`);
+    }
+}
+run.eq(
+    Object.keys(flowStrings.zh)
+        .filter((key) => key.startsWith("flow.bw.s."))
+        .sort(),
+    [...new Set(Object.values(SHORT))].sort(),
+    "每个短句词条都有对应的结论",
+);
 run.eq(bannersFor(snap, "report"), [], "报告页不生成横幅");
 run.eq(voiceBandwidthMessage({ state: "ok", stale: true }), null, "连接页不显示过期的结论");
 const dark = SCENES.bandwidthDark();

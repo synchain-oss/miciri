@@ -32,7 +32,7 @@ import {
     STEP_IDS,
     visibleSteps,
 } from "./flow-core.js";
-import { renderStack, renderSteps } from "./flow-ui.js";
+import { bandwidthNoteText, renderStack, renderSteps } from "./flow-ui.js";
 import flowStrings from "./flow-strings.js";
 import { createRemote } from "./remote-ui.js";
 import { createCopier } from "../report/report-copy.js";
@@ -586,8 +586,9 @@ function start(shell) {
         const phraseScroll = view === PHRASE ? shell.regions.main.querySelector(".phr")?.scrollTop : null;
         renderSteps(shell.regions.steps, state, view, ctx);
         const cur = renderStack(shell.regions.main, state, view, ctx, animFrom);
+        // 结论里正常的一句是普通文字、警告在红条里，按消息取文字、用换行隔开，播报内容和改版前一样
         const bandwidth =
-            view === "connect" ? (cur.querySelector('[data-part="connect-bandwidth"]')?.textContent ?? "") : "";
+            view === "connect" ? bandwidthNoteText(cur.querySelector('[data-part="connect-bandwidth"]')) : "";
         if (connectLive.textContent !== bandwidth) connectLive.textContent = bandwidth;
         animFrom = 0;
         if (focusCur) {
