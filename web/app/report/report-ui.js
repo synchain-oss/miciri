@@ -118,7 +118,7 @@ function signChip(ctx, c, compared) {
     const shown = dir === "none" ? "—" : dir === "na" ? t("report.sign.not-compared") : null;
     return el(
         "span",
-        { class: "ev", role: "listitem", title: full, data: { k: c.key, sign: c.sign, dir } },
+        { class: "ev", role: "listitem", data: { k: c.key, sign: c.sign, dir, tip: full } },
         el(
             "span",
             { class: "ev__vis", aria: { hidden: "true" } },
@@ -141,7 +141,7 @@ function recPill(rec, ctx) {
     const full = t("report.dist.rec.full", { s: t(rec.key, rec.vars), note: t("flow.rd.note") });
     return el(
         "div",
-        { class: "dist__rec", title: full, data: { part: "rec-dist" } },
+        { class: "dist__rec", data: { part: "rec-dist", tip: full } },
         el(
             "span",
             { class: "dist__rec-vis", aria: { hidden: "true" } },
@@ -169,9 +169,8 @@ function distanceTrack(m, ctx) {
         "div",
         {
             class: "dist__cmp",
-            title: t("report.dist.axis"),
             aria: { hidden: "true" },
-            data: { part: "compare", dir: m.verdict.dir, off: m.compared ? null : "1" },
+            data: { part: "compare", dir: m.verdict.dir, off: m.compared ? null : "1", tip: t("report.dist.axis") },
         },
         el("span", { class: "dist__end", text: t("report.dist.near") }),
         el(
@@ -202,16 +201,27 @@ function distanceCard(m, ctx) {
             class: "dist sc-glass",
             role: "group",
             aria: { label: t("report.dist.t") },
-            data: { part: "distance", st: m.st, kind: m.kind, tone: m.hint ? "amber" : "gray" },
+            // 卡里的悬停说明（标尺、读数、建议距离、提示）一律用薰衣草配方，在这里声明一次（见 shared/tooltip.js）
+            data: {
+                part: "distance",
+                st: m.st,
+                kind: m.kind,
+                tone: m.hint ? "amber" : "gray",
+                "tip-variant": "lavender",
+            },
         },
         el(
             "div",
             { class: "dist__eb" },
             el("span", { class: "sc-eyebrow", text: t("report.dist.t") }),
+            // 小标签的完整一句只放在悬停说明里：读屏从下面提示行的隐藏文字读到同一句，这里不再放一份，免得读两遍
             m.hint
                 ? el(
                       "span",
-                      { class: "sc-pill", title: t("report.dist.hint-read"), data: { tone: "amber", part: "hint" } },
+                      {
+                          class: "sc-pill",
+                          data: { tone: "amber", part: "hint", tip: t("report.dist.hint-read") },
+                      },
                       el("i", { class: "sc-dot" }),
                       el("span", { text: t("report.dist.hint") }),
                   )
@@ -242,7 +252,7 @@ function distanceCard(m, ctx) {
             m.hint
                 ? el(
                       "p",
-                      { class: "dist__hint", title: t("report.dist.hint-read") },
+                      { class: "dist__hint", data: { tip: t("report.dist.hint-read") } },
                       el("span", { aria: { hidden: "true" }, text: t("report.dist.hint-line") }),
                       el("span", { class: "sr-only", text: t("report.dist.hint-read") }),
                   )
@@ -272,7 +282,7 @@ function changeCell(ctx, state) {
 }
 
 /**
- * 卡右上角的重测：只有图标（卡里没有放一行文字按钮的地方，英文的 D/R 卡与要再测的卡尤其挤），名字写在 aria-label 与 title 里：
+ * 卡右上角的重测：只有图标（卡里没有放一行文字按钮的地方，英文的 D/R 卡与要再测的卡尤其挤），名字写在 aria-label 与悬停说明（data-tip）里：
  * 重测的是哪一步、为的是哪张卡。和“查看详情”按钮是兄弟节点，叠在它上面，不占卡里的行；卡名那一行右端要给它留出位置
  * （英文 D/R 的卡名因此用短的写法）。
  */
@@ -284,9 +294,8 @@ function retestIcon(card, r, ctx) {
         {
             type: "button",
             class: "rc-slot__retest",
-            title: label,
             aria: { label },
-            data: { glow: "1", part: "card-retest", card: card.id, step: r.step },
+            data: { glow: "1", part: "card-retest", card: card.id, step: r.step, tip: label },
             on: { click: () => ctx.retestItem(r) },
         },
         ic("retry", 14),

@@ -141,11 +141,19 @@ export function createMeterCard(o) {
     const chipRate = el("span", { class: "sc-chip", data: { part: "chip-rate" } });
     const chipBuf = el("span", { class: "sc-chip", data: { part: "chip-buffer" } });
     const chipCh = el("span", { class: "sc-chip", data: { part: "chip-channels" } });
-    const bandwidthPill = el("span", {
-        class: "sc-pill lcard__bandwidth",
-        hidden: true,
-        data: { part: "bandwidth-pill" },
-    });
+    // 频宽胶囊：屏幕上是短词，完整的说明在悬停说明（data-tip）里；悬停说明不给读屏，所以另放一份视觉隐藏的同一份说明
+    const bandwidthWord = el("span");
+    const bandwidthSay = el("span", { class: "sr-only" });
+    const bandwidthPill = el(
+        "span",
+        {
+            class: "sc-pill lcard__bandwidth",
+            hidden: true,
+            data: { part: "bandwidth-pill" },
+        },
+        bandwidthWord,
+        bandwidthSay,
+    );
     const micBtn = el("button", {
         type: "button",
         class: "sc-select",
@@ -367,32 +375,35 @@ export function createMeterCard(o) {
         const noiseCutoff = !voice && high?.state === "cutoff" && high.cutoffHz > 0;
         const low = lowCutMessage(bw);
         bandwidthPill.hidden = high?.state !== "lacking" && !voiceCutoff && !noiseCutoff && !low;
-        const titles = [];
+        const tips = [];
         if (!bandwidthPill.hidden) {
             if (high?.state === "lacking") {
-                bandwidthPill.textContent = t("flow.bw.pill.lacking");
+                bandwidthWord.textContent = t("flow.bw.pill.lacking");
                 if (bw.cause === "path" && bw.voiceCutoffHz > 0)
-                    titles.push(t("flow.bw.report.path.khz", { khz: kHz(bw.voiceCutoffHz) }));
+                    tips.push(t("flow.bw.report.path.khz", { khz: kHz(bw.voiceCutoffHz) }));
                 else {
                     const cause = bw.cause === "path" || bw.cause === "mic" ? bw.cause : null;
-                    titles.push(t(cause ? `flow.bw.report.${cause}` : "flow.bw.voice.unknown"));
+                    tips.push(t(cause ? `flow.bw.report.${cause}` : "flow.bw.voice.unknown"));
                 }
             } else if (voiceCutoff) {
-                bandwidthPill.textContent = t("flow.bw.pill.cutoff");
-                titles.push(t("flow.bw.report.cutoff", { khz: kHz(bw.voiceCutoffHz) }));
+                bandwidthWord.textContent = t("flow.bw.pill.cutoff");
+                tips.push(t("flow.bw.report.cutoff", { khz: kHz(bw.voiceCutoffHz) }));
             } else if (noiseCutoff) {
                 const vars = { khz: kHz(bw.cutoffHz) };
-                bandwidthPill.textContent = t("flow.bw.pill", vars);
-                titles.push(t("flow.bw.cutoff", vars));
+                bandwidthWord.textContent = t("flow.bw.pill", vars);
+                tips.push(t("flow.bw.cutoff", vars));
             } else {
-                bandwidthPill.textContent = t("flow.bw.pill.lowcut");
+                bandwidthWord.textContent = t("flow.bw.pill.lowcut");
                 // 与报告页同一句：偏暗时说偏暗（high 已排除过期，正常时一定有提示）
-                if (high?.state === "ok") titles.push(t(voiceBandwidthMessage(high).key));
+                if (high?.state === "ok") tips.push(t(voiceBandwidthMessage(high).key));
             }
-            if (low) titles.push(t(low.key, low.vars));
+            if (low) tips.push(t(low.key, low.vars));
             bandwidthPill.dataset.tone = "amber";
         }
-        bandwidthPill.title = titles.join("\n");
+        // 悬停说明一条一行；读屏那一份用空格连成一段（视觉隐藏的文字不换行）
+        if (tips.length) bandwidthPill.dataset.tip = tips.join("\n");
+        else delete bandwidthPill.dataset.tip;
+        bandwidthSay.textContent = tips.join(" ");
         const stereo = !!next.device && next.device.layout === "stereo";
         const zone = targetZone(next.bands);
         meter.dataset.ch = stereo ? "st" : "mono";

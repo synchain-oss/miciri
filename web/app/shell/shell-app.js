@@ -15,6 +15,7 @@ import { BRIDGE_API_VERSION } from "../../shared/bridge-api.js";
 import { DESIGN } from "../../shared/design-box.js";
 import { el, makeT, svg } from "../../shared/dom.js";
 import { installGlow } from "../../shared/glow.js";
+import { installTooltip } from "../../shared/tooltip.js";
 import { decimal, setNumberLocale } from "../../shared/numfmt.js";
 import { applyI18n, installDicts, LANGS } from "../../shared/i18n.js";
 import { createModal } from "../../shared/modal.js";
@@ -308,6 +309,8 @@ export function createShell(o) {
     const fit = installShellFit({ el: root, box: DESIGN.shell });
     lockHint.hidden = !zoomLocked();
     installGlow(doc);
+    // 悬停说明：页面里写 data-tip 的元素都走它，不用系统画的 title 提示
+    installTooltip(doc);
     render();
 
     return {

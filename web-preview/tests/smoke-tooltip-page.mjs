@@ -1,0 +1,493 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// 悬停说明页面冒烟（无头浏览器，真的移动鼠标、真的按键）：界面自己画的提示框替代系统的 title 白框。zh、en、fr 各跑一遍：
+//   ① 报告页（“上次 → 现在”的距离卡）：从标尺偏左的地方进入，停够 300ms 才出现；文字等于 report.dist.axis；
+//      整个框在视口内、离窗口边不少于 8px；小三角在框朝向目标的那条边上、对准鼠标进入时的横坐标（键盘出来的对准目标中心），
+//      鼠标在标尺里再挪，框不跟着走；目标上没有 title；鼠标挪到没有提示的地方就消失；
+//   ② 开着时挪到读数胶囊上立刻换，文字等于胶囊的完整说明（与它给读屏的隐藏文字相同）；滚轮让它消失；
+//   ③ 弱提示场景：推荐距离、右上角的小标签（贴着右边，框整体往里挪到离窗口边 8px）、提示行各悬停一次，文字对；
+//   ④ 卡角的重测按钮：键盘 Tab 聚焦立刻出现，文字等于 aria-label（aria-label 不变）；Esc 消失、焦点不动；
+//   ⑤ 目标从 DOM 里拿掉（页面重画）时框跟着消失；
+//   ⑥ 距离页右栏的警告条：悬停出现，文字是完整的原句（一条一行，与给读屏的隐藏原句相同）；左栏电平卡的频宽胶囊同理；
+//   ⑦ 报告页、距离页、接通页渲染后，界面 iframe 里没有带 title 属性的元素（白名单见 TITLE_ALLOWED）；
+//   ⑧ 整页只有一个提示框：挂在 body 下、position: fixed、aria-hidden（读屏从目标自己那里拿完整说明）、不接收指针、
+//      层级高于外壳里的所有层；淡入约 120ms，prefers-reduced-motion 时不做动画；
+//   ⑨ 配方：距离卡里的（标尺、读数胶囊、推荐距离、小标签、提示行）是 lavender，其余（重测按钮、警告条、频宽胶囊、页眉）是 ink，
+//      按框上的 data-variant 断言，不比像素颜色；从距离卡挪到卡外的重测按钮，配方与小三角一起换；
+//      目标在深色面（.dk）上时两种配方各换深色面版本（墨色加一圈细边，薰衣草不加边）。
+// 另外：页眉右上角临时挂一条提示，核对上方放不下时翻到目标下方、删掉 data-tip 后框消失；
+// 在 1.5 倍缩放下核对框的字号、内边距跟着放大（与 1 倍时成比例），位置与间距按倍率换算。
+// 没有浏览器时整套跳过（退出码 2），不是通过。
+//
+// 用法：node web-preview/tests/smoke-tooltip-page.mjs [仓库根]
+
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { createRun, repoRoot } from "./lib/harness.mjs";
+import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";
+import { startStaticServer } from "./lib/static-server.mjs";
+
+const ROOT = repoRoot();
+const run = createRun("悬停说明（页面）");
+if (!findBrowser()) run.skip(NO_BROWSER_HINT);
+const { default: STRINGS } = await import(pathToFileURL(path.join(ROOT, "web/app/report/report-strings.js")).href);
+const { SCENES } = await import(pathToFileURL(path.join(ROOT, "web-preview/mock/report-fixtures.js")).href);
+
+/**
+ * 允许保留 title 属性的元素（选择器）。现在是空的：界面里所有悬停说明都走 data-tip。
+ * 以后真有必须保留的（例如系统控件自己要的 title），加一条选择器并在这里写明为什么不能换成 data-tip。
+ */
+const TITLE_ALLOWED = [];
+
+const FD = "document.getElementById('frame').contentDocument";
+const M = "window.__MICIRI_MOCK__";
+const VIEW = { width: 1400, height: 1000 };
+const VIEW_BIG = { width: 1800, height: 1200 };
+
+const server = await startStaticServer(ROOT);
+const browser = await launchBrowser(VIEW);
+try {
+    const page = await browser.newPage();
+    const q = (sel) => `${FD}.querySelector(${JSON.stringify(sel)})`;
+    const tip = `${FD}.getElementById("sc-tip")`;
+    const wait = (ms) => page.eval(`new Promise((r) => setTimeout(r, ${ms}))`);
+
+    const open = async (query) => {
+        await page.goto(`${server.url}/web-preview/index.html${query}`);
+        await page.waitFor(`${FD}?.documentElement.dataset.ready === "1"`, {
+            label: "首个快照应用后 data-ready 应为 1",
+        });
+        await page.eval(`${FD}.fonts.ready.then(() => 1)`);
+    };
+    // 换上报告场景并进报告页（做法同 smoke-report-page：先停掉界面自己开的那一轮接通观察）
+    const report = async (query, scene, lang) => {
+        await open(query);
+        const snap = SCENES[scene]();
+        await page.eval(
+            `${M}.sim.cancel(), ${M}.mutate((s) => Object.assign(s, ${JSON.stringify(snap)}, { lang: ${JSON.stringify(lang)} }))`,
+        );
+        await wait(100);
+        await page.eval(`${M}.sim.runningStep() === "connect" && ${M}.sim.cancel()`);
+        await page.eval(`${q('.step[data-step="report"]')}.click()`);
+        await page.waitFor(`!!${q('[data-part="report-page"]')}`, { label: `报告页（${scene}）` });
+        await page.eval(`${FD}.fonts.ready.then(() => 1)`);
+        await arm();
+    };
+    // 在 iframe 里记时间：最后一次 pointerover 的时刻，以及提示框出现、换字的时刻（都用同一个时钟）
+    const arm = () =>
+        page.eval(`(() => {
+            const d = ${FD};
+            const w = d.defaultView;
+            const t = d.getElementById("sc-tip");
+            if (!t) return false;
+            w.__tt = { over: 0, shownAfter: null, switchedAfter: null, wasHidden: t.hidden, text: t.textContent };
+            d.addEventListener("pointerover", () => { w.__tt.over = performance.now(); }, true);
+            new w.MutationObserver(() => {
+                const now = performance.now();
+                if (!t.hidden && w.__tt.wasHidden) w.__tt.shownAfter = now - w.__tt.over;
+                else if (!t.hidden && t.textContent !== w.__tt.text) w.__tt.switchedAfter = now - w.__tt.over;
+                w.__tt.wasHidden = t.hidden;
+                w.__tt.text = t.textContent;
+            }).observe(t, { attributes: true, childList: true, subtree: true, characterData: true });
+            return true;
+        })()`);
+    const timing = () => page.eval(`${FD}.defaultView.__tt`);
+    const resetTiming = () =>
+        page.eval(`Object.assign(${FD}.defaultView.__tt, { shownAfter: null, switchedAfter: null })`);
+
+    // 元素上一点在顶层页面里的坐标（iframe 没有边框）：横向取宽度的 fx 处，纵向取中线；
+    // 第三项是同一点在 iframe 视口里的横坐标，也就是 iframe 里指针事件的 clientX
+    const point = (sel, fx = 0.5) =>
+        page.eval(`(() => {
+            const f = document.getElementById("frame").getBoundingClientRect();
+            const e = ${q(sel)};
+            if (!e) return null;
+            const r = e.getBoundingClientRect();
+            const x = r.x + r.width * ${fx};
+            return [f.x + x, f.y + r.y + r.height / 2, x];
+        })()`);
+    const mouse = (x, y) => page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    const hover = async (sel, fx = 0.5) => {
+        const p = await point(sel, fx);
+        run.check(!!p, `有元素 ${sel}`);
+        if (p) await mouse(p[0], p[1]);
+        return p;
+    };
+    const key = async (k, code, vk, modifiers = 0) => {
+        for (const type of ["keyDown", "keyUp"])
+            await page.send("Input.dispatchKeyEvent", { type, key: k, code, windowsVirtualKeyCode: vk, modifiers });
+    };
+    const shown = (label) => page.waitFor(`${tip} && !${tip}.hidden`, { timeout: 3000, label });
+    const isHidden = () => page.eval(`${tip}.hidden`);
+    const hiddenSoon = (label) => page.waitFor(`${tip}.hidden`, { timeout: 2000, label });
+
+    // 提示框与目标的几何：框、目标、视口、倍率，以及小三角的中心
+    // （::after 的偏移从框的内边距盒算起、是未缩放的 px：加上框的细边宽与方块半宽 5px 才是中心离框外缘的距离）。
+    // 另带配方（data-variant）、深色面标记，以及框底与小三角的计算底色（只比两者是否相同，不比具体颜色）
+    const geom = (sel) =>
+        page.eval(`(() => {
+            const d = ${FD};
+            const w = d.defaultView;
+            const t = d.getElementById("sc-tip");
+            const g = ${q(sel)}.getBoundingClientRect();
+            const r = t.getBoundingClientRect();
+            const cs = w.getComputedStyle(t);
+            const a = w.getComputedStyle(t, "::after");
+            const f = parseFloat(t.style.zoom) || 1;
+            const bw = parseFloat(cs.borderTopWidth) || 0;
+            const side = t.dataset.side;
+            const ax = r.left + (bw + parseFloat(a.left) + 5) * f;
+            const ay = side === "top" ? r.top + (bw + parseFloat(a.top) + 5) * f : r.bottom - (bw + parseFloat(a.bottom) + 5) * f;
+            return {
+                text: t.textContent,
+                variant: t.dataset.variant,
+                on: t.dataset.on ?? null,
+                bw,
+                arrowBw: parseFloat(a.borderRightWidth) || 0,
+                boxBg: cs.backgroundColor,
+                ring: cs.borderTopColor,
+                arrowBg: a.backgroundColor,
+                weight: cs.fontWeight,
+                side,
+                f,
+                shell: parseFloat(d.getElementById("shell").style.zoom) || 1,
+                vw: d.documentElement.clientWidth,
+                vh: d.documentElement.clientHeight,
+                tip: [r.left, r.top, r.right, r.bottom],
+                target: [g.left, g.top, g.right, g.bottom],
+                ax,
+                ay,
+                titled: ${q(sel)}.hasAttribute("title"),
+            };
+        })()`);
+    // 通用几何判据：框在视口内（离边不少于 8px × 倍率）、与目标隔 8px × 倍率、不压目标、三角在朝向目标的边上，
+    // 并对准 aim（鼠标进入时 iframe 里的横坐标，夹进目标左右之间）；aim 为 null（键盘出来的）时对准目标中心
+    const checkGeom = (g, label, aim = null) => {
+        const [l, t, r, b] = g.tip;
+        const [tl, tt, tr, tb] = g.target;
+        const edge = 8 * g.f;
+        const inset = 18 * g.f;
+        const cx = aim === null ? (tl + tr) / 2 : Math.max(tl, Math.min(aim, tr));
+        const aimed = aim === null ? "目标中心" : "鼠标进入时的横坐标";
+        run.eq(g.f, g.shell, `${label}：提示框的缩放倍率与外壳相同`);
+        run.check(
+            l >= edge - 0.5 && r <= g.vw - edge + 0.5 && t >= edge - 0.5 && b <= g.vh - edge + 0.5,
+            `${label}：整个框在视口内，离窗口边不少于 ${edge}px（框 ${g.tip.map(Math.round)}，视口 ${g.vw}×${g.vh}）`,
+        );
+        run.check(g.side === "top" || g.side === "bottom", `${label}：框在目标的上方或下方（${g.side}）`);
+        const gap = g.side === "top" ? tt - b : t - tb;
+        run.check(Math.abs(gap - edge) <= 1, `${label}：框与目标隔 ${edge}px（实测 ${gap.toFixed(1)}）`);
+        run.check(
+            Math.abs(g.ay - (g.side === "top" ? b : t)) <= 1.5 * g.f,
+            `${label}：小三角在框${g.side === "top" ? "下" : "上"}边（朝向目标）`,
+        );
+        const clamped = cx < l + inset || cx > r - inset;
+        run.check(
+            clamped ? Math.abs(g.ax - (cx < l + inset ? l + inset : r - inset)) <= 1 : Math.abs(g.ax - cx) <= 1,
+            `${label}：小三角对准${aimed}（三角 ${g.ax.toFixed(1)}，${aimed} ${cx.toFixed(1)}）`,
+        );
+        run.eq(g.titled, false, `${label}：目标上没有 title 属性`);
+    };
+    // iframe 里带 title 属性的元素（白名单以外）
+    const titled = () =>
+        page.eval(`[...${FD}.querySelectorAll("[title]")]
+            .filter((e) => !${JSON.stringify(TITLE_ALLOWED)}.some((s) => e.matches(s)))
+            .map((e) => e.tagName.toLowerCase() + "." + [...e.classList].join(".") + " title=" + JSON.stringify(e.title))`);
+    const away = () => hover(".brand"); // 页眉的品牌名：没有悬停说明
+    const retestAny = '[data-part="card-retest"]:not([data-card="dir"])'; // 卡角的重测按钮（距离卡之外）
+    // 配方：按框上的 data-variant 断言；小三角的底色只比关系——墨色三角沿用框底，薰衣草三角有自己的纯色
+    // （薰衣草框的底是渐变，backgroundColor 是透明，三角若照搬框底就是透明的）
+    const checkVariant = (g, variant, label) => {
+        run.eq(g.variant, variant, `${label}：配方是 ${variant}`);
+        if (variant === "ink") run.eq(g.arrowBg, g.boxBg, `${label}：小三角与框同一个底色`);
+        else run.check(g.arrowBg !== "rgba(0, 0, 0, 0)", `${label}：小三角是不透明的纯色（${g.arrowBg}）`);
+    };
+
+    const sizeAt1 = {};
+    for (const lang of ["zh", "en", "fr"]) {
+        const T = STRINGS[lang];
+        const qs = `?lang=${lang}&scale=1`;
+
+        // ---- ⑦ 接通页 ----
+        await open(qs);
+        run.eq(await titled(), [], `${lang}：接通页里没有带 title 的元素`);
+
+        // ---- ⑧ 提示框本身 ----
+        await report(qs, "closer", lang);
+        run.eq(
+            await page.eval(`(() => {
+                const t = ${tip};
+                const cs = ${FD}.defaultView.getComputedStyle(t);
+                return [${FD}.querySelectorAll(".sc-tip").length, t.parentElement === ${FD}.body, t.getAttribute("aria-hidden"),
+                    t.getAttribute("role"), cs.position, cs.pointerEvents, Number(cs.zIndex) > 150, t.hidden];
+            })()`),
+            [1, true, "true", null, "fixed", "none", true, true],
+            `${lang}：整页一个提示框，挂在 body 下，aria-hidden、不标 role，fixed、不接收指针、层级高于外壳各层，平时藏着`,
+        );
+        run.eq(await titled(), [], `${lang}：报告页里没有带 title 的元素`);
+
+        // ---- ① 标尺：从偏左 30% 处进入，框与三角对准进入点；在标尺里再挪，框不跟着走 ----
+        await away();
+        const in1 = await hover('[data-part="compare"]', 0.3);
+        await shown(`${lang}：悬停标尺，提示框出现`);
+        const t1 = await timing();
+        run.check(
+            t1.shownAfter !== null && t1.shownAfter >= 290,
+            `${lang}：停够约 300ms 才出现（实测 ${t1.shownAfter?.toFixed(0)}ms）`,
+        );
+        const g1 = await geom('[data-part="compare"]');
+        run.eq(g1.text, T["report.dist.axis"], `${lang}：标尺的提示文字是 report.dist.axis`);
+        checkGeom(g1, `${lang} 标尺`, in1[2]);
+        checkVariant(g1, "lavender", `${lang} 标尺`);
+        run.eq(g1.weight, "500", `${lang} 标尺：薰衣草配方的字重 500`);
+        const mid = (g1.target[0] + g1.target[2]) / 2;
+        run.check(
+            g1.ax < mid - 20,
+            `${lang}：从偏左处进入，三角在标尺中点左边（三角 ${g1.ax.toFixed(1)}，中点 ${mid.toFixed(1)}）`,
+        );
+        await hover('[data-part="compare"]', 0.7);
+        await wait(50);
+        const g1b = await geom('[data-part="compare"]');
+        run.eq([g1b.tip, g1b.ax], [g1.tip, g1.ax], `${lang}：鼠标在标尺里挪到偏右处，框与三角不跟着走`);
+        if (lang === "zh") sizeAt1.axis = [g1.tip[2] - g1.tip[0], g1.tip[3] - g1.tip[1]];
+        run.eq(
+            await page.eval(`(() => {
+                const cs = ${FD}.defaultView.getComputedStyle(${tip});
+                return [cs.animationName, cs.animationDuration, cs.whiteSpace, cs.fontFamily.includes("Mono")];
+            })()`),
+            ["fadeIn", "0.12s", "pre-line", false],
+            `${lang}：淡入 0.12s、按 \\n 换行、用界面的无衬线字体`,
+        );
+        await away();
+        await hiddenSoon(`${lang}：鼠标挪到没有提示的地方，提示框消失`);
+
+        // ---- ② 开着时换到读数胶囊：立刻换；滚轮让它消失 ----
+        await hover('[data-part="compare"]');
+        await shown(`${lang}：再悬停标尺`);
+        await resetTiming();
+        const in2 = await hover('.dist .ev[data-k="dr"]');
+        const t2 = await timing();
+        run.check(
+            t2.switchedAfter !== null && t2.switchedAfter < 100,
+            `${lang}：开着时挪到读数胶囊，立刻换（实测 ${t2.switchedAfter?.toFixed(0)}ms）`,
+        );
+        const ev = await page.eval(`(() => {
+            const c = ${q('.dist .ev[data-k="dr"]')};
+            return [${tip}.textContent, c.dataset.tip, c.querySelector(".sr-only").textContent];
+        })()`);
+        run.check(!!ev[1] && ev[0] === ev[1] && ev[1] === ev[2], `${lang}：读数胶囊的提示是完整说明，与读屏文字相同`);
+        const g2 = await geom('.dist .ev[data-k="dr"]');
+        checkGeom(g2, `${lang} 读数胶囊`, in2[2]);
+        checkVariant(g2, "lavender", `${lang} 读数胶囊`);
+        // 开着时从距离卡里挪到卡外的重测按钮：立刻换成墨色，小三角跟着换
+        const retest = retestAny;
+        const inR = await hover(retest);
+        const gR = await geom(retest);
+        run.eq(
+            gR.text,
+            await page.eval(`${q(retest)}.getAttribute("aria-label")`),
+            `${lang}：挪到重测按钮，立刻换成它的说明`,
+        );
+        checkVariant(gR, "ink", `${lang} 重测按钮（鼠标）`);
+        run.eq(gR.weight, "400", `${lang} 重测按钮：墨色配方的字重 400`);
+        run.check(gR.arrowBg !== g2.arrowBg, `${lang}：从薰衣草换到墨色，小三角的底色跟着换`);
+        checkGeom(gR, `${lang} 重测按钮（鼠标）`, inR[2]);
+        await hover('.dist .ev[data-k="dr"]');
+        const p2 = await point('.dist .ev[data-k="dr"]');
+        await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: p2[0], y: p2[1], deltaX: 0, deltaY: 120 });
+        await hiddenSoon(`${lang}：滚轮让提示框消失`);
+
+        // ---- ④ 重测按钮：键盘 Tab 聚焦立刻出现，Esc 消失 ----
+        await away();
+        const focused = await page.eval(`(() => {
+            const b = ${q(retest)};
+            if (!b) return null;
+            b.parentElement.querySelector('[data-part="card-open"]').focus();
+            return b.dataset.card;
+        })()`);
+        run.check(!!focused, `${lang}：有卡角的重测按钮`);
+        await key("Tab", "Tab", 9);
+        const kb = await page.eval(`(() => {
+            const b = ${FD}.activeElement;
+            return [b.dataset.part, b.dataset.card, b.matches(":focus-visible"), !${tip}.hidden, ${tip}.textContent,
+                b.getAttribute("aria-label"), b.hasAttribute("title")];
+        })()`);
+        run.eq(kb.slice(0, 4), ["card-retest", focused, true, true], `${lang}：Tab 聚焦重测按钮，提示框立刻出现`);
+        run.check(!!kb[5] && kb[4] === kb[5], `${lang}：重测按钮的提示文字等于它的 aria-label`);
+        run.eq(kb[6], false, `${lang}：重测按钮上没有 title`);
+        const gK = await geom(`${retest}[data-card="${focused}"]`);
+        checkGeom(gK, `${lang} 重测按钮（键盘）`);
+        checkVariant(gK, "ink", `${lang} 重测按钮（键盘）`);
+        await key("Escape", "Escape", 27);
+        run.eq(
+            [await isHidden(), await page.eval(`${FD}.activeElement.dataset.part`)],
+            [true, "card-retest"],
+            `${lang}：Esc 让提示框消失，焦点留在按钮上`,
+        );
+        await key("Tab", "Tab", 9, 8);
+        await key("Tab", "Tab", 9);
+        run.eq(await isHidden(), false, `${lang}：离开再回来，提示框又出现`);
+        await key("Tab", "Tab", 9, 8);
+        run.eq(await isHidden(), true, `${lang}：焦点离开，提示框消失`);
+
+        // ---- ⑤ 目标被拿掉 ----
+        await hover('[data-part="compare"]');
+        await shown(`${lang}：悬停标尺（拿掉之前）`);
+        await page.eval(`${q('[data-part="compare"]')}.remove()`);
+        await hiddenSoon(`${lang}：目标从 DOM 里拿掉，提示框跟着消失`);
+        await away();
+
+        // ---- ③ 弱提示：推荐距离、右上角的小标签 ----
+        await report(qs, "maybeTooFar", lang);
+        await away();
+        const inRec = await hover('.dist [data-part="rec-dist"]');
+        await shown(`${lang}：悬停推荐距离`);
+        const rec = await page.eval(`(() => {
+            const r = ${q('.dist [data-part="rec-dist"]')};
+            return [${tip}.textContent, r.dataset.tip, r.querySelector(".sr-only").textContent];
+        })()`);
+        run.check(!!rec[1] && rec[0] === rec[1] && rec[1] === rec[2], `${lang}：推荐距离的提示是整句，与读屏文字相同`);
+        const gRec = await geom('.dist [data-part="rec-dist"]');
+        checkGeom(gRec, `${lang} 推荐距离`, inRec[2]);
+        checkVariant(gRec, "lavender", `${lang} 推荐距离`);
+        const inHint = await hover('.dist [data-part="hint"]');
+        const gh = await geom('.dist [data-part="hint"]');
+        run.eq(gh.text, T["report.dist.hint-read"], `${lang}：右上角小标签的提示是完整的一句`);
+        checkGeom(gh, `${lang} 右上角小标签`, inHint[2]);
+        checkVariant(gh, "lavender", `${lang} 右上角小标签`);
+        // 小标签贴着距离卡右上角：居中放会出右边界，框整体往里挪到离窗口右边 8px，小三角仍对准小标签（checkGeom 已核对）
+        const hintCx = (gh.target[0] + gh.target[2]) / 2;
+        const hintW = gh.tip[2] - gh.tip[0];
+        run.check(
+            hintCx + hintW / 2 > gh.vw - 8 && Math.abs(gh.tip[2] - (gh.vw - 8)) <= 0.5,
+            `${lang}：右上角小标签的提示贴右边，框往里挪到离窗口右边 8px（框右缘 ${gh.tip[2].toFixed(1)}）`,
+        );
+        await hover(".dist .dist__hint");
+        run.eq(
+            await page.eval(`[${tip}.textContent, ${tip}.dataset.variant]`),
+            [T["report.dist.hint-read"], "lavender"],
+            `${lang}：提示行的悬停说明是完整的一句，薰衣草配方`,
+        );
+        await away();
+        await hiddenSoon(`${lang}：挪开后消失`);
+        run.eq(await titled(), [], `${lang}：弱提示的报告页里没有带 title 的元素`);
+
+        // ---- ⑥ 距离页右栏的警告条与电平卡的频宽胶囊 ----
+        await open(`${qs}&scene=bandwidthLowCut`);
+        await arm();
+        await page.eval(`${q('.step[data-step="position"]')}.click()`);
+        await page.waitFor(`!!${q('[data-part="position-bandwidth"] .pn__bw-bar[data-tip]')}`, {
+            label: `${lang}：距离页右栏有警告条`,
+        });
+        await page.eval(`Promise.all(${q(".stk__track")}.getAnimations().map((a) => a.finished)).then(() => 1)`);
+        run.eq(await titled(), [], `${lang}：距离页里没有带 title 的元素`);
+        await away();
+        const inBar = await hover('[data-part="position-bandwidth"] .pn__bw-bar', 0.2);
+        await shown(`${lang}：悬停警告条`);
+        const bar = await page.eval(`(() => {
+            const b = ${q('[data-part="position-bandwidth"] .pn__bw-bar')};
+            return [${tip}.textContent, b.dataset.tip, [...b.querySelectorAll(".sr-only")].map((n) => n.textContent).join("\\n"),
+                [...b.querySelectorAll(".pn__bw-msg")].map((n) => n.textContent).join("\\n")];
+        })()`);
+        run.check(!!bar[1] && bar[0] === bar[1], `${lang}：警告条的提示是条上的完整说明`);
+        run.eq(bar[1], bar[2], `${lang}：警告条的提示是完整的原句，一条一行，与读屏的隐藏原句相同`);
+        run.check(bar[1] !== bar[3], `${lang}：提示里不是条上看得见的短句`);
+        const gBar = await geom('[data-part="position-bandwidth"] .pn__bw-bar');
+        checkGeom(gBar, `${lang} 警告条`, inBar[2]);
+        checkVariant(gBar, "ink", `${lang} 警告条`);
+        const inPill = await hover('[data-part="bandwidth-pill"]');
+        const pill = await page.eval(`(() => {
+            const p = ${q('[data-part="bandwidth-pill"]')};
+            return [${tip}.textContent, p.dataset.tip ?? null, p.querySelector(".sr-only").textContent, p.hidden];
+        })()`);
+        run.eq(pill[3], false, `${lang}：电平卡的频宽胶囊显示着`);
+        run.check(!!pill[1] && pill[0] === pill[1], `${lang}：频宽胶囊的提示是完整说明`);
+        run.eq(pill[2], (pill[1] ?? "").split("\n").join(" "), `${lang}：频宽胶囊给读屏的隐藏文字与提示相同`);
+        const gPill = await geom('[data-part="bandwidth-pill"]');
+        checkGeom(gPill, `${lang} 频宽胶囊`, inPill[2]);
+        checkVariant(gPill, "ink", `${lang} 频宽胶囊`);
+        await away();
+    }
+
+    // ---- 上方放不下翻到下方：界面里现有的提示都放得下上方，借页眉右上角的语言开关临时挂一条，测完就删 ----
+    await report("?lang=zh&scale=1", "closer", "zh");
+    await page.eval(`${q(".lang")}.dataset.tip = ${JSON.stringify(STRINGS.zh["report.dist.hint-read"])}`);
+    await away();
+    const inLang = await hover(".lang");
+    await shown("页眉：悬停临时挂的提示");
+    const gt = await geom(".lang");
+    run.eq(gt.side, "bottom", "页眉贴着窗口上边：上方放不下，提示框翻到目标下方");
+    checkGeom(gt, "页眉（翻到下方）", inLang[2]);
+    checkVariant(gt, "ink", "页眉");
+    await page.eval(`delete ${q(".lang")}.dataset.tip`);
+    await hiddenSoon("页眉：data-tip 删掉后提示框消失");
+    await away();
+
+    // ---- 深色面：两种配方各有深色面版本（整个外壳挂上 .dk，模拟深色面） ----
+    // 平时（浅色面）两种配方都没有边
+    const gLight = await (async () => {
+        await hover('[data-part="compare"]');
+        await shown("浅色面：悬停标尺");
+        return geom('[data-part="compare"]');
+    })();
+    run.eq([gLight.on, gLight.bw], [null, 0], "浅色面：没有深色面标记，框没有边");
+    await away();
+    await hiddenSoon("浅色面：挪开后消失");
+    await page.eval(`${FD}.getElementById("shell").classList.add("dk")`);
+    const inDk = await hover('[data-part="compare"]');
+    await shown("深色面：悬停标尺");
+    const gDl = await geom('[data-part="compare"]');
+    run.eq(
+        [gDl.on, gDl.variant, gDl.bw, gDl.arrowBw],
+        ["dark", "lavender", 0, 0],
+        "深色面上的薰衣草：仍是薰衣草，不透明的浅框本身够醒目，不加边",
+    );
+    checkGeom(gDl, "深色面 标尺", inDk[2]);
+    const inDkR = await hover(retestAny);
+    const gDi = await geom(retestAny);
+    run.eq(
+        [gDi.on, gDi.variant, gDi.bw, gDi.arrowBw],
+        ["dark", "ink", 1, 1],
+        "深色面上的墨色：加一圈 1px 的浅色细边，小三角的两条斜边接着画同一圈边",
+    );
+    run.check(
+        gDi.ring !== "rgba(0, 0, 0, 0)" && gDi.ring !== gDi.boxBg,
+        `深色面上的墨色：细边是可见的颜色（${gDi.ring}）`,
+    );
+    checkGeom(gDi, "深色面 重测按钮", inDkR[2]);
+    await page.eval(`${FD}.getElementById("shell").classList.remove("dk")`);
+    await away();
+    await hiddenSoon("深色面：挪开后消失");
+
+    // ---- 减少动态 ----
+    await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    await hover('[data-part="compare"]');
+    await shown("减少动态：悬停标尺");
+    run.eq(
+        await page.eval(`${FD}.defaultView.getComputedStyle(${tip}).animationName`),
+        "none",
+        "prefers-reduced-motion 时不做淡入",
+    );
+    await page.send("Emulation.setEmulatedMedia", { features: [] });
+    await away();
+
+    // ---- 1.5 倍缩放：框跟着放大，位置按倍率换算 ----
+    await page.setViewport(VIEW_BIG.width, VIEW_BIG.height);
+    await report("?lang=zh&scale=1.5", "closer", "zh");
+    await away();
+    await hover('[data-part="compare"]');
+    await shown("1.5 倍：悬停标尺");
+    const gb = await geom('[data-part="compare"]');
+    run.eq(gb.shell, 1.5, "1.5 倍：外壳缩放是 1.5");
+    checkGeom(gb, "1.5 倍 标尺");
+    const big = [gb.tip[2] - gb.tip[0], gb.tip[3] - gb.tip[1]];
+    run.check(
+        !!sizeAt1.axis && big.every((v, i) => Math.abs(v - sizeAt1.axis[i] * 1.5) <= 2),
+        `1.5 倍：提示框的宽高是 1 倍时的 1.5 倍（1 倍 ${sizeAt1.axis?.map(Math.round)}，1.5 倍 ${big.map(Math.round)}）`,
+    );
+    run.eq(page.errors, [], "页面没有报错");
+} finally {
+    await browser.close();
+    server.close();
+}
+run.finish();

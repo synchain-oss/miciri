@@ -64,6 +64,9 @@ try {
     const line = part("connect-bandwidth");
     const notice = part("bandwidth-notice");
     const pill = part("bandwidth-pill");
+    // 标签上看得见的那个词：完整说明以前在 title 里，现在在悬停说明（data-tip）里，标签里另放了一份视觉隐藏的同一份说明给读屏，
+    // 所以读标签上的字只读看得见的那个子节点，不读整个标签的 textContent
+    const pillWord = `${pill} > :not(.sr-only)`;
     const spec = part("voice-spectrum");
     const detailNotes = `${part("detail")} .dt__notes`;
     const openNoiseDetail = async () => {
@@ -78,8 +81,10 @@ try {
     // 按消息顺序排，同色几条合在一个条里，一个图标、一条一行；条不带 role（读屏播报只由公告区负责，否则会念两遍）。
     // plain 列普通文字里的词，bars 按显示顺序列 [颜色, [每条消息里的一个词]]。
     // 距离页的条用短句：给了 titles（每个条一组，列完整原句里的一个词）时，bars 里写的是整条短句，条里的文字必须正好是它，
-    // 条的 title 一条一行写完整的原句；读屏不读短句（aria-hidden），读的是另放的视觉隐藏的完整原句，和 title 一条一行相同。
-    // 没给 titles（连接页）时条里是完整的原句，条上没有 title，读屏读到的就是看得见的文字。
+    // 条的悬停说明（data-tip）一条一行写完整的原句；读屏不读短句（aria-hidden），读的是另放的视觉隐藏的完整原句，和悬停说明一条一行相同。
+    // 没给 titles（连接页）时条里是完整的原句，条上没有悬停说明，读屏读到的就是看得见的文字。
+    // 悬停说明以前写在 title 里，由系统画白底灰框；现在由界面自己的提示框画，文字写在 data-tip 里，所以这里改读 data-tip，
+    // 判据不变（参数名 titles 照旧，指的是那几句完整的原句）。
     // 词条里有不换行空格（法语的 kHz 前），比对前和 read() 一样把空白归一成普通空格。
     const flat = (s) => s.replace(/\s+/g, " ");
     const checkNote = async (host, { plain = [], bars = [], titles = null }, label) => {
@@ -96,7 +101,7 @@ try {
                 bars: [...${doc}.querySelectorAll(${JSON.stringify(`${host} .sc-banner`)})].map((b) => ({
                     tone: b.dataset.tone,
                     role: b.getAttribute("role"),
-                    title: b.getAttribute("title"),
+                    tip: b.getAttribute("data-tip"),
                     icons: b.querySelectorAll(":scope > svg").length,
                     top: box(b).top,
                     lines: [...b.querySelectorAll(".pn__bw-msg")].map((n) => ({
@@ -126,10 +131,10 @@ try {
                 `${label}：${tone} 条里依次是 ${words.join("、")}`,
             );
             if (titles) {
-                const full = (b.title ?? "").split("\n");
+                const full = (b.tip ?? "").split("\n");
                 run.check(
                     full.length === titles[i].length && titles[i].every((w, j) => flat(full[j]).includes(w)),
-                    `${label}：${tone} 条的 title 一条一行是完整的原句（${titles[i].join("、")}）`,
+                    `${label}：${tone} 条的悬停说明一条一行是完整的原句（${titles[i].join("、")}）`,
                 );
                 run.check(
                     b.lines.length > 0 && b.lines.every((l) => l.hidden),
@@ -138,14 +143,14 @@ try {
                 run.eq(
                     b.spoken.map(flat),
                     full.map(flat),
-                    `${label}：${tone} 条读屏读到的是完整的原句（与 title 一条一行相同），不是短句`,
+                    `${label}：${tone} 条读屏读到的是完整的原句（与悬停说明一条一行相同），不是短句`,
                 );
                 run.check(
                     b.srOnly.length === full.length && b.srOnly.every(Boolean),
                     `${label}：${tone} 条给读屏的完整原句视觉隐藏`,
                 );
             } else {
-                run.eq(b.title, null, `${label}：${tone} 条没有 title`);
+                run.eq(b.tip, null, `${label}：${tone} 条没有悬停说明`);
                 run.check(
                     b.srOnly.length === 0 && b.lines.every((l) => !l.hidden),
                     `${label}：${tone} 条读屏读到的就是看得见的文字（没有隐藏的短句、没有另放的原句）`,
@@ -428,7 +433,7 @@ try {
         await open(lang, "bandwidthReport");
         run.check((await read(notice))?.includes(copy.mic), `${lang}：报告显示话筒归因`);
         run.eq(await pageLayoutProblems(page, doc, win), [], `${lang}：报告不裁字、不压字`);
-        run.eq(await read(pill), copy.pillLacking, `${lang}：电平卡标出高频缺失`);
+        run.eq(await read(pillWord), copy.pillLacking, `${lang}：电平卡标出高频缺失`);
         const detail = await openNoiseDetail();
         run.check(detail?.includes(copy.sentenceSource) && /38[.,]0 dB/.test(detail), `${lang}：人声详情有来源与读数`);
         run.eq(await count(`${part("detail")} ${spec} svg[role="img"]`), 1, `${lang}：人声详情画频谱图`);
@@ -442,7 +447,7 @@ try {
         await open(lang, "bandwidthVoiceCutoff");
         await go("report");
         await page.waitFor(`!!${q(notice)}`);
-        run.eq(await read(pill), copy.pillCutoff, `${lang}：13 kHz 电平卡标签`);
+        run.eq(await read(pillWord), copy.pillCutoff, `${lang}：13 kHz 电平卡标签`);
         const cutNotice = await read(notice);
         run.check(cutNotice?.includes(copy.cutoff) && cutNotice?.includes(copy.cutoffKhz), `${lang}：13 kHz 报告文案`);
         run.check(!cutNotice?.includes(copy.forbidNormal), `${lang}：13 kHz 报告不出现“${copy.forbidNormal}”`);
@@ -455,7 +460,7 @@ try {
         await open(lang, "bandwidthPath4k");
         await go("report");
         await page.waitFor(`!!${q(notice)}`);
-        run.eq(await read(pill), copy.pillLacking, `${lang}：4 kHz 电平卡标签`);
+        run.eq(await read(pillWord), copy.pillLacking, `${lang}：4 kHz 电平卡标签`);
         run.check((await read(notice))?.includes(copy.path42), `${lang}：4 kHz 报告写出截止频率`);
         run.eq(await pageLayoutProblems(page, doc, win), [], `${lang}：4 kHz 报告不裁字、不压字`);
         await openNoiseDetail();
@@ -559,15 +564,21 @@ try {
             await go("report");
             await page.waitFor(`!!${q(part("report-page"))}`);
             checkLowCopy(await read(notice), high, "报告");
+            // 电平卡带宽标签的完整说明：以前在 title 里，现在在 data-tip 里（界面自己的提示框）
             checkLowCopy(
-                await page.eval(`${q(pill)}.title.toLowerCase().replace(/\\s+/g, " ")`),
+                await page.eval(`${q(pill)}.dataset.tip.toLowerCase().replace(/\\s+/g, " ")`),
                 high.toLowerCase(),
-                "电平卡 title",
+                "电平卡悬停说明",
             );
+            // 悬停说明不给读屏，标签里另放一份视觉隐藏的同一份说明（一条一行连成一段），读屏拿到的不比以前少
+            const [pillSay, pillTip] = await page.eval(
+                `[${q(pill)}.querySelector(".sr-only")?.textContent, ${q(pill)}.dataset.tip.split("\\n").join(" ")]`,
+            );
+            run.eq(pillSay, pillTip, `${lang}：电平卡带宽标签的读屏文字与悬停说明相同`);
             run.eq(await page.eval(`${q(notice)}?.dataset.tone`), "amber", `${lang}：报告带宽项为琥珀色`);
             run.eq(await page.eval(`${q(pill)}.dataset.tone`), "amber", `${lang}：电平卡带宽标签为琥珀色`);
             run.eq(
-                await read(pill),
+                await read(pillWord),
                 frequencies.length === 1 ? copy.pillLow : copy.pillLacking,
                 `${lang}：电平卡带宽标签`,
             );
@@ -695,8 +706,8 @@ try {
         await go("report");
         await page.waitFor(`!!${q(part("report-page"))}`);
         checkOnlyLow(await read(notice), "报告");
-        checkOnlyLow(await page.eval(`${q(pill)}.title.replace(/\\s+/g, " ")`), "电平卡");
-        run.eq(await read(pill), copy.pillLow, `${lang}：电平卡显示新低频标签`);
+        checkOnlyLow(await page.eval(`${q(pill)}.dataset.tip.replace(/\\s+/g, " ")`), "电平卡");
+        run.eq(await read(pillWord), copy.pillLow, `${lang}：电平卡显示新低频标签`);
         run.eq(await page.eval(`${q(pill)}.dataset.tone`), "amber", `${lang}：新低频标签仍为琥珀色`);
         await openNoiseDetail();
         if (await count(`${spec} svg`)) await checkMarks([300]);
@@ -706,7 +717,11 @@ try {
         // 通过假桥报告挪了位置，高低频一起过期（调增益时原生只让底噪那份过期，低频仍有效）。
         await page.eval(`${mock}.reportChange("position")`);
         run.eq(await read(notice), null, `${lang}：两边都过期时报告没有提示`);
-        run.eq(await page.eval(`${q(pill)}.hidden && !${q(pill)}.title`), true, `${lang}：两边都过期时电平卡没有提示`);
+        run.eq(
+            await page.eval(`${q(pill)}.hidden && !${q(pill)}.dataset.tip`),
+            true,
+            `${lang}：两边都过期时电平卡没有提示`,
+        );
         await go("connect");
         run.check(!(await read(line)), `${lang}：两边都过期时连接页没有提示`);
         run.eq(await count(`${part("connect")} ${spec}`), 0, `${lang}：两边都过期时没有人声频谱图`);
@@ -728,7 +743,11 @@ try {
             await go("report");
             await page.waitFor(`!!${q(part("report-page"))}`);
             run.eq(await read(notice), null, `${lang}：报告不显示无效低频结论`);
-            run.eq(await page.eval(`${q(pill)}.hidden && !${q(pill)}.title`), true, `${lang}：电平卡没有无效低频提示`);
+            run.eq(
+                await page.eval(`${q(pill)}.hidden && !${q(pill)}.dataset.tip`),
+                true,
+                `${lang}：电平卡没有无效低频提示`,
+            );
         }
 
         await open(lang, "bandwidthCutoff");

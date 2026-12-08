@@ -311,6 +311,96 @@ button {
     margin-top: var(--sp-5);
 }
 
+/* 悬停说明（web/shared/tooltip.js）：整页只有一个，挂在 body 下、外壳之外，所以层级压过外壳就在所有面板与弹窗之上。
+   两种配方，脚本按目标所在的容器写 data-variant：
+   - ink（默认）：墨色半透明底加轻模糊，小字、小圆角，存在感最低；盖住的字糊成底色，不读成重影。
+   - lavender：容器上声明了 data-tip-variant="lavender" 的（报告页距离卡）用浅薰衣草渐变、深紫字，
+     跟卡里的浅紫读数同一色相；字大半号、加粗一档，圆角与内边距随之放大。
+   目标在深色面（.dk）上时脚本另写 data-on="dark"，两种配方各有一个深色面版本（见下）。
+   长句到 300px 折行，\n 处换行。left、top 与 --tip-ax（小三角中心离框外缘左边多远）由脚本写入；
+   data-side 是框在目标的哪一边，小三角画在朝向目标的那条边上。
+   框在外壳之外，不吃外壳的 zoom，脚本给它设同一个倍率。 */
+.sc-tip {
+    --tip-bw: 0px; /* 细边宽度；只有深色面上的墨色框有边，小三角的定位要扣掉它 */
+    position: fixed;
+    z-index: 200;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: 300px;
+    padding: var(--sp-5) var(--sp-9);
+    border: var(--tip-bw) solid transparent;
+    border-radius: var(--r-tip);
+    background: var(--tip-ink-bg);
+    -webkit-backdrop-filter: var(--tip-blur);
+    backdrop-filter: var(--tip-blur);
+    box-shadow: var(--tip-ink-shadow);
+    color: var(--txt-dark-1);
+    font-family: var(--ff-sans);
+    font-size: var(--fs-120);
+    font-weight: 400;
+    line-height: 1.45;
+    white-space: pre-line;
+    overflow-wrap: break-word;
+    text-wrap: pretty;
+    pointer-events: none;
+    animation: fadeIn var(--dur-tip) var(--ease);
+}
+/* 深色面上的墨色框：一圈浅色细边把框从深底上分出来，小三角沿用同一圈边 */
+.sc-tip[data-on="dark"] {
+    --tip-bw: 1px;
+    border-color: var(--tip-ink-ring-dk);
+    box-shadow: var(--tip-ink-shadow-dk);
+}
+.sc-tip[data-variant="lavender"] {
+    padding: var(--sp-7) var(--sp-11);
+    border-radius: var(--r-tip-lavender);
+    background: var(--tip-lavender-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: var(--tip-lavender-shadow);
+    color: var(--sem-violet-title);
+    font-size: var(--fs-125);
+    font-weight: 500;
+    line-height: 1.5;
+}
+/* 深色面上的薰衣草框：框本身不透明，字的对比不变；浅框在深底上已经够醒目，不加边，只把紫色投影换成深投影 */
+.sc-tip[data-variant="lavender"][data-on="dark"] {
+    --tip-bw: 0px;
+    box-shadow: var(--tip-lavender-shadow-dk);
+}
+/* 小三角：一个转 45 度的 10px 小方块，只留伸出框外的那一半（clip-path 沿对角线裁掉朝里的一半）。
+   方块中心落在框内边距盒的边上：有细边时，三角盖住框边上那一段，自己的两条斜边接着画同一圈边，
+   看上去是框的边在这里伸出一个尖。left 里减去方块半宽 5 和细边宽：绝对定位从内边距盒算起，--tip-ax 从框的外缘算起。
+   墨色三角沿用框的底；薰衣草三角取渐变下端附近的纯色。 */
+.sc-tip::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--tip-ax, 50%) - 5px - var(--tip-bw));
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    background: inherit;
+    border: inherit;
+    border-radius: 0 0 2px 0;
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+.sc-tip[data-variant="lavender"]::after {
+    background: var(--tip-lavender-arrow);
+}
+.sc-tip[data-side="top"]::after {
+    top: calc(100% - 5px);
+    rotate: 45deg;
+}
+.sc-tip[data-side="bottom"]::after {
+    bottom: calc(100% - 5px);
+    rotate: 225deg;
+}
+@media (prefers-reduced-motion: reduce) {
+    .sc-tip {
+        animation: none;
+    }
+}
+
 /* 按钮：实心只有淡紫 CTA；其余是玻璃或深色玻璃上的次按钮（深色玻璃只出现在模态、详情面板、toast、引导说明框、展开菜单） */
 .sc-btn {
     position: relative;

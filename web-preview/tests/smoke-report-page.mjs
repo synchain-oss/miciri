@@ -898,12 +898,13 @@ try {
             (await text('[data-part="distance"] [data-part="hint"]')).includes(en ? "Maybe too far" : "可能太远"),
             `${lang}：弱提示的小标签是短的`,
         );
-        // 屏幕上是短的一行，完整原句在悬停说明与读屏文字里
+        // 屏幕上是短的一行，完整原句在悬停说明与读屏文字里。
+        // 悬停说明以前写在 title 里（系统画的白框）；现在由界面自己的提示框画，文字写在 data-tip 里，所以读 dataset.tip
         run.eq(
             await page.eval(`(() => {
                 const h = ${dist(".dist__hint")};
-                return [h.querySelector("[aria-hidden]").textContent, h.title, h.querySelector(".sr-only").textContent,
-                    ${dist('[data-part="hint"]')}.title];
+                return [h.querySelector("[aria-hidden]").textContent, h.dataset.tip, h.querySelector(".sr-only").textContent,
+                    ${dist('[data-part="hint"]')}.dataset.tip];
             })()`),
             [
                 T["report.dist.hint-line"],
@@ -930,7 +931,7 @@ try {
         run.eq(
             await page.eval(`(() => {
                 const r = ${dist('[data-part="rec-dist"]')};
-                return [r.querySelector(".dist__rec-vis").textContent, r.title, r.querySelector(".sr-only").textContent];
+                return [r.querySelector(".dist__rec-vis").textContent, r.dataset.tip, r.querySelector(".sr-only").textContent];
             })()`),
             [
                 T["report.dist.rec"] +
@@ -985,7 +986,7 @@ try {
         // 调过增益的齿音：胶囊写“无法比较”、虚线框，原因与全名进悬停说明，不假装比过
         const sib = await page.eval(`(() => {
             const c = ${dist('.ev[data-k="sib"]')};
-            return [c.dataset.dir, c.querySelector(".ev__sign").textContent, c.querySelector(".ev__k").textContent, c.title,
+            return [c.dataset.dir, c.querySelector(".ev__sign").textContent, c.querySelector(".ev__k").textContent, c.dataset.tip,
                 c.querySelector(".sr-only").textContent];
         })()`);
         const sibFull = T["report.ev.say"]
@@ -998,7 +999,7 @@ try {
         );
         const dr = await page.eval(`(() => {
             const c = ${dist('.ev[data-k="dr"]')};
-            return [c.dataset.dir, c.querySelector(".ev__d").textContent, !!c.querySelector(".ev__vis svg"), c.title];
+            return [c.dataset.dir, c.querySelector(".ev__d").textContent, !!c.querySelector(".ev__vis svg"), c.dataset.tip];
         })()`);
         run.eq(
             [dr[0], dr[1].replace(/\s/g, " "), dr[2], dr[3].includes("+4.1")],
@@ -1091,10 +1092,10 @@ try {
                     !compared && !why && state !== "none",
                     `${label}：未比较时提示调整位置后重测（没测过的不提示）`,
                 );
-                // 每项读数：屏幕上的字藏起来，读屏读带全名的隐藏文字，和悬停说明同一句
+                // 每项读数：屏幕上的字藏起来，读屏读带全名的隐藏文字，和悬停说明同一句（悬停说明在 data-tip 里，不再是 title）
                 run.eq(
                     await page.eval(
-                        `[...${qa(".dist__list .ev")}].filter((e) => e.querySelector(".ev__vis").getAttribute("aria-hidden") !== "true" || e.querySelector(".sr-only").textContent !== e.title).length`,
+                        `[...${qa(".dist__list .ev")}].filter((e) => e.querySelector(".ev__vis").getAttribute("aria-hidden") !== "true" || e.querySelector(".sr-only").textContent !== e.dataset.tip).length`,
                     ),
                     0,
                     `${label}：读数的读屏文字是全名加变化`,
@@ -1106,7 +1107,7 @@ try {
                         why ? `${label}：比不了的写“无法比较”` : `${label}：空状态三项都是占位`,
                     );
                     run.eq(
-                        await page.eval(`[...${qa(".dist__list .ev")}].map((e) => e.title)`),
+                        await page.eval(`[...${qa(".dist__list .ev")}].map((e) => e.dataset.tip)`),
                         (why || ["—", "—", "—"]).map((k, i) =>
                             T["report.ev.say"]
                                 .replace("{k}", T[["report.ev.dr", "report.ev.plosive", "report.ev.sib"][i]])
@@ -1139,9 +1140,10 @@ try {
     }
 
     // ---- ⑬ 单项重测：卡角的重测图标与详情里的重测按钮 ----
+    // 名字的第三项是悬停说明：从 title 换成了界面自己画的提示框，文字在 data-tip 里
     const icons = () =>
         page.eval(
-            `[...${qa('[data-part="card-retest"]')}].map((b) => [b.dataset.card, b.getAttribute("aria-label"), b.title])`,
+            `[...${qa('[data-part="card-retest"]')}].map((b) => [b.dataset.card, b.getAttribute("aria-label"), b.dataset.tip])`,
         );
     // 成功屏出现过几次、各写了什么（远距离面板每次出现都是新节点）
     const watchSuccess = () =>
@@ -1198,7 +1200,7 @@ try {
     run.eq(
         await icons(),
         ICON_ZH.map(([id, l]) => [id, l, l]),
-        "卡角重测图标的名字（aria-label 与 title）：重测哪一步，为哪张卡；距离四张卡都是“重测距离”",
+        "卡角重测图标的名字（aria-label 与悬停说明 data-tip）：重测哪一步，为哪张卡；距离四张卡都是“重测距离”",
     );
     run.eq(await exists('[data-part="dir-go"]'), false, "方向有结果：方向卡上不再有文字的“重测”按钮，只有卡角的图标");
     run.eq(
