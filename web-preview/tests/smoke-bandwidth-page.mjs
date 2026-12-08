@@ -5,8 +5,35 @@ import { createRun, repoRoot } from "./lib/harness.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
 import { pageLayoutProblems } from "./lib/layout.mjs";
 import { SCENES } from "../mock/report-fixtures.js";
+import flowStrings from "../../web/app/flow/flow-strings.js";
 
 const run = createRun("人声带宽（页面）");
+
+// 距离页右栏的建议：0–4 条。“可能离远了”的“靠近一点”排第一（有它时 D/R 的“靠近一点”不重复），
+// 之后按卡的顺序接最长的卡片短提示：口水音（“依然较差、喝点水”那一条最长）、齿音、喷麦；四条是右栏最多的情况。
+const POOR = SCENES.voicePoor().results;
+const FAR = SCENES.maybeTooFar().results.distance;
+const FINE = SCENES.bandwidthLowCut().results;
+const ADVICE_SETS = [
+    [],
+    ["closer"],
+    ["closer", "click"],
+    ["closer", "sibilance", "click"],
+    ["closer", "plosive", "sibilance", "click"],
+];
+const TIP_ADVICE = { plosive: "pop-filter-or-back-off", sibilance: "angle-soften-de-ess", click: "drink-water" };
+function adviceState(list) {
+    const results = { distance: list.includes("closer") ? FAR : FINE.distance };
+    const advice = { distance: list.includes("closer") ? "move-closer" : "none" };
+    for (const id of Object.keys(TIP_ADVICE)) {
+        results[id] = list.includes(id) ? POOR[id] : FINE[id];
+        advice[id] = list.includes(id) ? TIP_ADVICE[id] : "none";
+    }
+    return { results, advice };
+}
+// 右栏必须不滚动的建议条数上限（按语言）。超过时余量太小或已经放不下（见日志里的余量），只要求右栏能用键盘聚焦滚动：
+// 余量只剩 0–1 px 的组合（法语两条建议、中文四条建议）不硬性要求，免得字形渲染差一点就误报
+const MUST_FIT = { zh: 3, en: 2, fr: 1 };
 if (!findBrowser()) run.skip(NO_BROWSER_HINT);
 const server = await startStaticServer(repoRoot());
 const browser = await launchBrowser({ width: 1400, height: 1000 });
@@ -43,9 +70,11 @@ try {
     // 结论块：只有“高频正常”是横幅上方的普通文字；无法判断进琥珀条，其余（真问题）进红条。每种颜色一个条，
     // 按消息顺序排，同色几条合在一个条里，一个图标、一条一行；条不带 role（读屏播报只由公告区负责，否则会念两遍）。
     // plain 列普通文字里的词，bars 按显示顺序列 [颜色, [每条消息里的一个词]]。
+    // 距离页的条用短句：给了 titles（每个条一组，列完整原句里的一个词）时，bars 里写的是整条短句，条里的文字必须正好是它，
+    // 条的 title 一条一行写完整的原句；没给 titles（连接页）时条里是完整的原句，条上没有 title。
     // 词条里有不换行空格（法语的 kHz 前），比对前和 read() 一样把空白归一成普通空格。
     const flat = (s) => s.replace(/\s+/g, " ");
-    const checkNote = async (host, { plain = [], bars = [] }, label) => {
+    const checkNote = async (host, { plain = [], bars = [], titles = null }, label) => {
         const got = await page.eval(`(() => {
             const box = (n) => n.getBoundingClientRect();
             const ps = [...${doc}.querySelectorAll(${JSON.stringify(`${host} > p`)})];
@@ -55,6 +84,7 @@ try {
                 bars: [...${doc}.querySelectorAll(${JSON.stringify(`${host} .sc-banner`)})].map((b) => ({
                     tone: b.dataset.tone,
                     role: b.getAttribute("role"),
+                    title: b.getAttribute("title"),
                     icons: b.querySelectorAll(":scope > svg").length,
                     top: box(b).top,
                     lines: [...b.querySelectorAll(".pn__bw-msg")].map((n) => ({
@@ -75,10 +105,18 @@ try {
         bars.forEach(([tone, words], i) => {
             const b = got.bars[i];
             if (!b) return;
+            const same = (text, w) => (titles ? flat(text) === w : flat(text).includes(w));
             run.check(
-                b.lines.length === words.length && words.every((w, j) => flat(b.lines[j].text).includes(w)),
+                b.lines.length === words.length && words.every((w, j) => same(b.lines[j].text, w)),
                 `${label}：${tone} 条里依次是 ${words.join("、")}`,
             );
+            if (titles) {
+                const full = (b.title ?? "").split("\n");
+                run.check(
+                    full.length === titles[i].length && titles[i].every((w, j) => flat(full[j]).includes(w)),
+                    `${label}：${tone} 条的 title 一条一行是完整的原句（${titles[i].join("、")}）`,
+                );
+            } else run.eq(b.title, null, `${label}：${tone} 条没有 title`);
             run.check(
                 b.lines.every((l, j) => j === 0 || l.top >= b.lines[j - 1].bottom - 1),
                 `${label}：${tone} 条里每条各起一行`,
@@ -117,6 +155,29 @@ try {
             `${label}：按钮在卡片的内边距以内（超出 ${fit.overflowPx} px）`,
         );
         run.eq(await pageLayoutProblems(page, doc, win), [], `${label}：连接页不裁字、不压字`);
+    };
+    // 距离页右栏：不需要滚动，推荐距离那一行完整落在右栏的可视区里。
+    // 余量是推荐距离的底边到右栏内边距的距离，写进日志，版式改动时一眼能看出还剩多少
+    const positionFit = () =>
+        page.eval(`(() => {
+            const v = ${q(`${part("result")} .pn__viz`)};
+            const rec = v.querySelector('[data-part="rec-dist"]');
+            const bottom = v.getBoundingClientRect().top + v.clientTop + v.clientHeight;
+            const inner = bottom - parseFloat(${win}.getComputedStyle(v).paddingBottom);
+            const recBottom = rec ? rec.getBoundingClientRect().bottom : null;
+            return {
+                over: v.scrollHeight - v.clientHeight,
+                recVisible: recBottom !== null && recBottom <= bottom,
+                slack: recBottom === null ? null : Math.round(inner - recBottom),
+                focusable: v.getAttribute("tabindex") === "0",
+                hasRec: !!rec,
+            };
+        })()`);
+    const checkPositionFit = async (label) => {
+        const fit = await positionFit();
+        run.check(fit.over <= 0, `${label}：距离页右栏不需要滚动（多出 ${fit.over} px）`);
+        run.check(fit.recVisible, `${label}：推荐距离完整可见（余量 ${fit.slack} px）`);
+        run.log(`  ${label}：距离页右栏余量 ${fit.slack} px`);
     };
     // 读屏公告区：逐条消息用换行隔开（与红条改版前一样），连起来就是结论块的全部文字
     const checkLive = async (words, label) => {
@@ -199,6 +260,21 @@ try {
             pillLow: "Graves manquants",
         },
     })) {
+        // 距离页右栏的短句：照词条表填数（fr 的小数点是逗号），空白归一后整句比对
+        const short = (id, vars = {}) =>
+            flat(
+                Object.entries(vars).reduce(
+                    (s, [k, v]) => s.split(`{${k}}`).join(lang === "fr" ? String(v).replace(".", ",") : String(v)),
+                    flowStrings[lang][`flow.bw.s.${id}`],
+                ),
+            );
+        const S = {
+            lacking: short("lacking"),
+            low: short("lowcut", { hz: 300 }),
+            path75: short("lacking.khz", { khz: 7.5 }),
+            phone: short("lacking.khz", { khz: 3.4 }),
+            cutoff: short("cutoff", { khz: 13 }),
+        };
         await open(lang);
         // 首屏只有说明和“开始”，点了才出大字例句，免得没点就开始读
         run.eq(await read(part("connect-sentence")), null, `${lang}：首屏不预先显示例句`);
@@ -358,16 +434,14 @@ try {
             s.speechBandwidth = mic;
             s.results.bandwidth = { ...mic };
         })`);
-        await page.waitFor(`${q(part("position-bandwidth"))}?.textContent.includes(${JSON.stringify(copy.mic)})`);
-        await checkNote(part("position-bandwidth"), { bars: [R(copy.mic)] }, `${lang} 距离页话筒缺高频`);
-        run.eq(
-            await page.eval(`(() => {
-                const v = ${q(`${part("result")} .pn__viz`)};
-                return v.scrollHeight <= v.clientHeight + 1;
-            })()`),
-            true,
-            `${lang}：距离页右栏放得下红条，不需要滚动`,
+        // 距离页的红条用短句，完整的原句在 title 里
+        await page.waitFor(`${q(part("position-bandwidth"))}?.textContent.includes(${JSON.stringify(S.lacking)})`);
+        await checkNote(
+            part("position-bandwidth"),
+            { bars: [R(S.lacking)], titles: [[copy.mic]] },
+            `${lang} 距离页话筒缺高频`,
         );
+        await checkPositionFit(`${lang} 距离页话筒缺高频`);
         run.eq(await pageLayoutProblems(page, doc, win), [], `${lang}：距离页带红条不裁字、不压字`);
         await go("quiet");
         await page.waitFor(`${q(part("result"))}?.dataset.step === "quiet"`);
@@ -401,9 +475,9 @@ try {
             run.eq(await count(`${spec} .bw__label`), frequencies.length, `${lang}：每条虚线各有一个标签`);
             run.check(marks.inBounds && marks.separate, `${lang}：频率标签不重叠、不出界`);
         };
-        for (const [scene, high, frequencies] of [
-            ["bandwidthLowCut", copy.ok, [300]],
-            ["bandwidthPhone", copy.phoneHigh, [300, 3400]],
+        for (const [scene, high, frequencies, shortHigh] of [
+            ["bandwidthLowCut", copy.ok, [300], null],
+            ["bandwidthPhone", copy.phoneHigh, [300, 3400], S.phone],
         ]) {
             await open(lang, scene);
             checkLowCopy(await read(line), high, "连接页");
@@ -433,10 +507,14 @@ try {
             await go("position");
             await page.waitFor(`!!${q(part("position-bandwidth"))}`);
             await page.eval(`Promise.all(${q(".stk__track")}.getAnimations().map(a => a.finished))`);
-            checkLowCopy(await read(part("position-bandwidth")), high, "距离页");
-            await checkNote(part("position-bandwidth"), note, `${lang} ${scene}：距离页`);
+            // 距离页：高频正常照旧是普通文字；警告用短句，完整的原句在条的 title 里
+            const shortNote = shortHigh
+                ? { bars: [R(shortHigh, S.low)], titles: [[high, copy.lowPath]] }
+                : { plain: [high], bars: [R(S.low)], titles: [[copy.lowPath]] };
+            await checkNote(part("position-bandwidth"), shortNote, `${lang} ${scene}：距离页`);
             await checkMarks(frequencies);
             run.eq(await pageLayoutProblems(page, doc, win), [], `${lang} ${scene}：距离页不裁字、不压字`);
+            await checkPositionFit(`${lang} ${scene}`);
 
             await go("report");
             await page.waitFor(`!!${q(part("report-page"))}`);
@@ -472,7 +550,7 @@ try {
         );
 
         // 最长的组合：话筒缺高频加低频缺失。连接页的红条不压住频谱图、不把按钮挤出卡片；
-        // 距离页右栏放不下时可以滚动，而且能用键盘聚焦。
+        // 距离页右栏也要放得下：不需要滚动，推荐距离完整可见。
         await open(lang, "bandwidthLowCut");
         await page.eval(`${mock}.mutate((s) => {
             for (const bw of [s.connect.bandwidth, s.speechBandwidth])
@@ -482,18 +560,51 @@ try {
         await checkNote(line, { bars: [R(copy.mic, copy.lowPath)] }, `${lang} 最长组合：连接页`);
         await checkConnectFit(`${lang} 最长组合`);
         await go("position");
-        await page.waitFor(`${q(part("position-bandwidth"))}?.textContent.includes(${JSON.stringify(copy.mic)})`);
+        await page.waitFor(`${q(part("position-bandwidth"))}?.textContent.includes(${JSON.stringify(S.lacking)})`);
         await page.eval(`Promise.all(${q(".stk__track")}.getAnimations().map(a => a.finished))`);
-        await checkNote(part("position-bandwidth"), { bars: [R(copy.mic, copy.lowPath)] }, `${lang} 最长组合：距离页`);
-        run.eq(
-            await page.eval(`(() => {
-                const v = ${q(`${part("result")} .pn__viz`)};
-                return v.scrollHeight <= v.clientHeight + 1 || v.tabIndex === 0;
-            })()`),
-            true,
-            `${lang} 最长组合：距离页右栏放不下时可用键盘滚动`,
+        await checkNote(
+            part("position-bandwidth"),
+            { bars: [R(S.lacking, S.low)], titles: [[copy.mic, copy.lowPath]] },
+            `${lang} 最长组合：距离页`,
         );
+        // 原来这里只要求“放不下时能用键盘滚动”；现在要求右栏根本不需要滚动，推荐距离不被推到可视区以外
+        await checkPositionFit(`${lang} 最长组合`);
         run.eq(await pageLayoutProblems(page, doc, win), [], `${lang} 最长组合：距离页不裁字、不压字`);
+
+        // 其余带频率的组合：路径截断 7.5 kHz、高频异常 13 kHz，各加低频缺失；距离页的短句也带频率
+        for (const [name, patch, word, shortWord] of [
+            [
+                "路径截断 7.5 kHz",
+                { state: "lacking", cause: "path", voiceCutoffHz: 7500, lackingFromHz: 7500 },
+                copy.path75,
+                S.path75,
+            ],
+            [
+                "高频异常 13 kHz",
+                { state: "cutoff", cause: "path", voiceCutoffHz: 13000, lackingFromHz: 13000 },
+                copy.cutoff,
+                S.cutoff,
+            ],
+        ]) {
+            await open(lang, "bandwidthLowCut");
+            await page.eval(`${mock}.mutate((s) => {
+                for (const bw of [s.connect.bandwidth, s.speechBandwidth]) Object.assign(bw, ${JSON.stringify(patch)});
+            })`);
+            await page.waitFor(`${q(line)}?.textContent.replace(/\\s+/g, " ").includes(${JSON.stringify(word)})`);
+            await go("position");
+            await page.waitFor(
+                `${q(part("position-bandwidth"))}?.textContent.replace(/\\s+/g, " ").includes(${JSON.stringify(shortWord)})`,
+            );
+            await page.eval(`Promise.all(${q(".stk__track")}.getAnimations().map(a => a.finished))`);
+            const label = `${lang} ${name}加低频缺失`;
+            await checkNote(
+                part("position-bandwidth"),
+                { bars: [R(shortWord, S.low)], titles: [[word, copy.lowPath]] },
+                `${label}：距离页`,
+            );
+            await checkPositionFit(label);
+            run.eq(await pageLayoutProblems(page, doc, win), [], `${label}：距离页不裁字、不压字`);
+        }
 
         // 无法判断加低频缺失：用现成的低频缺失夹具，把高频改成“被底噪掩盖、无法判断”（无法判断里最长的一条）。
         // 连接页琥珀条在前、红条在后，各一个；距离页不显示无法判断的高频，只有低频的红条。
@@ -509,7 +620,11 @@ try {
         await go("position");
         await page.waitFor(`${q(part("result"))}?.dataset.step === "position"`);
         await page.eval(`Promise.all(${q(".stk__track")}.getAnimations().map(a => a.finished))`);
-        await checkNote(part("position-bandwidth"), { bars: [R(copy.lowPath)] }, `${lang} 无法判断加低频缺失：距离页`);
+        await checkNote(
+            part("position-bandwidth"),
+            { bars: [R(S.low)], titles: [[copy.lowPath]] },
+            `${lang} 无法判断加低频缺失：距离页`,
+        );
         run.eq(await pageLayoutProblems(page, doc, win), [], `${lang} 无法判断加低频缺失：距离页不裁字、不压字`);
 
         await open(lang, "bandwidthPhone");
@@ -531,7 +646,12 @@ try {
         else run.check(false, `${lang}：高频过期时仍有低频频谱图`);
         await go("position");
         await page.waitFor(`${q(part("result"))}?.dataset.step === "position"`);
-        checkOnlyLow(await read(part("position-bandwidth")), "距离页");
+        // 距离页用短句：只有新低频的那一句，完整的原句在 title 里
+        await checkNote(
+            part("position-bandwidth"),
+            { bars: [R(S.low)], titles: [[copy.lowPath]] },
+            `${lang} 高频过期：距离页只显示新低频`,
+        );
         await go("report");
         await page.waitFor(`!!${q(part("report-page"))}`);
         checkOnlyLow(await read(notice), "报告");
@@ -583,6 +703,67 @@ try {
         await page.eval(`${mock}.mutate(s => { s.results.bandwidth.stale = true; })`);
         await page.waitFor(`!${q(notice)}`);
         run.eq(await read(notice), null, "报告隐藏过期结果");
+
+        // 距离页右栏：五种组合 × 0–4 条建议。条里是短句、title 是完整原句，频谱图保持 92；
+        // 建议条数不超过 MUST_FIT 时右栏不需要滚动、推荐距离完整可见，超过时至少能用键盘聚焦右栏滚动（余量写进日志）。
+        // 朗读结果、各卡的结果与建议一起换（results 变了页面才重画），等结果面板换成新节点再量
+        const lowSpeech = SCENES.bandwidthLowCut().speechBandwidth;
+        const combos = [
+            [
+                "话筒缺高频加低频缺失",
+                { ...lowSpeech, state: "lacking", cause: "mic", lackingFromHz: 8000 },
+                [S.lacking, copy.mic],
+            ],
+            [
+                "路径截断 7.5 kHz 加低频缺失",
+                { ...lowSpeech, state: "lacking", cause: "path", voiceCutoffHz: 7500, lackingFromHz: 7500 },
+                [S.path75, copy.path75],
+            ],
+            [
+                "高频异常 13 kHz 加低频缺失",
+                { ...lowSpeech, state: "cutoff", cause: "path", voiceCutoffHz: 13000, lackingFromHz: 13000 },
+                [S.cutoff, copy.cutoff],
+            ],
+            ["电话频带", SCENES.bandwidthPhone().speechBandwidth, [S.phone, copy.phoneHigh]],
+            ["只有低频缺失", lowSpeech, null],
+        ];
+        await open(lang, "bandwidthLowCut");
+        await go("position");
+        await page.waitFor(`${q(part("result"))}?.dataset.step === "position"`);
+        await page.eval(`Promise.all(${q(".stk__track")}.getAnimations().map(a => a.finished))`);
+        for (const [name, speech, high] of combos)
+            for (const list of ADVICE_SETS) {
+                const { results, advice } = adviceState(list);
+                await page.eval(`window.__oldResult = ${q(part("result"))}; ${mock}.mutate((s) => {
+                    Object.assign(s.results, ${JSON.stringify(results)}, { bandwidth: ${JSON.stringify(speech)} });
+                    Object.assign(s.advice, ${JSON.stringify(advice)});
+                    s.speechBandwidth = ${JSON.stringify(speech)};
+                })`);
+                await page.waitFor(`${q(part("result"))} !== window.__oldResult && !!${q(part("position-bandwidth"))}`);
+                await page.eval(`${doc}.fonts.ready.then(() => 1)`);
+                const label = `${lang} ${name}，${list.length} 条建议`;
+                run.eq(await count(`${part("result")} .res__acts li`), list.length, `${label}：右栏的建议条数`);
+                const note = high
+                    ? { bars: [R(high[0], S.low)], titles: [[high[1], copy.lowPath]] }
+                    : { plain: [copy.ok], bars: [R(S.low)], titles: [[copy.lowPath]] };
+                await checkNote(part("position-bandwidth"), note, `${label}：距离页`);
+                run.eq(
+                    await page.eval(`${q(`${part("result")} ${spec} svg`)}?.viewBox.baseVal.height`),
+                    92,
+                    `${label}：频谱图保持 92`,
+                );
+                const fit = await positionFit();
+                if (list.length <= MUST_FIT[lang]) {
+                    run.check(fit.over <= 0, `${label}：距离页右栏不需要滚动（多出 ${fit.over} px）`);
+                    run.check(fit.recVisible, `${label}：推荐距离完整可见（余量 ${fit.slack} px）`);
+                } else
+                    run.check(
+                        fit.hasRec && (fit.over <= 0 || fit.focusable),
+                        `${label}：放不下时右栏可以用键盘聚焦滚动到推荐距离（多出 ${fit.over} px）`,
+                    );
+                run.log(`  ${label}：${fit.over > 0 ? `差 ${fit.over}` : `余量 ${fit.slack}`} px`);
+                run.eq(await pageLayoutProblems(page, doc, win), [], `${label}：距离页不裁字、不压字`);
+            }
     }
 } finally {
     await browser.close();

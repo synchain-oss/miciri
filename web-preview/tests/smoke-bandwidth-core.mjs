@@ -5,6 +5,7 @@ import {
     bannersFor,
     lowCutMessage,
     resultModel,
+    shortBandwidthMessage,
     voiceBandwidthMessage,
 } from "../../web/app/flow/flow-core.js";
 import flowStrings from "../../web/app/flow/flow-strings.js";
@@ -80,6 +81,37 @@ run.eq(
         .sort(),
     Object.keys(TONES).sort(),
     "两页结论的每个词条都定了颜色",
+);
+// 距离页右栏的短句：每条红色的结论都有短句，变量沿用原句；高频正常与无法判断没有短句（照原句显示）。
+// 短句的键三种语言都要有，占位符与原句一致（原句带频率的，短句也带）
+const SHORT = {
+    "flow.bw.voice.ok.dark": "flow.bw.s.dark",
+    "flow.bw.voice.cutoff": "flow.bw.s.cutoff",
+    "flow.bw.voice.path": "flow.bw.s.lacking",
+    "flow.bw.voice.mic": "flow.bw.s.lacking",
+    "flow.bw.voice.unknown": "flow.bw.s.lacking",
+    "flow.bw.voice.path.khz": "flow.bw.s.lacking.khz",
+    "flow.bw.lowcut.path": "flow.bw.s.lowcut",
+    "flow.bw.lowcut.voice": "flow.bw.s.lowcut",
+};
+const holes = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
+for (const [key, tone] of Object.entries(TONES)) {
+    const vars = { khz: "7.5", hz: 300 };
+    const short = shortBandwidthMessage({ key, vars });
+    run.eq(short, tone === "red" ? { key: SHORT[key], vars } : null, `${key} 的短句`);
+    if (!short) continue;
+    for (const lang of ["zh", "en", "fr"]) {
+        const text = flowStrings[lang][short.key];
+        run.check(typeof text === "string" && text.length > 0, `${short.key} 有 ${lang} 词条`);
+        run.eq(holes(text ?? ""), holes(flowStrings[lang][key]), `${short.key} 的 ${lang} 占位符与 ${key} 一致`);
+    }
+}
+run.eq(
+    Object.keys(flowStrings.zh)
+        .filter((key) => key.startsWith("flow.bw.s."))
+        .sort(),
+    [...new Set(Object.values(SHORT))].sort(),
+    "每个短句词条都有对应的结论",
 );
 run.eq(bannersFor(snap, "report"), [], "报告页不生成横幅");
 run.eq(voiceBandwidthMessage({ state: "ok", stale: true }), null, "连接页不显示过期的结论");

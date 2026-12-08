@@ -1349,6 +1349,27 @@ export function bandwidthTone(key) {
     return BANDWIDTH_AMBER.has(key) ? "amber" : "red";
 }
 
+// 真问题的短句：每种问题一句，只说是什么问题，不写原因和做法；高频缺失的几种原因合成一句，带频率的保留频率。
+const BANDWIDTH_SHORT = {
+    "flow.bw.voice.ok.dark": "flow.bw.s.dark",
+    "flow.bw.voice.cutoff": "flow.bw.s.cutoff",
+    "flow.bw.voice.path": "flow.bw.s.lacking",
+    "flow.bw.voice.mic": "flow.bw.s.lacking",
+    "flow.bw.voice.unknown": "flow.bw.s.lacking",
+    "flow.bw.voice.path.khz": "flow.bw.s.lacking.khz",
+    "flow.bw.lowcut.path": "flow.bw.s.lowcut",
+    "flow.bw.lowcut.voice": "flow.bw.s.lowcut",
+};
+
+/**
+ * 距离页右栏用的短句：右栏还要放建议、频谱图和推荐距离，放不下完整的结论（完整的原句放在条的 title 里）。
+ * 变量沿用原句。只有真问题有短句：高频正常不是问题，照原句做普通文字；无法判断不在距离页出现。没有短句时返回 null。
+ */
+export function shortBandwidthMessage(m) {
+    const key = m && Object.hasOwn(BANDWIDTH_SHORT, m.key) ? BANDWIDTH_SHORT[m.key] : null;
+    return key ? { key, vars: m.vars } : null;
+}
+
 /**
  * 一页结果的数据。没有对应结果时返回 null（调用方回退到准备页）。
  * 缺 bands（旧的原生端）时结果页照常画读数，只是没有区间条和依赖档位边界的建议，不退回准备页。

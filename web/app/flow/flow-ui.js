@@ -26,6 +26,7 @@ import {
     voiceBandwidthMessage,
     lowCutMessage,
     bandwidthTone,
+    shortBandwidthMessage,
 } from "./flow-core.js";
 import { ic, STATE_ICON } from "./icons.js";
 import { phraseEntry } from "../phrase/phrase-ui.js";
@@ -135,9 +136,12 @@ function banner(b, ctx) {
 // 真问题是红色），按消息原来的顺序排，同色的几条合在一个横幅里，一条一行、只用一个图标（与页面顶部横幅一样用 alert）。
 // 横幅不带 role="alert"：连接页的结论由外壳上常驻的公告区播报，再加一个会念两遍。
 // 每条消息单独成块并带 BANDWIDTH_MESSAGE 类，公告区按块取文字、用换行隔开，不会粘成一句。
+// short：条里换成短句（距离页右栏），完整的原句一条一行写进条的 title，鼠标停在条上能看到。
 const BANDWIDTH_MESSAGE = "pn__bw-msg";
-function bandwidthNote(messages, t, part) {
-    const line = (tag, { key, vars }) => el(tag, { class: BANDWIDTH_MESSAGE, text: t(key, vars) });
+function bandwidthNote(messages, t, part, { short = false } = {}) {
+    const text = ({ key, vars }) => t(key, vars);
+    const line = (tag, m) =>
+        el(tag, { class: BANDWIDTH_MESSAGE, text: text((short && shortBandwidthMessage(m)) || m) });
     const groups = [];
     for (const m of messages) {
         const tone = bandwidthTone(m.key);
@@ -152,7 +156,11 @@ function bandwidthNote(messages, t, part) {
             tone
                 ? el(
                       "div",
-                      { class: "sc-banner pn__bw-bar", data: { tone } },
+                      {
+                          class: "sc-banner pn__bw-bar",
+                          data: { tone },
+                          title: short ? items.map(text).join("\n") : null,
+                      },
                       ic("alert", 16),
                       el(
                           "span",
@@ -820,9 +828,11 @@ function resultPage(state, id, m, ctx) {
     const { t } = ctx;
     const k = STEP_KEY[id];
     const col = el("div", { class: "pn__col" });
+    // 距离页右栏有高频、低频的警告条时收紧间距（flow.css 按 data-bw-warn）
+    const bwWarn = [m.voiceBandwidth, m.voiceLowCut].some((x) => x && bandwidthTone(x.key));
     const viz = el("div", {
         class: `pn__viz${m.bandwidth ? " pn__viz--bw" : ""}`,
-        data: { "low-cut": m.voiceLowCut ? "1" : null },
+        data: { "low-cut": m.voiceLowCut ? "1" : null, "bw-warn": bwWarn ? "1" : null },
         tabindex: m.voiceLowCut ? "0" : null,
     });
     const multi = m.cards.length > 1;
@@ -913,8 +923,11 @@ function resultPage(state, id, m, ctx) {
         m.side ? viz : col,
         lead,
         acts,
+        // 右栏还要放建议、频谱图和推荐距离：高频、低频的警告用短句，和建议一样（完整的原句在条的 title 里）
         m.voiceBandwidth || m.voiceLowCut
-            ? bandwidthNote([m.voiceBandwidth, m.voiceLowCut].filter(Boolean), t, "position-bandwidth")
+            ? bandwidthNote([m.voiceBandwidth, m.voiceLowCut].filter(Boolean), t, "position-bandwidth", {
+                  short: true,
+              })
             : null,
         m.voiceSpectrum ? voiceSpectrumBlock(m.voiceSpectrum, state.bands, t, { width: 272, height: 92 }) : null,
         recDistLine(m.rec, ctx),
