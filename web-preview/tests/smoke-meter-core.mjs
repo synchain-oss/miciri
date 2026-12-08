@@ -6,7 +6,8 @@
 //   ③ 人声式的读数序列（每次读取间的峰值忽高忽低）：液面最高处与峰值线一致，不再被均方根拉低一截；
 //   ④ 远距离条的接线：液面只看峰值，源码里不再用均方根喂液面；
 //   ⑤ 反例：把液面改回按均方根画，这里的断言会变红；
-//   ⑥ 管外的圆点（口水音、喷麦、齿音）：出现、不出现（没做完、0 次、旧工程没有这一项）、过期、标签错开与不出管顶。
+//   ⑥ 管外的圆点（口水音、喷麦、齿音）：出现、不出现（没做完、0 次、旧工程没有这一项）、过期（调过增益三个一起过期，
+//      经模拟宿主走调增益前、调增益后、重测位置步三种情形）、标签错开与不出管顶。
 //
 // 用法：node web-preview/tests/smoke-meter-core.mjs [仓库根]
 
@@ -116,15 +117,76 @@ run.eq(
     "旧工程读回没有最响一次（null 或没有这个键）：不画",
 );
 run.eq(ids(withSteps({ click: DONE.click })), ["mouth"], "没有喷麦、齿音区段：只有口水音");
+// 三个圆点都是位置步那一次的绝对电平：齿音区段随增益过期，三个圆点就都过期（喷麦、口水音的区段本身不过期）
 run.eq(
     markList(withSteps({ ...DONE, sibilance: { ...DONE.sibilance, stale: true } })).map((m) => m.stale),
-    [false, false, true],
-    "只有齿音过期（调过增益）：只有它的圆点过期",
+    [true, true, true],
+    "齿音区段过期（调过增益）：三个圆点都过期，位置步仍是 done 也一样",
+);
+run.eq(
+    markList(withSteps({ ...DONE, sibilance: { ...DONE.sibilance, stale: true, events: 0, loudestDbfs: 0 } })).map(
+        (m) => [m.id, m.stale],
+    ),
+    [
+        ["mouth", true],
+        ["plosive", true],
+    ],
+    "齿音 0 次不画圆点，它的区段过期照样让另外两个圆点过期",
+);
+run.eq(
+    markList(withSteps({ ...DONE, click: { ...DONE.click, stale: true } })).map((m) => m.stale),
+    [true, false, false],
+    "只有口水音自己的区段过期：只有它的圆点过期（各自区段的过期照旧生效）",
 );
 run.check(
     markList(withSteps(DONE, "stale")).every((m) => m.stale),
     "位置步过期（挪过位置）：三个圆点都过期",
 );
+{
+    // 反例：只看位置步与各自区段（旧做法），同样的状态里喷麦、口水音的圆点不过期
+    const st = withSteps({ ...DONE, sibilance: { ...DONE.sibilance, stale: true } });
+    const oldStale = (sec) => !!sec.stale || st.steps.position.status === "stale";
+    run.eq(
+        [st.results.click, st.results.plosive].map(oldStale),
+        [false, false],
+        "反例：旧做法在齿音过期后仍把喷麦、口水音画成不过期",
+    );
+}
+
+// 经模拟宿主走一遍：调增益前不过期 → 报告页“我调了增益”后三个都过期、喷麦与口水音的结果不变 → 重测位置步后恢复
+{
+    const { createMockBackend } = await import(pathToFileURL(path.join(ROOT, "web-preview/mock/backend.js")).href);
+    const b = createMockBackend();
+    const dots = async () =>
+        markList(await b.requestInitialState())
+            .filter((m) => m.kind === "dot")
+            .map((m) => [m.id, m.stale]);
+    const fresh = [
+        ["mouth", false],
+        ["plosive", false],
+        ["sibilance", false],
+    ];
+    b.sim.complete(["gain", "quiet", "room", "position"]);
+    run.eq(await dots(), fresh, "模拟宿主：调增益前三个圆点都不过期");
+    const before = await b.requestInitialState();
+    b.sim.complete(["gain"]);
+    run.eq(await dots(), fresh, "模拟宿主：只重测增益步、没报调过增益：圆点不过期（与齿音同一口径）");
+    run.eq(await b.reportChange("gain"), { ok: true }, "模拟宿主：报告调过增益");
+    const after = await b.requestInitialState();
+    run.eq(
+        await dots(),
+        fresh.map(([id]) => [id, true]),
+        "模拟宿主：调过增益，三个圆点都过期",
+    );
+    run.eq(
+        [after.results.plosive, after.results.click],
+        [before.results.plosive, before.results.click],
+        "模拟宿主：调过增益，喷麦、口水音的结果原样不变（不过期，档位与颜色不变）",
+    );
+    run.eq([after.results.plosive.stale, after.results.click.stale], [false, false], "前提：两项结果自己没有过期");
+    b.sim.complete(["position"]);
+    run.eq(await dots(), fresh, "模拟宿主：调增益后重测位置步，三个圆点恢复不过期");
+}
 
 // 标签错开：三个峰值很接近时按 LABEL_GAP 往上错开；挤到满刻度附近时从管顶往下排，不推出管
 const TUBE = 348;

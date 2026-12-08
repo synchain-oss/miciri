@@ -36,8 +36,9 @@ window.__MICIRI_MOCK__ = createMockBackend({
     scaleLocked: query.get("locked") === "1",
     phases: query.get("phases") === "auto" ? "auto" : "manual",
 });
-// scene=bandwidth… 打开预置的带宽检查场景。
-const bandwidthPages = {
+// scene=bandwidth… 打开预置的带宽检查场景；scene=staleGain 打开报告过调增益之后的位置页（电平管上三个圆点都过期）。
+const fixturePages = {
+    staleGain: "position",
     bandwidthOk: "connect",
     bandwidthDark: "connect",
     bandwidthLowCut: "connect",
@@ -66,9 +67,9 @@ if (Object.hasOwn(PHRASE_SCENES, scene)) {
     }
     mock.mutate((s) => Object.assign(s, snapshot, { lang, uiScale, guideSeen: s.guideSeen }));
     mock.setNavRaw(snapshot.nav);
-} else if (Object.hasOwn(bandwidthPages, scene)) {
+} else if (Object.hasOwn(fixturePages, scene)) {
     mock.mutate((s) => Object.assign(s, SCENES[scene](), { lang, uiScale, guideSeen: s.guideSeen }));
-    mock.setNavRaw({ ...defaultNav(), page: bandwidthPages[scene] });
+    mock.setNavRaw({ ...defaultNav(), page: fixturePages[scene] });
 }
 frame.src = "../web/app/shell/index.html";
 

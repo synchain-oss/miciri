@@ -152,6 +152,9 @@ export function markList(state) {
     }
     // 0 次时“最响一次”不是测量值（原生留 0），读回的旧工程没有这一项（null），都不画圆点
     if (hasDone(state, "position")) {
+        // 三个圆点都是位置步那一次的绝对电平，增益一变三个都不再准。喷麦、口水音的结论是比值和次数，原生不随增益
+        // 把它们标过期（卡片照旧）；齿音区段随增益（以及挪位置、换房间、采样率变了）过期，就拿它当这一次绝对电平的过期标志
+        const levelStale = staleOf(state, "position", r.sibilance);
         for (const [id, name, countKey] of DOTS) {
             const sec = r[name];
             if (!sec || !(sec[countKey] > 0) || !isNum(sec.loudestDbfs)) continue;
@@ -160,7 +163,7 @@ export function markList(state) {
                 kind: "dot",
                 mean: sec.loudestDbfs,
                 tone: sec.tone && sec.tone !== "none" ? sec.tone : "gray",
-                stale: staleOf(state, "position", sec),
+                stale: levelStale || !!sec.stale,
             });
         }
     }
