@@ -11,6 +11,8 @@ const run = createRun("人声带宽（页面）");
 
 // 距离页右栏的建议：0–4 条。“可能离远了”的“靠近一点”排第一（有它时 D/R 的“靠近一点”不重复），
 // 之后按卡的顺序接最长的卡片短提示：口水音（“依然较差、喝点水”那一条最长）、齿音、喷麦；四条是右栏最多的情况。
+// 右栏最多列 ACTS_MAX 条，多出来的写一行“另有 N 条建议”，指到报告里标红的卡（每条提示都在那张卡的详情里）。
+const ACTS_MAX = 2;
 const POOR = SCENES.voicePoor().results;
 const FAR = SCENES.maybeTooFar().results.distance;
 const FINE = SCENES.bandwidthLowCut().results;
@@ -22,6 +24,12 @@ const ADVICE_SETS = [
     ["closer", "plosive", "sibilance", "click"],
 ];
 const TIP_ADVICE = { plosive: "pop-filter-or-back-off", sibilance: "angle-soften-de-ess", click: "drink-water" };
+// 每条建议在右栏的词条，以及它在报告上属于哪张卡（“靠近一点”不会被省掉：它总在第一条）
+const ACT_KEY = {
+    closer: "flow.pr.a.closer",
+    ...Object.fromEntries(Object.entries(TIP_ADVICE).map(([id, tip]) => [id, `flow.tip.s.${tip}`])),
+};
+const CARD_OF = { plosive: "plosive", sibilance: "sib", click: "mouth" };
 function adviceState(list) {
     const results = { distance: list.includes("closer") ? FAR : FINE.distance };
     const advice = { distance: list.includes("closer") ? "move-closer" : "none" };
@@ -31,9 +39,8 @@ function adviceState(list) {
     }
     return { results, advice };
 }
-// 右栏必须不滚动的建议条数上限（按语言）。超过时余量太小或已经放不下（见日志里的余量），只要求右栏能用键盘聚焦滚动：
-// 余量只剩 0–1 px 的组合（法语两条建议、中文四条建议）不硬性要求，免得字形渲染差一点就误报
-const MUST_FIT = { zh: 3, en: 2, fr: 1 };
+// 原来这里按语言给了“必须不滚动”的建议条数上限（zh 3、en 2、fr 1），超过时只要求能键盘聚焦滚动。
+// 右栏最多列两条建议、“可能离远了”的说明改短以后，所有情况、三种语言、0–4 条建议都要求不滚动
 if (!findBrowser()) run.skip(NO_BROWSER_HINT);
 const server = await startStaticServer(repoRoot());
 const browser = await launchBrowser({ width: 1400, height: 1000 });
@@ -71,12 +78,17 @@ try {
     // 按消息顺序排，同色几条合在一个条里，一个图标、一条一行；条不带 role（读屏播报只由公告区负责，否则会念两遍）。
     // plain 列普通文字里的词，bars 按显示顺序列 [颜色, [每条消息里的一个词]]。
     // 距离页的条用短句：给了 titles（每个条一组，列完整原句里的一个词）时，bars 里写的是整条短句，条里的文字必须正好是它，
-    // 条的 title 一条一行写完整的原句；没给 titles（连接页）时条里是完整的原句，条上没有 title。
+    // 条的 title 一条一行写完整的原句；读屏不读短句（aria-hidden），读的是另放的视觉隐藏的完整原句，和 title 一条一行相同。
+    // 没给 titles（连接页）时条里是完整的原句，条上没有 title，读屏读到的就是看得见的文字。
     // 词条里有不换行空格（法语的 kHz 前），比对前和 read() 一样把空白归一成普通空格。
     const flat = (s) => s.replace(/\s+/g, " ");
     const checkNote = async (host, { plain = [], bars = [], titles = null }, label) => {
         const got = await page.eval(`(() => {
             const box = (n) => n.getBoundingClientRect();
+            // 读屏读得到的文字：跳过 aria-hidden 的子树，每个文字节点一段
+            const spoken = (n) => n.nodeType === 3
+                ? (n.textContent.trim() ? [n.textContent] : [])
+                : n.getAttribute?.("aria-hidden") === "true" ? [] : [...n.childNodes].flatMap(spoken);
             const ps = [...${doc}.querySelectorAll(${JSON.stringify(`${host} > p`)})];
             return {
                 plain: ps.map((n) => n.textContent).join("\\n"),
@@ -89,7 +101,10 @@ try {
                     top: box(b).top,
                     lines: [...b.querySelectorAll(".pn__bw-msg")].map((n) => ({
                         text: n.textContent, top: box(n).top, bottom: box(n).bottom,
+                        hidden: n.getAttribute("aria-hidden") === "true",
                     })),
+                    spoken: spoken(b),
+                    srOnly: [...b.querySelectorAll(".sr-only")].map((n) => box(n).width <= 1 && box(n).height <= 1),
                 })),
             };
         })()`);
@@ -116,7 +131,31 @@ try {
                     full.length === titles[i].length && titles[i].every((w, j) => flat(full[j]).includes(w)),
                     `${label}：${tone} 条的 title 一条一行是完整的原句（${titles[i].join("、")}）`,
                 );
-            } else run.eq(b.title, null, `${label}：${tone} 条没有 title`);
+                run.check(
+                    b.lines.length > 0 && b.lines.every((l) => l.hidden),
+                    `${label}：${tone} 条里看得见的短句对读屏隐藏`,
+                );
+                run.eq(
+                    b.spoken.map(flat),
+                    full.map(flat),
+                    `${label}：${tone} 条读屏读到的是完整的原句（与 title 一条一行相同），不是短句`,
+                );
+                run.check(
+                    b.srOnly.length === full.length && b.srOnly.every(Boolean),
+                    `${label}：${tone} 条给读屏的完整原句视觉隐藏`,
+                );
+            } else {
+                run.eq(b.title, null, `${label}：${tone} 条没有 title`);
+                run.check(
+                    b.srOnly.length === 0 && b.lines.every((l) => !l.hidden),
+                    `${label}：${tone} 条读屏读到的就是看得见的文字（没有隐藏的短句、没有另放的原句）`,
+                );
+                run.eq(
+                    b.spoken.map(flat),
+                    b.lines.map((l) => flat(l.text)),
+                    `${label}：${tone} 条读屏读到的文字与看得见的一致`,
+                );
+            }
             run.check(
                 b.lines.every((l, j) => j === 0 || l.top >= b.lines[j - 1].bottom - 1),
                 `${label}：${tone} 条里每条各起一行`,
@@ -269,6 +308,7 @@ try {
                 ),
             );
         const S = {
+            dark: short("dark"),
             lacking: short("lacking"),
             low: short("lowcut", { hz: 300 }),
             path75: short("lacking.khz", { khz: 7.5 }),
@@ -704,34 +744,47 @@ try {
         await page.waitFor(`!${q(notice)}`);
         run.eq(await read(notice), null, "报告隐藏过期结果");
 
-        // 距离页右栏：五种组合 × 0–4 条建议。条里是短句、title 是完整原句，频谱图保持 92；
-        // 建议条数不超过 MUST_FIT 时右栏不需要滚动、推荐距离完整可见，超过时至少能用键盘聚焦右栏滚动（余量写进日志）。
+        // 距离页右栏：各种人声结论 × 0–4 条建议，三种语言都要求右栏不需要滚动、推荐距离完整可见（余量写进日志）。
+        // 条里是短句、title 与读屏是完整原句；有频谱图时保持 92；只有低频结论时右栏才能键盘聚焦。
+        // 建议只列前两条（编号 1、2），多出来的写一行不编号的“另有 N 条建议”，两条及以下没有这一行。
         // 朗读结果、各卡的结果与建议一起换（results 变了页面才重画），等结果面板换成新节点再量
         const lowSpeech = SCENES.bandwidthLowCut().speechBandwidth;
+        const asSpeech = (scene) => ({ ...SCENES[scene]().connect.bandwidth, source: "speech" });
+        // [名字, 朗读结果, 结论块]：两条警告与只有低频时右栏加宽、可聚焦；只有高频警告、只有高频正常、没有人声结论时不加宽、不可聚焦
         const combos = [
             [
                 "话筒缺高频加低频缺失",
                 { ...lowSpeech, state: "lacking", cause: "mic", lackingFromHz: 8000 },
-                [S.lacking, copy.mic],
+                { bars: [R(S.lacking, S.low)], titles: [[copy.mic, copy.lowPath]] },
             ],
             [
                 "路径截断 7.5 kHz 加低频缺失",
                 { ...lowSpeech, state: "lacking", cause: "path", voiceCutoffHz: 7500, lackingFromHz: 7500 },
-                [S.path75, copy.path75],
+                { bars: [R(S.path75, S.low)], titles: [[copy.path75, copy.lowPath]] },
             ],
             [
                 "高频异常 13 kHz 加低频缺失",
                 { ...lowSpeech, state: "cutoff", cause: "path", voiceCutoffHz: 13000, lackingFromHz: 13000 },
-                [S.cutoff, copy.cutoff],
+                { bars: [R(S.cutoff, S.low)], titles: [[copy.cutoff, copy.lowPath]] },
             ],
-            ["电话频带", SCENES.bandwidthPhone().speechBandwidth, [S.phone, copy.phoneHigh]],
-            ["只有低频缺失", lowSpeech, null],
+            [
+                "电话频带",
+                SCENES.bandwidthPhone().speechBandwidth,
+                { bars: [R(S.phone, S.low)], titles: [[copy.phoneHigh, copy.lowPath]] },
+            ],
+            ["只有低频缺失", lowSpeech, { plain: [copy.ok], bars: [R(S.low)], titles: [[copy.lowPath]] }],
+            ["只有高频偏暗", asSpeech("bandwidthDark"), { bars: [R(S.dark)], titles: [[copy.dark]] }],
+            ["只有话筒缺高频", asSpeech("bandwidthMic"), { bars: [R(S.lacking)], titles: [[copy.mic]] }],
+            ["只有高频正常", SCENES.bandwidthSpeech().speechBandwidth, { plain: [copy.ok] }],
+            ["没有人声结论", null, null],
         ];
         await open(lang, "bandwidthLowCut");
         await go("position");
         await page.waitFor(`${q(part("result"))}?.dataset.step === "position"`);
         await page.eval(`Promise.all(${q(".stk__track")}.getAnimations().map(a => a.finished))`);
-        for (const [name, speech, high] of combos)
+        const actText = (key, vars = {}) =>
+            flat(Object.entries(vars).reduce((s, [k, v]) => s.split(`{${k}}`).join(String(v)), flowStrings[lang][key]));
+        for (const [name, speech, note] of combos)
             for (const list of ADVICE_SETS) {
                 const { results, advice } = adviceState(list);
                 await page.eval(`window.__oldResult = ${q(part("result"))}; ${mock}.mutate((s) => {
@@ -739,31 +792,107 @@ try {
                     Object.assign(s.advice, ${JSON.stringify(advice)});
                     s.speechBandwidth = ${JSON.stringify(speech)};
                 })`);
-                await page.waitFor(`${q(part("result"))} !== window.__oldResult && !!${q(part("position-bandwidth"))}`);
+                await page.waitFor(
+                    `${q(part("result"))} !== window.__oldResult && ${q(part("result"))}?.dataset.step === "position"`,
+                );
                 await page.eval(`${doc}.fonts.ready.then(() => 1)`);
                 const label = `${lang} ${name}，${list.length} 条建议`;
-                run.eq(await count(`${part("result")} .res__acts li`), list.length, `${label}：右栏的建议条数`);
-                const note = high
-                    ? { bars: [R(high[0], S.low)], titles: [[high[1], copy.lowPath]] }
-                    : { plain: [copy.ok], bars: [R(S.low)], titles: [[copy.lowPath]] };
-                await checkNote(part("position-bandwidth"), note, `${label}：距离页`);
+                const got = await page.eval(`(() => {
+                    const r = ${q(part("result"))};
+                    const more = r.querySelector('[data-part="acts-more"]');
+                    return {
+                        acts: [...r.querySelectorAll(".res__acts li")].map((li) => ({
+                            n: li.querySelector(".pn__n")?.textContent ?? null,
+                            text: li.lastElementChild.textContent,
+                        })),
+                        more: more && {
+                            text: more.textContent,
+                            role: more.getAttribute("role"),
+                            numbered: !!more.closest("ol, li") || !!more.querySelector(".pn__n"),
+                            live: !!more.closest("[aria-live], [role=status], [role=alert]"),
+                        },
+                    };
+                })()`);
+                const shown = list.slice(0, ACTS_MAX);
                 run.eq(
-                    await page.eval(`${q(`${part("result")} ${spec} svg`)}?.viewBox.baseVal.height`),
-                    92,
-                    `${label}：频谱图保持 92`,
+                    got.acts.map((a) => a.n),
+                    shown.map((_, i) => String(i + 1)),
+                    `${label}：右栏列 ${shown.length} 条建议，编号从 1 起`,
+                );
+                run.eq(
+                    got.acts.map((a) => flat(a.text)),
+                    shown.map((id) => actText(ACT_KEY[id])),
+                    `${label}：列的是前 ${shown.length} 条（“靠近一点”在第一条，其余按卡的顺序）`,
+                );
+                const extra = list.length - ACTS_MAX;
+                if (extra > 0) {
+                    run.eq(
+                        got.more && flat(got.more.text),
+                        actText(extra === 1 ? "flow.rs.more.one" : "flow.rs.more", { n: extra }),
+                        `${label}：建议下面一行写另有 ${extra} 条，指到报告里标红的卡`,
+                    );
+                    run.check(
+                        got.more && got.more.role === null && !got.more.numbered && !got.more.live,
+                        `${label}：“另有”那一行是普通文字：不编号、不带 role、不在公告区里`,
+                    );
+                } else run.eq(got.more, null, `${label}：两条及以下没有“另有”那一行`);
+                if (note) await checkNote(part("position-bandwidth"), note, `${label}：距离页`);
+                else run.eq(await count(part("position-bandwidth")), 0, `${label}：没有人声结论时没有结论块`);
+                run.eq(
+                    await page.eval(`${q(`${part("result")} ${spec} svg`)}?.viewBox.baseVal.height ?? null`),
+                    speech ? 92 : null,
+                    `${label}：${speech ? "频谱图保持 92" : "没有频谱图"}`,
                 );
                 const fit = await positionFit();
-                if (list.length <= MUST_FIT[lang]) {
-                    run.check(fit.over <= 0, `${label}：距离页右栏不需要滚动（多出 ${fit.over} px）`);
-                    run.check(fit.recVisible, `${label}：推荐距离完整可见（余量 ${fit.slack} px）`);
-                } else
-                    run.check(
-                        fit.hasRec && (fit.over <= 0 || fit.focusable),
-                        `${label}：放不下时右栏可以用键盘聚焦滚动到推荐距离（多出 ${fit.over} px）`,
-                    );
+                run.check(fit.over <= 0, `${label}：距离页右栏不需要滚动（多出 ${fit.over} px）`);
+                run.check(fit.recVisible, `${label}：推荐距离完整可见（余量 ${fit.slack} px）`);
+                const low = !!note?.titles?.some((ts) => ts.includes(copy.lowPath));
+                run.eq(
+                    fit.focusable,
+                    low,
+                    `${label}：右栏${low ? "可以" : "不能"}键盘聚焦（tabindex 只在有低频结论时给）`,
+                );
                 run.log(`  ${label}：${fit.over > 0 ? `差 ${fit.over}` : `余量 ${fit.slack}`} px`);
                 run.eq(await pageLayoutProblems(page, doc, win), [], `${label}：距离页不裁字、不压字`);
             }
+
+        // 报告：右栏省掉的每条建议，在报告上对应的那张卡标红（较差），点开详情能看到这条建议（详情里是完整的那一句）
+        for (const list of ADVICE_SETS.filter((l) => l.length > ACTS_MAX)) {
+            await open(lang, "bandwidthLowCut");
+            const { results, advice } = adviceState(list);
+            await page.eval(`${mock}.mutate((s) => {
+                Object.assign(s.results, ${JSON.stringify(results)});
+                Object.assign(s.advice, ${JSON.stringify(advice)});
+            })`);
+            await go("report");
+            await page.waitFor(`!!${q(part("report-page"))}`);
+            for (const id of list.slice(ACTS_MAX)) {
+                const card = CARD_OF[id];
+                const label = `${lang} ${list.length} 条建议时省掉的${card}`;
+                const face = await page.eval(`(() => {
+                    const c = ${q(`${part("report-page")} .rc[data-card="${card}"]`)};
+                    if (!c) return null;
+                    const cs = ${win}.getComputedStyle(c);
+                    return {
+                        tone: c.dataset.tone,
+                        border: cs.borderTopColor.replace(/\\s+/g, ""),
+                        red: ${win}.getComputedStyle(${doc}.documentElement).getPropertyValue("--sem-red").replace(/\\s+/g, ""),
+                    };
+                })()`);
+                run.check(
+                    face?.tone === "red" && face.red !== "" && face.border.startsWith(`rgba(${face.red},`),
+                    `${label}：报告上这张卡标红（data-tone=red，顶边是红色：${face?.border}）`,
+                );
+                await click(`${part("card-open")}[data-card="${card}"]`);
+                await page.waitFor(`${doc}.querySelector(".dt")?.dataset.card === ${JSON.stringify(card)}`);
+                const notes = await read(detailNotes);
+                run.check(
+                    !!notes && flat(notes).includes(actText(`flow.tip.${TIP_ADVICE[id]}`)),
+                    `${label}：详情里能看到这条建议`,
+                );
+                await click(part("detail-close"));
+            }
+        }
     }
 } finally {
     await browser.close();

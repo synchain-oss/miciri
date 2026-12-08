@@ -342,6 +342,8 @@ export default {
         "flow.cd.clip": "削波 {n} 次",
         "flow.cd.flat": "波峰被削平 {n} 处",
         "flow.rs.title": "{name}：测试结果",
+        "flow.rs.more": "另有 {n} 条建议，点开报告里标红的卡查看。",
+        "flow.rs.more.one": "另有 1 条建议，点开报告里标红的卡查看。",
         "flow.btn.next.quiet": "下一步：底噪",
         "flow.btn.next.room": "下一步：房混",
         "flow.btn.next.pos": "下一步：距离",
@@ -453,7 +455,7 @@ export default {
         "flow.rf.a2": "等周围安静下来再拍",
         "flow.rf.a3": "如果设备有降噪或噪声门，关掉后再拍一次",
         "flow.pr.e.unknown": "此处反映不同测量之间位置的相对距离。",
-        "flow.pr.e.maybe-too-far": "可能离话筒较远：信噪比偏低，按房混估算，这个距离可能偏远。仅作为提醒而非警告。",
+        "flow.pr.e.maybe-too-far": "可能离话筒有点远，仅作提醒。",
         "flow.pr.e.closer": "和上次比，有更近的迹象：三项读数（D/R、喷麦、齿音）里有 {n} 项指向离话筒更近。",
         "flow.pr.e.farther": "和上次比，有更远的迹象：三项读数（D/R、喷麦、齿音）里有 {n} 项指向离话筒更远。",
         "flow.pr.e.no-change": "和上次比，距离没有明显变化。",
@@ -844,6 +846,8 @@ export default {
         "flow.cd.clip": "Clipped {n} times",
         "flow.cd.flat": "{n} flattened peaks",
         "flow.rs.title": "{name}: test result",
+        "flow.rs.more": "{n} more suggestions: click the red cards in the report.",
+        "flow.rs.more.one": "1 more suggestion: click the red cards in the report.",
         "flow.btn.next.quiet": "Next: Noise floor",
         "flow.btn.next.room": "Next: Room reverb",
         "flow.btn.next.pos": "Next: Distance",
@@ -968,8 +972,7 @@ export default {
         "flow.rf.a2": "Wait until the surroundings are quiet",
         "flow.rf.a3": "Turn off any device noise reduction or gate, then clap again",
         "flow.pr.e.unknown": "This area shows the relative distance between positions across different measurements.",
-        "flow.pr.e.maybe-too-far":
-            "You may be far from the mic: the signal-to-noise ratio is low, and judging by the room reverb the distance may be on the far side. This is only a reminder, not a warning.",
+        "flow.pr.e.maybe-too-far": "You may be a bit far from the mic. Just a reminder.",
         "flow.pr.e.closer":
             "Compared with last time there are signs you are closer: {n} of the three readings (D/R, plosives, sibilance) point to being closer to the mic.",
         "flow.pr.e.farther":
@@ -1372,6 +1375,8 @@ export default {
         "flow.cd.mouth.note": "Sur {s}\u00a0s d’enregistrement",
         "flow.cd.clip": "Écrêté {n} fois",
         "flow.cd.flat": "{n} crêtes aplaties",
+        "flow.rs.more": "{n}\u00a0autres conseils\u202f: cliquez sur les cartes rouges du rapport.",
+        "flow.rs.more.one": "Un autre conseil\u202f: cliquez sur les cartes rouges du rapport.",
         "flow.rs.title": "{name}\u202f: résultat du test",
         "flow.btn.next.quiet": "Suivant\u202f: Bruit de fond",
         "flow.btn.next.room": "Suivant\u202f: Réverbération",
@@ -1505,8 +1510,7 @@ export default {
         "flow.rf.a3":
             "Désactivez la réduction de bruit ou la noise gate de l’appareil, puis frappez à nouveau dans les mains",
         "flow.pr.e.unknown": "Cette zone montre la distance relative entre les positions de différentes mesures.",
-        "flow.pr.e.maybe-too-far":
-            "Vous êtes peut-être loin du micro\u202f: le rapport signal/bruit est faible et, d’après la réverbération, la distance semble plutôt grande. Simple rappel, pas un avertissement.",
+        "flow.pr.e.maybe-too-far": "Vous êtes peut-être un peu loin du micro. Simple rappel.",
         "flow.pr.e.closer":
             "Depuis la dernière fois, il y a des signes de rapprochement\u202f: {n} sur 3 (D/R, plosives, sibilantes).",
         "flow.pr.e.farther":

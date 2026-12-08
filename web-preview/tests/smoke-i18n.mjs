@@ -477,6 +477,8 @@ export const SENTENCE_KEYS = [
     "flow.rm.quiet.spoiled",
     "flow.pr.e.unknown",
     "flow.pr.e.conflicting",
+    "flow.rs.more",
+    "flow.rs.more.one",
 ];
 export const SENTENCE_SUFFIX = /\.(e|b|l|sub|body)$/;
 export const PHRASE_KEYS =
@@ -629,6 +631,18 @@ if (merged) {
             `${lang}：关于框的版权行应是“© 年份 持有人”，三种语言同文`,
         );
     for (const k of SENTENCE_KEYS) run.check(k in merged.zh, `整句清单里的键 ${k} 应当存在`);
+    // 距离页右栏“另有 N 条建议”：复数句带 {n}，单数句（英文要分单复数）不带；两个键三种语言都要有
+    for (const [k, hasN] of [
+        ["flow.rs.more", true],
+        ["flow.rs.more.one", false],
+    ])
+        for (const lang of ["zh", "en", "fr"]) {
+            const v = merged[lang][k];
+            run.check(
+                typeof v === "string" && v.length > 0 && v.includes("{n}") === hasN,
+                `${lang} ${k} 应当存在${hasN ? "并带 {n}" : "，不带 {n}"}`,
+            );
+        }
 }
 
 // 页面层源码里不夹全角标点（联系行的全角冒号就是这样漏进去的）
