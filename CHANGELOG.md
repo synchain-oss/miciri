@@ -122,7 +122,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - Input meter: the mouth-click, plosive and sibilance dots are all absolute levels from the same Distance run, so they expire together whenever that run's sibilance result expires, for example after you report a gain change. The meter now checks this on the dots themselves instead of relying only on the Distance step's status. In the plug-in the three dots already expired together, because a gain change marks the whole Distance step as expired; the bridge contract wrongly said that the plosive and mouth-click dots stay as they were, and is corrected. The plosive and mouth-click results, their cards and the report stay as they were ([contract change](docs/contract-changes/20261207-meter-dots-stale-after-gain.md)).
 - Report: the distance card leads with its conclusion: an icon, one word (Closer, Farther, Consistent, Mixed, Not comparable,
   Not compared) and a short note such as "2/3 readings agree" or "Adjust position, then re-test". On the ruler, "Last" and "Now" are
-  written on the dots with an arrow from last to now, replacing the "dashed last · solid now" legend. The three readings are
+  written on the dots with an arrow from last to now, replacing the "dashed last · solid now" legend; hovering over the ruler
+  says "Near on the left, far on the right; shows relative distance". The three readings are
   compact chips (name, arrow, dB, or a dash before there is anything to compare); their full names, what they measure and
   why a reading cannot be compared are in the hover note and the screen-reader text, which also keeps the full sentence.
   The recommended distance is one chip, "Suggested 15 cm" with its range. The "maybe too far" hint is a short amber tag and

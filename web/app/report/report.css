@@ -430,7 +430,7 @@
     color: var(--ink-amber);
 }
 
-/* 示意标尺：近端薰衣草、中段很淡、远端藕紫。位置只示意方向，不是距离 */
+/* 示意标尺：近端薰衣草、中段很淡、远端藕紫。位置示意相对距离，不是厘米数 */
 .dist__cmp {
     display: flex;
     align-items: center;
