@@ -8,7 +8,7 @@ namespace miciri::testing
 {
 inline constexpr double kVoiceBandwidthRate = 48000.0;
 
-inline std::vector<double> bandwidthSpeech(bool sibilants = true, bool pauses = true)
+inline std::vector<double> bandwidthSpeech(bool sibilants = true, bool pauses = true, double f0 = 150.0)
 {
     constexpr double fs = kVoiceBandwidthRate;
     constexpr std::size_t syllables = 4;
@@ -34,7 +34,7 @@ inline std::vector<double> bandwidthSpeech(bool sibilants = true, bool pauses = 
             value = 0.8 * (band[i] + 0.12 * noise[i]);
         else
             for (int h = 1; h <= 12; ++h)
-                value += std::sin(2.0 * kPi * 150.0 * h * static_cast<double>(i) / fs) / (h * h);
+                value += std::sin(2.0 * kPi * f0 * h * static_cast<double>(i) / fs) / (h * h);
 
         const std::size_t start = fricative ? vowelSamples : 0;
         const std::size_t end = sibilants && !fricative ? vowelSamples : vowelSamples + sibilantSamples;

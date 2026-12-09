@@ -6,6 +6,7 @@
 #include <limits>
 #include <string>
 
+#include "VoiceBandwidthSynth.h"
 #include "VoiceSynth.h"
 #include "voice/VoiceDsp.h"
 #include "voice/VoiceLowCut.h"
@@ -61,6 +62,22 @@ std::vector<double> voiceOnlyHighpass(double fs)
 std::vector<double> telephoneTake(double fs)
 {
     return voice::filtered(voice::bandpass(4, 300.0, 3400.0, fs), makeTake(fs));
+}
+
+// 偏低频的底噪：白噪声上叠 1 kHz 与 60 Hz 两路一阶低通噪声，停顿里 80–200 Hz 的能量多。
+// 低切把这一段切掉后，200–1000 Hz 在 80–4000 Hz 里的占比随之升高，正好越过高频分析的谱形门。
+std::vector<double> lowFloorTake(double fs, double f0)
+{
+    const auto n = static_cast<std::size_t>(4.0 * fs);
+    auto x = whiteNoise(n, 0.001, 27);
+    const auto mid = lowpassNoise(fs, n, 0.0015, 1000.0, 41);
+    const auto rumble = lowpassNoise(fs, n, 0.002, 60.0, 43);
+    for (std::size_t i = 0; i < n; ++i)
+        x[i] += mid[i] + rumble[i];
+    addVowel(x, fs, 0.4, 0.9, f0 * 0.97, 0.3, 0.04);
+    addVowel(x, fs, 1.6, 0.9, f0, 0.3, 0.04);
+    addVowel(x, fs, 2.8, 0.9, f0 * 1.03, 0.3, 0.04);
+    return x;
 }
 } // namespace
 
@@ -170,6 +187,62 @@ TEST_CASE("人声低频缺失保护高基频、无停顿及被遮蔽的输入")
     for (std::size_t i = 0; i < x.size(); ++i)
         x[i] += (fromDb(25.0) - 1.0) * noise[i];
     CHECK(analyseVoiceLowCut(x, fs).state != LowCutState::LowCut);
+}
+
+TEST_CASE("偏低频的底噪被低切后，停顿防护不挡底噪判据")
+{
+    // 8 阶高通：底噪偏低频时，缓的高通会把测得的 3 dB 交点往下拖，这里只考防护，不考交点。
+    constexpr double fs = 48000.0;
+    const double f0 = GENERATE(170.0, 190.0);
+    CAPTURE(f0);
+    const auto x = lowFloorTake(fs, f0);
+    const auto plain = analyseVoiceLowCut(x, fs);
+    CHECK(plain.state == LowCutState::Ok);
+    CHECK(std::abs(plain.f0Hz - f0) < 10.0);
+
+    const auto r = analyseVoiceLowCut(highpass(x, 8, 300.0, fs), fs);
+    REQUIRE(r.state == LowCutState::LowCut);
+    CHECK(r.reason == LowCutReason::Path);
+    CHECK(std::abs(std::log2(r.lowCutHz / 300.0)) <= 1.0 / 3.0);
+    CHECK(r.lowCutHz >= 260.0);
+}
+
+TEST_CASE("底噪判据的截止不高出基频足够多时不报")
+{
+    // 停顿里若全是人声，底噪谱的下沿就是人声自己的基频；截止必须像人声判据一样高出基频 15% 以上。
+    constexpr double fs = 48000.0;
+    // 8 阶 270 Hz 高通在白噪声底噪上测得约 300 Hz，低于 280 Hz 基频的 1.15 倍。
+    const auto r = analyseVoiceLowCut(highpass(makeTake(fs, 280.0), 8, 270.0, fs), fs);
+    CAPTURE(r.lowCutHz, r.f0Hz);
+    CHECK(r.state != LowCutState::LowCut);
+    CHECK(r.reason == LowCutReason::HighF0);
+    CHECK(std::abs(r.f0Hz - 280.0) < 10.0);
+}
+
+TEST_CASE("没有低切结论时参考频带以下不画缺失")
+{
+    // 高基频的合成朗读过陡的高通：基频以下被压到比 200–1000 Hz 的峰值低 52 dB 以上（330 Hz 基频过 8 阶 400 Hz
+    // 时 100–160 Hz 即如此）。这段朗读的停顿不到 200 ms，底噪判据不跑，人声判据因基频偏高不下结论。
+    // 这时参考频带及以下的频段不能画成缺失：那一段的缺失只由低切着色给出，且总配着文字。
+    constexpr double fs = kVoiceBandwidthRate;
+    const auto [order, f0, cut] = GENERATE(table<int, double, double>({{4, 260.0, 300.0}, {8, 330.0, 400.0}}));
+    CAPTURE(order, f0, cut);
+    auto take = bandwidthSpeech(true, true, f0);
+    addBandwidthFloor(take);
+    const auto x = highpass(take, order, cut, fs);
+    const auto lowCut = analyseVoiceLowCut(x, fs);
+    CHECK(lowCut.state == LowCutState::Unknown);
+    CHECK(lowCut.reason == LowCutReason::HighF0);
+    const auto bandwidth = analyseVoiceBandwidth(x, fs);
+    REQUIRE(bandwidth.state != VoiceBandwidthState::Unknown);
+    auto tones = bandwidth.measures.spectrumTone;
+    tintVoiceLowCut(lowCut, tones);
+    for (std::size_t i = 0; i < kVoiceSpectrumBands; ++i)
+    {
+        CAPTURE(kVoiceSpectrumHz[i]);
+        if (kVoiceSpectrumHz[i] <= 1000.0)
+            CHECK(tones[i] != SpectrumTone::Missing);
+    }
 }
 
 TEST_CASE("人声低频 golden：结论、理由与频率读数一致", "[voice][golden]")

@@ -549,11 +549,16 @@ bool trustsCleanNoise(const voice::Spectrogram& spec, const std::vector<std::siz
                                                    std::min(center * halfBand, spec.binHz * spec.frameLength / 2.0))));
         iqrs.push_back(voice::interquartileRange(std::move(band)));
     }
+    // 平稳门（宽带标准差、分频段四分位距）与高频分析同一套；谱形门换成低切自己的一份。
+    // 高频那份看 200–1000 Hz 在 80–4000 Hz 里的占比，分辨人声与底噪主要靠底噪在 200 Hz 以下比人声多。
+    // 可 200 Hz 以下正是低切切掉的那一段：低切把它切掉，占比就被抬过门槛，防护反而挡住了要找的低切。
+    // 这里分子、分母都从人声频带的下沿起算，低切只会从两者减去同一份功率，占比只降不升，不会因低切而不放行。
+    // 代价是“停顿里全是人声”与“偏低频的底噪”之间的余量变小，所以底噪判据另要求截止高出基频（见调用处）。
     const double voicePower = voice::integrateBand(cleanNoise, spec.binHz, b::pause_guard_vshare_voice_band_hz[0],
                                                    b::pause_guard_vshare_voice_band_hz[1]);
-    const double totalPower = voice::integrateBand(cleanNoise, spec.binHz, b::pause_guard_vshare_total_band_hz[0],
+    const double abovePower = voice::integrateBand(cleanNoise, spec.binHz, b::pause_guard_vshare_voice_band_hz[0],
                                                    std::min(b::pause_guard_vshare_total_band_hz[1], maxHz));
-    voice::evaluatePauseGuard(guard, levels, std::move(iqrs), voicePower, totalPower);
+    voice::evaluatePauseGuard(guard, levels, std::move(iqrs), voicePower, abovePower, l::pause_vshare_max_db);
     return guard.passed;
 }
 } // namespace
@@ -639,8 +644,11 @@ VoiceLowCut analyseVoiceLowCut(const std::vector<double>& samples, double sample
     const auto harmonics = estimateHarmonics(spec, noise, active, sampleRate);
     if (guardPassed)
     {
+        // 截止要像人声判据一样高出基频：停顿里若全是说话人自己的声音，底噪谱的下沿就落在基频附近。
+        // 基频测不出时（没有够多的有声帧）不加这一条。
         const auto fit = noiseHinge(grid, medianCleanBands(grid, spec, clean));
-        if (fit.cutoff >= std::max(l::path_fit_min_hz, l::lowcut_min_hz) && fit.slope >= l::path_min_slope_db_oct &&
+        const double minHz = std::max({l::path_fit_min_hz, l::lowcut_min_hz, l::voice_min_f0_ratio * harmonics.f0});
+        if (fit.cutoff >= minHz && fit.slope >= l::path_min_slope_db_oct &&
             fit.attenuation >= l::path_min_attenuation_db)
             return {LowCutState::LowCut, LowCutReason::Path, fit.cutoff, harmonics.f0};
     }
