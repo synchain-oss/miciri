@@ -19,6 +19,10 @@
 // 临时造一个滚动容器，键盘 Tab 到起始在视口外的按钮：浏览器把它滚进来时框不收、对准它，再滚一点框跟着挪，
 // 目标滚出视口才收起；鼠标出来的提示遇到滚动照旧收起；
 // 提示开着时在标尺上方插进一块把它挤下去，框跟着下移、小三角仍对准鼠标进入时的横坐标，块拿掉后回到原处；
+// 临时造一个按钮核对：悬停没满 300ms 就删掉或清空 data-tip，过了 300ms 仍不出框（清空又补回、指针没离开时，
+// 移到目标的子元素上重新排队出框）；提示开着时目标里的后代切换 hidden 让目标变宽变高，框跟着挪；提示开着时目标经 class、style.display
+// （自己或祖先）被藏起来，框收起；别处的元素连改 style、class 时框不收、位置不变、也不去查目标的布局，
+// 目标的祖先改 style（没藏起来）才查、框跟着挪，框自己写 style 不引起新一轮检查；
 // 在 1.5 倍缩放下核对框的字号、内边距跟着放大（与 1 倍时成比例），位置与间距按倍率换算。
 // 没有浏览器时整套跳过（退出码 2），不是通过。
 //
@@ -528,6 +532,229 @@ try {
         "挤开目标：块拿掉后，框回到原处",
     );
     await away();
+
+    // ---- 等着出现时丢了文字、开着时目标被藏起来、无关元素的属性变动 ----
+    // 临时造一个带提示的目标：固定位置的外框 #tt-h-wrap 里一个按钮 #tt-h-b（键盘从 #tt-h-a Tab 过来），另有一个无关的 #tt-h-other，
+    // 再放一条 .tt-h-off 样式（display:none）；测完全部删掉。按钮做得够高，下面外框挪 10px 时鼠标仍停在按钮上
+    const TT = STRINGS.zh["report.dist.axis"];
+    const bEval = (js) =>
+        page.eval(`(() => {
+            const b = ${FD}.getElementById("tt-h-b");
+            ${js};
+            return 1;
+        })()`);
+    await page.eval(`(() => {
+        const d = ${FD};
+        const st = d.createElement("style");
+        st.id = "tt-h-style";
+        st.textContent = ".tt-h-off { display: none !important; }";
+        const wrap = d.createElement("div");
+        wrap.id = "tt-h-wrap";
+        Object.assign(wrap.style, { position: "fixed", left: "420px", top: "300px", zIndex: "150" });
+        const b = d.createElement("button");
+        b.id = "tt-h-b";
+        Object.assign(b.style, { width: "120px", height: "40px" });
+        b.dataset.tip = ${JSON.stringify(TT)};
+        const c = d.createElement("span"); // 按钮里居中的一小块：指针可以从按钮自己移到它上面
+        c.id = "tt-h-c";
+        Object.assign(c.style, { display: "inline-block", width: "30px", height: "30px" });
+        b.append(c);
+        wrap.append(b);
+        const a = d.createElement("button"); // 键盘从它 Tab 到按钮 B
+        a.id = "tt-h-a";
+        a.textContent = "A";
+        Object.assign(a.style, { position: "fixed", left: "560px", top: "300px" });
+        const other = d.createElement("div");
+        other.id = "tt-h-other";
+        Object.assign(other.style, { position: "fixed", left: "700px", top: "300px", width: "10px", height: "10px" });
+        d.body.append(st, a, wrap, other);
+        return 1;
+    })()`);
+
+    // 悬停没满 300ms 就把 data-tip 删掉（再一轮是清成空串）：等过 300ms，提示框仍藏着，不出一个只有小三角的空框
+    for (const [how, edit] of [
+        ["删掉", "delete b.dataset.tip"],
+        ["清空", 'b.dataset.tip = ""'],
+    ]) {
+        await away();
+        await hover("#tt-h-b");
+        await wait(100);
+        run.eq(await isHidden(), true, `等待期间（${how}）：悬停 100ms，提示框还没出来`);
+        await bEval(edit);
+        await wait(450);
+        run.eq(await isHidden(), true, `等待期间 data-tip 被${how}：过了 300ms，提示框仍藏着，不出空框`);
+        // 对照：补回文字，鼠标挪开再回来，提示框能出来（这个目标本身是可以悬停出框的）
+        await bEval(`b.dataset.tip = ${JSON.stringify(TT)}`);
+        await away();
+        await hover("#tt-h-b");
+        await shown(`等待期间（${how}）对照：补回文字后再悬停，提示框出现`);
+        run.eq(await page.eval(`${tip}.textContent`), TT, `等待期间（${how}）对照：框里是补回的文字`);
+        await away();
+        await hiddenSoon(`等待期间（${how}）对照：挪开后消失`);
+    }
+
+    // 等着出现时清空、又补回文字，指针一直没离开目标：指针移到目标的子元素上，重新排队，提示框出现，
+    // 横坐标记在这一次进入（不是第一次进入）。不是移到子元素、原地不动则不会自己出来（没有新的 pointerover）
+    await away();
+    await hover("#tt-h-b", 0.9); // 按钮自己，不在子元素上
+    await wait(100);
+    await bEval('b.dataset.tip = ""');
+    await wait(50);
+    await bEval(`b.dataset.tip = ${JSON.stringify(TT)}`);
+    await wait(450); // 过了原来该出现的时刻
+    const inChild = await hover("#tt-h-c");
+    const reshown = await page.waitFor(`${tip} && !${tip}.hidden`, { timeout: 1500, label: "提示框出现" }).then(
+        () => true,
+        () => false,
+    );
+    run.check(reshown, "等待期间清空又补回、指针没离开：移到目标的子元素上，重新排队，提示框出现");
+    if (reshown) checkGeom(await geom("#tt-h-b"), "清空又补回后移到子元素", inChild[2]);
+    await away();
+    await hiddenSoon("清空又补回后移到子元素：挪开后消失");
+
+    // 提示开着时把目标藏起来：目标自己或它的祖先，经 class 或 style.display
+    for (const [how, apply, undo] of [
+        ["目标自己加 class（display:none）", 'b.classList.add("tt-h-off")', 'b.classList.remove("tt-h-off")'],
+        ["目标自己设 style.display = none", 'b.style.display = "none"', 'b.style.display = ""'],
+        [
+            "祖先加 class（display:none）",
+            'b.parentElement.classList.add("tt-h-off")',
+            'b.parentElement.classList.remove("tt-h-off")',
+        ],
+        ["祖先设 style.display = none", 'b.parentElement.style.display = "none"', 'b.parentElement.style.display = ""'],
+    ]) {
+        // 用键盘 Tab 出框、鼠标停在别处：鼠标停在目标上时，目标一藏，鼠标底下换了元素，指针事件自己就会收框。
+        // 键盘出框也一样：焦点所在的元素被藏起来时浏览器会发 focusout，onFocusOut 同样收框。
+        // 这两条都不是要测的，所以在 window 的捕获阶段拦下 focusout，只留 DOM 观察这一条路
+        await away();
+        await page.eval(`(() => {
+            const w = ${FD}.defaultView;
+            w.__blockFocusOut = (e) => e.stopPropagation();
+            w.addEventListener("focusout", w.__blockFocusOut, true);
+            ${FD}.getElementById("tt-h-a").focus();
+            return 1;
+        })()`);
+        await key("Tab", "Tab", 9);
+        await shown(`藏起目标（${how}）：Tab 聚焦，提示框出现`);
+        run.eq(await page.eval(`${FD}.activeElement.id`), "tt-h-b", `藏起目标（${how}）：焦点在目标上`);
+        await bEval(apply);
+        // 不用 hiddenSoon：它超时会直接抛错，后面几种藏法就看不到了
+        const closed = await page.waitFor(`${tip}.hidden`, { timeout: 1500, label: "提示框收起" }).then(
+            () => true,
+            () => false,
+        );
+        run.check(closed, `藏起目标（${how}）：提示框收起`);
+        await bEval(undo);
+        await page.eval(
+            `${FD}.defaultView.removeEventListener("focusout", ${FD}.defaultView.__blockFocusOut, true), 1`,
+        );
+    }
+
+    // 目标里的后代切换 hidden：目标变宽变高，框跟着挪（hidden 的切换在哪个元素上都要检查，不只看目标与祖先）。
+    // 按钮 #tt-w-b 贴着窗口下边（用 bottom 定位：变高时往上长，框在上方，目标上边移动，框必须跟着动），
+    // 里面一个宽 200、高 60 的块 #tt-w-c，先藏着；指针停在按钮上，换成显示再藏回去，鼠标始终还在按钮内
+    await page.eval(`(() => {
+        const d = ${FD};
+        const wrap = d.createElement("div");
+        wrap.id = "tt-w-wrap";
+        Object.assign(wrap.style, { position: "fixed", left: "420px", bottom: "120px", zIndex: "150" });
+        const w = d.createElement("button");
+        w.id = "tt-w-b";
+        Object.assign(w.style, { minWidth: "40px", minHeight: "24px" });
+        w.dataset.tip = ${JSON.stringify(TT)};
+        const c = d.createElement("div");
+        c.id = "tt-w-c";
+        Object.assign(c.style, { width: "200px", height: "60px" });
+        c.hidden = true;
+        w.append(c);
+        wrap.append(w);
+        d.body.append(wrap);
+        return 1;
+    })()`);
+    await away();
+    const inW = await hover("#tt-w-b");
+    await shown("后代切换 hidden：悬停按钮，提示框出现");
+    await wait(100);
+    const gW0 = await geom("#tt-w-b");
+    checkGeom(gW0, "后代切换 hidden（藏着时）", inW[2]);
+    await page.eval(`${FD}.getElementById("tt-w-c").hidden = false, 1`);
+    await wait(100);
+    const gW1 = await geom("#tt-w-b");
+    run.check(
+        gW0.target[1] - gW1.target[1] > 10 && gW1.target[2] - gW1.target[0] > gW0.target[2] - gW0.target[0] + 100,
+        `后代切换 hidden：显示出来后目标变宽变高（上边上移 ${(gW0.target[1] - gW1.target[1]).toFixed(1)}px，宽 ${(gW0.target[2] - gW0.target[0]).toFixed(0)}→${(gW1.target[2] - gW1.target[0]).toFixed(0)}）`,
+    );
+    run.eq(await isHidden(), false, "后代切换 hidden：目标变宽变高，提示框仍开着");
+    run.check(
+        Math.abs(gW0.tip[1] - gW1.tip[1] - (gW0.target[1] - gW1.target[1])) <= 0.5,
+        `后代切换 hidden：框跟着目标上移同样的距离（目标 ${(gW0.target[1] - gW1.target[1]).toFixed(1)}，框 ${(gW0.tip[1] - gW1.tip[1]).toFixed(1)}）`,
+    );
+    checkGeom(gW1, "后代切换 hidden（显示后）", inW[2]);
+    await page.eval(`${FD}.getElementById("tt-w-c").hidden = true, 1`);
+    await wait(100);
+    const gW2 = await geom("#tt-w-b");
+    run.eq(await isHidden(), false, "后代切换 hidden：藏回去后提示框仍开着");
+    run.eq(
+        gW2.tip.map((v) => Math.round(v * 2)),
+        gW0.tip.map((v) => Math.round(v * 2)),
+        "后代切换 hidden：藏回去后，框回到原处",
+    );
+    checkGeom(gW2, "后代切换 hidden（藏回去后）", inW[2]);
+    await away();
+    await hiddenSoon("后代切换 hidden：挪开后消失");
+    await page.eval(`${FD}.getElementById("tt-w-wrap").remove(), 1`);
+
+    // 反例：提示开着时，别处的元素连改 style、class，框不收、位置不变，而且不为它们去查目标的布局
+    // （给目标实例挂一个计数，数 getClientRects 与 getBoundingClientRect 被调了几次）；
+    // 目标的祖先改了 style 但没藏起来：要查，框跟着目标挪；框自己写 style 不会引起新一轮检查
+    await bEval(`
+        const gcr = b.getClientRects.bind(b);
+        const gbr = b.getBoundingClientRect.bind(b);
+        b.__calls = 0;
+        b.getClientRects = () => (b.__calls++, gcr());
+        b.getBoundingClientRect = () => (b.__calls++, gbr())`);
+    const calls = () => page.eval(`${FD}.getElementById("tt-h-b").__calls`);
+    const zeroCalls = () => bEval("b.__calls = 0");
+    await away();
+    const inU = await hover("#tt-h-b");
+    await shown("无关变动：悬停目标，提示框出现");
+    await wait(100); // 让提示框自己写样式引起的观察回调先走完
+    const gU0 = await geom("#tt-h-b");
+    await zeroCalls();
+    for (let i = 1; i <= 6; i++) {
+        await bEval(`const o = ${FD}.getElementById("tt-h-other");
+            o.style.width = "${10 + i * 7}px";
+            o.style.opacity = "${i % 2 ? 0.5 : 1}";
+            o.className = "${i % 2 ? "x" : ""}"`);
+        await wait(20);
+    }
+    run.eq(await calls(), 0, "无关变动：别处的元素连改 style、class，没有去查目标的布局");
+    run.eq(await isHidden(), false, "无关变动：提示框不收");
+    const gU1 = await geom("#tt-h-b");
+    run.eq([gU1.tip, gU1.side, gU1.ax], [gU0.tip, gU0.side, gU0.ax], "无关变动：框的位置、朝向、小三角都不变");
+    // 祖先改 style、目标还看得见：框跟着下移 10px，仍对准鼠标进入时的横坐标
+    await zeroCalls();
+    await bEval('b.parentElement.style.top = "310px"');
+    await wait(100);
+    run.check((await calls()) > 0, "祖先改 style：检查了目标（计数有效，也说明祖先的变动没被漏掉）");
+    run.eq(await isHidden(), false, "祖先改 style（没藏起来）：提示框仍开着");
+    const gA = await geom("#tt-h-b");
+    run.check(
+        Math.abs(gA.target[1] - gU1.target[1] - 10) <= 0.5 && Math.abs(gA.tip[1] - gU1.tip[1] - 10) <= 0.5,
+        `祖先改 style：目标与框一起下移 10px（目标 ${(gA.target[1] - gU1.target[1]).toFixed(1)}，框 ${(gA.tip[1] - gU1.tip[1]).toFixed(1)}）`,
+    );
+    checkGeom(gA, "祖先改 style 后", inU[2]);
+    await wait(100);
+    await zeroCalls();
+    await wait(300);
+    run.eq(await calls(), 0, "框重新定位时自己写 style：不引起新一轮检查（静置 300ms 没有再查目标）");
+    await away();
+    await hiddenSoon("无关变动：挪开后消失");
+    await page.eval(`(() => {
+        const d = ${FD};
+        for (const id of ["tt-h-wrap", "tt-h-a", "tt-h-other", "tt-h-style"]) d.getElementById(id)?.remove();
+        return 1;
+    })()`);
 
     // ---- 深色面：两种配方各有深色面版本（整个外壳挂上 .dk，模拟深色面） ----
     // 平时（浅色面）两种配方都没有边

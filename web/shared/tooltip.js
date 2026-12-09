@@ -10,9 +10,15 @@
 //   - 鼠标停 300 ms 出现；已经有一个开着时，挪到另一个带提示的元素上立刻换。
 //   - 可聚焦的元素在 :focus-visible 时立刻出现（鼠标点出来的焦点不算）。
 //   - 鼠标离开、失焦、Esc、滚轮、按下鼠标、窗口失焦、窗口改尺寸时消失；
-//     目标被重画、从 DOM 里拿掉、被藏起来，或 data-tip 被删掉时也消失（只在开着或等着出现时观察 DOM）。
+//     目标被重画、从 DOM 里拿掉、被藏起来（hidden、class、style 都算，目标自己或祖先被藏都一样），
+//     或 data-tip 被删掉、清空时也消失（只在开着或等着出现时观察 DOM）；等着出现的那 300 ms 里这样也不出框。
 //   - 滚动：鼠标出来的消失；键盘出来的跟着目标重新定位，目标滚出视口才消失（见 onScroll）。
 //   - 开着时页面重排把目标挤到别处（上方插进一块内容之类），框跟着重新定位。
+//     hidden 的切换在哪个元素上都检查：目标里的图标切换 hidden，目标变宽变窄，框跟着挪，目标塌掉就收。
+//     style、class 的变动只在发生在目标自己或它的祖先上时才检查：电平表之类的元素每帧都在改 style，
+//     不为它们各做一次布局查询；兄弟元素只改了 style、class（没有增删节点，也没切换 hidden）而把目标挤开，框不会跟着动。
+//   - 等着出现时 data-tip 被清空又补回：补回之后要等指针再进入（包括移到目标的子元素上）才重新排队出框，
+//     原地不动不会自己出来。
 //
 // 配方：默认墨色（ink）。目标外层某个容器声明了 data-tip-variant="lavender"（报告页距离卡）就换薰衣草，
 // 容器里的每个提示都算，不用逐个元素标。框上写 data-variant，样式（连同小三角的颜色）见 shell-glass.css。
@@ -139,7 +145,7 @@ export function installTooltip(doc = globalThis.document, zoomOf = shellFitFacto
                 childList: true,
                 subtree: true,
                 attributes: true,
-                attributeFilter: ["data-tip", "hidden"],
+                attributeFilter: ["data-tip", "hidden", "style", "class"],
             });
         else observer.disconnect();
     }
@@ -183,8 +189,8 @@ export function installTooltip(doc = globalThis.document, zoomOf = shellFitFacto
         return !p || r.left !== p[0] || r.top !== p[1] || r.right !== p[2] || r.bottom !== p[3];
     }
 
-    // 只写提示框自己的 style 与 data-side：DOM 观察只看 data-tip 与 hidden，而且提示框里的变动在 onMutate 开头就排除了，
-    // 所以在 onMutate 里调它不会自己触发自己（hidden 本来就是 false 时再设 false 也不产生变动）
+    // 只写提示框自己的 style、hidden 与 data-side：这些会被 DOM 观察记下（观察的属性含 style、hidden），
+    // 但提示框里的变动在 onMutate 里一律排除（relevant），所以在 onMutate 里调它不会自己触发自己
     function place(a, x) {
         const f = zoomOf() || 1;
         tip.style.zoom = String(f);
@@ -217,7 +223,8 @@ export function installTooltip(doc = globalThis.document, zoomOf = shellFitFacto
         if (timer) win.clearTimeout(timer);
         timer = 0;
         pending = null;
-        if (!alive(a)) {
+        // 等待期间目标被拿掉、藏起来，或 data-tip 被删空：不出框（出了也只是一个只有小三角的空框）
+        if (!alive(a) || !a.getAttribute("data-tip")) {
             hide();
             return;
         }
@@ -244,10 +251,31 @@ export function installTooltip(doc = globalThis.document, zoomOf = shellFitFacto
         }, TIP_DELAY_MS);
     }
 
+    /**
+     * 这条变动记录是否可能影响提示框：提示框自己的变动不算（place 写自己的 style 也在此排除，不会循环）；
+     * 子节点增删照旧都算（目标被拿掉、被重画、上方插进内容）；hidden 的切换在哪个元素上都算——
+     * 目标里的图标切换 hidden 会让目标变宽、变窄甚至塌掉，框要跟着挪或收起，目标的后代也不能漏；
+     * style、class 的变动只看目标本身或它的祖先：电平表这类元素每帧都在改 style，
+     * 与目标无关的 style、class 变动不值得为它做一次布局查询。
+     */
+    function relevant(r) {
+        if (tip.contains(r.target)) return false;
+        if (r.type !== "attributes" || r.attributeName === "hidden") return true;
+        return (!!shown && r.target.contains(shown)) || (!!pending && r.target.contains(pending));
+    }
+
     function onMutate(records) {
-        // 提示框自己的变动不算
-        if (records.every((r) => tip.contains(r.target))) return;
-        if (pending && !alive(pending)) cancel();
+        if (!records.some(relevant)) return;
+        if (pending) {
+            // 等着出现时文字没了：取消等待，同时忘掉“指针停在它上面”。不然补回文字后指针还在这个元素里
+            //（包括移到它的子元素上），onOver 里 a === hovered 会提前返回，不会重新排队，要离开再进入才行。
+            // 置空之后，指针下一次进入它（或移到它的子元素上）就重新排队，横坐标记在这一次进入；
+            // 原地不动则不会自己出来，因为没有新的 pointerover。
+            if (!pending.getAttribute("data-tip")) {
+                hovered = null;
+                cancel();
+            } else if (!alive(pending)) cancel();
+        }
         if (!shown) return;
         const next = shown.getAttribute("data-tip");
         if (!next || !alive(shown)) hide();

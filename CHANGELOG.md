@@ -299,6 +299,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Fixed
 
+- Low-frequency check: for lower voices (fundamental about 180–210 Hz) recorded through a high-pass filter around 300 Hz, the Connect page often reported missing lows while the Distance step judged the same voice normal. Both now agree. The pause guard that runs before low-cut detection was being blocked by the low cut itself, which is fixed. The pale-red "missing" tint on the spectrum at 1 kHz and below now appears only when missing lows are detected, and always comes with text ([contract change](docs/contract-changes/20261208-lowcut-pause-guard.md)).
+
 - D/R ratio card: with too few usable soft claps, the card on the Distance results page and in the report, and its detail, said "Fewer than undefined valid claps". They now give the number of usable claps the measurement needs.
 
 - Record page: changing a check or switching between the Speech and Singing presets no longer makes "Read aloud", "Loop readings", "Rebuild reference" and "Delete reference" flash dimmed for a moment. While the command is on its way to the plug-in, these buttons keep their look but ignore clicks, so a second command cannot be sent. They are still dimmed when they truly cannot be used, such as while recording or without a signal.
