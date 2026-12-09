@@ -74,6 +74,11 @@ TEST_CASE("thresholds keep their bands in order")
           thr::voice_bandwidth::topcut_speech_left_slope_max_db_oct);
     CHECK(thr::voice_bandwidth::topcut_speech_att_16k_min_db < thr::voice_bandwidth::topcut_speech_att_bot_min_db);
     CHECK(thr::voice_bandwidth::tone_missing_rel_below_db < thr::voice_bandwidth::tone_ok_rel_min_db);
+    // 深谷规则只管参考频带以上；参考频带及以下的缺失色调只由低切判据给出。
+    CHECK(thr::voice_bandwidth::tone_missing_band_hz[0] > thr::voice_bandwidth::spectrum_ref_band_hz[1]);
+    // 低切的谱形门：分母不含人声频带以下，比值不会因低切而变大；门限比高频那份宽，但仍低于 0 dB。
+    CHECK(thr::lowcut::pause_vshare_max_db < 0.0);
+    CHECK(thr::lowcut::pause_vshare_max_db > thr::voice_bandwidth::pause_guard_vshare_4k_max_db);
 
     // 1/12 倍频程判据频率换算回栅格索引后，必须与各判据段位置一致。
     CHECK(miciri::core::voice::topBandIndex(thr::voice_bandwidth::topcut_noise_mid_max_hz) == 9);
