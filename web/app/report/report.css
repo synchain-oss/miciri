@@ -361,7 +361,7 @@
     font-size: var(--fs-95);
     cursor: help;
 }
-[title]:is(.dist__hint, .dist__cmp, .ev, .dist__rec) {
+[data-tip]:is(.dist__hint, .dist__cmp, .ev, .dist__rec) {
     cursor: help;
 }
 

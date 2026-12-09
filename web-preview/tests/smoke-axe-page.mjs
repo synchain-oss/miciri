@@ -11,7 +11,7 @@
 // 中文与法语各审一遍（法语的 lang 属性、对话框名字与按钮名字都要过）。每个状态审之前先核对 html 的 lang 属性真是这一遍的语言：
 // 场景快照自带 lang，套上去会把界面盖回中文，所以套快照时要同时写 lang，否则“法语”一遍审的是中文页。
 // 审默认页、连接页带高频结果；远距离模式里还不能结束、可以结束、待开始；方向步的回到上一个、四个方向都念完；
-// 默认页上打开着的应用内指南、报告页、报告页上打开着的详情窗（过期的卡）、打开着带证据画布的详情窗、
+// 默认页上打开着的应用内指南、报告页、报告页上开着的悬停说明、报告页上打开着的详情窗（过期的卡）、打开着带证据画布的详情窗、
 // 页顶有“工程里存的上次结果”那一行的报告页。
 //
 // 用法：node web-preview/tests/smoke-axe-page.mjs [仓库根]
@@ -178,6 +178,12 @@ try {
         await frame.evaluate(() => document.querySelector('.step[data-step="report"]').click());
         await frame.waitForSelector('[data-part="report-page"]');
         await audit("报告页");
+        // 悬停说明开着时再审一遍：提示框 aria-hidden，不带 role，挂在 body 下、外壳之外
+        await frame.hover('[data-part="compare"]');
+        await frame.waitForSelector('[data-part="tooltip"]', { state: "visible" });
+        await audit("报告页（悬停说明开着）");
+        await page.mouse.move(0, 0);
+        await frame.waitForSelector('[data-part="tooltip"]', { state: "hidden" });
         await frame.evaluate(() => {
             const b = document.querySelector('[data-part="card-open"][data-card="sib"]');
             b.focus();

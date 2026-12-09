@@ -136,8 +136,8 @@ function banner(b, ctx) {
 // 真问题是红色），按消息原来的顺序排，同色的几条合在一个横幅里，一条一行、只用一个图标（与页面顶部横幅一样用 alert）。
 // 横幅不带 role="alert"：连接页的结论由外壳上常驻的公告区播报，再加一个会念两遍。
 // 每条消息单独成块并带 BANDWIDTH_MESSAGE 类，公告区按块取文字、用换行隔开，不会粘成一句。
-// short：条里换成短句（距离页右栏），完整的原句一条一行写进条的 title，鼠标停在条上能看到。
-// 读屏不读短句：条里看得见的短句对读屏隐藏，另放一份视觉隐藏的完整原句（title 不一定被读到，短句又丢了原因）。
+// short：条里换成短句（距离页右栏），完整的原句一条一行写进条的悬停说明（data-tip），鼠标停在条上能看到。
+// 读屏不读短句：条里看得见的短句对读屏隐藏，另放一份视觉隐藏的完整原句（悬停说明不给读屏，短句又丢了原因）。
 const BANDWIDTH_MESSAGE = "pn__bw-msg";
 function bandwidthNote(messages, t, part, { short = false } = {}) {
     const text = ({ key, vars }) => t(key, vars);
@@ -166,8 +166,7 @@ function bandwidthNote(messages, t, part, { short = false } = {}) {
                       "div",
                       {
                           class: "sc-banner pn__bw-bar",
-                          data: { tone },
-                          title: short ? items.map(text).join("\n") : null,
+                          data: { tone, tip: short ? items.map(text).join("\n") : null },
                       },
                       ic("alert", 16),
                       el("span", { class: "sc-banner__text" }, barText(items)),
@@ -933,7 +932,7 @@ function resultPage(state, id, m, ctx) {
         lead,
         acts,
         more,
-        // 右栏还要放建议、频谱图和推荐距离：高频、低频的警告用短句，和建议一样（完整的原句在条的 title 里，读屏读完整的）
+        // 右栏还要放建议、频谱图和推荐距离：高频、低频的警告用短句，和建议一样（完整的原句在条的悬停说明里，读屏读完整的）
         m.voiceBandwidth || m.voiceLowCut
             ? bandwidthNote([m.voiceBandwidth, m.voiceLowCut].filter(Boolean), t, "position-bandwidth", {
                   short: true,
