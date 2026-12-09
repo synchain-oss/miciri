@@ -211,13 +211,13 @@ double interquartileRange(std::vector<double> values)
 }
 
 void evaluatePauseGuard(PauseGuardDiagnostics& pg, const std::vector<double>& wideDb, std::vector<double> bandIqrs,
-                        double voicePower, double totalPower)
+                        double voicePower, double totalPower, double vshareMaxDb)
 {
     pg.wdbStdDb = stdDev(wideDb);
     pg.bandIqrDb = dsp::median(std::move(bandIqrs));
     pg.vshare4kDb = db(voicePower / std::max(totalPower, b::db_floor_power));
     pg.passed = pg.cleanFrames >= pg.minFrames && pg.wdbStdDb <= b::pause_guard_wdb_std_max_db &&
-                pg.bandIqrDb <= b::pause_guard_band_iqr_max_db && pg.vshare4kDb <= b::pause_guard_vshare_4k_max_db;
+                pg.bandIqrDb <= b::pause_guard_band_iqr_max_db && pg.vshare4kDb <= vshareMaxDb;
 }
 } // namespace voice
 
@@ -1040,7 +1040,7 @@ BandwidthAnalysis analyseVoiceBandwidthWithDiag(const std::vector<double>& sampl
         const double cleanVoice = band(cleanNoise, b::pause_guard_vshare_voice_band_hz);
         const double cleanLow4k = band(cleanNoise, b::pause_guard_vshare_total_band_hz);
         // 四道停顿防护门同时满足才信任洁净安静段，避免将尾音、混响或换气误认作平稳底噪。
-        evaluatePauseGuard(pg, cleanWdb, std::move(iqrs), cleanVoice, cleanLow4k);
+        evaluatePauseGuard(pg, cleanWdb, std::move(iqrs), cleanVoice, cleanLow4k, b::pause_guard_vshare_4k_max_db);
         if (bandValid[kBand16k])
             for (std::size_t j = 0; j < kFitBands; ++j)
                 nP50Clean[j] = dsp::median(std::move(cleanFitDb[j]));

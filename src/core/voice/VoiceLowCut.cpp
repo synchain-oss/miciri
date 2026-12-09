@@ -558,9 +558,8 @@ bool trustsCleanNoise(const voice::Spectrogram& spec, const std::vector<std::siz
                                                    b::pause_guard_vshare_voice_band_hz[1]);
     const double abovePower = voice::integrateBand(cleanNoise, spec.binHz, b::pause_guard_vshare_voice_band_hz[0],
                                                    std::min(b::pause_guard_vshare_total_band_hz[1], maxHz));
-    voice::evaluatePauseGuard(guard, levels, std::move(iqrs), voicePower, abovePower);
-    return guard.cleanFrames >= guard.minFrames && guard.wdbStdDb <= b::pause_guard_wdb_std_max_db &&
-           guard.bandIqrDb <= b::pause_guard_band_iqr_max_db && guard.vshare4kDb <= l::pause_vshare_max_db;
+    voice::evaluatePauseGuard(guard, levels, std::move(iqrs), voicePower, abovePower, l::pause_vshare_max_db);
+    return guard.passed;
 }
 } // namespace
 
