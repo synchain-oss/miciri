@@ -100,6 +100,9 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- The large-type remote mode now uses the main window's pink-and-lavender gradient with two soft lights instead of a flat colour.
+  The success and error screens are a green or red tint over the same gradient, and text keeps a contrast of at least 7:1
+  on every screen.
 - Hover notes are now drawn by the plug-in instead of the system tooltip: a small ink-coloured box, lavender inside
   the report's distance card, with an arrow at the spot you pointed to. The wording and screen-reader text are unchanged.
 - Distance results: the right column lists at most two suggestions. "Move a little closer" always comes first and the

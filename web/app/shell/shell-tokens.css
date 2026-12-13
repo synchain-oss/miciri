@@ -20,10 +20,25 @@
     --zone-ok-edge: rgba(var(--sem-green), 0.85);
     /* 竖管液柱前沿高光：--t2-meter-liquid-hl 转 90 度 */
     --meter-hl-v: inset 0 3px 0 rgba(226, 220, 244, 0.85), inset 1px 0 0 rgba(255, 255, 255, 0.45);
-    /* 远距离模式的不透明色块：语义色 58% 混 --light-solid */
-    --remote-violet: color-mix(in srgb, rgb(var(--sem-violet)) 58%, var(--light-solid));
-    --remote-green: color-mix(in srgb, rgb(var(--sem-green)) 58%, var(--light-solid));
-    --remote-red: color-mix(in srgb, rgb(var(--sem-red)) 58%, var(--light-solid));
+    /* 远距离模式的底：进行中就是主窗口的 --page-gradient（左上深薰衣草到右下浅粉），上面叠两团很淡的径向柔光，
+       像主窗口的玻璃。柔光在一条对角线的两端：左上一团薰衣草光（照亮最深的角），右下一团粉光（把浅粉端再提亮），
+       中间只有原渐变。
+       成功、出错屏在同一叠上再盖一层语义色，柔光改成白的：粉紫光叠在绿、红底下会脏成灰，白光只提亮、不改色相。
+       正文字色（--txt-1）对各屏背景最深、最浅处的对比度，在 1140×720 窗口里按截图像素实测（背景内缩 24px，
+       不含子元素）：进行中 7.24–12.14，成功 7.82–10.49，出错 7.56–9.59，都 ≥ 7:1，因为这一屏要在 1.5 米外读。
+       改任何一个色值、不透明度或 --page-gradient 都要重量一遍，最深处最容易掉到 7 以下。 */
+    --remote-lights:
+        radial-gradient(60% 55% at 14% 12%, rgba(176, 150, 236, 0.22), transparent 72%),
+        radial-gradient(60% 55% at 88% 90%, rgba(255, 164, 196, 0.34), transparent 72%);
+    --remote-lights-white:
+        radial-gradient(60% 55% at 14% 12%, rgba(255, 255, 255, 0.14), transparent 72%),
+        radial-gradient(60% 55% at 88% 90%, rgba(255, 255, 255, 0.2), transparent 72%);
+    /* 成功、出错的叠色是语义色的提亮版（比 --sem-green、--sem-red 亮）：原色盖在薰衣草上会发灰，
+       一眼认不出是绿屏、红屏；提亮同时让最深处的对比度不低于 7。三元组写法同 --sem-*。 */
+    --remote-green: 110, 200, 150;
+    --remote-red: 250, 150, 140;
+    --remote-green-a: 0.5;
+    --remote-red-a: 0.6;
     --remote-edge: rgba(var(--wh), 0.55);
     --remote-bar-h: 28px;
     --focus-on-glass: var(--sem-violet-title);

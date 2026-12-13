@@ -572,14 +572,31 @@
     border-radius: var(--r-callout);
     border: 1px solid var(--remote-edge);
     color: var(--txt-1);
-    background: var(--remote-violet);
+    /* 底是主窗口的 --page-gradient，上面叠对角的柔光；各色值与对比度见 shell-tokens.css */
+    background: var(--remote-lights), var(--page-gradient);
     animation: fadeIn var(--dur-1) var(--ease);
 }
+/* 顶缘一条 --hl-angel 高光线，位置同外壳的 .sc-shell::before；.rm 与它的子元素都没有别的伪元素 */
+.rm::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 22%;
+    right: 22%;
+    height: 1px;
+    background: var(--hl-angel);
+    pointer-events: none;
+}
+/* 成功、出错：同一渐变上盖一层提亮的绿、红，柔光换成白的（粉紫光叠在绿、红底下会发灰）。
+   叠色是一层单色渐变，盖在柔光和 --page-gradient 之上 */
 .rm[data-rtone="green"] {
-    background: var(--remote-green);
+    --rm-tint: rgba(var(--remote-green), var(--remote-green-a));
 }
 .rm[data-rtone="red"] {
-    background: var(--remote-red);
+    --rm-tint: rgba(var(--remote-red), var(--remote-red-a));
+}
+.rm:is([data-rtone="green"], [data-rtone="red"]) {
+    background: linear-gradient(var(--rm-tint), var(--rm-tint)), var(--remote-lights-white), var(--page-gradient);
 }
 .rm__top {
     display: flex;
@@ -706,7 +723,7 @@
 }
 .rm__dot[data-on="1"] {
     background: var(--txt-1);
-    color: var(--remote-violet);
+    color: rgb(var(--wh)); /* 深底上的对勾用白；原来取平涂紫，渐变底下没有这个色了 */
 }
 .rm__dot[data-cur="1"] {
     border-style: dashed;
@@ -849,8 +866,9 @@
     background: var(--txt-1);
     border: 3px solid var(--txt-1);
 }
+/* 焦点框用和按钮同一支深色：白框落在渐变右下的浅粉上不到 1.5:1，看不见 */
 .rm__go:focus-visible {
-    outline: 4px solid rgb(var(--wh));
+    outline: 4px solid var(--txt-1);
     outline-offset: 4px;
 }
 /* 还没收够：仍可聚焦（键盘停在上面，够了直接按），看上去是空心的 */
