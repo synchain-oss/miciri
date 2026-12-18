@@ -60,10 +60,7 @@ try {
     const wait = (ms) => page.eval(`new Promise((r) => setTimeout(r, ${ms}))`);
 
     const open = async (query) => {
-        await page.goto(`${server.url}/web-preview/index.html${query}`);
-        await page.waitFor(`${FD}?.documentElement.dataset.ready === "1"`, {
-            label: "首个快照应用后 data-ready 应为 1",
-        });
+        await page.openPreview(`${server.url}/web-preview/index.html${query}`);
         await page.eval(`${FD}.fonts.ready.then(() => 1)`);
     };
     // 换上报告场景并进报告页（做法同 smoke-report-page：先停掉界面自己开的那一轮接通观察）

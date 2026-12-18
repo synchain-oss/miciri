@@ -64,8 +64,8 @@ try {
         page.eval(`!!${q(`[data-part="${part}"]`)} && !${q(`[data-part="${part}"]`)}.closest("[hidden]")`);
 
     // ---- ① 加载 ----
-    await page.goto(`${server.url}/web-preview/index.html`);
-    await page.waitFor(`!!${FD}?.documentElement.dataset.bootError || ${FD}?.documentElement.dataset.ready === "1"`, {
+    await page.openPreview(`${server.url}/web-preview/index.html`, {
+        allowBootError: true,
         label: "首个快照应用后 data-ready 应为 1，或出现 data-boot-error",
     });
     run.eq(await page.eval(`${FD}.documentElement.dataset.bootError ?? null`), null, "不应有启动错误");
@@ -399,8 +399,8 @@ try {
             };
         })();`,
     });
-    await lp.goto(`${server.url}/web-preview/index.html?scale=0.8`);
-    await lp.waitFor(`!!${FD}?.documentElement.dataset.bootError || ${FD}?.documentElement.dataset.ready === "1"`, {
+    await lp.openPreview(`${server.url}/web-preview/index.html?scale=0.8`, {
+        allowBootError: true,
         label: "旧语义页面的首个快照应用后 data-ready 应为 1，或出现 data-boot-error",
     });
     await lp.waitFor(`document.getElementById("frame").style.width === "1120px"`, {

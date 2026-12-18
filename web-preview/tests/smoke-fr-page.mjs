@@ -59,11 +59,7 @@ try {
             `(${FD}.activeElement || ${FD}.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))`,
         );
     const loadPage = async (query = "?lang=fr") => {
-        await page.goto(`${server.url}/web-preview/index.html${query}`);
-        await page.waitFor(
-            `${FD}?.documentElement.dataset.ready === "1" || !!${FD}?.documentElement.dataset.bootError`,
-            { label: "首个快照应用后 data-ready 应为 1" },
-        );
+        await page.openPreview(`${server.url}/web-preview/index.html${query}`, { allowBootError: true });
         run.eq(await page.eval(`${FD}.documentElement.dataset.bootError ?? null`), null, "不应有启动错误");
     };
     const goStep = async (id) => {

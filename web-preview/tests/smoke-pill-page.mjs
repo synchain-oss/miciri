@@ -142,13 +142,10 @@ try {
     });
     const mutate = (js) => page.eval(`${M}.mutate((s) => { ${js} })`);
     for (const lang of ["zh", "en", "fr"]) {
-        await page.goto(`${server.url}/web-preview/index.html?lang=${lang}`);
-        await page.waitFor(
-            `${FD}?.documentElement.dataset.ready === "1" || !!${FD}?.documentElement.dataset.bootError`,
-            {
-                label: `${lang}：ready`,
-            },
-        );
+        await page.openPreview(`${server.url}/web-preview/index.html?lang=${lang}`, {
+            allowBootError: true,
+            label: `${lang}：ready`,
+        });
         await page.eval(`${FD}.fonts.ready.then(() => 1)`);
         for (const [name, js] of STATES) {
             await mutate(js);

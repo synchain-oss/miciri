@@ -66,10 +66,7 @@ try {
         await page.waitFor(`!!${q('[data-part="guide-callout"]')}`, { label: "点“?”后应出现指南说明框" });
     };
 
-    await page.goto(`${server.url}/web-preview/index.html`);
-    await page.waitFor(`!!${FD}?.documentElement.dataset.bootError || ${FD}?.documentElement.dataset.ready === "1"`, {
-        label: "首个快照应用后 data-ready 应为 1",
-    });
+    await page.openPreview(`${server.url}/web-preview/index.html`, { allowBootError: true });
     run.eq(await page.eval(`${FD}.documentElement.dataset.bootError ?? null`), null, "不应有启动错误");
     await sleep(500); // 留足自动打开的时间窗口：指南已看过时，一直不应弹出
     run.eq(await isOpen(), false, "指南已看过时，没点“?”之前不开");
@@ -224,8 +221,7 @@ try {
     await key("Escape");
 
     // ---- ⑥ 首次启动 ----
-    await page.goto(`${server.url}/web-preview/index.html?guide=fresh`);
-    await page.waitFor(`${FD}?.documentElement.dataset.ready === "1"`, { label: "首个快照应用后 data-ready 应为 1" });
+    await page.openPreview(`${server.url}/web-preview/index.html?guide=fresh`);
     await page.waitFor(`!!${q('[data-part="guide-callout"]')}`, { label: "指南未看时，开窗后应自动打开" });
     run.eq(await stepId(), "input", "自动打开从第一步开始");
     run.eq(await seenCalls(), [], "自动打开时还没记“指南已看”");
