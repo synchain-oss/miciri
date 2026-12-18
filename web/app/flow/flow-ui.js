@@ -646,6 +646,11 @@ export function resultCard(card, big, multi, ctx) {
     } else if (card.retest || card.why) {
         confTone = "amber";
         confText = [t("flow.cf.retry"), card.why ? t(card.why, { need: card.need }) : null];
+    } else if (card.doubt) {
+        // 原本会写“可信”的卡，结论本身存疑（增益偏小时的底噪）：底部和卡顶一样写“存疑”、灰色。
+        // 过期、没测、需要重测的分支优先，上面已经处理
+        confTone = "gray";
+        confText = [t("flow.cf.doubt")];
     }
     return el(
         "div",

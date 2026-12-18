@@ -102,9 +102,9 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 ### Changed
 
 - Connect now asks you to turn on input monitoring for the track in your host. Connect and the Gain preparation page explain why you should stay in your usual recording position and keep the mic, stand and gain knob steady once the gain is set.
-- While recording each of the four mic directions, the large display reminds you to read at your own pace. It is fine to leave words unread when recording stops automatically.
+- Before each of the four mic directions starts, the large display reminds you there is no need to rush. It is fine to leave words unread when recording stops automatically.
 - The Gain recording screen shows "Wahahahahahahaha!" in large type and suggests singing or reading your own material. The example appears only during recording.
-- When gain is low, the Noise floor result and report cards show "Uncertain" in gray alongside the measured value. A red warning on the result page explains why the reading may change and points to "Re-test gain and noise floor". The report keeps the same priorities and advice.
+- When gain is low, the Noise floor result and report cards show "Uncertain" in gray alongside the measured value, and the confidence line at the bottom of the card reads "Uncertain" too. A red warning on the result page explains why the reading may change and points to "Re-test gain and noise floor". The report keeps the same priorities and advice.
 - Re-tests started from the report now stop on each step's result page with a "Continue re-testing: next step" or "Back to the report" button, instead of moving on by themselves; closing and reopening the window while stopped there keeps the button.
 - The Chinese name next to the title is now 見切り (written in Japanese, meaning "judging the distance"), replacing 见切.
 - The large-type remote mode now uses the main window's pink-and-lavender gradient with two soft lights instead of a flat colour.

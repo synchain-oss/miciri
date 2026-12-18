@@ -804,8 +804,6 @@ export function remoteModel(state, o = {}) {
                 sub: { key: "flow.rm.dir.sub" },
             });
         } else {
-            // 读五个字时才需要提醒不用赶。放在中间，给手动分段的底栏留出剩余秒数，自动推进时也能看到。
-            if (!live.waiting) m.sub = { key: "flow.rm.dir.relax" };
             const i = Math.min(DIRECTION_HINT.length - 1, Math.max(0, live.directionIndex));
             Object.assign(m, {
                 cmd: againCmd || { key: "flow.rm.dir.cmd", vars: { d: { word: DIRECTION_HINT[i] }, sec } },
@@ -821,6 +819,10 @@ export function remoteModel(state, o = {}) {
         m.count = null;
         m.sub2 = { key: "flow.rm.wait" };
         m.go = true;
+        // 五个字读不完会着急：开始之前就说清楚，每个方向到时间都自己停（读够了也可以提前点“结束”），读多少都行。
+        // 写在底栏左边空着的地方：中间一栏已经排满（法语的指令两行、提醒两行），再加一行会压到顶上的步骤名；
+        // 开始以后底栏左边要写“还差几秒才能结束”，不再有这句
+        if (running === "direction" && live.phase !== "confirm") m.need = { key: "flow.rm.dir.relax" };
     } else if (manual) {
         m.end = { can: live.canEnd === true };
         const counted = countedPart(running, live);
@@ -1169,7 +1171,8 @@ export const resultCards = {
         note: null,
         ...sec(nz),
         // 信噪比取决于增益步的人声电平。只覆盖当前卡的结论和颜色，建议仍读取原生结果。
-        ...(lowGain && !nz.stale ? { word: "flow.w.doubt", tone: "gray" } : {}),
+        // doubt 让卡底部的可信度也写“存疑”（灰色），和卡顶的结论一致；过期的卡本来就写“已过期”，不加
+        ...(lowGain && !nz.stale ? { word: "flow.w.doubt", tone: "gray", doubt: true } : {}),
     }),
     hum(hm) {
         const h = hm || NO_HUM;

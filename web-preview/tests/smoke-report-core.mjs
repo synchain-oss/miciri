@@ -1049,10 +1049,11 @@ run.eq(
     const original = noiseCard(measured());
     run.eq(
         noiseCard(low),
-        { ...original, word: "flow.w.doubt", tone: "gray", note: { key: "report.cd.noise.low" } },
-        "增益偏小：底噪卡灰色存疑，保留数字",
+        { ...original, word: "flow.w.doubt", tone: "gray", doubt: true, note: { key: "report.cd.noise.low" } },
+        "增益偏小：底噪卡灰色存疑，带存疑标记（卡底的可信度也写存疑），保留数字",
     );
-    run.eq(core.cardOf("noise", low, { ...low.results }), original, "上次的卡仍显示原生结论");
+    run.eq(original.doubt, undefined, "增益合适：底噪卡没有存疑标记，卡底仍写可信");
+    run.eq(core.cardOf("noise", low, { ...low.results }), original, "上次的卡仍显示原生结论，不带存疑标记");
     run.eq(noiseCard(withSection(low, "noise", { stale: true })), { ...original, stale: true }, "底噪过期时不写存疑");
     const priority = { ...SCENES.maybeTooFar(), fixes: ["noise", "gain"] };
     const quiet = withSection(priority, "gain", { band: "quiet", tone: "amber" });

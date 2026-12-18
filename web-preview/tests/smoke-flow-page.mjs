@@ -19,6 +19,8 @@
 //
 // 用法：node web-preview/tests/smoke-flow-page.mjs [仓库根]
 
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { createRun, repoRoot } from "./lib/harness.mjs";
 import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
@@ -30,6 +32,7 @@ import { DESIGN } from "../../web/shared/design-box.js";
 const ROOT = repoRoot();
 const run = createRun("流程页（页面）");
 if (!findBrowser()) run.skip(NO_BROWSER_HINT);
+const { default: FLOW_STRINGS } = await import(pathToFileURL(path.join(ROOT, "web/app/flow/flow-strings.js")).href);
 
 const FD = "document.getElementById('frame').contentDocument";
 const M = "window.__MICIRI_MOCK__";
@@ -507,12 +510,11 @@ try {
     const sayOne = async (running, label) => {
         await click('[data-part="start"]');
         await struct(running, `${label} 开始`);
+        // 正在录时不写不用赶：底栏左边要写还差几秒，中间只有确认那一对的说明
         run.eq(
-            await text('[data-part="sub"]'),
-            running.startsWith("direction:confirm")
-                ? "疑似话筒指向摆放错误，二次确认中。"
-                : "不用赶，按平常的速度读，读不完也没关系，到时间会自动停。",
-            `${label}：录音时中间栏显示对应提示`,
+            [(await text(".rm")).includes("不用赶"), await text('[data-part="sub"]')],
+            [false, running.startsWith("direction:confirm") ? "疑似话筒指向摆放错误，二次确认中。" : null],
+            `${label}：录音时没有不用赶，中间栏只在确认时有说明`,
         );
         await call(`sim.advance(2.5)`);
         await page.waitFor(`${q('[data-part="end"]')}?.getAttribute("aria-disabled") === "false"`, {
@@ -534,7 +536,11 @@ try {
             `方向 ${d}：提醒离嘴的距离和说话的音量保持一样`,
         );
         run.eq(await exists('[data-part="back"]'), d > 1, `方向 ${d}：${d > 1 ? "有" : "没有"}“回到上一个”`);
-        run.eq((await text(".rm")).includes("不用赶"), false, `方向 ${d}：待开始时不写不用赶`);
+        run.eq(
+            await text('[data-part="need"]'),
+            "不用赶，按平常的速度读，读不完也没关系，到时间会自动停。",
+            `方向 ${d}：待开始时底栏写不用赶、读不完也没关系、到时间会自动停`,
+        );
         if (d === 2) {
             run.eq(await fits(), [true, true], "方向 2 待开始（提醒与回到上一个都在）：整窗不溢出");
             // 录到一半回到上一个：正在录的和上一个方向都丢掉，回到第一个方向等“开始”
@@ -583,6 +589,7 @@ try {
         cf1.includes("第 1 遍") && cf1.includes("正面朝向你") && cf1.includes("朗读\u00a03\u00a0秒"),
         "确认第 1 遍：写明第几遍、哪一面朝你，数和单位不拆开",
     );
+    run.eq((await text(".rm")).includes("不用赶"), false, "确认那一对的等开始屏不写不用赶（它不是读五个字）");
     run.eq(await exists('[data-part="back"]'), false, "确认的第 1 遍不回到四个方向");
     await sayOne("direction:confirm", "确认第 1 遍");
     await struct("direction:confirm:wait", "确认第 2 遍等开始");
@@ -638,6 +645,12 @@ try {
     run.eq(await page.eval(`${FD}.querySelectorAll(".rc").length`), 2, "安静：两张结果卡");
     await checkLegibility(run, page, FD, "安静结果页");
     const noiseNums = await text('[data-card="noise"] .rc__nums');
+    // 卡底部的可信度：增益合适写“可信”（绿），增益偏小写“存疑”（灰），和卡顶的结论一致
+    const noiseConf = async () => [
+        await text('[data-card="noise"] .rc__conf'),
+        await page.eval(`${q('[data-card="noise"] .rc__conf .sc-dot')}.dataset.tone`),
+    ];
+    run.eq(await noiseConf(), ["可信", "green"], "增益合适：底噪卡底部写可信、绿色");
     await call(`mutate((s) => { s.results.gain.band = "quiet"; })`);
     const warning = '[data-part="low-gain"]';
     await page.waitFor(`!!${q(warning)}`, { label: "增益偏小显示警告" });
@@ -652,9 +665,11 @@ try {
         ["存疑", noiseNums],
         "底噪卡灰色存疑，读数不变",
     );
+    run.eq(await noiseConf(), ["存疑", "gray"], "增益偏小：底噪卡底部写存疑、灰色");
     run.check((await text(".res .pn__cta")).includes("重测增益和底噪"), "警告配有重测增益和底噪按钮");
     await call(`mutate((s) => { s.results.gain.band = "good"; })`);
     await page.waitFor(`!${q(warning)}`, { label: "增益正常后没有警告" });
+    run.eq(await noiseConf(), ["可信", "green"], "增益调好以后：底噪卡底部回到可信、绿色");
     await goStep("room");
     await checkLegibility(run, page, FD, "房间结果页");
     // 房间步要再测：结果页里是拍手槽位的小图（.slots-mini），槽位下的字也是浅玻璃上的小字。看完换回原样
@@ -812,8 +827,10 @@ try {
     await click('[data-part="cancel"]');
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "自动推进：取消" });
 
-    // 第一个方向的距离提醒最长，后面几个方向在自动推进时还要写怎么转，两种都要给步骤名留出空间。
+    // 等开始屏底栏左边的“不用赶”在三种语言下最长（法语折两行）：不能溢出、不压步骤名；
+    // 开始以后（以及自动推进的方向录音）不写它，底栏左边换回还差几秒。
     for (const lang of ["zh", "en", "fr"]) {
+        const relax = FLOW_STRINGS[lang]["flow.rm.dir.relax"];
         for (const auto of [false, true]) {
             await loadPage(`?lang=${lang}${auto ? "&phases=auto" : ""}`);
             await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
@@ -823,13 +840,20 @@ try {
                 const label = `${lang} ${auto ? "自动" : "手动"}方向 ${d}`;
                 if (!auto) {
                     await struct("direction:direction:wait", label);
+                    await page.eval(`${FD}.fonts.ready.then(() => 1)`);
+                    run.eq(await text('[data-part="need"]'), relax, `${label} 等开始：底栏左边写不用赶`);
+                    run.eq(await pageLayoutProblems(page, FD, winBox), [], `${label} 等开始：不用赶不溢出、不压步骤名`);
                     await click('[data-part="start"]');
                 }
                 await struct("direction:direction", label);
                 await page.waitFor(`${q(".rm__aux")}?.textContent.includes("${d}")`, { label });
                 await page.eval(`${FD}.fonts.ready.then(() => 1)`);
-                run.check(await exists('.rm__mid [data-part="sub"]'), `${label}：录音时有提示`);
-                run.eq(await pageLayoutProblems(page, FD, winBox), [], `${label}：提示不溢出、不压步骤名`);
+                run.eq(
+                    [(await text(".rm")).includes(relax), await exists('[data-part="sub"]')],
+                    [false, false],
+                    `${label}：录音时不写不用赶，中间栏没有提示`,
+                );
+                run.eq(await pageLayoutProblems(page, FD, winBox), [], `${label}：录音时不溢出、不压步骤名`);
                 if (auto) await call(`sim.advance(3)`);
                 else {
                     await call(`sim.advance(2.5)`);

@@ -280,6 +280,14 @@ try {
         ["?lang=fr", "fr"],
     ]) {
         await load(query, "ready");
+        // 底噪卡底部的可信度：增益偏小时写“存疑”（灰色），增益合适时仍写“可信”（绿色）
+        const conf = '.rc[data-card="noise"] .rc__conf';
+        const confOf = async () => [await text(conf), await page.eval(`${q(`${conf} .sc-dot`)}.dataset.tone`)];
+        run.eq(
+            await confOf(),
+            [{ zh: "可信", en: "Reliable", fr: "Fiable" }[lang], "green"],
+            `${lang}：增益合适时底噪卡底部写可信`,
+        );
         await page.eval(
             `${M}.mutate((s) => { s.results.gain = { ...s.results.gain, band: "quiet", tone: "amber" }; })`,
         );
@@ -291,6 +299,11 @@ try {
             ],
             [{ zh: "存疑", en: "Uncertain", fr: "Incertain" }[lang], "gray"],
             `${lang}：底噪卡显示灰色存疑`,
+        );
+        run.eq(
+            await confOf(),
+            [{ zh: "存疑", en: "Uncertain", fr: "Incertain" }[lang], "gray"],
+            `${lang}：增益偏小时底噪卡底部写存疑、灰色`,
         );
         run.eq(await fitReport(["top", "icon"]), [], `${lang}：增益偏小时底噪卡的说明不溢出`);
     }
