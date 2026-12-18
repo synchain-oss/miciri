@@ -366,6 +366,12 @@ run.eq(
     // 接通的观察每一轮都记 done：回退到接通页后，没有这条就会把“接通做完了”误当成重测的这一步做完了
     const headset = { ...measuredAll, micType: "headset" };
     headset.steps = { ...headset.steps, connect: { ...headset.steps.connect, status: "done" } };
+    for (const armed of [false, true])
+        run.eq(
+            view(headset, base({ retest: true, queue: ["gain"], armed })),
+            plainAt("connect"),
+            `接通页不属于重测，接通已完成也只恢复页面（armed=${armed}）`,
+        );
     for (const [label, nav] of [
         ["等开始", base({ page: "direction", retest: true, armed: true })],
         ["带队列", base({ page: "direction", retest: true, queue: ["gain"] })],
@@ -466,6 +472,11 @@ run.eq(
         flow.navPayload({ ...here, view: flow.REPORT }),
         { page: "report", retest: false, queue: [], armed: false },
         "上报：报告页上没有重测",
+    );
+    run.eq(
+        flow.navPayload({ ...here, view: "connect", armed: "connect" }),
+        { page: "connect", retest: false, queue: [], armed: false },
+        "上报：接通页上没有重测",
     );
     run.eq(
         flow.navPayload({ view: "room", retesting: false, queue: ["quiet"], armed: "quiet" }),

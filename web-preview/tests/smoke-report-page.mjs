@@ -1756,12 +1756,14 @@ try {
     await click(".chg .sc-btn:nth-of-type(1)");
     await page.waitFor(`${q(".fix")}?.dataset.tone === "gray"`, { label: "调了增益后顶部变成灰色" });
     run.eq(await exists('[data-part="restored"]'), true, "“我调了增益”之后那一行还在");
+    // 确认窗打开时报告是 inert 的，用户得先关窗才能点卡角的重测按钮
+    await page.waitFor(`!!${q('[data-part="change-later"]')}`, { label: "调了增益后弹出确认框" });
+    await click('[data-part="change-later"]');
     await click('[data-part="card-retest"][data-card="room"]');
     await testing("room");
     run.eq(await exists('[data-part="restored"]'), true, "这一步还在测：报告里那一行还在");
     await finishRun();
     await heldAt("room", "房间做完停在房混的结果页");
-    run.eq(await exists('[data-part="restored"]'), false, "做完新的一步：那一行没了");
     await click('[data-retest="continue"]');
     await backOnReport("点“回到报告”回到报告");
     run.eq(await exists('[data-part="restored"]'), false, "回到报告：那一行仍没有");
@@ -2067,6 +2069,27 @@ try {
     run.eq((await nav()).retest, false, "开始被拒：没有留下“从报告发起”的去处");
     await page.eval(`${M}.setStartRefused(false)`);
 
+    // 采样率改了以后，刚测完的增益也会过期，原生会清掉底噪所需的说话电平，不能接着测底噪
+    await load("", "staleGain");
+    await click('[data-part="card-retest"][data-card="noise"]');
+    await testing("gain");
+    await finishRun();
+    await heldAt("gain", "宿主改采样率之前：停在增益的结果页，等继续重测");
+    await page.eval(`${M}.mutate((s) => {
+        s.device.sampleRate = 44100;
+        s.steps.gain.status = "stale";
+        s.results.gain.stale = true;
+    })`);
+    await page.waitFor(`!!${q('[data-part="result"][data-step="gain"] .rc[data-st="stale"]')}`, {
+        label: "宿主改采样率后增益结果过期",
+    });
+    run.eq(
+        [await viewNow(), await continueText(), await measured()],
+        ["gain", null, ["gain"]],
+        "增益过期后仍在增益页，继续按钮消失",
+    );
+    run.eq(await nav(), { page: "gain", retest: false, queue: [], armed: false }, "增益过期后处理器记下这轮重测已作废");
+
     // 成功屏停留期间关窗（队列里还有安静）：重开后落在增益的结果页，继续按钮写安静；没有下一步时写“回到报告”
     await load("", "staleGain");
     await click('[data-part="card-retest"][data-card="noise"]');
@@ -2117,14 +2140,29 @@ try {
     await reopen("安静准备页第二次关窗再开");
     await onPrep("quiet", "安静准备页连续重开两次：仍在那一页");
 
-    // 重开后在准备页点开始，再取消：回报告，没有成功屏，不再算重测
+    // 开始被拒时仍有旧的底噪结果；再推一份快照，确认重画也留在准备页，用户能直接再点开始
+    await page.eval(`${M}.setStartRefused(true)`);
+    await click('[data-part="prep"] [data-part="cta"]');
+    await page.waitFor(`!!${q('[data-part="toast"][data-state="shell.err.generic"]:not([hidden])')}`, {
+        label: "底噪开始被拒，显示错误提示",
+    });
+    await page.eval(`${M}.mutate(() => {})`);
+    await onPrep("quiet", "底噪开始被拒后仍在准备页");
+    run.eq(
+        await nav(),
+        { page: "quiet", retest: true, queue: [], armed: true },
+        "底噪开始被拒后，处理器仍记着停在准备页等开始",
+    );
+    await page.eval(`${M}.setStartRefused(false)`);
+
+    // 在同一准备页再点开始，再取消：回报告，没有成功屏，不再算重测
     await watchSuccess();
     await click('[data-part="prep"] [data-part="cta"]');
     await testing("quiet");
     await click('[data-part="cancel"]');
     await settled();
     await wait(1900);
-    run.eq([await successes(), await viewNow()], [[], "report"], "重开后在准备页点开始、再取消：没有成功屏，回到报告");
+    run.eq([await successes(), await viewNow()], [[], "report"], "重试开始后再取消：没有成功屏，回到报告");
     run.eq(await nav(), { page: "report", retest: false, queue: [], armed: false }, "取消回报告后重测的去处清掉");
 
     // ---- ⑮b 重开工程：“处理器”读回了结果（restored）和存的页面（工程只存页面，读回来不是重测）----

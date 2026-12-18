@@ -224,8 +224,14 @@ export function restoreNav(state, nav) {
     const queueOk = (q) =>
         Array.isArray(q) &&
         q.every((id, i) => STEP_IDS.includes(id) && id !== "connect" && id !== page && q.indexOf(id) === i);
-    // 页面回退成接通页时（不认识、此刻没有），重测的去处是按原来那一页算的，整个作废
-    const retest = pageKnown && nav.retest === true && page !== REPORT && page !== PHRASE && queueOk(nav.queue);
+    // 接通页可能记着 done，但接通观察从不进重测队列，不能据此恢复继续按钮；无效页面回退到接通页时也一样
+    const retest =
+        pageKnown &&
+        nav.retest === true &&
+        page !== "connect" &&
+        page !== REPORT &&
+        page !== PHRASE &&
+        queueOk(nav.queue);
     const queue = retest ? nav.queue.filter((id) => pages.includes(id)) : [];
     if (running)
         return retest && page === running
@@ -239,7 +245,8 @@ export function restoreNav(state, nav) {
 
 /** 页面此刻的导航状态，换成 setNav 的参数：队列只留步骤页上还会去的几步。 */
 export function navPayload({ view, retesting, queue, armed }) {
-    const retest = !!retesting && view !== REPORT && view !== PHRASE;
+    // 接通观察可以切换当前页，但它不是重测的一步，上报时也不能带上重测的去处
+    const retest = !!retesting && view !== "connect" && view !== REPORT && view !== PHRASE;
     return {
         page: view,
         retest,

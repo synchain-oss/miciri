@@ -319,7 +319,7 @@ function start(shell) {
         forcePrep,
         go,
         start(id) {
-            forcePrep.delete(id);
+            // 等 running 快照再清准备页标记，否则开始被拒时会退回旧结果页，用户没法在准备页直接重试
             // 和按钮同一个口径：没有声音进来（或还没听到、宿主在离线渲染）时不开始，按钮本来就是灰的
             if (state && connectModel(state).blocked) return Promise.resolve(null);
             return Promise.resolve()
@@ -460,7 +460,8 @@ function start(shell) {
                 .then(() => bridge.reportChange(kind))
                 .then(receipt)
                 .then((r) => {
-                    if (r && r.ok !== false) changeDialog.open(kind, changeSteps(kind, state));
+                    // 只有桥确认已记下调整才提示；等回执时用户可能已经翻页，不能在别的页面弹窗
+                    if (r?.ok === true && view === REPORT) changeDialog.open(kind, changeSteps(kind, state));
                     return r;
                 })
                 .catch(bridgeFailed);
@@ -723,6 +724,15 @@ function start(shell) {
                 if (end === "cancelled" && retesting) view = REPORT;
                 dropRetest();
             }
+        }
+        // 和重开窗口时的 restoreNav 一致：只有这一步仍是 done 才能继续重测；结果过期时也要撤下还在显示的成功屏
+        if (held && s.steps?.[held]?.status !== "done") {
+            if (finished === held) {
+                clearTimeout(successTimer);
+                finished = null;
+                toResult = false;
+            }
+            dropRetest();
         }
         const isPhraseRunning = s.phrase?.status === "running";
         if (isPhraseRunning) {
