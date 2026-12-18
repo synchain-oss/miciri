@@ -132,7 +132,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
         };
         const show = async (lang, scene) => {
             const running = PHRASE_SCENES[scene]().phrase.status === "running";
-            await page.goto(`${server.url}/web-preview/index.html?lang=${lang}&scene=${scene}`);
+            await page.openPreview(`${server.url}/web-preview/index.html?lang=${lang}&scene=${scene}`);
             await page.waitFor(running ? `!!${q('#remote .rm[data-step="phrase"]')}` : `!!${part("phrase-page")}`);
         };
         for (const [lang, sentence] of Object.entries({

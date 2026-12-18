@@ -53,8 +53,7 @@ try {
     const read = (s) => page.eval(`${q(s)}?.textContent.trim().replace(/\\s+/g, " ") ?? null`);
     const part = (id) => `[data-part="${id}"]`;
     const open = async (lang, scene = "") => {
-        await page.goto(`${server.url}/web-preview/index.html?lang=${lang}&scene=${scene}`);
-        await page.waitFor(`${doc}?.documentElement.dataset.ready === "1"`);
+        await page.openPreview(`${server.url}/web-preview/index.html?lang=${lang}&scene=${scene}`);
     };
     const click = async (selector) => {
         run.check(await page.eval(`!!${q(selector)}`), `有按钮 ${selector}`);
