@@ -477,6 +477,8 @@ export function docTermProblems(text, rules = DOC_TERM_RULES) {
  * 清单外的短语式提示（准备页的清单项、大字页的状态行、报告的动作条）按短语处理，不要求也不禁止。
  */
 export const SENTENCE_KEYS = [
+    "phrase.ready",
+    "phrase.result.consistent",
     "common.scale.lockedLegacy",
     "flow.cn.lead.first",
     "flow.cn.phones",
@@ -629,13 +631,20 @@ run.check(missingFr, "某一份缺 fr，mergeDicts 应当抛错");
 if (merged) {
     const files = listFiles(ROOT, ["web/shared", "web/app"], [".js"]).filter((f) => !DICT_FILES.includes(f));
     const used = new Set();
+    const prefixes = new Set();
     for (const f of files) {
         for (const m of readText(ROOT, f).matchAll(
-            /"((?:common|shell|about|flow|meter|report|detail|guide)\.[A-Za-z0-9.-]+)"/g,
+            /"((?:common|shell|about|flow|meter|report|detail|guide|phrase)\.[A-Za-z0-9.-]+)"(\s*\+)?/g,
         ))
-            used.add(m[1]);
+            (m[2] && m[1].endsWith(".") ? prefixes : used).add(m[1]);
     }
     run.check(used.size > 0, "应当能在源码里找到词条键");
+    // 动态拼接的键只取到末尾带点的前缀，也要能在词条表里找到对应项。
+    for (const prefix of prefixes)
+        run.check(
+            Object.keys(merged.zh).some((key) => key.startsWith(prefix)),
+            `没有以 ${prefix} 开头的词条`,
+        );
     for (const k of used) run.check(k in merged.zh, `源码用到的词条键 ${k} 不在词条表里`);
     run.eq(Object.keys(merged.fr).sort(), Object.keys(merged.zh).sort(), "合并后 fr 与 zh 的键集合相同");
     run.eq(Object.keys(merged.en).sort(), Object.keys(merged.zh).sort(), "合并后 en 与 zh 的键集合相同");
@@ -1292,6 +1301,7 @@ run.check(pp("这个要收。", "Ends here.", "Ça finit.", "x.y.e", []).length 
 
 // 渲染出来的法语文字：每条规则都要能变红
 const rf = renderedFrenchProblems;
+run.check(rf("phrase.rm.cmd.check").length > 0, "反例：录音页未翻译的口令应当被查出");
 run.eq(
     rf(`Version 0.1.0 · Signal correct${NNBSP}: -8,4${NBSP}dBTP
 中文  見切り`),

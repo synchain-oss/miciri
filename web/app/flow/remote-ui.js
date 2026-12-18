@@ -31,7 +31,7 @@ const setAttr = (node, name, value) => {
  *   onBack?: Function, onRedo?: Function, onFinish?: Function, onStop?: Function}} o
  *   t 是外壳的取词函数（切语言后自动取新语言）；onCancel 只在用户点“取消”时调用；
  *   onStart、onEnd 是手动分段的“开始”“结束”（“结束”只在收够最低量时调用）；
- *   onBack、onRedo、onFinish 是方向步的“回到上一个”“重测最后一个”“完成”；onStop 是参考句对照的“停止对照”
+ *   onBack、onRedo、onFinish 是方向步的“回到上一个”“重测最后一个”“完成”；onStop 是参考句对照的“停止检查”
  */
 export function createRemote(o) {
     const { host, t, getLang, onCancel } = o;

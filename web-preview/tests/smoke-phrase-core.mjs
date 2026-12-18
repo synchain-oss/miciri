@@ -300,7 +300,7 @@ if (run.check(typeof phraseResult === "function", "有参考句对照模型")) {
         [
             "phrase",
             "phrase:reference",
-            "phrase.rm.cmd",
+            "phrase.rm.cmd.ref",
             "phrase.sentence",
             "phrase.rm.ref-hint",
             { key: "phrase.round-of", vars: { n: 1, total: 2 } },
@@ -311,10 +311,11 @@ if (run.check(typeof phraseResult === "function", "有参考句对照模型")) {
     );
     const cmpRm = remoteModel(PHRASE_SCENES.loopTake3());
     run.eq(
-        [cmpRm.step, cmpRm.struct, cmpRm.keep.key, cmpRm.aux, cmpRm.end, cmpRm.stop],
+        [cmpRm.step, cmpRm.struct, cmpRm.cmd.key, cmpRm.keep.key, cmpRm.aux, cmpRm.end, cmpRm.stop],
         [
             "phrase",
             "phrase:compare",
+            "phrase.rm.cmd.check",
             "phrase.rm.check-hint",
             { key: "phrase.round", vars: { n: 3 } },
             { can: true, key: "phrase.end" },

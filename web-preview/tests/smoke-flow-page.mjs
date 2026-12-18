@@ -58,6 +58,30 @@ try {
     const stackStep = () => page.eval(`${q(".stk")}?.dataset.step ?? null`);
     const mode = () => page.eval(`${FD}.getElementById("shell").dataset.remote`);
     const fontPx = (sel) => page.eval(`parseFloat(getComputedStyle(${q(sel)}).fontSize)`);
+    const motion = (value) =>
+        page.send("Emulation.setEmulatedMedia", {
+            features: value ? [{ name: "prefers-reduced-motion", value }] : [],
+        });
+    const animation = (sel) => page.eval(`getComputedStyle(${q(sel)}).animationName`);
+    const prepStart = '[data-part="prep"] .pn__cta .sc-btn--cta';
+    // 红屏也可能带 :wait，单看结构后缀会误把重做提示压暗。
+    const checkRemoteTone = async (tone, dark, label) => {
+        const actual = await page.eval(`(() => {
+            const rm = ${q(".rm")};
+            const style = getComputedStyle(rm);
+            const probe = ${FD}.createElement("i");
+            probe.style.color = "var(--txt-dark-1)";
+            probe.style.backgroundColor = "rgba(var(--void), 0.88)";
+            rm.append(probe);
+            const light = getComputedStyle(probe).color;
+            const shade = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            return [rm.dataset.rtone, style.backgroundImage.includes(shade),
+                [...rm.querySelectorAll(".rm__cmd, .rm__words, .rm__sub, .rm__need, .rm__aux, .rm__num, .rm__cancel")].every(e => (getComputedStyle(e).color === light) === ${dark}),
+                rm.querySelector(".rm__go") ? getComputedStyle(rm.querySelector(".rm__go")).animationName : "none"];
+        })()`);
+        run.eq(actual, [tone, dark, true, dark ? "rmGoPulse" : "none"], label);
+    };
     const focused = () => page.eval(`${FD}.activeElement?.dataset.part ?? null`);
     // 自然念的整段用 --fs-remote-passage，整窗横向、纵向都不溢出（改文案、改字号时会变红）
     const passageFits = async (lang) => {
@@ -150,6 +174,7 @@ try {
         "增益准备页：右栏提醒保持录音位置，怎么做里没有例子",
     );
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没听过时其他步骤的开始不可用");
+    run.eq(await animation(prepStart), "none", "禁用时准备页开始不呼吸");
     run.check(
         (await text("#pp-why")).includes("连接") && (await text("#pp-why")).includes("开始"),
         "没听过时原因引导回连接页点“开始”",
@@ -296,6 +321,12 @@ try {
     run.eq(await page.eval(`${M}.sim.runningStep()`), null, "离开连接页不自动开连接步");
     run.eq(await stackStep(), "gain", "停在增益页");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号偏低：准备页的开始可点");
+    await motion("no-preference");
+    run.eq(await animation(prepStart), "ctaBreath", "准备页开始有呼吸光环");
+    await motion("reduce");
+    run.eq(await animation(prepStart), "none", "减少动态效果时准备页开始不呼吸");
+    run.check(await page.eval(`getComputedStyle(${q(prepStart)}).boxShadow !== "none"`), "减少动态效果保留静态光环");
+    await motion();
     run.eq(await exists("#pp-why"), false, "信号偏低：准备页不写不能开始的原因");
     await click('[data-part="cta"]');
     await page.waitFor(`${M}.sim.runningStep() === "gain"`, { label: "准备页直接开始增益" });
@@ -482,6 +513,7 @@ try {
     await page.waitFor(`${q(".rm")}?.dataset.step === "position"`, { label: "再开始位置步" });
     await call(`sim.advance(20)`);
     await page.waitFor(`${q(".rm")}?.dataset.struct === "notice:redo:wait"`, { label: "轻拍到上限不够：重拍" });
+    await checkRemoteTone("red", false, "等重做的红屏保持浅底且不呼吸");
     run.check((await text(".rm__cmd")).includes("重新测量"), "请用户重新测量");
     run.check((await text(".rm")).includes("时间到了"), "说明是时间到了、有效的不够");
     run.eq(await exists('[data-part="start"]'), true, "重拍等用户点“开始”");
@@ -536,10 +568,16 @@ try {
             `方向 ${d}：待开始时底栏写不用赶、读不完也没关系、到时间会自动停`,
         );
         if (d === 2) {
+            await motion("no-preference");
+            await checkRemoteTone("violet", true, "方向步等开始才压暗，例句和提示换浅色，开始呼吸");
+            await motion("reduce");
+            run.eq(await animation(".rm__go"), "none", "减少动态效果时大字屏开始不呼吸");
+            await motion();
             run.eq(await fits(), [true, true], "方向 2 待开始（提醒与回到上一个都在）：整窗不溢出");
             // 录到一半回到上一个：正在录的和上一个方向都丢掉，回到第一个方向等“开始”
             await click('[data-part="start"]');
             await struct("direction:direction", "方向 2 开始");
+            await checkRemoteTone("violet", false, "同一方向开始录音后恢复浅底且不呼吸");
             run.eq(await exists('[data-part="back"]'), true, "录音中也有“回到上一个”");
             await call(`sim.advance(1)`);
             await click('[data-part="back"]');
@@ -608,6 +646,7 @@ try {
     await page.waitFor(`${q(".rm")}?.dataset.step === "gain"`, { label: "重新开始增益" });
     await call(`sim.advance(8)`);
     await page.waitFor(`${q(".rm")}?.dataset.rtone === "green"`, { label: "完成后先显示绿色成功屏" });
+    await checkRemoteTone("green", false, "成功绿屏保持浅底");
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, {
         label: "成功屏之后回到主界面",
         timeout: 5000,

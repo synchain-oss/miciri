@@ -633,7 +633,7 @@ export function remoteModel(state, o = {}) {
             struct: `phrase:${mode}`,
             tone: "violet",
             eyebrow: { key: "flow.step.phrase" },
-            cmd: { key: "phrase.rm.cmd" },
+            cmd: { key: mode === "reference" ? "phrase.rm.cmd.ref" : "phrase.rm.cmd.check" },
             words: "phrase.sentence",
             keep: { key: mode === "reference" ? "phrase.rm.ref-hint" : "phrase.rm.check-hint" },
             aux: rounds
