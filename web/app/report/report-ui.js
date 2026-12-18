@@ -3,7 +3,7 @@
 // 报告页的组件：工程里存的上次结果那一行、最该改的一件事、距离卡（前后对比）、九张结果卡加一个“做了改动？”格。
 // 只把 report-core 算出的数据画成 DOM；不读桥，动作经 ctx 回调交给 flow-main。全程只用 DOM API，文字走词条。
 //
-// ctx：{ t, go(view), openPrep(step), retestSteps(steps), retestItem(retest), reportChange(kind), copy(text), openDetail(cardId) }
+// ctx：{ t, go(view), openPrep(step), retestSteps(steps), retestItem(retest), reportChange(kind)（点完弹确认窗）, copy(text), openDetail(cardId) }
 
 import { el } from "../../shared/dom.js";
 import { phraseEntry } from "../phrase/phrase-ui.js";
@@ -275,7 +275,8 @@ function changeCell(ctx, state) {
         "div",
         { class: "chg sc-glass", data: { part: "changes" } },
         el("span", { class: "sc-eyebrow", text: t("report.acts") }),
-        CHANGE_KINDS.map((k) => ghostBtn(ctx, label[k], () => ctx.reportChange(k))),
+        // 点了之后弹确认窗（flow-main 的 reportChange）：写清记下了什么、哪些结果过期了；part 供关窗后把焦点还回这个按钮
+        CHANGE_KINDS.map((k) => ghostBtn(ctx, label[k], () => ctx.reportChange(k), null, null, `change-${k}`)),
         ghostBtn(ctx, "report.copy", () => ctx.copy(copyText(state, t)), "copy"),
         state.phrase?.hasReference ? phraseEntry(ctx) : null,
     );

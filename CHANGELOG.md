@@ -12,6 +12,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Added
 
+- Clicking "I changed the gain", "I moved my position" or "I changed the room" on the report now opens a dialog that says what was noted and which results are now out of date, with "Re-test these now" (re-tests those steps) and "Later".
 - The input meter now also marks the loudest plosive and the loudest sibilant from the Distance step, as dots outside the tube next to the mouth-click dot. Both are absolute peak levels measured during analysis: the unfiltered sample peak of the heaviest plosive, and the sample peak of the loudest sibilant above 3 kHz. The bridge and saved projects carry them as `loudestDbfs`; projects saved by older versions show no dots until the step is run again ([contract change](docs/contract-changes/20261206-meter-plosive-sibilance-peaks.md)).
 - Show a gentle note when voice highs are rated normal but sound dark. The note uses a −26 dB spectral ratio threshold, below which fewer than 1% of unfiltered natural voices fell in corpus simulations ([contract change](docs/contract-changes/20261206-voice-hf-dark-hint.md)).
 
@@ -100,6 +101,13 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- The Connect page now reminds you to turn on the track's monitor button (input monitoring) in the host before starting, since the plug-in cannot hear the mic otherwise.
+- The mic direction screens now say there is no need to rush, that it is fine not to finish the five words, and that each direction stops by itself when time is up.
+- The Gain step now suggests shouting "Wa-ha-ha-ha-ha!" as an example, shown in large type while measuring, and says you can also sing or read your own material.
+- The Connect page and the Gain preparation page now say to leave the mic, stand and gain knob alone once the gain is set, and to stay in your usual recording position for the later steps.
+- When the gain result is low, the Noise floor result page and the report's noise card now say the noise result may change once the gain is set properly, and offer "Re-test gain and noise floor".
+- Re-tests started from the report now stop on each step's result page with a "Continue re-testing: next step" or "Back to the report" button, instead of moving on by themselves; closing and reopening the window while stopped there keeps the button.
+- The Chinese name next to the title is now 見切り (written in Japanese, meaning "judging the distance"), replacing 见切.
 - The large-type remote mode now uses the main window's pink-and-lavender gradient with two soft lights instead of a flat colour.
   The success and error screens are a green or red tint over the same gradient, and text keeps a contrast of at least 7:1
   on every screen.

@@ -28,12 +28,18 @@ export const STEP_KEY = {
     report: "report",
     phrase: "phrase",
 };
-/** 每步的准备页：图标、会测哪些项（词条键）、怎么做的几条（词条键）。位置步的“怎么做”由 POSITION_PHASES 生成。 */
+/**
+ * 每步的准备页：图标、会测哪些项（词条键）、怎么做的几条（词条键）、右栏卡里的几句提醒（notes，可没有）。
+ * 位置步的“怎么做”由 POSITION_PHASES 生成。
+ * 左栏的“怎么做”已经占满了高度（法语的指向页多一条就把开始按钮挤出卡片），补充的句子一律放右栏的 notes。
+ */
 export const STEPS = {
     gain: {
         icon: "gain",
         items: ["flow.ms.tp", "flow.ms.clip", "flow.ms.target"],
         how: ["flow.pp.gain.1", "flow.pp.gain.2", "flow.pp.gain.3"],
+        // 后面几步测的就是录音的位置：从增益起就要说清楚别动
+        notes: ["flow.pp.stay"],
     },
     quiet: {
         icon: "quiet",
@@ -54,6 +60,8 @@ export const STEPS = {
         icon: "dir",
         items: ["flow.ms.dir"],
         how: ["flow.pp.dir.1", "flow.pp.dir.2", "flow.pp.dir.3"],
+        // 指向可选，又要在调增益之前做：声音太大或太小都会测不准；念不完也没关系，每个方向到时间自己停
+        notes: ["flow.pp.dir.opt", "flow.pp.dir.4"],
     },
 };
 /** 方向步的方向数与转动提示；方向步在 live.rounds 里也会给出，这里只用来写准备页。 */
@@ -174,31 +182,36 @@ export function neighbour(state, view, dir) {
     return i < 0 || j < 0 || j >= pages.length ? null : pages[j];
 }
 
-/** 从报告发起的重测做完一步之后去哪：队列里第一个还在步骤条上的步骤（落在它的准备页），没有了就回报告。 */
+/**
+ * 从报告发起的重测做完一步、停在这一步的结果页之后，继续按钮去哪：队列里第一个还在步骤条上的步骤（落在它的准备页），
+ * 没有了就回报告。
+ */
 export function afterRetest(queue, pages) {
     return queue.find((id) => id !== REPORT && pages.includes(id)) || REPORT;
 }
 
 /**
  * 重开窗口：由处理器带回来的 nav（页面级位置，见 docs/contracts/BRIDGE.md）算出首屏和“从报告发起的重测”的去处。
- * 返回 { view, retest, queue, armed, prep }：prep 为真时这一页要显示准备页（停着等用户点开始的那一页）。
+ * 返回 { view, retest, queue, armed, prep, hold }：prep 为真时这一页要显示准备页（停着等用户点开始的那一页）；
+ * hold 为真时这一页是刚重测完的结果页，上面的继续按钮还在（去队列的下一步，或回报告）。
  *
  * - 快照里没有 nav 这个字段（旧的原生端）：照旧按结果挑首屏（initialView），没有重测。
  * - nav 写坏了（不是对象）、nav.page 不认识，或这一页现在没有（耳机麦没有方向）：接通页，重测的去处（队列、等开始）
  *   一并作废。坏值不当错误，回到起点。
  * - 有一步在跑（窗口关着时它在后台继续跑）：首屏是这一步，接通观察不算。这一步就是 nav 记的那一页时，从报告发起的重测
- *   接着算（队列照旧，做完仍回报告）；不是，说明重测的上下文已经过去，不恢复。
+ *   接着算（队列照旧，做完停在这一步的结果页）；不是，说明重测的上下文已经过去，不恢复。
  * - 没有步骤在跑、nav 记着从报告发起的重测：
  *     停在准备页等开始（armed）：回到那一页的准备页，队列照旧；
- *     否则这一步在窗口关着时做完了（或成功屏还没走完就关了窗）：按“做完”往下走，去队列的下一步的准备页，没有了回报告；
+ *     否则这一步做完了（窗口关着时在后台做完，或成功屏还没走完、停在结果页等继续时关了窗）：落在这一步的结果页，
+ *     队列照旧，继续按钮还在（hold）；
  *     这一步没做完（作废等）：停在这一页，不再算重测，那一页写着原因。
  *   报告页上的重测（刚点了重测、第一步还没开始）不恢复。
  * @param {object} state 首份快照
  * @param {object|null|undefined} nav 快照里的 nav
- * @returns {{view: string, retest: boolean, queue: string[], armed: string|null, prep: boolean}}
+ * @returns {{view: string, retest: boolean, queue: string[], armed: string|null, prep: boolean, hold: boolean}}
  */
 export function restoreNav(state, nav) {
-    const plain = (view) => ({ view, retest: false, queue: [], armed: null, prep: false });
+    const plain = (view) => ({ view, retest: false, queue: [], armed: null, prep: false, hold: false });
     if (nav === undefined) return plain(initialView(state));
     const ids = visibleSteps(state);
     const pages = [...ids, REPORT, PHRASE];
@@ -216,14 +229,12 @@ export function restoreNav(state, nav) {
     const queue = retest ? nav.queue.filter((id) => pages.includes(id)) : [];
     if (running)
         return retest && page === running
-            ? { view: running, retest: true, queue, armed: null, prep: false }
+            ? { view: running, retest: true, queue, armed: null, prep: false, hold: false }
             : plain(running);
     if (!retest) return plain(page);
-    if (nav.armed === true) return { view: page, retest: true, queue, armed: page, prep: true };
+    if (nav.armed === true) return { view: page, retest: true, queue, armed: page, prep: true, hold: false };
     if (statusOf(state, page) !== "done") return plain(page);
-    const next = afterRetest(queue, pages);
-    if (next === REPORT) return plain(REPORT);
-    return { view: next, retest: true, queue: queue.slice(queue.indexOf(next) + 1), armed: next, prep: true };
+    return { view: page, retest: true, queue, armed: null, prep: false, hold: true };
 }
 
 /** 页面此刻的导航状态，换成 setNav 的参数：队列只留步骤页上还会去的几步。 */
@@ -552,6 +563,7 @@ export function prepModel(state, id) {
         // 要用 bands 里的数才写得出来的条目：旧的原生端没有 bands 时整条不显示，不留“undefined”
         items: def.items.filter((key) => state.bands || !NEEDS_BANDS.has(key)),
         how,
+        notes: def.notes || [],
         // 位置步写“推荐距离”（静态建议）；耳机麦没有，其余步骤也没有
         rec: id === "position" ? recDistance(state) : null,
         sec: Math.round(step.durationSec || 0),
@@ -593,10 +605,10 @@ export const manualPhase = (live) => !!live && (live.waiting === true || (!!live
  * 测试中视图的数据；没有步骤在跑且没有刚完成的步骤时返回 null。
  * 手动分段时多两样：待开始（live.waiting）给 go（大的“开始”），不倒数；进行中给 end（“结束”，收够最低量 canEnd 才能按）
  * 和 need（还差什么，或者“够了”）。
- * 成功屏的“下一步”一般是步骤条上的下一页；从报告发起的重测由调用方给 after（afterRetest 算出的真实去处：
- * 队列的下一步，或回报告），写的就是界面接下来真的会去的地方。
+ * 成功屏的“下一步”一般是步骤条上的下一页；从报告发起的重测由调用方给 toResult：成功屏之后停在这一步自己的结果页，
+ * 屏上写的就是界面接下来真的会去的地方。
  * @param {object} state
- * @param {{justFinished?: string|null, after?: string|null}} [o] 刚完成的步骤（界面短暂显示成功屏）、之后去哪
+ * @param {{justFinished?: string|null, toResult?: boolean}} [o] 刚完成的步骤（界面短暂显示成功屏）、是不是接着看这一步的结果
  */
 export function remoteModel(state, o = {}) {
     const ids = visibleSteps(state);
@@ -629,17 +641,17 @@ export function remoteModel(state, o = {}) {
     }
     if (!running) {
         if (!o.justFinished) return null;
-        const next = o.after || neighbour(state, o.justFinished, 1);
+        const next = neighbour(state, o.justFinished, 1);
         return {
             struct: "success",
             tone: "green",
             step: o.justFinished,
             icon: "check",
             cmd: { key: "flow.rm.ok" },
-            sub:
-                o.after === REPORT
-                    ? { key: "flow.rm.back" }
-                    : { key: "flow.rm.next", vars: { name: { word: `flow.step.${STEP_KEY[next || REPORT]}` } } },
+            // 从报告发起的重测：成功屏之后落在这一步自己的结果页，写的就是这个去处；照常的流程写步骤条上的下一页
+            sub: o.toResult
+                ? { key: "flow.rm.result" }
+                : { key: "flow.rm.next", vars: { name: { word: `flow.step.${STEP_KEY[next || REPORT]}` } } },
             bar: false,
         };
     }
@@ -689,7 +701,13 @@ export function remoteModel(state, o = {}) {
             sub: { key: "flow.rm.connect.sub" },
         });
     else if (running === "gain")
-        Object.assign(m, { cmd: { key: "flow.rm.gain.cmd" }, sub: { key: "flow.rm.gain.sub" } });
+        // 大字例子（做法同方向步的“一 二 三 四 五”）加一行小字：用户不知道发什么声时可以照着喊，也可以唱或读自己的
+        Object.assign(m, {
+            cmd: { key: "flow.rm.gain.cmd" },
+            words: "flow.rm.gain.eg",
+            keep: { key: "flow.rm.gain.also" },
+            sub: { key: "flow.rm.gain.sub" },
+        });
     else if (running === "quiet")
         Object.assign(m, { cmd: { key: "flow.rm.quiet.cmd" }, sub: { key: "flow.rm.quiet.sub" } });
     else if (running === "room") {
@@ -794,6 +812,10 @@ export function remoteModel(state, o = {}) {
         m.count = null;
         m.sub2 = { key: "flow.rm.wait" };
         m.go = true;
+        // 五个字读不完会着急：开始之前就说清楚，每个方向到时间都自己停（读够了也可以提前点“结束”），读多少都行。
+        // 写在底栏左边空着的地方：中间一栏已经排满（法语的指令两行、提醒两行），再加一行会压到顶上的步骤名；
+        // 开始以后底栏左边要写“还差几秒才能结束”，不再有这句
+        if (running === "direction" && live.phase !== "confirm") m.need = { key: "flow.rm.dir.relax" };
     } else if (manual) {
         m.end = { can: live.canEnd === true };
         const counted = countedPart(running, live);
@@ -1079,6 +1101,26 @@ export function louderOther(d) {
     if (i < 0)
         for (let k = 0; k < lv.length; k++) if (k !== cur && Number.isFinite(lv[k]) && (i < 0 || lv[k] > lv[i])) i = k;
     return i < 0 ? null : dirNameOf(i);
+}
+
+/** 增益这一步的结果是偏小或太小（band 为 quiet 或 too-quiet），且没有过期。 */
+export const gainIsLow = (g) => !!g && !g.stale && (g.band === "quiet" || g.band === "too-quiet");
+
+/**
+ * 从报告发起的重测停在这一步的结果页时的按钮：继续按钮排第一、是主按钮，取代“下一步”（去队列的下一步的准备页，
+ * 没有了回报告）；重测等其余按钮留着，降为次要。带 to 的按钮（去别的页）都被继续按钮取代，不留。
+ * @param {object[]} ctas resultModel 给的按钮
+ * @param {string} next afterRetest 的结果：队列的下一步，或 REPORT
+ */
+export function holdCtas(ctas, next) {
+    const cont =
+        next === REPORT
+            ? { key: "flow.btn.retest.back" }
+            : { key: "flow.btn.retest.next", vars: { name: { word: `flow.step.${STEP_KEY[next]}` } } };
+    return [
+        { ...cont, icon: "arrow-r", primary: true, cont: next },
+        ...ctas.filter((c) => !c.to).map((c) => ({ ...c, primary: false })),
+    ];
 }
 
 /** 没有电流声结果（噪声步做了、电流声分析没给）时按“没检出”画一张卡。 */
@@ -1469,6 +1511,8 @@ export function resultModel(state, id) {
             acts = nz.band === "bad" ? [act("flow.qr.bad.a1")] : [];
         }
         const noiseCard = resultCards.noise(nz);
+        // 信噪比用的是增益那一步的人声电平：增益偏小时，调好增益后底噪的结果可能会变。只加说明和一个按钮，不改判定
+        const lowGain = gainIsLow(r.gain);
         return {
             cards: [
                 dev ? { ...noiseCard, retest: true, why: "flow.cf.why.device" } : noiseCard,
@@ -1478,9 +1522,15 @@ export function resultModel(state, id) {
             side: false,
             expl,
             acts,
+            lowGain: lowGain ? act("flow.qr.lowgain") : null,
             viz: bands ? snrViz(bands, nz.snrDb) : null,
             bandwidth: quietBandwidth(state.quietBandwidth),
-            ctas: [{ ...goNext, primary: true }, retest()],
+            // “重测增益和底噪”先去增益的准备页（和结果页上自己的“重测增益”一样，不是从报告发起的），增益做完照常下一步是底噪
+            ctas: [
+                { ...goNext, primary: true },
+                ...(lowGain ? [{ key: "flow.btn.retest.gainQuiet", prep: "gain", icon: "retry" }] : []),
+                retest(),
+            ],
         };
     }
     if (id === "room" && r.reverb) {

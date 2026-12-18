@@ -4,9 +4,10 @@
 //
 // 数据流：页面只由快照驱动。快照到了就重算“该显示哪一页”，用户的操作经桥回到原生，结果再随快照回来；
 // 界面自己记的只有这几样：当前翻到哪一页、哪些步骤被点了“重测”（临时显示准备页）、刚完成的步骤（成功屏的计时）、
-// 从报告发起的重测还剩哪几步，以及正在跑的这一轮开始时的 runs 和界面有没有为它发过“取消”（停下来时据此分清做完与取消）。
+// 从报告发起的重测还剩哪几步（做完一步先停在这一步的结果页，由页上的继续按钮去下一步或回报告），
+// 以及正在跑的这一轮开始时的 runs 和界面有没有为它发过“取消”（停下来时据此分清做完与取消）。
 // 其中页面级的两样（停在哪一页、从报告发起的重测去哪）每次变化都经 setNav 报给处理器，窗口关了也留着；
-// 重开窗口时从首份快照的 nav 取回（restoreNav），首屏就是上次停的页面。
+// 重开窗口时从首份快照的 nav 取回（restoreNav），首屏就是上次停的页面，停在结果页等继续的也接得上。
 // 测试进行中整窗换成远距离模式，主区不重绘，结束后一次补画。
 // 连接步同样由用户点按钮开始，进行中切到远距离大字朗读视图，结束后直接回到连接页看结果（不插成功屏）。
 //
@@ -38,7 +39,8 @@ import { createRemote } from "./remote-ui.js";
 import { createCopier } from "../report/report-copy.js";
 import { createDetail } from "../detail/detail-ui.js";
 import detailStrings from "../detail/detail-strings.js";
-import { reportHasFixes } from "../report/report-core.js";
+import { changeSteps, reportHasFixes } from "../report/report-core.js";
+import { createChangeDialog } from "../report/report-change.js";
 import { renderReport } from "../report/report-ui.js";
 import reportStrings from "../report/report-strings.js";
 import { createGuide } from "../guide/guide-ui.js";
@@ -93,13 +95,16 @@ function start(shell) {
     let focusCur = false;
     let lastSig = "";
     let pagePending = true;
-    // 从报告发起的重测（顶部卡的“重测这几项”、卡角的重测图标、详情里的重测按钮）：第一步直接开始（方向先开准备页，
-    // 要用户先摆好话筒），其余的在前一步做完后落在它们的准备页，由用户自己点开始；全部做完回报告看“上次 → 现在”。
-    // retesting：正在跑的这一轮（或停着等用户点开始的那一页）是报告发起的；queue：之后还要做的几步；
-    // armed：停着等用户点开始的那一页（队列的下一步，或方向）。用户从那一页翻走就不算重测了，队列清空
+    // 从报告发起的重测（顶部卡的“重测这几项”、卡角的重测图标、详情里的重测按钮、做了调整后的“现在重测这几项”）：
+    // 第一步直接开始（方向先开准备页，要用户先摆好话筒）。每做完一步，成功屏之后停在这一步自己的结果页，页上的继续按钮
+    // 去队列的下一步的准备页（由用户自己点开始），队列空了就是“回到报告”，看“上次 → 现在”。
+    // retesting：正在跑的这一轮（或停着等用户点开始、等继续的那一页）是报告发起的；queue：之后还要做的几步；
+    // armed：停着等用户点开始的那一页（队列的下一步，或方向）；held：刚重测完、停在结果页等继续的那一步。
+    // 用户从这两种页翻走就不算重测了，队列清空
     let queue = [];
     let retesting = false;
     let armed = null;
+    let held = null;
     // 点了报告里的重测、第一步的开始还在路上（第一份“在跑”快照没到）时页面还在报告上：这段时间里去处按这第一步报，
     // 这时关窗重开也接得上
     let head = null;
@@ -107,13 +112,14 @@ function start(shell) {
         queue = [];
         retesting = false;
         armed = null;
+        held = null;
         head = null;
     };
     // 正在跑的这一轮：开始时快照里的 runs、界面有没有为它发过 cancelStep（停下来时用 runEnd 分清做完与取消）；
-    // 成功屏写的去处（报告发起的重测才有），成功屏结束时真的去那里
+    // 成功屏上写“接着看这一步的结果”（报告发起的重测才有），成功屏结束时真的停在那里
     let runsAtStart = null;
     let cancelSent = false;
-    let after = null;
+    let toResult = false;
     // 开窗后的首份快照：先按处理器带回来的 nav 定首屏与重测的去处，再往下走；之后页面级位置一变就报给处理器
     let restored = false;
     let navSent = "";
@@ -123,6 +129,7 @@ function start(shell) {
         retesting = r.retest;
         queue = r.queue;
         armed = r.armed;
+        held = r.hold ? r.view : null;
         if (r.prep) forcePrep.add(r.view);
     }
     // 去重后才发；失败（桥调用抛错）不提示、下次渲染再发：记不住页面不影响测试
@@ -321,10 +328,31 @@ function start(shell) {
                 .catch(bridgeFailed);
         },
         retest(id) {
+            // 从报告发起的重测停在这一步的结果页时再点“重新测试”：仍是同一轮重测，回到这一步的准备页等开始，队列照旧
+            if (retesting && held === id) {
+                held = null;
+                armed = id;
+            }
             forcePrep.add(id);
             focusCur = true;
             pagePending = true;
             renderAll();
+        },
+        // 从报告发起的重测刚做完 id、停在它的结果页时，页上的继续按钮去哪：队列的下一步，或回报告；不在这个状态时是 null
+        hold: (id) => (retesting && held === id ? { next: afterRetest(queue, pages()) } : null),
+        // 继续按钮：去队列的下一步的准备页（由用户自己点开始），没有了就回报告
+        continueRetest() {
+            if (!retesting || !held) return;
+            const next = afterRetest(queue, pages());
+            held = null;
+            if (next === REPORT) {
+                go(REPORT);
+                return;
+            }
+            queue = queue.slice(queue.indexOf(next) + 1);
+            forcePrep.add(next);
+            armed = next;
+            go(next);
         },
         // 开始一轮连接检测：立刻切进大字朗读视图，避免点按钮后界面没有反馈；失败时退回并提示
         async recheck() {
@@ -406,6 +434,7 @@ function start(shell) {
             queue = steps.slice(1);
             retesting = true;
             armed = null;
+            held = null;
             head = steps[0];
             syncNav();
             const r = await ctx.start(steps[0]);
@@ -422,12 +451,18 @@ function start(shell) {
             queue = r.steps.slice(1);
             retesting = true;
             armed = r.step;
+            held = null;
             ctx.openPrep(r.step);
         },
+        // 报告里的“我调了增益 / 挪了位置 / 换了房间”：桥把相关结果标成过期之后弹确认窗，写清哪些结果过期、可以马上重测
         reportChange(kind) {
             return Promise.resolve()
                 .then(() => bridge.reportChange(kind))
                 .then(receipt)
+                .then((r) => {
+                    if (r && r.ok !== false) changeDialog.open(kind, changeSteps(kind, state));
+                    return r;
+                })
                 .catch(bridgeFailed);
         },
         copy: (text) => copier.copy(text),
@@ -456,6 +491,15 @@ function start(shell) {
     // ---- 声道提示窗（左栏药丸可点时打开，正文与接通页的诊断是同一份） ----
     const bg = [shell.regions.header, shell.regions.left, shell.regions.main, shell.regions.footer];
     const detail = createDetail({ host: layers.modal, inert: bg, ctx });
+    // 报告里点了“做了调整”之后的确认窗；“现在重测这几项”走和顶部卡“重测这几项”同一条路（retestSteps）
+    const changeDialog = createChangeDialog({
+        host: layers.modal,
+        inert: bg,
+        t,
+        onRetest: (steps) => ctx.retestSteps(steps),
+        // 点完页面会重画（结果过期了），原来的按钮已不在：关窗后把焦点还给新画出来的同一个按钮
+        returnTo: (kind) => shell.regions.main.querySelector(`[data-part="change-${kind}"]`),
+    });
     const chModal = createModal({
         host: layers.modal,
         part: "channel-prompt",
@@ -521,6 +565,8 @@ function start(shell) {
             view,
             shell.getLang(),
             [...forcePrep],
+            // 停在结果页等继续：继续按钮的去处（队列的下一步，或回报告）变了，页面要重画
+            retesting && held ? [held, afterRetest(queue, pages())] : null,
             state.micType,
             state.device,
             { ...connectModel(state), sec: view === "connect" ? connectModel(state).sec : 0 },
@@ -568,7 +614,7 @@ function start(shell) {
                 ? `${t("phrase.round", { n: phraseRes.takeIndex })} · ${phraseHeading}`
                 : "";
         }
-        const model = remoteModel(state, { justFinished: finished, after, connectStarting, phraseStopping });
+        const model = remoteModel(state, { justFinished: finished, toResult, connectStarting, phraseStopping });
         shell.root.setAttribute("data-remote", model ? "1" : "0");
         remote.render(model, state.bands);
         if (model) {
@@ -629,17 +675,20 @@ function start(shell) {
         const running = ids.find((id) => s.steps && s.steps[id] && s.steps[id].status === "running") || null;
         if (running) {
             if (running !== prevRunning) {
-                // 新的一轮：记下开始时的 runs。报告发起的重测停在准备页等开始的，开始的应当就是那一步，别的步骤开始了就不算
+                // 新的一轮：记下开始时的 runs。报告发起的重测停在准备页等开始（或停在结果页等继续）的，开始的应当就是那一步，
+                // 别的步骤开始了就不算
                 runsAtStart = runsOf(s, running);
                 cancelSent = false;
-                if (armed && armed !== running) dropRetest();
+                const waiting = armed || held;
+                if (waiting && waiting !== running) dropRetest();
                 armed = null;
+                held = null;
                 head = null;
             }
             // 开始测试：翻到那一页，旧的成功屏作废
             clearTimeout(successTimer);
             finished = null;
-            after = null;
+            toResult = false;
             view = running;
             forcePrep.delete(running);
         } else if (prevRunning === "connect") {
@@ -648,7 +697,8 @@ function start(shell) {
             view = "connect";
             focusCur = true;
         } else if (prevRunning) {
-            // 刚结束：做完了先显示成功屏，然后落在这一步的结果页（报告发起的重测去队列的下一步或回报告）；
+            // 刚结束：做完了先显示成功屏，然后落在这一步的结果页；报告发起的重测在这里停住（held），页上的继续按钮
+            // 去队列的下一步的准备页或回报告，不自己往下走，用户看得到刚重测的这一项的结果。
             // 取消的不显示成功屏、重测队列到此为止，报告发起的回报告；作废的落在这一步的页面，那里写着原因
             const id = prevRunning;
             const end = runEnd(s, id, { runsAtStart, cancelSent });
@@ -657,22 +707,15 @@ function start(shell) {
             focusCur = true;
             if (end === "done") {
                 finished = id;
-                after = retesting ? afterRetest(queue, pages()) : null;
+                toResult = retesting;
+                if (retesting) {
+                    held = id;
+                    armed = null;
+                }
                 clearTimeout(successTimer);
                 successTimer = setTimeout(() => {
                     finished = null;
-                    if (after === REPORT) {
-                        view = REPORT;
-                        dropRetest();
-                    } else if (after) {
-                        // 成功屏写的就是这一步：落在它的准备页，由用户自己点开始
-                        queue = queue.slice(queue.indexOf(after) + 1);
-                        forcePrep.add(after);
-                        view = after;
-                        armed = after;
-                    }
-                    if (after) focusCur = true;
-                    after = null;
+                    toResult = false;
                     pagePending = true;
                     renderAll();
                 }, SUCCESS_MS);
@@ -685,7 +728,7 @@ function start(shell) {
         if (isPhraseRunning) {
             clearTimeout(successTimer);
             finished = null;
-            after = null;
+            toResult = false;
             view = PHRASE;
         } else if (prevPhraseRunning) {
             // 参考句结束、停止或取消：仍在录音页时聚焦页顶（不插流程步骤的成功屏）；已离页触发取消则留在目标页

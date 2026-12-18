@@ -125,8 +125,39 @@ try {
     run.eq(await connectStarts(), 0, "打开后不自动调用 startStep(connect)");
     run.eq(await text('[data-part="cta"]'), "开始", "首次连接页主按钮是“开始”");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "首次连接页“开始”按钮可点");
+    // 开始之前的提醒同在一条灰色横幅里：戴耳机、先开监听、调好增益后别再动位置
+    run.eq(
+        await page.eval(
+            `[...${FD}.querySelectorAll('[data-part="connect-notes"] [data-note]')].map((n) => n.dataset.note)`,
+        ),
+        ["flow.cn.phones", "flow.cn.monitor", "flow.pp.stay"],
+        "首次连接页：一条横幅里依次是耳机、监听、别动位置",
+    );
+    run.eq(
+        await text('[data-note="flow.cn.monitor"]'),
+        "先在宿主里打开这条轨道的监听按钮（输入监听），插件才收得到话筒的声音。",
+        "首次连接页：点“开始”之前先提醒打开宿主里这条轨道的监听按钮",
+    );
+    run.eq(
+        await text('[data-note="flow.pp.stay"]'),
+        "增益调好以后，话筒、支架和增益旋钮都不要再动；除了拍手那一步，你也一直留在平时录音的位置。后面测的就是这个位置。",
+        "首次连接页：别动位置",
+    );
     // 未听过时去其他步骤：开始不可点，原因引导回连接页点“开始”，并提供返回连接按钮
     await goStep("gain");
+    run.eq(
+        [
+            await text('[data-part="prep-note"][data-note="flow.pp.stay"]'),
+            (await text('[data-part="prep"] .pn__steps')).includes(
+                "比如喊一声“娃哈哈哈哈哈”；也可以唱或读你自己的内容。",
+            ),
+        ],
+        [
+            "增益调好以后，话筒、支架和增益旋钮都不要再动；除了拍手那一步，你也一直留在平时录音的位置。后面测的就是这个位置。",
+            true,
+        ],
+        "增益准备页：右栏写别动位置；“怎么做”里写尽可能大声、例子“娃哈哈哈哈哈”、也可以唱或读自己的",
+    );
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没听过时其他步骤的开始不可用");
     run.check(
         (await text("#pp-why")).includes("连接") && (await text("#pp-why")).includes("开始"),
@@ -316,6 +347,12 @@ try {
     );
     run.eq(await page.eval(`getComputedStyle(${q("#hdr")}).visibility`), "hidden", "远距离模式下外壳本体不可见");
     run.eq(await page.eval(`${q(".rm")}.dataset.rtone`), "violet", "进行中是紫色");
+    run.eq(
+        [await text('[data-part="words"]'), await text('[data-part="keep"]'), await text('[data-part="sub"]')],
+        ["娃哈哈哈哈哈", "例子：也可以唱或读你自己的", "用录音时最大的力度发声，随后等待结果。"],
+        "增益大字页：大字例子、下面一行小字、再下面是原来的说明",
+    );
+    run.check((await fontPx(".rm__words")) >= 64, "增益的例子和方向的“一 二 三 四 五”同一套大字，字号 ≥ 64 px");
     await checkLegibility(run, page, FD, "远距离模式（增益）");
     // 均方根很低（−45）、真峰值很高（−9）：全宽条的液面按峰值画（刻度 −60..0 上约 85%），不跟均方根（约 25%）
     await call(`emitMeters({ levelDbfsL: -45, peakDbfsL: -9 })`);
@@ -496,6 +533,11 @@ try {
             `方向 ${d}：提醒离嘴的距离和说话的音量保持一样`,
         );
         run.eq(await exists('[data-part="back"]'), d > 1, `方向 ${d}：${d > 1 ? "有" : "没有"}“回到上一个”`);
+        run.eq(
+            await text('[data-part="need"]'),
+            "不用赶，按平常的速度读，读不完也没关系，到时间会自动停。",
+            `方向 ${d}：待开始时底栏写不用赶、读不完也没关系、到时间会自动停`,
+        );
         if (d === 2) {
             run.eq(await fits(), [true, true], "方向 2 待开始（提醒与回到上一个都在）：整窗不溢出");
             // 录到一半回到上一个：正在录的和上一个方向都丢掉，回到第一个方向等“开始”

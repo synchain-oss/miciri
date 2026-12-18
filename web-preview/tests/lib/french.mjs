@@ -40,14 +40,14 @@ const UNIT_PLAIN_SPACE = /\d (?:dBTP|dBFS|dB|kHz|Hz|cm|ms|s|m|%)(?![\p{L}\d])/u;
 
 /**
  * 页面里渲染出来的文字（innerText）：返回违反的规则列表。词条的静态检查拦不住拼接出来的、数字格式化出来的文字，这里补上：
- *  - 汉字与全角标点（语言按钮的“中文”和页眉的字标“见切”除外）；
+ *  - 汉字与全角标点（语言按钮的“中文”和页眉的字标“見切り”除外）；
  *  - 词条键名、花括号、undefined、null、NaN 残留；
  *  - 小数点是点而不是逗号（版本号 0.1.0 不算：三段的数不匹配）；
  *  - 冒号、分号、问号、叹号前是普通空格，或紧贴前一个字（后面是空白或行尾才算标点；网址里的冒号不算）；
  *  - 数字与单位之间是普通空格。
  */
 export function renderedFrenchProblems(text) {
-    const t = text.replace(/中文|见切/g, "");
+    const t = text.replace(/中文|見切り/g, "");
     const out = [];
     if (/[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/.test(t)) out.push("有汉字或全角标点");
     const key = KEY_RESIDUE.exec(t);

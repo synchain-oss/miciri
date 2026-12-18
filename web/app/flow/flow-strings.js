@@ -104,6 +104,9 @@ export default {
         "flow.cn.title.first": "连接：朗读例句",
         "flow.cn.lead.first": "点“开始”后朗读屏幕上的例句，读之前和读完都停一下。",
         "flow.cn.phones": "请戴上耳机或调低音箱音量。",
+        "flow.cn.monitor": "先在宿主里打开这条轨道的监听按钮（输入监听），插件才收得到话筒的声音。",
+        "flow.pp.stay":
+            "增益调好以后，话筒、支架和增益旋钮都不要再动；除了拍手那一步，你也一直留在平时录音的位置。后面测的就是这个位置。",
         "flow.cn.mic.hint": "请在左下角选择话筒类型。",
         "flow.cn.blocked": "先回到“连接”点“开始”，检查输入信号。",
         "flow.cn.cta": "开始增益测试",
@@ -161,7 +164,7 @@ export default {
         "flow.pp.gain.l": "按录音时最响的力度发声约 {sec} 秒。检查电平峰值是否落在目标区间。",
         "flow.pp.gain.l0": "按录音时最响的力度发声，用于检查最响处是否有削波风险、电平是否落在目标区间。",
         "flow.pp.gain.1": "保持在录音的位置",
-        "flow.pp.gain.2": "尽可能大声地发声",
+        "flow.pp.gain.2": "尽可能大声地发声，比如喊一声“娃哈哈哈哈哈”；也可以唱或读你自己的内容。",
         "flow.pp.gain.3": "请等待分析结果",
         "flow.pp.quiet.t": "底噪：保持安静 {sec} 秒",
         "flow.pp.quiet.t0": "底噪：请保持安静",
@@ -182,6 +185,7 @@ export default {
         "flow.pp.dir.2":
             "再按提示依次转到另外 {others} 个方向。每次沿同一个方向转四分之一圈。尽量保持和话筒的距离和朗读音量的一致性。可以移动话筒。",
         "flow.pp.dir.3": "每个方向调整好位置后再点“开始”，保持朗读的一致性。可以返回上一项重录。",
+        "flow.pp.dir.4": "不用赶，按平常的速度读，读不完也没关系；每个方向到时间会自动停。",
         "flow.pp.dir.opt": "这一步是可选步骤；请适当控制音量以减少测试误差。",
         "flow.pos.words.p": "怕 跑 拍 炮 / 他 踢 开 哭",
         "flow.pos.words.s": "四 三 丝 / 书 西 七",
@@ -206,6 +210,8 @@ export default {
         "flow.rm.connect.sub": "朗读前后请略微停顿一下。",
         "flow.rm.gain.cmd": "用最大音量发声",
         "flow.rm.gain.sub": "用录音时最大的力度发声，随后等待结果。",
+        "flow.rm.gain.eg": "娃哈哈哈哈哈",
+        "flow.rm.gain.also": "例子：也可以唱或读你自己的",
         "flow.rm.quiet.cmd": "保持安静",
         "flow.rm.quiet.sub": "检测底噪与电流声中，请保持安静。",
         "flow.rm.room.cmd": "用力拍手",
@@ -232,6 +238,7 @@ export default {
         "flow.rm.dir.cf.2.gen": "第 2 遍：转到更响的那一面朝你，朗读\u00a0{sec}\u00a0秒",
         "flow.rm.dir.cf.n": "再确认 {n} / {total}",
         "flow.rm.dir.sub": "疑似话筒指向摆放错误，二次确认中。",
+        "flow.rm.dir.relax": "不用赶，按平常的速度读，读不完也没关系，到时间会自动停。",
         "flow.rm.dir.keep": "保持话筒的距离和朗读的音量的一致性",
         "flow.rm.dir.keep.first": "记住现在与话筒的距离和朗读的音量，后面几个方向都保持一致",
         "flow.rm.dir.at": "{d}朝向你，朗读\u00a0{sec}\u00a0秒",
@@ -245,7 +252,7 @@ export default {
         "flow.rm.btn.finish": "完成",
         "flow.rm.ok": "好，这一步完成了！",
         "flow.rm.next": "下一步：{name}",
-        "flow.rm.back": "下一步：回到报告",
+        "flow.rm.result": "下一步：看这一项的结果",
         "flow.rm.redo": "检测到意外噪音，请重试",
         "flow.rm.redo.gen": "这一步需要重做",
         "flow.rm.restart": "{n} 秒后自动重新开始。",
@@ -357,6 +364,8 @@ export default {
         "flow.btn.retest.room": "重测房混",
         "flow.btn.retest.pos": "重测距离",
         "flow.btn.retest.gainQuiet": "重测增益和底噪",
+        "flow.btn.retest.next": "继续重测：{name}",
+        "flow.btn.retest.back": "回到报告",
         "flow.btn.retest.here": "重新测试",
         "flow.gr.green.e": "最响的一段落在目标区间 {lo}..{hi} dBTP 里，不用调整。",
         "flow.gr.green.a": "保持现在的增益",
@@ -463,6 +472,7 @@ export default {
         "flow.pr.a.closer": "靠近话筒一点，再测一次距离",
         "flow.qr.none.e": "底噪：{w}。没有检出电流声。",
         "flow.qr.bad.a1": "关掉风扇、空调，或者离噪声源远一点，再测一次",
+        "flow.qr.lowgain": "这次增益偏小。增益调好以后，底噪的结果可能会变，请调好增益后重测增益和底噪。",
         "flow.dr.best.e": "转到别的方向没有更响更亮，话筒当前指向正确。",
         "flow.dr.unsure.e": "这次测量结果无法分析，可以重测一次。",
         "flow.dr.clip.e": "这次录音里出现了削波。削波会让指向判断失真，所以无法得出结论。",
@@ -583,6 +593,10 @@ export default {
         "flow.cn.lead.first":
             "Press Start, then read the example sentence on screen with a short pause before and after.",
         "flow.cn.phones": "Please wear headphones or turn down the speaker volume.",
+        "flow.cn.monitor":
+            "First turn on the monitor button (input monitoring) for this track in your host, or the plugin cannot pick up the sound from your mic.",
+        "flow.pp.stay":
+            "Once the gain is set, do not move the mic, the stand or the gain knob again. Except for the clapping step, also stay in your usual recording position: the later tests measure that position.",
         "flow.cn.mic.hint": "Please choose the mic type at the bottom left.",
         "flow.cn.blocked": "Go back to Connect and press Start to check the input signal first.",
         "flow.cn.cta": "Start the gain test",
@@ -648,7 +662,8 @@ export default {
         "flow.pp.gain.l0":
             "Use your voice as loudly as you will when recording, to check whether the loudest part risks clipping and whether the level lands in the target range.",
         "flow.pp.gain.1": "Stay in your recording position",
-        "flow.pp.gain.2": "Use your voice as loudly as you can",
+        "flow.pp.gain.2":
+            "Use your voice as loudly as you can, for example by shouting “Wa-ha-ha-ha-ha!”; you can also sing or read your own material.",
         "flow.pp.gain.3": "Please wait for the analysis result",
         "flow.pp.quiet.t": "Noise floor: stay silent for {sec} seconds",
         "flow.pp.quiet.t0": "Noise floor: please stay quiet",
@@ -673,6 +688,8 @@ export default {
             "Then turn to the other {others} directions as prompted. Each time turn it a quarter turn the same way. Try to keep the same distance from the mic and the same reading volume. You can move the mic.",
         "flow.pp.dir.3":
             "Press Start once each direction is set, and keep your reading consistent. You can go back to the previous one to record it again.",
+        "flow.pp.dir.4":
+            "No need to rush: read at your normal pace, and it is fine if you do not finish. Each direction stops by itself when time is up.",
         "flow.pp.dir.opt": "This step is optional. Keep your voice at a moderate level to reduce measurement error.",
         "flow.pos.words.p": "pop pick pay / top tea key",
         "flow.pos.words.s": "see say so / she shoe show",
@@ -697,6 +714,8 @@ export default {
         "flow.rm.connect.sub": "Please pause briefly before and after reading.",
         "flow.rm.gain.cmd": "Use your voice at full volume",
         "flow.rm.gain.sub": "Use your voice as loudly as you will when recording, then wait for the result.",
+        "flow.rm.gain.eg": "Wa-ha-ha-ha-ha!",
+        "flow.rm.gain.also": "Example: you can also sing or read your own",
         "flow.rm.quiet.cmd": "Stay silent",
         "flow.rm.quiet.sub": "Measuring the noise floor and hum. Please stay quiet.",
         "flow.rm.room.cmd": "Clap hard",
@@ -723,6 +742,7 @@ export default {
         "flow.rm.dir.cf.2.gen": "Take 2: turn so the louder side faces you. Read for {sec}\u00a0s",
         "flow.rm.dir.cf.n": "Check {n} of {total}",
         "flow.rm.dir.sub": "The mic direction may be wrong; confirming a second time.",
+        "flow.rm.dir.relax": "No need to rush: read at your pace, even if you do not finish. It stops on its own.",
         "flow.rm.dir.keep": "Keep the same distance from the mic and the same reading volume",
         "flow.rm.dir.keep.first":
             "Remember the current distance from the mic and your reading volume, and keep both the same for every direction",
@@ -737,7 +757,7 @@ export default {
         "flow.rm.btn.finish": "Done",
         "flow.rm.ok": "Good, this step is done!",
         "flow.rm.next": "Next: {name}",
-        "flow.rm.back": "Next: back to the report",
+        "flow.rm.result": "Next: the result of this step",
         "flow.rm.redo": "Unexpected noise detected, please try again",
         "flow.rm.redo.gen": "This step needs another go",
         "flow.rm.restart": "It restarts automatically in {n} seconds.",
@@ -861,6 +881,8 @@ export default {
         "flow.btn.retest.room": "Re-test room reverb",
         "flow.btn.retest.pos": "Re-test distance",
         "flow.btn.retest.gainQuiet": "Re-test gain and noise floor",
+        "flow.btn.retest.next": "Continue re-testing: {name}",
+        "flow.btn.retest.back": "Back to the report",
         "flow.btn.retest.here": "Re-test",
         "flow.gr.green.e": "The loudest part is inside the {lo}..{hi} dBTP target range. No change needed.",
         "flow.gr.green.a": "Keep the current gain",
@@ -983,6 +1005,8 @@ export default {
         "flow.pr.a.closer": "Move a little closer to the mic, then measure the distance again",
         "flow.qr.none.e": "Noise floor: {w}. No hum was detected.",
         "flow.qr.bad.a1": "Switch off fans and air conditioning or move away from noise sources, then measure again",
+        "flow.qr.lowgain":
+            "The gain was low this time. The noise-floor result may change once the gain is set properly, so after adjusting it, re-test the gain and the noise floor.",
         "flow.dr.best.e": "No other direction is louder and brighter, so the current direction is right.",
         "flow.dr.unsure.e": "This measurement could not be analyzed. You can run it again.",
         "flow.dr.clip.e":
@@ -1107,6 +1131,10 @@ export default {
         "flow.cn.lead.first":
             "Cliquez sur «\u202fDémarrer\u202f», puis lisez la phrase d’exemple à l’écran avec une courte pause avant et après.",
         "flow.cn.phones": "Mettez un casque ou baissez le volume des enceintes.",
+        "flow.cn.monitor":
+            "Activez d’abord le bouton d’écoute de contrôle (monitoring d’entrée) de cette piste dans l’hôte, sinon le plugin ne reçoit pas le son du micro.",
+        "flow.pp.stay":
+            "Une fois le gain réglé, ne touchez plus au micro, au pied ni au bouton de gain. Sauf pour l’étape des applaudissements, restez aussi à votre position d’enregistrement habituelle\u202f: les tests suivants mesurent cette position.",
         "flow.cn.mic.hint": "Choisissez le type de micro en bas à gauche.",
         "flow.cn.blocked": "Retournez à la connexion et cliquez sur «\u202fDémarrer\u202f» pour vérifier le signal.",
         "flow.cn.cta": "Lancer le test de gain",
@@ -1173,7 +1201,8 @@ export default {
         "flow.pp.gain.l0":
             "Utilisez votre voix aussi fort que lors de l’enregistrement, pour vérifier si le passage le plus fort risque d’écrêter et si le niveau tombe dans la plage cible.",
         "flow.pp.gain.1": "Restez à votre position d’enregistrement",
-        "flow.pp.gain.2": "Utilisez votre voix le plus fort possible",
+        "flow.pp.gain.2":
+            "Utilisez votre voix le plus fort possible, par exemple en criant «\u202fWa-ha-ha-ha-ha\u202f!\u202f»\u202f; vous pouvez aussi chanter ou lire votre propre texte.",
         "flow.pp.gain.3": "Patientez jusqu’au résultat de l’analyse",
         "flow.pp.quiet.t": "Bruit de fond\u202f: ne faites aucun bruit pendant {sec}\u00a0s",
         "flow.pp.quiet.t0": "Bruit de fond\u202f: restez silencieux",
@@ -1199,6 +1228,8 @@ export default {
             "Puis passez aux {others} autres orientations, un quart de tour à chaque fois, dans le même sens. Gardez la même distance au micro et le même volume de lecture. Vous pouvez déplacer le micro.",
         "flow.pp.dir.3":
             "Cliquez sur «\u202fDémarrer\u202f» une fois chaque orientation en place, en lisant toujours pareil. Vous pouvez revenir à la précédente pour la refaire.",
+        "flow.pp.dir.4":
+            "Pas de précipitation\u202f: lisez à votre rythme habituel, ce n’est pas grave si vous ne finissez pas. Chaque orientation s’arrête d’elle-même à la fin du temps.",
         "flow.pp.dir.opt":
             "Cette étape est facultative. Gardez un volume de voix modéré pour réduire les erreurs de mesure.",
         "flow.pos.words.p": "pas pain pont / tout thé cou",
@@ -1225,6 +1256,8 @@ export default {
         "flow.rm.connect.sub": "Veuillez faire une courte pause avant et après la lecture.",
         "flow.rm.gain.cmd": "Utilisez votre voix à pleine puissance",
         "flow.rm.gain.sub": "Utilisez votre voix aussi fort qu’à l’enregistrement, puis attendez le résultat.",
+        "flow.rm.gain.eg": "Wa-ha-ha-ha-ha\u202f!",
+        "flow.rm.gain.also": "Exemple\u202f: vous pouvez aussi chanter ou lire votre propre texte",
         "flow.rm.quiet.cmd": "Ne faites aucun bruit",
         "flow.rm.quiet.sub": "Mesure du bruit de fond et du ronflement. Restez silencieux.",
         "flow.rm.room.cmd": "Frappez fort dans les mains",
@@ -1251,6 +1284,7 @@ export default {
         "flow.rm.dir.cf.2.gen": "Prise 2\u202f: côté fort vers vous. Lisez {sec}\u00a0s",
         "flow.rm.dir.cf.n": "Vérification {n} sur {total}",
         "flow.rm.dir.sub": "L’orientation du micro est peut-être incorrecte\u202f: seconde vérification en cours.",
+        "flow.rm.dir.relax": "Pas de précipitation\u202f: lisez à votre rythme, même sans finir. Arrêt automatique.",
         "flow.rm.dir.keep": "Gardez la même distance au micro et le même volume de lecture",
         "flow.rm.dir.keep.first":
             "Retenez la distance au micro et le volume de lecture actuels, et gardez-les pour chaque orientation",
@@ -1265,7 +1299,7 @@ export default {
         "flow.rm.btn.finish": "Voir le résultat",
         "flow.rm.ok": "Bien, cette étape est terminée\u202f!",
         "flow.rm.next": "Suivant\u202f: {name}",
-        "flow.rm.back": "Suivant\u202f: retour au rapport",
+        "flow.rm.result": "Suivant\u202f: le résultat de cette étape",
         "flow.rm.redo": "Bruit inattendu détecté\u202f: réessayez",
         "flow.rm.redo.gen": "Cette étape est à refaire",
         "flow.rm.restart": "Redémarrage automatique dans {n}\u00a0s.",
@@ -1391,6 +1425,8 @@ export default {
         "flow.btn.retest.room": "Retester la réverbération",
         "flow.btn.retest.pos": "Retester la distance",
         "flow.btn.retest.gainQuiet": "Retester le gain et le bruit de fond",
+        "flow.btn.retest.next": "Continuer les retests\u202f: {name}",
+        "flow.btn.retest.back": "Retour au rapport",
         "flow.btn.retest.here": "Retester",
         "flow.gr.green.e":
             "Le passage le plus fort est dans la plage cible ({lo} à {hi}\u00a0dBTP). Aucun réglage nécessaire.",
@@ -1522,6 +1558,8 @@ export default {
         "flow.qr.none.e": "Bruit de fond\u202f: {w}. Aucun ronflement détecté.",
         "flow.qr.bad.a1":
             "Éteignez ventilateurs et climatisation, ou éloignez-vous des sources de bruit, puis mesurez à nouveau",
+        "flow.qr.lowgain":
+            "Le gain était bas cette fois. Le résultat du bruit de fond peut changer une fois le gain bien réglé\u202f: après le réglage, retestez le gain et le bruit de fond.",
         "flow.dr.best.e":
             "Aucune autre orientation n’est plus forte et plus brillante\u202f: l’orientation actuelle est la bonne.",
         "flow.dr.unsure.e": "Cette mesure n’a pas pu être analysée. Vous pouvez la refaire.",

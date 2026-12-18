@@ -4,7 +4,7 @@
 
 > An open-source plugin that checks your vocal recording setup: gain, distance, mic direction, room reverb and noise.
 
-**Miciri** (pronounced *MIC-i-ri*; Chinese name 见切, "judging the distance") is for people who are new to recording vocals. It
+**Miciri** (pronounced *MIC-i-ri*; the name comes from the Japanese 見切り, "judging the distance") is for people who are new to recording vocals. It
 walks you through a few short tests, then tells you the one thing worth changing first and shows the numbers behind it.
 Audio passes through unchanged: Miciri only listens, it never edits your sound.
 

@@ -132,6 +132,11 @@ const DIR_RUN_KEYS = /^flow\.rm\.dir\./;
 // 用话筒的哪一面造句的大字页指令，要说清是这一面“朝向你”（正面、侧面、背面只是面的名字）
 const FACE_YOU_KEYS = /^flow\.rm\.dir\.(?:at|back|redo|cf\.1)$/;
 // 法语界面一律用 vous：不出现 tu 的代词与物主词，句首也不出现 tu 形的命令式（Vérifie、Clique、Lis……）
+// 增益这一步的例子：用户要“尽可能大声地发声”，准备页与大字页明说“也可以唱或读你自己的内容”，这里的“唱”是给用户的选项，
+// 不是预设用户在唱歌，其余词条仍不写
+const GAIN_SING_KEYS = ["flow.pp.gain.2", "flow.rm.gain.also"];
+// “别动位置”那一句（连接页与增益准备页）与报告页调整格的确认框标题：说的是人站的地方、实际挪动，位置照写
+const STAY_KEYS = ["flow.pp.stay", "report.chg.t.pos"];
 const FR_TU =
     /(?<![\p{L}])(?:tu|toi|ton|ta|tes)(?![\p{L}])|(?:^|[.!?:;»]\s*|\u202f[:;?!]\s*)(?:Vérifie|Clique|Lis|Choisis|Teste|Regarde|Utilise|Mets|Place|Reste|Fais|Prends|Active|Désactive|Ajoute|Retire|Essaie|Réessaie|Ouvre|Ferme|Garde|Évite|Éteins|Attends|Parle|Lance|Tourne|Rapproche|Éloigne|Baisse|Augmente|Règle|Sélectionne|Relis|Refais)(?![\p{L}-])/u;
 export const TERM_RULES = {
@@ -146,7 +151,11 @@ export const TERM_RULES = {
             re: /(?<!保持)安静(?!下来|时)/,
             allow: ["phrase.result.insufficient-points"],
         },
-        { name: "唱（不预设用户在唱歌，应写发声或录音）", re: /唱/, allow: ["phrase.preset.singing"] },
+        {
+            name: "唱（不预设用户在唱歌，应写发声或录音）",
+            re: /唱/,
+            allow: ["phrase.preset.singing", ...GAIN_SING_KEYS],
+        },
         { name: "目标区、目标区域（应写目标区间）", re: /目标区(?!间)/ },
         { name: "麦克风（应写话筒）", re: /麦克风/ },
         { name: "电平条（应写电平表）", re: /电平条/ },
@@ -165,6 +174,7 @@ export const TERM_RULES = {
                 "flow.pp.room.1",
                 "flow.pp.dir.3",
                 "flow.pp.pos.l",
+                ...STAY_KEYS,
                 "flow.rm.room.sub",
                 "flow.pr.e.unknown",
                 "flow.tip.s.pop-filter",
@@ -202,7 +212,11 @@ export const TERM_RULES = {
             name: "步骤名 Quiet（应写 Noise floor）",
             re: /\bQuiet\b|\bquiet (?:re-?)?test\b|(?:[Tt]est|[Gg]ain,?(?: and)?|\band) quiet\b/,
         },
-        { name: "sing（不预设用户在唱歌）", re: /\bsing(?:s|ing)?\b|\bsang\b/i, allow: ["phrase.preset.singing"] },
+        {
+            name: "sing（不预设用户在唱歌）",
+            re: /\bsing(?:s|ing)?\b|\bsang\b/i,
+            allow: ["phrase.preset.singing", ...GAIN_SING_KEYS],
+        },
         { name: "target zone（应写 target range）", re: /\btarget zone\b/i },
         { name: "microphone（应写 mic）", re: /\bmicrophone\b/i },
         { name: "level bar（应写 level meter）", re: /\blevel bar\b/i },
@@ -216,7 +230,7 @@ export const TERM_RULES = {
             name: "position（步骤与结果应写 distance；人站的地方、实际挪动才写 position）",
             re: /\bposition\b/i,
             strip: /recording position|The position was adjusted|I moved my position|between positions|(?:last|current) position/g,
-            allow: [...RESTORED_KEYS, ...DIST_RETEST_KEYS],
+            allow: [...RESTORED_KEYS, ...DIST_RETEST_KEYS, ...STAY_KEYS],
         },
         {
             name: "direction（话筒方向检查应写 mic direction；四个朝向的 directions 不动）",
@@ -260,7 +274,7 @@ export const TERM_RULES = {
         {
             name: "chanter（不预设用户在唱歌）",
             re: /\bchant(?:e|ez|ons|er|ent|ant)?\b/i,
-            allow: ["phrase.preset.singing"],
+            allow: ["phrase.preset.singing", ...GAIN_SING_KEYS],
         },
         { name: "zone cible（应写 plage cible）", re: /\bzone cible\b/i },
         { name: "microphone（应写 micro）", re: /\bmicrophone\b/i },
@@ -275,7 +289,7 @@ export const TERM_RULES = {
             name: "position（步骤与结果应写 distance；人站的地方、实际挪动才写 position）",
             re: /\bposition\b/i,
             strip: /position d’enregistrement|La position a été ajustée|de position|entre les positions|position (?:précédente|actuelle)/g,
-            allow: [...RESTORED_KEYS, ...DIST_RETEST_KEYS, "phrase.action.try-again"],
+            allow: [...RESTORED_KEYS, ...DIST_RETEST_KEYS, ...STAY_KEYS, "phrase.action.try-again"],
         },
         {
             name: "orientation（话筒方向检查的句子写 l’orientation du micro）",
@@ -465,6 +479,12 @@ export const SENTENCE_KEYS = [
     "common.scale.lockedLegacy",
     "flow.cn.lead.first",
     "flow.cn.phones",
+    "flow.cn.monitor",
+    "flow.pp.stay",
+    "flow.pp.dir.4",
+    "flow.rm.dir.relax",
+    "flow.qr.lowgain",
+    "report.chg.none",
     "flow.cn.mic.hint",
     "flow.cn.blocked",
     "flow.cn.lead.ok",
@@ -494,12 +514,16 @@ const PLAIN_PERIOD = {
     en: /(?<!\.)\.$/,
     fr: /(?<!\.)\.$/,
 };
+// 例词（要用户喊出来的那一声）：感叹号是例词的一部分，不是句末；中文的“娃哈哈哈哈哈”不带，英法的 Wa-ha-ha-ha-ha! 带，
+// 所以不查三种语言的句末是否一致
+export const EXAMPLE_KEYS = ["flow.rm.gain.eg"];
 /** @returns {string[]} 违反的规则，每条形如 “语言 键：规则名” */
 export function periodProblems(
     dict,
     sentenceKeys = SENTENCE_KEYS,
     phraseKeys = PHRASE_KEYS,
     sentenceSuffix = SENTENCE_SUFFIX,
+    exampleKeys = EXAMPLE_KEYS,
 ) {
     const out = [];
     const LANGS = ["zh", "en", "fr"];
@@ -518,7 +542,8 @@ export function periodProblems(
             out.push(`zh ${k}：已经有两句，末尾也要有句号`);
         // 英文与法语照中文的意思写：中文收句号，英法也收；中文不收，英法也不收
         const ends = LANGS.map((l) => SENT_END[l].test((dict[l] || {})[k] ?? ""));
-        if (new Set(ends).size > 1) out.push(`${k}：三种语言的句末句号不一致（zh、en、fr 依次是 ${ends.join("、")}）`);
+        if (!exampleKeys.includes(k) && new Set(ends).size > 1)
+            out.push(`${k}：三种语言的句末句号不一致（zh、en、fr 依次是 ${ends.join("、")}）`);
     }
     return out;
 }
@@ -658,6 +683,7 @@ for (const f of [
     "web/app/report/report-ui.js",
     "web/app/report/report-core.js",
     "web/app/report/report-copy.js",
+    "web/app/report/report-change.js",
     "web/app/phrase/phrase-ui.js",
     "web/app/phrase/phrase-core.js",
     "web/app/detail/detail-ui.js",
@@ -759,6 +785,27 @@ run.check(tp("保持安静").length === 0, "正例：保持安静是指令，不
 run.check(tp("等周围安静下来再拍").length === 0, "正例：安静下来是形容词，不是步骤名");
 run.check(tp("安静时的底噪频谱形状").length === 0, "正例：安静时描述测量条件");
 run.check(tp("用最大音量唱").length > 0, "反例：唱应当被查出");
+run.check(
+    tp("也可以唱或读你自己的内容", "you can also sing", "vous pouvez aussi chanter", "flow.pp.gain.2").length === 0,
+    "正例：增益这一步明说“也可以唱或读你自己的”（清单里的键）不报",
+);
+run.check(
+    tp("也可以唱或读你自己的", "you can also sing", "vous pouvez aussi chanter", "flow.pp.dir.1").length === 3,
+    "反例：清单外的键写唱、sing、chanter 仍应当被查出，每种语言各报一条",
+);
+run.check(
+    tp("话筒和支架不要再动，留在录音的位置", "stay in your position", "restez à votre position", "flow.pp.stay")
+        .length === 0,
+    "正例：“别动位置”那一句（清单里的键）写位置不报",
+);
+run.check(
+    tp("你挪了位置", "you moved your position", "vous avez changé de position", "report.chg.t.pos").length === 0,
+    "正例：确认框标题“你挪了位置”（清单里的键）不报",
+);
+run.check(
+    tp("你挪了位置", "you moved your position", "restez à votre position", "x.other").length === 3,
+    "反例：清单外的键写位置、position 仍应当被查出，每种语言各报一条",
+);
 run.check(tp("左声道和右声道，峰值，连接，底噪，发声").length === 0, "正例：新用语不报");
 run.check(tp("好", "Next: Quiet").length > 0, "反例：en 步骤名 Quiet 应当被查出");
 run.check(tp("好", "Re-test quiet").length > 0, "反例：en 的 re-test quiet 应当被查出");
@@ -1198,6 +1245,14 @@ run.check(
 );
 run.check(pp("说明", "Note.", "Note", "x.note", []).length > 0, "反例：中文不收句号、英文收了应当被查出");
 run.check(
+    pp("娃哈哈哈哈哈", "Wa-ha-ha-ha-ha!", `Wa-ha-ha-ha-ha${NNBSP}!`, "flow.rm.gain.eg", []).length === 0,
+    "正例：要喊出来的例词，英法的感叹号是例词的一部分，不查三种语言的句末是否一致",
+);
+run.check(
+    pp("娃哈哈哈哈哈", "Wa-ha-ha-ha-ha!", `Wa-ha-ha-ha-ha${NNBSP}!`, "x.other", []).length > 0,
+    "反例：不在例词清单里的键，中文没收、英法收了仍应当被查出",
+);
+run.check(
     periodProblems(
         {
             zh: { "x.aria": "{base}。结果标记：{marks}" },
@@ -1234,7 +1289,7 @@ run.check(pp("这个要收。", "Ends here.", "Ça finit.", "x.y.e", []).length 
 const rf = renderedFrenchProblems;
 run.eq(
     rf(`Version 0.1.0 · Signal correct${NNBSP}: -8,4${NBSP}dBTP
-中文  见切`),
+中文  見切り`),
     [],
     "正例：干净的渲染文字（版本号、语言按钮、字标不算）",
 );
