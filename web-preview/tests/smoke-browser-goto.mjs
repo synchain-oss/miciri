@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { Page } from "./lib/browser.mjs";
+import { mock } from "node:test";
+import { runInNewContext } from "node:vm";
+import {
+    GOTO_BACKOFF_MAX_MS,
+    GOTO_BACKOFF_START_MS,
+    GOTO_BACKOFF_STEP_MS,
+    GOTO_MAX_RETRIES,
+    Page,
+} from "./lib/browser.mjs";
 import { createRun } from "./lib/harness.mjs";
 
 const run = createRun("browser-goto");
@@ -82,12 +90,26 @@ function fakePage(navigate, initialFrame = blank) {
 
 {
     const { page, calls } = fakePage(() => ({ result: aborted }));
-    const error = await page.goto(url).catch((e) => e);
-    run.eq(calls.urls.length, 5, "持续中止时，首次导航之后最多重发 4 次");
-    run.check(
-        /重发 4 次.*net::ERR_ABORTED.*about:blank/.test(error?.message),
-        `用完重发次数时应报告次数、错误和最后网址，实得 ${error?.message}`,
-    );
+    const timer = mock.method(globalThis, "setTimeout");
+    try {
+        const error = await page.goto(url).catch((e) => e);
+        run.eq(calls.urls.length, GOTO_MAX_RETRIES + 1, `持续中止时，首次导航之后最多重发 ${GOTO_MAX_RETRIES} 次`);
+        run.check(
+            new RegExp(`重发 ${GOTO_MAX_RETRIES} 次.*net::ERR_ABORTED.*about:blank`).test(error?.message),
+            `用完重发次数时应报告次数、错误和最后网址，实得 ${error?.message}`,
+        );
+        // 假 CDP 的应答同步返回，命令定时器用的是长时限，只取短退避定时器。
+        const backoffs = timer.mock.calls.map(({ arguments: [, ms] }) => ms).filter((ms) => ms <= GOTO_BACKOFF_MAX_MS);
+        run.eq(
+            backoffs,
+            Array.from({ length: GOTO_MAX_RETRIES + 1 }, (_, retry) =>
+                Math.min(GOTO_BACKOFF_START_MS + GOTO_BACKOFF_STEP_MS * retry, GOTO_BACKOFF_MAX_MS),
+            ),
+            "每次中止后的退避应按步长递增，并受上限约束",
+        );
+    } finally {
+        timer.mock.restore();
+    }
 }
 
 {
@@ -117,6 +139,64 @@ function fakePage(navigate, initialFrame = blank) {
         /重发 0 次.*about:blank.*CDP Page.navigate 超时/.test(error?.message) && page.pending.size === 0,
         "CDP 命令无应答时也应受导航时限约束，并清理待处理命令",
     );
+}
+
+{
+    const page = new Page(new EventTarget());
+    let now = 0;
+    let navigationMs = 20000;
+    const clock = mock.method(Date, "now", () => now);
+    const waitFor = mock.method(page, "waitFor");
+    const evalTimeouts = [];
+    page.goto = async (_, { timeout }) => {
+        run.eq(timeout, 30000, "导航最多可用完整的首屏时限");
+        now += navigationMs;
+    };
+    page.eval = async (_, timeout) => {
+        evalTimeouts.push(timeout);
+        return true;
+    };
+    try {
+        await page.openPreview(url);
+        run.eq(waitFor.mock.calls[0].arguments[1].timeout, 10000, "导航用掉 20 秒后，只剩 10 秒等首个快照");
+        run.eq(evalTimeouts, [10000], "读取快照状态的 CDP 命令也应受剩余时限约束");
+
+        navigationMs = 30000;
+        const error = await page.openPreview(url).catch((e) => e);
+        run.check(
+            /等待超时.*首个快照.*导航/.test(error?.message) && waitFor.mock.callCount() === 1,
+            `导航用完时限应直接按超时报错，实得 ${error?.message}`,
+        );
+    } finally {
+        clock.mock.restore();
+    }
+}
+
+{
+    const page = new Page(new EventTarget());
+    const bootError = "首个快照无法读取";
+    let reads = 0;
+    page.goto = async () => {};
+    page.eval = async (expression) =>
+        runInNewContext(expression, {
+            document: {
+                getElementById(id) {
+                    if (id !== "frame") throw new Error(`意外的元素 ID：${id}`);
+                    // 第二次读取时让页面就绪，方便在实现误入下一轮时立即发现。
+                    const dataset = ++reads === 1 ? { bootError } : { ready: "1" };
+                    return { contentDocument: { documentElement: { dataset } } };
+                },
+            },
+        });
+    const error = await page.openPreview(url).catch((e) => e);
+    run.check(
+        error?.message.includes(bootError) && reads === 1,
+        `读到 bootError 应在首次轮询就报出原文，实得 ${error?.message}`,
+    );
+
+    reads = 0;
+    await page.openPreview(url, { allowBootError: true });
+    run.eq(reads, 1, "允许启动错误时，读到 bootError 即可结束等待");
 }
 
 run.finish();

@@ -105,6 +105,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // 机器忙时，加载预览和应用首个快照会变慢，后续的交互断言仍用原来的时限。
 const PREVIEW_STARTUP_TIMEOUT = 30000;
 
+export const GOTO_MAX_RETRIES = 4;
+export const GOTO_BACKOFF_START_MS = 250;
+export const GOTO_BACKOFF_STEP_MS = 100;
+export const GOTO_BACKOFF_MAX_MS = 500;
+
 /**
  * fetch 的禁用端口表：Fetch 标准的 bad port 列表（https://fetch.spec.whatwg.org/#port-blocking），Node 的 fetch（undici）
  * 对这些端口直接抛 `TypeError: fetch failed`（cause 是 bad port），根本不发请求。调试端口由系统随机分配（--remote-debugging-port=0），
@@ -248,7 +253,9 @@ export class Page {
                 if (errorText !== "net::ERR_ABORTED") throw new Error("浏览器拒绝导航");
 
                 // 机器忙时，新开页的首次导航会被中止并停在 about:blank。短等后仍在旧文档就重发。
-                await sleep(Math.min(250 + 100 * retries, 500, timeLeft()));
+                await sleep(
+                    Math.min(GOTO_BACKOFF_START_MS + GOTO_BACKOFF_STEP_MS * retries, GOTO_BACKOFF_MAX_MS, timeLeft()),
+                );
                 await readFrame();
                 if (
                     current.loaderId !== before.loaderId ||
@@ -257,7 +264,7 @@ export class Page {
                     expectedLoaderId = current.loaderId;
                     break;
                 }
-                if (retries === 4) throw new Error("已达到重发上限");
+                if (retries === GOTO_MAX_RETRIES) throw new Error("已达到重发上限");
             }
 
             await this.waitFor(
@@ -279,17 +286,34 @@ export class Page {
     }
 
     async openPreview(url, { allowBootError = false, label = "首个快照应用后 data-ready 应为 1" } = {}) {
+        // 导航和首个快照共用首屏时限，导航用掉的时间要从轮询里扣除。
+        const deadline = Date.now() + PREVIEW_STARTUP_TIMEOUT;
         await this.goto(url, { timeout: PREVIEW_STARTUP_TIMEOUT });
+        const timeout = deadline - Date.now();
+        if (timeout <= 0) throw new Error(`等待超时（${PREVIEW_STARTUP_TIMEOUT} ms）：${label}；导航已用完首屏时限`);
+
         // #frame 写在外层 HTML 里，外壳文档和快照可能稍后才就绪。区分缺少 iframe 和还在等快照。
-        await this.waitFor(
-            `(() => {
-                const frame = document.getElementById("frame");
-                if (!frame) return "外层页面缺少 #frame";
-                const state = frame.contentDocument?.documentElement?.dataset;
-                return state?.ready === "1"${allowBootError ? " || !!state?.bootError" : ""};
-            })()`,
-            { timeout: PREVIEW_STARTUP_TIMEOUT, label },
+        const expression = `(() => {
+            const frame = document.getElementById("frame");
+            if (!frame) return "外层页面缺少 #frame";
+            const state = frame.contentDocument?.documentElement?.dataset;
+            const bootError = state?.bootError;
+            const acceptsBootError = ${Boolean(allowBootError)};
+            if (!acceptsBootError && bootError !== undefined) return { bootError };
+            return state?.ready === "1" || (acceptsBootError && !!bootError);
+        })()`;
+        let last;
+        const result = await this.waitFor(
+            async () => {
+                // 到点后保留最后一次的诊断，避免再发一条 CDP 命令。
+                const remaining = deadline - Date.now();
+                if (remaining > 0) last = await this.eval(expression, remaining);
+                return last;
+            },
+            { timeout, label },
         );
+        // waitFor 会捕获轮询里的异常，所以先带出启动错误，再在这里抛出。
+        if (result.bootError !== undefined) throw new Error(`预览启动失败：${label}；bootError：${result.bootError}`);
     }
 
     /** 在页面里求值（可返回 Promise），按值返回；页面抛异常时这里也抛。 */
