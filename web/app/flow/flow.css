@@ -299,7 +299,9 @@
 }
 [data-part="prep"] .pn__cta .sc-btn--cta[disabled] {
     animation: none;
-    box-shadow: 0 0 0 3px rgba(var(--wh), 0.4);
+    /* 灰度不会压暗白色光环，禁用时连同亮描边一起撤掉。 */
+    box-shadow: none;
+    border-color: transparent;
     filter: grayscale(1);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -319,6 +321,15 @@
     display: flex;
     align-items: center;
     gap: var(--sp-12);
+}
+/* 方向页无信号时有三个按钮，法文会多折一行，挤掉下方的原因。
+   右栏只有一项测量，借些宽度给左栏，再收紧段间距，保留开始按钮的大小。 */
+[data-part="prep"][data-step="direction"][data-blocked="1"] {
+    --viz-w: 210px;
+}
+[data-part="prep"][data-step="direction"][data-blocked="1"] .pn__col,
+[data-part="prep"][data-step="direction"] .pn__cta--wrap {
+    gap: var(--sp-6);
 }
 .pn__viz {
     width: var(--viz-w, 300px);
@@ -656,7 +667,8 @@
         0 10px 26px rgba(var(--go-glow), 0.36);
     animation: rmGoPulse var(--pulse-dur) ease-in-out infinite;
 }
-.rm[data-rtone="violet"][data-struct$=":wait"] .rm__go:focus-visible {
+/* 次要按钮的焦点框也落在深底上。 */
+.rm[data-rtone="violet"][data-struct$=":wait"] :focus-visible {
     outline-color: var(--focus-on-dark);
 }
 /* 深底上的配件 */

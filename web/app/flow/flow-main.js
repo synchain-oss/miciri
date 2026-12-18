@@ -276,17 +276,25 @@ function start(shell) {
             const cleanup = r?.ok && start ? (name === "startPhraseRef" ? "cancelStep" : "stopPhraseLoop") : null;
             go(id, animate, cleanup);
         }
-        renderAll();
         stopAfterSingleTake();
+        renderAll();
+    }
+
+    function singleTakeComplete() {
+        const phrase = state.phrase;
+        return (
+            singleTakeFrom !== null &&
+            phrase?.mode === "compare" &&
+            phrase.takeIndex > 0 &&
+            phrase.loopSeq !== singleTakeFrom
+        );
     }
 
     // 桥始终开启循环。单遍模式等本次循环产生第一个结果，再停下并保留结果。
     function stopAfterSingleTake() {
         if (singleTakeFrom === null || phrasePending) return;
-        const phrase = state.phrase;
-        if (phrase.status === "invalid") singleTakeFrom = null;
-        if (phrase.mode === "compare" && phrase.takeIndex > 0 && phrase.loopSeq !== singleTakeFrom)
-            void phraseCommand("stopPhraseLoop");
+        if (state.phrase?.status === "invalid") singleTakeFrom = null;
+        if (singleTakeComplete()) void phraseCommand("stopPhraseLoop");
     }
 
     function go(id, animate = true, cleanup = null) {
@@ -608,7 +616,13 @@ function start(shell) {
                 ? `${t("phrase.round", { n: phraseRes.takeIndex })} · ${phraseHeading}`
                 : "";
         }
-        const model = remoteModel(state, { justFinished: finished, toResult, connectStarting, phraseStopping });
+        const model = remoteModel(state, {
+            justFinished: finished,
+            toResult,
+            connectStarting,
+            // “完成”的回执可能晚于首遍结果。此时还不能发停止命令，但大字屏已经不能再画下一遍。
+            phraseStopping: phraseStopping || singleTakeComplete(),
+        });
         shell.root.setAttribute("data-remote", model ? "1" : "0");
         remote.render(model, state.bands);
         if (model) {

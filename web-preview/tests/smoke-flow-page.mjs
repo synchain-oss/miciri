@@ -175,6 +175,7 @@ try {
     );
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没听过时其他步骤的开始不可用");
     run.eq(await animation(prepStart), "none", "禁用时准备页开始不呼吸");
+    run.eq(await page.eval(`getComputedStyle(${q(prepStart)}).boxShadow`), "none", "禁用时准备页开始没有光环");
     run.check(
         (await text("#pp-why")).includes("连接") && (await text("#pp-why")).includes("开始"),
         "没听过时原因引导回连接页点“开始”",
@@ -570,6 +571,23 @@ try {
         if (d === 2) {
             await motion("no-preference");
             await checkRemoteTone("violet", true, "方向步等开始才压暗，例句和提示换浅色，开始呼吸");
+            // 用键盘从“回到上一个”走到“取消”，确保测到的是 :focus-visible。
+            await page.eval(`${q('.rm [data-part="back"]')}.focus()`);
+            for (const type of ["keyDown", "keyUp"])
+                await page.send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+            run.eq(await focused(), "cancel", "方向步等开始时可用 Tab 聚焦取消");
+            run.check(
+                await page.eval(`(() => {
+                    const cancel = ${q('.rm [data-part="cancel"]')};
+                    const probe = ${FD}.createElement("i");
+                    probe.style.color = "var(--focus-on-dark)";
+                    cancel.append(probe);
+                    const matches = cancel.matches(":focus-visible") && getComputedStyle(cancel).outlineColor === getComputedStyle(probe).color;
+                    probe.remove();
+                    return matches;
+                })()`),
+                "深底等开始屏的取消按钮用浅色焦点框",
+            );
             await motion("reduce");
             run.eq(await animation(".rm__go"), "none", "减少动态效果时大字屏开始不呼吸");
             await motion();

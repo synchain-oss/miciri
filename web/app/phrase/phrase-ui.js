@@ -25,7 +25,12 @@ function button(t, part, key, click, { cap, icon, disabled, inert = false, descr
                       ? "sc-btn phr-loop"
                       : "sc-btn",
             disabled,
-            aria: { describedby, disabled: inert && !disabled ? "true" : undefined },
+            // 两行主按钮只读第一行作名称，遍数说明和禁用原因一起作描述。
+            aria: {
+                labelledby: cap ? "phrase-start-label" : null,
+                describedby: cap ? ["phrase-start-cap", describedby].filter(Boolean).join(" ") : describedby,
+                disabled: inert && !disabled ? "true" : undefined,
+            },
             data: { part: `phrase-${part}`, glow: "1" },
             on: {
                 click: () => {
@@ -38,8 +43,8 @@ function button(t, part, key, click, { cap, icon, disabled, inert = false, descr
             ? el(
                   "span",
                   { class: "phr-go__txt" },
-                  el("span", { class: "phr-go__label", text: t(key) }),
-                  el("span", { class: "phr-go__cap", text: t(cap) }),
+                  el("span", { id: "phrase-start-label", class: "phr-go__label", text: t(key) }),
+                  el("span", { id: "phrase-start-cap", class: "phr-go__cap", text: t(cap) }),
               )
             : t(key),
     );
@@ -354,10 +359,11 @@ export function renderPhrase(state, ctx) {
         el("p", { class: "phr__intro", text: t(building ? "phrase.build-help" : "phrase.check-help") }),
         el("p", { class: "phr__intro", text: t("phrase.language-note") }),
         el("p", { class: "phr__sentence", data: { part: "phrase-sentence" }, text: t("phrase.sentence") }),
+        // 静态说明随整页重建，挂 status 会反复播报。动态结果由外壳的常驻公告区播报。
         !building && !running && !failure && !result
             ? el(
                   "p",
-                  { class: "phr-status", role: "status", data: { part: "phrase-ready" } },
+                  { class: "phr-status", data: { part: "phrase-ready" } },
                   actionIcon("M2 8l4 4 8-8"),
                   t("phrase.ready"),
               )
