@@ -150,7 +150,7 @@ juce::var MiciriEditor::buildSnapshot()
 {
     // 页面刚就绪时定时器还没来得及刷新，所以这里先读一次心跳，首份快照就不会带旧的回调年龄。
     const auto ageSec = observeCallbackAgeSec();
-    const SnapshotUi ui{lang(), bridge::scaleForJson(uiScale()), guideSeen_};
+    const SnapshotUi ui{lang(), bridge::scaleForJson(uiScale()), guideSeen_, langChosen()};
     return buildBridgeSnapshot(processor_, hostName_, &ui, ageSec);
 }
 

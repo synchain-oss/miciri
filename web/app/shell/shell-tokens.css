@@ -54,4 +54,6 @@
     --fs-remote-aux: calc(var(--fs-260) * 1.4);
     --fs-remote-sub: calc(var(--fs-200) * 1.2);
     --fs-big: calc(var(--fs-260) * 2);
+    /* 选语言页的大标题 32px：字号阶梯到 26px 为止，这一屏只有一句标题和三枚按钮，标题再大一档才压得住 */
+    --fs-langpick-title: calc(var(--fs-160) * 2);
 }

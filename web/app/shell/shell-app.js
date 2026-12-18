@@ -9,6 +9,9 @@
 // 挂载点（createShell 的返回值 regions）：header、steps（页眉中间的空位）、left、main、footer、
 // layers.{detail,modal,tour,toast}。状态订阅：onState(cb)，登记时若已有快照会立刻回调一次。
 //
+// 第一次打开（快照的 langChosen 为假）时先出选语言页，盖住整个外壳；选完在外壳根上派发 miciri:lang-picked，
+// 等着它的页面（首次启动的指南）这时才接着往下走。langPickOpen() 供它们判断这一层是否还开着。
+//
 // 全程只用 DOM API，文字走 textContent 或词条，不拼 HTML。
 
 import { BRIDGE_API_VERSION } from "../../shared/bridge-api.js";
@@ -24,6 +27,7 @@ import { createToast } from "../../shared/toast.js";
 import { createScaleUi } from "../../shared/scale-ui.js";
 import { createScaleConfirm } from "../../shared/shell-scale-confirm.js";
 import { enforceZoomLock, installShellFit, zoomLocked } from "../../shared/shell-fit.js";
+import { createLangPick } from "./lang-pick.js";
 import strings from "./shell-strings.js";
 import commonStrings from "../../shared/strings-common.js";
 
@@ -59,6 +63,17 @@ export function defaultLang(win) {
     return nav.startsWith("fr") ? "fr" : "en";
 }
 
+/**
+ * 浏览器语言是不是三种界面语言之一：是就返回它，不是返回 null。
+ * defaultLang 把其余语言都归到英文，分不出“系统就是英文”和“系统是别的语言、退到英文”；
+ * 选语言页的“系统语言”小标只在前一种情况下挂，所以另要这一个。只看主语言子标签（zh-Hans-CN 是 zh）。
+ */
+export function systemLang(win) {
+    const nav = ((win && win.navigator && win.navigator.language) || "").toLowerCase();
+    const tag = nav.split("-")[0];
+    return LANGS.includes(tag) ? tag : null;
+}
+
 /** 语言开关上的字：各语言用自己的名字，英文与法语用大写缩写以保持窄位。 */
 const LANG_LABEL = { zh: "中文", en: "EN", fr: "FR" };
 
@@ -89,9 +104,8 @@ export function createShell(o) {
             on: { click: () => chooseLang(l) },
         }),
     );
-    const header = el(
-        "header",
-        { id: "hdr", class: "hdr", data: { part: "header" } },
+    // 品牌标记：页眉一份，选语言页再建一份（那一层盖住了页眉）
+    const brand = () =>
         el(
             "div",
             { class: "brand" },
@@ -99,7 +113,11 @@ export function createShell(o) {
             el("span", { class: "brand__name", text: "Miciri" }),
             // 日文名“見切り”（Miciri 名字的来源）：lang="ja" 让汉字按日文字形排
             el("span", { class: "brand__cn", lang: "ja", text: "見切り" }),
-        ),
+        );
+    const header = el(
+        "header",
+        { id: "hdr", class: "hdr", data: { part: "header" } },
+        brand(),
         stepsSlot,
         el("div", { class: "sc-seg lang", role: "group", data: { "t-aria": "shell.lang.aria" } }, langButtons),
     );
@@ -297,6 +315,38 @@ export function createShell(o) {
         }
     }
 
+    // ---- 第一次打开时的选语言页 ----
+    // 本页记住“选过了”，不等快照回来：选完到快照回来之间页面不该再闪出来；保存没成功时快照里仍是
+    // 没选过，这一次开窗也不再问（下次打开再问）。
+    let langPicked = false;
+    const langPick = createLangPick({ root, brand, systemLang: () => systemLang(win), onPick: pickLang });
+    function closeLangPick() {
+        if (!langPick.isOpen()) return;
+        langPick.close();
+        // 这一层盖住的页眉重新露出来：焦点交给当前语言的那枚切换钮，说明里讲的“右上角可以换”就是它
+        const back = langButtons.find((b) => b.getAttribute("data-lang") === lang);
+        if (back) back.focus({ preventScroll: true });
+        root.dispatchEvent(new CustomEvent("miciri:lang-picked", { bubbles: true }));
+    }
+    async function pickLang(code) {
+        langPicked = true;
+        lang = code;
+        render();
+        closeLangPick();
+        // 不走 chooseLang：语言没变时它不发 setLang，而“选过语言”正是靠这一次调用记下的，所以总要发
+        let failed = false;
+        try {
+            const r = await bridge.setLang(code);
+            failed = !!(r && r.ok === false);
+        } catch {
+            failed = true;
+        }
+        if (!failed) return;
+        // 没送到：界面回到原生实际在用的语言（最近一份快照里的），订阅方（比如开着的指南）跟着重画
+        if (state) setState(state);
+        if (lang !== code) showToast("shell.err.generic");
+    }
+
     function setState(next) {
         if (!next || typeof next !== "object") return;
         state = next;
@@ -304,6 +354,10 @@ export function createShell(o) {
         // 旧 rect 语义下宿主按存档档位开窗时请回 100%：只改窗口、不提交，存档原样留着
         enforceZoomLock(currentScale(), (f) => scaleBridge.setUiScale(f).catch(bridgeFailed));
         render();
+        // 只认明确的 false：字段缺失（旧的原生侧不带它）当作选过，不出选语言页。
+        // 排在通知订阅方之前：它们要靠 langPickOpen() 知道这一层开着（首次启动的指南等它关了才开）。
+        if (next.langChosen === false && !langPicked) langPick.open(lang);
+        else closeLangPick();
         for (const cb of listeners) cb(state);
     }
 
@@ -330,6 +384,7 @@ export function createShell(o) {
         },
         showToast,
         openAbout,
+        langPickOpen: () => langPick.isOpen(),
         onBridgeError(e) {
             showToast(errKey(e));
         },

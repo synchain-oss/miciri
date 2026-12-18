@@ -4,7 +4,8 @@
 //   - 带界面字段与回调年龄时，输出与抽成共用函数之前编辑器自己拼的那份逐字节相同。下面的 referenceSnapshot
 //     是抽取前 MiciriEditor::buildSnapshot 的原样拷贝（只把成员换成参数），用来锁住这一点；以后要改快照，
 //     先改契约与这里的参照。
-//   - 键名与键序按 BridgeApi.h 的契约表；不带界面字段时恰好少 lang、uiScale、guideSeen 三个，其余逐项相同。
+//   - 键名与键序按 BridgeApi.h 的契约表；不带界面字段时恰好少 lang、uiScale、guideSeen、langChosen 四个，其余逐项相同。
+//   - langChosen（用户显式选过界面语言）是后来追加在根末尾的界面字段，参照里也接在末尾。
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -49,7 +50,7 @@ juce::String wireName(std::string_view v)
 }
 
 juce::var referenceSnapshot(MiciriProcessor& processor_, const juce::String& hostName_, const juce::String& lang,
-                            double uiScaleForJson, bool guideSeen_, double ageSec)
+                            double uiScaleForJson, bool guideSeen_, bool langChosen_, double ageSec)
 {
     // 导航状态是处理器一侧的字段，转成快照形状的方式就是 NavState.h 的 toVar；这里单独核对它的形状（见下面的用例）
     const auto navVar = miciri::nav::toVar(processor_.navState());
@@ -107,7 +108,8 @@ juce::var referenceSnapshot(MiciriProcessor& processor_, const juce::String& hos
                        {"restored", parsed.getProperty("restored", false)},
                        {"phrase", part("phrase")},
                        {"quietBandwidth", parsed.getProperty("quietBandwidth", {})},
-                       {"speechBandwidth", parsed.getProperty("speechBandwidth", {})}});
+                       {"speechBandwidth", parsed.getProperty("speechBandwidth", {})},
+                       {"langChosen", langChosen_}});
 }
 // ---- 参照到此 ----
 
@@ -145,18 +147,18 @@ std::vector<std::string> keys(const juce::var& obj)
 
 bool isUiField(const std::string& key)
 {
-    return key == "lang" || key == "uiScale" || key == "guideSeen";
+    return key == "lang" || key == "uiScale" || key == "guideSeen" || key == "langChosen";
 }
 } // namespace
 
 TEST_CASE("the shared snapshot is byte-identical to what the editor built before the extraction", "[plugin][bridge]")
 {
     const juce::String host = "Test Host";
-    const miciri::SnapshotUi ui{"zh", 1.25, true};
+    miciri::SnapshotUi ui{"zh", 1.25, true, true};
     auto same = [&](MiciriProcessor& p, double ageSec) {
-        INFO("ageSec " << ageSec << ", micType " << p.micType());
+        INFO("ageSec " << ageSec << ", micType " << p.micType() << ", langChosen " << ui.langChosen);
         CHECK(text(miciri::buildBridgeSnapshot(p, host, &ui, ageSec)) ==
-              text(referenceSnapshot(p, host, ui.lang, ui.uiScale, ui.guideSeen, ageSec)));
+              text(referenceSnapshot(p, host, ui.lang, ui.uiScale, ui.guideSeen, ui.langChosen, ageSec)));
     };
 
     MiciriProcessor stereo;
@@ -171,27 +173,35 @@ TEST_CASE("the shared snapshot is byte-identical to what the editor built before
     stereo.session().reportChange(core::ChangeKind::Room);
     stereo.session().dismissChannelPrompt();
     same(stereo, 12.34);
+    ui.langChosen = false; // 还没选过语言的首次开窗
+    same(stereo, 0.04);
 
     MiciriProcessor mono;
     configure(mono, juce::AudioChannelSet::mono());
     same(mono, 0.0);
 }
 
-TEST_CASE("snapshot keys follow the contract, and without the UI only the three UI fields are missing",
+TEST_CASE("snapshot keys follow the contract, and without the UI only the four UI fields are missing",
           "[plugin][bridge]")
 {
     MiciriProcessor p;
     configure(p, juce::AudioChannelSet::stereo());
     REQUIRE(p.setMicType(2));
-    const miciri::SnapshotUi ui{"en", 1.0, false};
+    const miciri::SnapshotUi ui{"en", 1.0, false, false};
 
     const auto editor = miciri::buildBridgeSnapshot(p, "Host", &ui, 0.5);
     CHECK(keys(editor) == names(bridge::kSnapshotRoot));
+    // langChosen 是追加的字段：排在根的最后，是布尔，原样带出调用方给的值
+    CHECK(keys(editor).back() == "langChosen");
+    CHECK(editor.getProperty("langChosen", {}).isBool());
+    CHECK_FALSE(static_cast<bool>(editor.getProperty("langChosen", true)));
+    const miciri::SnapshotUi chosen{"en", 1.0, false, true};
+    CHECK(static_cast<bool>(miciri::buildBridgeSnapshot(p, "Host", &chosen, 0.5).getProperty("langChosen", false)));
     CHECK(keys(editor.getProperty("device", {})) == names(bridge::kSnapshotDevice));
     CHECK(keys(editor.getProperty("connect", {})) == names(bridge::kSnapshotConnect));
     CHECK(keys(editor.getProperty("phrase", {})) == names(bridge::kSnapshotPhrase));
 
-    // 探针那份：不带界面字段、没有回调年龄。拿同样不带回调年龄的编辑器那份比，除三个界面字段外逐项相同
+    // 探针那份：不带界面字段、没有回调年龄。拿同样不带回调年龄的编辑器那份比，除四个界面字段外逐项相同
     const auto probe = miciri::buildBridgeSnapshot(p, "Host", nullptr, std::nullopt);
     const auto withUi = miciri::buildBridgeSnapshot(p, "Host", &ui, std::nullopt);
     std::vector<std::string> expected;

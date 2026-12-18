@@ -683,6 +683,7 @@ if (merged) {
 for (const f of [
     "web/app/shell/shell-app.js",
     "web/app/shell/shell-main.js",
+    "web/app/shell/lang-pick.js",
     "web/app/flow/flow-ui.js",
     "web/app/flow/flow-main.js",
     "web/app/flow/remote-ui.js",
@@ -719,7 +720,7 @@ for (const f of listFiles(ROOT, ["web", "web-preview"], [".js", ".mjs", ".css", 
 }
 
 // 开窗前（还没有快照）按浏览器语言选界面语言：zh 开头中文，fr 开头法语（含地区后缀与大小写），其余英文
-const { defaultLang } = await import(pathToFileURL(path.join(ROOT, "web/app/shell/shell-app.js")).href);
+const { defaultLang, systemLang } = await import(pathToFileURL(path.join(ROOT, "web/app/shell/shell-app.js")).href);
 const langOf = (language) => defaultLang({ navigator: { language } });
 run.eq(langOf("fr-FR"), "fr", "浏览器语言 fr-FR 选法语");
 run.eq(langOf("fr-CA"), "fr", "浏览器语言 fr-CA 选法语");
@@ -729,6 +730,14 @@ run.eq(langOf("en-US"), "en", "浏览器语言 en-US 选英文");
 run.eq(langOf("de-DE"), "en", "浏览器语言 de-DE 不是支持的语言，选英文");
 run.eq(langOf(""), "en", "没有语言时选英文");
 run.eq(defaultLang(undefined), "en", "没有 window 时选英文");
+// 选语言页的“系统语言”小标：浏览器语言是三种界面语言之一才算数，别的语言（界面退到英文）不算
+const sysOf = (language) => systemLang({ navigator: { language } });
+run.eq(sysOf("en-US"), "en", "浏览器语言 en-US：系统语言是英文");
+run.eq(sysOf("zh-Hans-CN"), "zh", "浏览器语言 zh-Hans-CN：系统语言是中文");
+run.eq(sysOf("FR"), "fr", "浏览器语言 FR（大写）：系统语言是法语");
+run.eq(sysOf("de-DE"), null, "浏览器语言 de-DE：不是三种界面语言之一");
+run.eq(sysOf(""), null, "没有浏览器语言时不算任何一种");
+run.eq(systemLang(undefined), null, "没有 window 时不算任何一种");
 
 // 反例：检查要能变红
 run.check(findInvisibleSpaces(`const a = "x${NBSP}y";`).length > 0, "反例：源码里字面的不换行空格应当被查出");

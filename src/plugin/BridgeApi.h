@@ -40,7 +40,7 @@ inline constexpr auto kReasons =
 inline constexpr auto kSnapshotRoot =
     names("apiVersion", "lang", "uiScale", "guideSeen", "micType", "device", "connect", "steps", "results", "bands",
           "live", "fixes", "advice", "previous", "recommendedDistance", "nav", "restored", "phrase", "quietBandwidth",
-          "speechBandwidth");
+          "speechBandwidth", "langChosen");
 inline constexpr auto kSnapshotDevice = names("sampleRate", "bufferSize", "layout", "hostName", "offlineRender");
 inline constexpr auto kSnapshotConnect =
     names("signalState", "callbackAgeSec", "allZero", "noiseDbfs", "channelStatusL", "channelStatusR", "channelPrompt",

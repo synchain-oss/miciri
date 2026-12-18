@@ -71,7 +71,11 @@ To remove it, delete the installed items. A macOS package has no uninstaller.
   it hears, so it cannot tell what you meant to set.
 - Leave the DAW playing or monitoring in real time while you test. Miciri does not run tests during an offline render.
 
-The window opens with a large level meter. Press Start and read the example sentence on screen. When the meter moves, the signal is arriving.
+The first time the window opens, it asks for the interface language: three rows (中文, English, Français) with your system
+language preselected (English if your system uses another language). Click a row, or just press Enter. It does not ask again;
+use the language buttons in the top-right corner to change it later.
+
+After that the window shows a large level meter. Press Start and read the example sentence on screen. When the meter moves, the signal is arriving.
 
 ## The window
 
@@ -81,8 +85,8 @@ The window opens with a large level meter. Press Start and read the example sent
   shows marks for the noise floor, hum and the loudest mouth click; hover over a mark to see what it is.
 - **The step bar** across the top: Connect, Mic direction (optional), Gain, Noise floor, Room reverb, Distance, Report and Record. Each step is marked not started,
   in progress, done, stale or failed. Click a step, a card above or below, or "Next" to move; scrolling also turns the page.
-- **The corner buttons**: language (Simplified Chinese, English or French; it follows your system language the first time, and
-  your choice is remembered), window scale, the "?" button that opens the in-app guide, and
+- **The corner buttons**: language (Simplified Chinese, English or French; you pick one the first time the window opens, your
+  choice is remembered, and you can change it here at any time), window scale, the "?" button that opens the in-app guide, and
   "About". The window scale asks you to confirm and goes back by itself after about 10 seconds if you do not.
 
 While a test runs, the window shows a single large instruction and a block of color for start, success and "try again", so you

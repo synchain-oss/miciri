@@ -233,3 +233,134 @@ body {
 .help svg {
     stroke: var(--txt-dark-0);
 }
+
+/* 第一次打开时的选语言页（lang-pick.js）：盖住整个外壳的一层，底与外壳同一张渐变加三团柔光，选完整层撤掉。
+   层级压过外壳里所有的层（模态 100、提示条 150）：选语言之前别的东西都不该露出来。
+   左边是品牌和三种语言各写一遍的标题，右边竖排三枚通栏按钮，点哪一枚就用哪种语言进入。
+   自己不裁切：伸出去的柔光由外壳的圆角盒子裁掉，和外壳自己的三团柔光一样。 */
+.lp {
+    position: absolute;
+    inset: 0;
+    z-index: 200;
+    isolation: isolate;
+    border-radius: inherit;
+    background: var(--page-gradient);
+    display: grid;
+    place-items: center;
+    padding: var(--sp-24);
+    color: var(--txt-1);
+}
+.lp .brand svg {
+    width: 26px;
+    height: 26px;
+}
+.lp .brand__name {
+    font-size: var(--fs-260);
+}
+.lp .brand__cn {
+    font-size: var(--fs-180);
+}
+.lp__title {
+    margin: 0;
+    font-family: var(--ff-grotesk);
+    font-weight: 600;
+    font-size: var(--fs-200);
+    line-height: 1.25;
+    color: var(--txt-ui);
+}
+/* 当前语言的那一句排第一、最大；另外两句小一号，给看不懂这一句的人认 */
+.lp__title[data-on="1"] {
+    font-size: var(--fs-langpick-title);
+    color: var(--txt-1);
+}
+.lp__sub {
+    margin: 0;
+    max-width: 360px;
+    font-size: var(--fs-140);
+    line-height: 1.6;
+    color: var(--txt-1);
+}
+.lp__sys {
+    margin-left: var(--sp-4);
+    padding: var(--sp-2) var(--sp-9);
+    border-radius: var(--r-pill);
+    font-size: var(--fs-115);
+    font-weight: var(--fw-ui);
+    white-space: nowrap;
+    color: var(--ink-violet);
+    background: rgb(var(--wh));
+    border: 1px solid rgb(var(--wh));
+}
+.lp__body {
+    width: 900px;
+    display: grid;
+    grid-template-columns: 1fr 440px;
+    align-items: center;
+    gap: 56px;
+}
+.lp__left {
+    display: grid;
+    gap: var(--sp-20);
+    justify-items: start;
+}
+.lp__titles {
+    display: grid;
+    gap: var(--sp-8);
+}
+.lp__card {
+    display: grid;
+    gap: var(--sp-12);
+    padding: var(--sp-20);
+    background: rgba(var(--wh), 0.2);
+    box-shadow:
+        var(--glass-inset),
+        0 18px 48px rgba(var(--lit), 0.22);
+}
+.lp__row {
+    min-height: 84px;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-12);
+    padding: var(--sp-12) var(--sp-20) var(--sp-12) var(--sp-24);
+    border-radius: var(--r-lg);
+    font-family: var(--ff-sans);
+    text-align: left;
+    color: var(--txt-1);
+    background: rgba(var(--wh), 0.55);
+    border: 1.5px solid rgba(var(--lit), 0.62);
+    box-shadow: var(--card-inset);
+    cursor: pointer;
+}
+.lp__row:hover {
+    background: rgba(var(--wh), 0.72);
+}
+.lp__row:focus-visible {
+    outline: 2px solid var(--txt-1);
+    outline-offset: 3px;
+}
+.lp__name {
+    font-family: var(--ff-grotesk);
+    font-weight: 600;
+    font-size: var(--fs-260);
+    line-height: 1.2;
+}
+.lp__arrow {
+    flex: none;
+    margin-left: auto;
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+/* 预选的那一枚（当前界面语言）是整页唯一的主按钮：紫粉渐变、白字，外面一圈白光 */
+.lp__row[data-primary="1"] {
+    color: rgb(var(--wh));
+    background: var(--acc-cta-strong-grad);
+    border-color: rgba(var(--wh), 0.7);
+    box-shadow:
+        0 0 0 3px rgba(var(--wh), 0.4),
+        0 8px 20px rgba(var(--acc-link-on-glass-rgb), 0.36);
+}

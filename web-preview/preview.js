@@ -7,6 +7,7 @@
 // file:// 下 iframe 变成跨源，读不到父窗口。
 //
 // 查询参数：lang=zh|en|fr 开窗语言；scale=档位（须在档位表里）；locked=1 模拟缩放被锁（setUiScale 回 scale-locked）；guide=fresh 演首次启动（指南未看，开窗后自动打开一次）；
+// langPick=1 演第一次打开时还没选过界面语言（先出选语言页，选完才轮到指南）；
 // autorun=1 让模拟的测试自己走（每秒一步）；phases=auto 让各段自动推进（宿主测试的探针那样），缺省像插件一样手动开始各段。
 
 import { DESIGN } from "../web/shared/design-box.js";
@@ -32,6 +33,7 @@ window.__MICIRI_MOCK__ = createMockBackend({
     lang,
     uiScale,
     guideSeen: query.get("guide") !== "fresh",
+    langChosen: query.get("langPick") !== "1",
     onResize: resize,
     scaleLocked: query.get("locked") === "1",
     phases: query.get("phases") === "auto" ? "auto" : "manual",
@@ -54,6 +56,8 @@ const fixturePages = {
 };
 const scene = query.get("scene");
 const mock = window.__MICIRI_MOCK__;
+// 套场景快照时这几项界面字段保持开窗时的样子：场景自带的是缺省值，套上去会把查询参数给的盖掉
+const keepUi = (s) => ({ lang, uiScale, guideSeen: s.guideSeen, langChosen: s.langChosen });
 if (Object.hasOwn(PHRASE_SCENES, scene)) {
     const snapshot = PHRASE_SCENES[scene]();
     const { mode, status, hasReference, refCreatedAtMs, refSampleRate } = snapshot.phrase;
@@ -65,10 +69,10 @@ if (Object.hasOwn(PHRASE_SCENES, scene)) {
         for (let prior = 1; prior < round; prior++) mock.sim.advance(Infinity);
         mock.sim.advance(phaseElapsedSec);
     }
-    mock.mutate((s) => Object.assign(s, snapshot, { lang, uiScale, guideSeen: s.guideSeen }));
+    mock.mutate((s) => Object.assign(s, snapshot, keepUi(s)));
     mock.setNavRaw(snapshot.nav);
 } else if (Object.hasOwn(fixturePages, scene)) {
-    mock.mutate((s) => Object.assign(s, SCENES[scene](), { lang, uiScale, guideSeen: s.guideSeen }));
+    mock.mutate((s) => Object.assign(s, SCENES[scene](), keepUi(s)));
     mock.setNavRaw({ ...defaultNav(), page: fixturePages[scene] });
 }
 frame.src = "../web/app/shell/index.html";

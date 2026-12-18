@@ -421,7 +421,7 @@ void ProbeRunner::writePhrase(const session::SessionView& view, const char* comp
     enqueue(("phrase-" + mode + "-" + juce::String(seq).paddedLeft('0', 3) + pidSuffix()).toStdString(), content);
 }
 
-// 快照：与编辑器同一个拼装函数，只是不带界面字段（lang、uiScale、guideSeen）；
+// 快照：与编辑器同一个拼装函数，只是不带界面字段（lang、uiScale、guideSeen、langChosen）；
 // 也没有墙钟的回调年龄，所以 connect.callbackAgeSec 是 Session 的占位值，fixes 里也没有“没有回调”
 juce::var ProbeRunner::snapshot() const
 {

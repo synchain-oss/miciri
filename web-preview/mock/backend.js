@@ -52,12 +52,18 @@ const fail = (reason) => {
  * @param {string} [o.lang]
  * @param {number} [o.uiScale] 开窗时的档位
  * @param {boolean} [o.guideSeen] 指南已看；缺省为真，这样别的冒烟不被首启指南挡住，false 用来演首次启动
+ * @param {boolean} [o.langChosen] 已经选过界面语言；缺省为真，这样别的冒烟不被选语言页挡住，false 用来演第一次打开
  * @param {(f:number)=>void} [o.onResize] 宿主改窗口尺寸的回调：参数是档位
  * @param {boolean} [o.scaleLocked] 为 true 时 setUiScale 回 scale-locked
  * @param {"manual"|"auto"} [o.phases] 各段怎样分段，缺省 manual
  */
 export function createMockBackend(o = {}) {
-    const snap = buildSnapshot({ lang: o.lang, uiScale: o.uiScale, guideSeen: o.guideSeen });
+    const snap = buildSnapshot({
+        lang: o.lang,
+        uiScale: o.uiScale,
+        guideSeen: o.guideSeen,
+        langChosen: o.langChosen,
+    });
     const onResize = typeof o.onResize === "function" ? o.onResize : () => {};
     const listeners = new Map();
     const calls = [];
@@ -87,6 +93,8 @@ export function createMockBackend(o = {}) {
         setLang(lang) {
             if (!LANGS.includes(lang)) return fail("bad-lang");
             snap.lang = lang;
+            // 与插件一致：被接受的 setLang 就算“选过语言”，语言没变也一样
+            snap.langChosen = true;
             pushState();
             return OK;
         },

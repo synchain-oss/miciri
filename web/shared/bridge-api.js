@@ -81,6 +81,7 @@ export const SNAPSHOT_ROOT = [
     "phrase",
     "quietBandwidth",
     "speechBandwidth",
+    "langChosen",
 ];
 export const SNAPSHOT_DEVICE = ["sampleRate", "bufferSize", "layout", "hostName", "offlineRender"];
 export const SNAPSHOT_CONNECT = [
