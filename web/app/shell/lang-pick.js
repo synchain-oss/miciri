@@ -16,6 +16,7 @@
 
 import { el, makeT, svg } from "../../shared/dom.js";
 import { LANGS } from "../../shared/i18n.js";
+import { lockInert, unlockInert } from "../../shared/modal.js";
 
 const ARROW = "M3 8h10M9 4l4 4-4 4";
 
@@ -69,6 +70,7 @@ export function createLangPick(o) {
     let ov = null; // 打开期间的那一层
     let primary = null; // 打开期间预选的语言
     let locked = []; // 打开时由这里设上 inert 的节点
+    let previousFocus = null;
 
     const rows = () => Array.from(ov.querySelectorAll("button[data-lang]"));
     const rowOf = (code) => rows().find((b) => b.getAttribute("data-lang") === code);
@@ -117,7 +119,8 @@ export function createLangPick(o) {
     // 挂在 document 的捕获阶段：焦点落到空白处（点了这一层的空白）时方向键与 Esc 照样有效，
     // 页面上别的全局按键处理在这一层打开期间也收不到这几个键
     function onKey(e) {
-        if (!ov) return;
+        // 组合键留给宿主和系统，只有 Shift+Tab 属于这里的焦点循环。
+        if (!ov || e.ctrlKey || e.metaKey || e.altKey || (e.shiftKey && e.key !== "Tab")) return;
         if (e.key === "Escape") {
             e.preventDefault();
             e.stopPropagation();
@@ -149,8 +152,10 @@ export function createLangPick(o) {
         else root.append(next);
         ov = next;
         if (first) {
-            locked = Array.from(root.children).filter((n) => n !== ov && !n.hasAttribute("inert"));
-            for (const n of locked) n.setAttribute("inert", "");
+            previousFocus = doc.activeElement;
+            // 下层窗可能先关（例如缩放超时），已经 inert 的节点也要为选语言页再加一份锁。
+            locked = Array.from(root.children).filter((n) => n !== ov);
+            for (const n of locked) lockInert(n);
             doc.addEventListener("keydown", onKey, true);
         }
         (rowOf(had || primary) || rowOf(primary)).focus({ preventScroll: true });
@@ -162,8 +167,11 @@ export function createLangPick(o) {
         ov.remove();
         ov = null;
         primary = null;
-        for (const n of locked) n.removeAttribute("inert");
+        for (const n of locked) unlockInert(n);
         locked = [];
+        const back = previousFocus;
+        previousFocus = null;
+        return back;
     }
 
     return { open, close, isOpen: () => !!ov };

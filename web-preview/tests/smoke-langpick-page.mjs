@@ -30,7 +30,9 @@ if (!findBrowser()) run.skip(NO_BROWSER_HINT);
 
 const at = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 const T = (await at("web/app/shell/shell-strings.js")).default;
+const flow = (await at("web/app/flow/flow-strings.js")).default;
 const guide = (await at("web/app/guide/guide-strings.js")).default;
+const meter = (await at("web/app/meter/meter-strings.js")).default;
 const { LANGS } = await at("web/shared/i18n.js");
 
 const FD = "document.getElementById('frame').contentDocument";
@@ -67,6 +69,8 @@ try {
     const chosenInSnapshot = () => page.eval(`${MOCK}.requestInitialState().then((s) => s.langChosen ?? null)`);
     const anyInert = () => page.eval(`${FD}.querySelectorAll("[inert]").length`);
     const guideOpen = () => page.eval(`!!${q('[data-part="guide"]')}`);
+    const activeIn = (sel) => page.eval(`!!${FD}.activeElement.closest(${JSON.stringify(sel)})`);
+    const partShown = (part) => `!${q(`[data-part="${part}"]`)}.closest("[hidden]")`;
     const toastKey = () =>
         page.eval(
             `(() => { const t = ${q('[data-part="toast"]')}; return t && !t.hidden ? t.dataset.state : null; })()`,
@@ -218,6 +222,15 @@ try {
     // Esc 等于选预选的那一枚，哪怕焦点在别的按钮上；语言没变也要调 setLang（“选过语言”靠它记下）
     await key("ArrowDown");
     run.eq(await focusLang(), "en", "焦点先挪到英文那一枚");
+    for (const modifier of ["ctrlKey", "altKey", "metaKey", "shiftKey"]) {
+        const keys =
+            modifier === "shiftKey" ? ["Escape", "ArrowUp", "ArrowDown"] : ["Escape", "ArrowUp", "ArrowDown", "Tab"];
+        for (const k of keys) {
+            run.eq(await key(k, `${modifier}: true,`), true, `${modifier}+${k} 应放行`);
+            run.eq(await focusLang(), "en", `${modifier}+${k} 不移动焦点，也不收起选语言页`);
+        }
+    }
+    run.eq(await langCalls(), [], "组合键不提交");
     await key("Escape");
     await expectGone("Esc");
     run.eq(await langCalls(), ['setLang:["zh"]'], "Esc 选的是预选的那一枚（中文），语言没变也调了 setLang");
@@ -246,12 +259,23 @@ try {
     await page.waitFor(`!!${q(LP)}`, { label: "首次启动：先出选语言页" });
     await sleep(500); // 留足指南自动打开的时间窗口：选语言页开着时一直不应弹出
     run.eq(await guideOpen(), false, "选语言页开着时不开指南");
+    const regionsCopy = `[
+        ${q('.step[data-step="connect"] .step__name')}?.textContent,
+        ${q('[data-part="connect"] .pn__title')}?.textContent,
+        ${q('[data-part="input-card"] .lcard__head .sc-eyebrow')}?.textContent
+    ]`;
+    const regionsFr = [flow.fr["flow.step.connect"], flow.fr["flow.cn.title.first"], meter.fr["meter.in.title"]];
+    // 收起信号一发出就读，确认订阅方重画发生在撤下遮罩之前。
+    await page.eval(`(() => {
+        ${FD}.addEventListener("miciri:lang-picked", () => { window.copyAtLangPickClose = ${regionsCopy}; }, { once: true });
+    })()`);
     await page.eval(`${MOCK}.holdCall("setLang")`); // 回执与快照都压住，看页面是不是自己先收起
     await click(`${LP} button[data-lang="fr"]`);
     // 这里不看 inert：指南紧跟着打开，背景的 inert 归它管
     run.eq(await shown(), false, "点法语那一枚：回执还没回来，选语言页已经收起");
     run.eq(await langCalls(), ['setLang:["fr"]'], "点法语那一枚：调了 setLang fr");
     run.eq(await htmlLang(), "fr", "点法语那一枚：界面先换成法语");
+    run.eq(await page.eval("window.copyAtLangPickClose"), regionsFr, "收起时步骤条、主区和左栏已是法语");
     await page.waitFor(`!!${q('[data-part="guide-callout"]')}`, { label: "选完语言后应自动打开首次启动的指南" });
     run.eq(
         await page.eval(`${q(".guide-call__title")}.textContent`),
@@ -259,6 +283,11 @@ try {
         "指南用刚选的语言（法语）",
     );
     run.eq(await chosenInSnapshot(), false, "回执压着时快照里还是没选过");
+    await mutate('s.lang = "zh"; s.uiScale = 0.8;');
+    run.eq(await page.eval(`${q("#scale-btn")}.textContent`), "0,8×", "旧语言快照的缩放档位照常更新");
+    run.eq(await htmlLang(), "fr", "旧语言快照到达时界面仍是法语");
+    run.eq(await page.eval(regionsCopy), regionsFr, "旧语言快照到达时步骤条、主区和左栏仍是法语");
+    run.eq(await page.eval(`${q(".guide-call__title")}.textContent`), guide.fr["guide.input.t"], "指南仍是法语");
     await page.eval(`${MOCK}.releaseCall("setLang")`);
     await sleep(300);
     run.eq(await chosenInSnapshot(), true, "回执放行后快照的 langChosen 为真");
@@ -342,7 +371,71 @@ try {
     run.eq(await htmlLang(), "zh", "语言没变：界面仍是中文");
     run.eq(await toastKey(), null, "语言没变时不弹错误提示（界面已经是用户要的语言）");
 
-    // ---- ⑦ 全程 ----
+    await load("?langPick=1", "zh-CN");
+    await page.eval(`void (window.originalSetLang = ${MOCK}.setLang)`);
+    await stub(`(code) => code === "fr"
+        ? new Promise((resolve) => { window.finishFirstLang = resolve; })
+        : window.originalSetLang(code)`);
+    await click(`${LP} button[data-lang="fr"]`);
+    run.eq(await htmlLang(), "fr", "首个切换仍在途时先显示法语");
+    await click('.lang [data-lang="en"]');
+    await page.waitFor(`${MOCK}.requestInitialState().then((s) => s.lang === "en" && s.langChosen)`, {
+        label: "页眉切到英文的请求应已成功",
+    });
+    await page.eval(`window.finishFirstLang({ ok: false, reason: "bad-lang" }); new Promise((r) => setTimeout(r, 0))`);
+    run.eq(await htmlLang(), "en", "较早的切换失败，界面仍是后来选的英文");
+    run.eq(await toastKey(), null, "较早的切换失败时不弹提示");
+
+    // ---- ⑦ 与已经打开的指南和模态窗叠放 ----
+    await load("", "zh-CN");
+    await click('[data-part="help"]');
+    run.eq(await guideOpen(), true, "先打开指南");
+    // 快照同时改语言，指南会重建说明框，选语言页关闭后也要把焦点交还给它。
+    await mutate('s.lang = "fr"; s.langChosen = false;');
+    run.eq(await focusLang(), "fr", "指南已开时，选语言页拿到焦点");
+    await key("ArrowRight");
+    run.eq(
+        await page.eval(`${q(".guide-call__title")}.textContent`),
+        guide.fr["guide.input.t"],
+        "上层开着时指南不翻页",
+    );
+    await key("Tab");
+    run.eq(await focusLang(), "zh", "Tab 由选语言页处理");
+    await key("Escape");
+    run.eq(await shown(), false, "Esc 先收起选语言页");
+    run.eq(await guideOpen(), true, "Esc 不关下层指南");
+    run.check(await activeIn('[data-part="guide-callout"]'), "焦点回到重新画过的指南");
+    run.eq(await anyInert(), 4, "下层指南仍锁住背景");
+    await key("Escape");
+    run.eq(await guideOpen(), false, "再按 Esc 关闭指南");
+    run.eq(await anyInert(), 0, "指南关闭后解除背景锁");
+
+    await load("", "zh-CN");
+    await click('[data-part="version"]');
+    run.eq(await page.eval(partShown("about")), true, "先打开关于窗");
+    await mutate("s.langChosen = false;");
+    await key("Escape");
+    run.eq(await shown(), false, "关于窗上方的选语言页已收起");
+    run.eq(await page.eval(partShown("about")), true, "关于窗仍开着");
+    run.check(await activeIn('[data-part="about"]'), "关于窗仍开着时焦点回到窗内");
+    run.eq(await anyInert(), 4, "下层关于窗仍锁住背景");
+    await key("Escape");
+    run.eq(await page.eval(partShown("about")), false, "再按 Esc 关闭关于窗");
+    run.eq(await anyInert(), 0, "关于窗关闭后解除背景锁");
+
+    await load("", "zh-CN");
+    await click("#scale-btn");
+    await click('[data-part="scale-menu"] [data-id="0.8"]');
+    await page.waitFor(partShown("scale-confirm"), { label: "先打开缩放确认窗" });
+    await mutate("s.langChosen = false;");
+    run.eq(await focusLang(), "zh", "缩放确认窗上方的选语言页拿到焦点");
+    await page.waitFor(`!(${partShown("scale-confirm")})`, { timeout: 13000, label: "缩放确认窗到时自动关闭" });
+    run.check((await read())?.inert, "缩放超时关闭后，选语言页仍锁住全部背景");
+    run.eq(await focusLang(), "zh", "缩放超时关闭后，焦点仍在选语言页");
+    await key("Escape");
+    await expectGone("缩放确认窗超时后选完语言");
+
+    // ---- 全程 ----
     const external = requests
         .map((r) => (typeof r === "string" ? r : r.url))
         .filter((u) => !/^(http:\/\/127\.0\.0\.1|data:|about:)/.test(u));

@@ -9,6 +9,7 @@
 
 import { el } from "../../shared/dom.js";
 import { DESIGN } from "../../shared/design-box.js";
+import { lockInert, unlockInert } from "../../shared/modal.js";
 import { backingFitFactor, shellFitFactor } from "../../shared/shell-fit.js";
 import { GEOM, holeFromRect, placeCallout, presentSteps, turn } from "./guide-core.js";
 
@@ -185,6 +186,8 @@ export function createGuide(o) {
             canvas,
         );
         const onKey = (e) => {
+            // 指南的捕获监听可能先注册；被选语言页盖住时，按键留给上层。
+            if (ov.closest("[inert]")) return;
             if (e.key === "Escape") {
                 e.preventDefault();
                 e.stopPropagation();
@@ -203,7 +206,7 @@ export function createGuide(o) {
             }
         };
         s = { ov, canvas, call: null, list, i: 0, lang: shell.getLang(), back: document.activeElement, onKey };
-        for (const n of bgNodes) n.setAttribute("inert", "");
+        for (const n of bgNodes) lockInert(n);
         regions.layers.tour.append(ov);
         document.addEventListener("keydown", onKey, true);
         render();
@@ -216,7 +219,7 @@ export function createGuide(o) {
         s = null;
         document.removeEventListener("keydown", onKey, true);
         ov.remove();
-        for (const n of bgNodes) n.removeAttribute("inert");
+        for (const n of bgNodes) unlockInert(n);
         // 点按钮在 macOS 的 WebKit 里不给按钮焦点，打开时的焦点可能只是 body；那就还给“?”
         const usable = back && back !== document.body && back.isConnected;
         const target = usable ? back : root.querySelector('[data-part="help"]');
@@ -227,6 +230,10 @@ export function createGuide(o) {
     // 换语言、改窗口大小时按当前页重画
     shell.onState(() => {
         if (s && shell.getLang() !== s.lang) render(true);
+    });
+    root.addEventListener("miciri:lang-picked", () => {
+        // 换语言时可能已重建说明框，选语言页记下的旧控件此时无法恢复焦点。
+        if (s && !s.call.contains(document.activeElement)) s.call.focus({ preventScroll: true });
     });
     window.addEventListener("resize", () => {
         if (s) window.requestAnimationFrame(() => render(true));

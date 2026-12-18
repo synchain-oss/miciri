@@ -88,6 +88,9 @@ export function createShell(o) {
     installDicts(commonStrings, strings);
 
     let lang = defaultLang(win);
+    let nativeLang = lang;
+    let pendingLang = null;
+    let langRequest = 0;
     let state = null;
     const listeners = new Set();
     let t = makeT(lang);
@@ -296,23 +299,42 @@ export function createShell(o) {
         aboutContact.textContent = t("about.contact", { mail: CONTACT });
     }
 
-    async function chooseLang(next) {
-        if (next === lang) return;
-        const prev = lang;
-        lang = next;
+    function notifyState() {
+        if (state) for (const cb of listeners) cb(state);
+    }
+
+    function chooseLang(code) {
+        if (code !== lang) return changeLang(code);
+    }
+
+    async function changeLang(code, firstPick = false) {
+        const request = ++langRequest;
+        pendingLang = code;
+        lang = code;
         render();
+        // 先让步骤条、主区、左栏和已打开的指南重画，再撤下选语言页，避免同屏混语。
+        notifyState();
+        if (firstPick) closeLangPick();
         let failed = false;
         try {
-            const r = await bridge.setLang(next);
+            const r = await bridge.setLang(code);
             failed = !!(r && r.ok === false);
         } catch {
             failed = true;
         }
-        if (failed) {
-            lang = prev;
-            render();
-            showToast("shell.err.generic");
+        // 用户可能已经从页眉又换了语言，旧回执不能结束新请求，也不能回退或弹提示。
+        if (request !== langRequest) return;
+        pendingLang = null;
+        if (!failed) {
+            if (!LANGS.includes(state?.lang)) nativeLang = code;
+            return;
         }
+        if (nativeLang === code) return;
+        lang = nativeLang;
+        render();
+        if (langPick.isOpen()) langPick.open(lang);
+        notifyState();
+        showToast("shell.err.generic");
     }
 
     // ---- 第一次打开时的选语言页 ----
@@ -322,35 +344,28 @@ export function createShell(o) {
     const langPick = createLangPick({ root, brand, systemLang: () => systemLang(win), onPick: pickLang });
     function closeLangPick() {
         if (!langPick.isOpen()) return;
-        langPick.close();
-        // 这一层盖住的页眉重新露出来：焦点交给当前语言的那枚切换钮，说明里讲的“右上角可以换”就是它
-        const back = langButtons.find((b) => b.getAttribute("data-lang") === lang);
-        if (back) back.focus({ preventScroll: true });
+        const previous = langPick.close();
+        // 下层窗口还开着时，焦点回到原来的控件；只有页眉解锁后，才交给当前语言的切换钮。
+        const back = header.hasAttribute("inert")
+            ? previous
+            : langButtons.find((b) => b.getAttribute("data-lang") === lang);
+        if (back?.isConnected && !back.closest("[inert], [hidden]")) back.focus({ preventScroll: true });
         root.dispatchEvent(new CustomEvent("miciri:lang-picked", { bubbles: true }));
     }
-    async function pickLang(code) {
+    function pickLang(code) {
         langPicked = true;
-        lang = code;
-        render();
-        closeLangPick();
-        // 不走 chooseLang：语言没变时它不发 setLang，而“选过语言”正是靠这一次调用记下的，所以总要发
-        let failed = false;
-        try {
-            const r = await bridge.setLang(code);
-            failed = !!(r && r.ok === false);
-        } catch {
-            failed = true;
-        }
-        if (!failed) return;
-        // 没送到：界面回到原生实际在用的语言（最近一份快照里的），订阅方（比如开着的指南）跟着重画
-        if (state) setState(state);
-        if (lang !== code) showToast("shell.err.generic");
+        // 即使选的是当前语言，也要发 setLang，原生靠它记下“选过语言”。
+        return changeLang(code, true);
     }
 
     function setState(next) {
         if (!next || typeof next !== "object") return;
         state = next;
-        if (LANGS.includes(next.lang)) lang = next.lang;
+        // 快照照常供订阅方更新，其语言留作失败时回退；回执到达前维持用户刚选的语言。
+        if (LANGS.includes(next.lang)) {
+            nativeLang = next.lang;
+            lang = pendingLang ?? nativeLang;
+        }
         // 旧 rect 语义下宿主按存档档位开窗时请回 100%：只改窗口、不提交，存档原样留着
         enforceZoomLock(currentScale(), (f) => scaleBridge.setUiScale(f).catch(bridgeFailed));
         render();
@@ -358,7 +373,7 @@ export function createShell(o) {
         // 排在通知订阅方之前：它们要靠 langPickOpen() 知道这一层开着（首次启动的指南等它关了才开）。
         if (next.langChosen === false && !langPicked) langPick.open(lang);
         else closeLangPick();
-        for (const cb of listeners) cb(state);
+        notifyState();
     }
 
     const fit = installShellFit({ el: root, box: DESIGN.shell });

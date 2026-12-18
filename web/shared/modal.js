@@ -17,12 +17,12 @@ import { el } from "./dom.js";
 /** 每个节点被几个打开着的模态要求 inert。 */
 const inertCount = new WeakMap();
 
-function lockInert(node) {
+export function lockInert(node) {
     inertCount.set(node, (inertCount.get(node) || 0) + 1);
     node.setAttribute("inert", "");
 }
 
-function unlockInert(node) {
+export function unlockInert(node) {
     const left = (inertCount.get(node) || 0) - 1;
     if (left > 0) {
         inertCount.set(node, left);
