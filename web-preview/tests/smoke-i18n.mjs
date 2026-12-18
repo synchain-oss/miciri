@@ -132,9 +132,9 @@ const DIR_RUN_KEYS = /^flow\.rm\.dir\./;
 // 用话筒的哪一面造句的大字页指令，要说清是这一面“朝向你”（正面、侧面、背面只是面的名字）
 const FACE_YOU_KEYS = /^flow\.rm\.dir\.(?:at|back|redo|cf\.1)$/;
 // 法语界面一律用 vous：不出现 tu 的代词与物主词，句首也不出现 tu 形的命令式（Vérifie、Clique、Lis……）
-// 增益这一步的例子：用户要“尽可能大声地发声”，准备页与大字页明说“也可以唱或读你自己的内容”，这里的“唱”是给用户的选项，
+// 增益这一步的例子：用户要“尽可能大声地发声”，只在录音大字页明说“也可以唱或读你自己的内容”，这里的“唱”是给用户的选项，
 // 不是预设用户在唱歌，其余词条仍不写
-const GAIN_SING_KEYS = ["flow.pp.gain.2", "flow.rm.gain.also"];
+const GAIN_SING_KEYS = ["flow.rm.gain.also"];
 // “别动位置”那一句（连接页与增益准备页）与报告页调整格的确认框标题：说的是人站的地方、实际挪动，位置照写
 const STAY_KEYS = ["flow.pp.stay", "report.chg.t.pos"];
 const FR_TU =
@@ -313,9 +313,10 @@ export const TERM_RULES = {
         { name: "法语界面一律用 vous，不写 tu 的代词、物主词与命令式", re: FR_TU },
         {
             name: "档位词按第二批：Réverbération forte、Réverbération sévère、Non concluant",
-            re: /^(?:Réverbérante|Très réverbérante|Incertain|Peut-être à l’envers)$/,
+            re: /^(?:Réverbérante|Très réverbérante|Peut-être à l’envers)$/,
             keys: /^flow\.w\./,
         },
+        { name: "Incertain 只用于底噪存疑", re: /^Incertain$/, keys: /^flow\.w\./, allow: ["flow.w.doubt"] },
     ],
 };
 /** @returns {string[]} 违反的规则，每条形如 “键：规则名” */
@@ -481,7 +482,6 @@ export const SENTENCE_KEYS = [
     "flow.cn.phones",
     "flow.cn.monitor",
     "flow.pp.stay",
-    "flow.pp.dir.4",
     "flow.rm.dir.relax",
     "flow.qr.lowgain",
     "report.chg.none",
@@ -786,8 +786,12 @@ run.check(tp("等周围安静下来再拍").length === 0, "正例：安静下来
 run.check(tp("安静时的底噪频谱形状").length === 0, "正例：安静时描述测量条件");
 run.check(tp("用最大音量唱").length > 0, "反例：唱应当被查出");
 run.check(
-    tp("也可以唱或读你自己的内容", "you can also sing", "vous pouvez aussi chanter", "flow.pp.gain.2").length === 0,
-    "正例：增益这一步明说“也可以唱或读你自己的”（清单里的键）不报",
+    tp("也可以唱或读你自己的内容", "you can also sing", "vous pouvez aussi chanter", "flow.rm.gain.also").length === 0,
+    "正例：增益录音时明说“也可以唱或读你自己的”（清单里的键）不报",
+);
+run.check(
+    tp("也可以唱或读你自己的", "you can also sing", "vous pouvez aussi chanter", "flow.pp.gain.2").length === 3,
+    "反例：增益准备页不再给唱或读的例子",
 );
 run.check(
     tp("也可以唱或读你自己的", "you can also sing", "vous pouvez aussi chanter", "flow.pp.dir.1").length === 3,
@@ -969,6 +973,7 @@ run.check(tpf("Bien", "flow.w.snr.good").length > 0, "反例：fr 的最高档�
 run.check(tpf("Bien", "flow.w.fit").length === 0, "正例：fr 的增益 Bien 不报");
 run.check(tpf("bien ≥ {a} dB", "flow.lines.dr").length > 0, "反例：fr 阈值句里的 bien 应当被查出");
 run.check(tpf("Très réverbérante", "flow.w.verymixed").length > 0, "反例：fr 的档位词 Très réverbérante 应当被查出");
+run.check(tpf("Incertain", "flow.w.doubt").length === 0, "正例：底噪存疑写 Incertain");
 run.check(tpf("Incertain", "flow.w.d.unsure").length > 0, "反例：fr 的档位词 Incertain 应当被查出");
 
 // 审查后补的规则：“还剩”与总秒数、方向页的 Read 与“朝向你”、法语的 vous

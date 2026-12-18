@@ -113,13 +113,10 @@ export function cardOf(id, state, from = results(state)) {
         level: () => r.gain && resultCards.level(state, r.gain),
         noise: () => {
             if (!r.noise) return null;
-            const card = resultCards.noise(r.noise);
-            // 信噪比用的是增益那一步的人声电平：增益偏小时说一句，调好增益后底噪的结果可能会变。
-            // 只写在当前的结果上（上次的不带），过期的卡本来就写“已过期”，不再加。
-            // 卡片高度固定，用短一些的说法；完整的一句话写在流程里的底噪结果页
-            return from === state.results && !card.stale && gainIsLow(results(state).gain)
-                ? { ...card, note: act("report.cd.noise.low") }
-                : card;
+            // 上次和过期的卡保留原结论。报告卡高度固定，警告的完整说明放在底噪结果页。
+            const lowGain = from === state.results && !r.noise.stale && gainIsLow(r.gain);
+            const card = resultCards.noise(r.noise, lowGain);
+            return lowGain ? { ...card, note: act("report.cd.noise.low") } : card;
         },
         hum: () => {
             if (!r.noise && !r.hum) return null;

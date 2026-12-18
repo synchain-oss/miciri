@@ -898,10 +898,23 @@ function resultPage(state, id, m, ctx) {
     const more = m.more
         ? el("p", { class: "res__more", data: { part: "acts-more" }, text: tt(t, m.more.key, m.more.vars) })
         : null;
-    // 底噪页：增益偏小时的一句说明（普通文字、不是建议，不进编号的动作表；不带 role，不进公告区）
-    const lowGain = m.lowGain
-        ? el("p", { class: "res__lowgain", data: { part: "low-gain" }, text: tt(t, m.lowGain.key, m.lowGain.vars) })
-        : null;
+    // 随结果页一起出现的静态警告，读屏按顺序读到名称即可，不打断当前播报。
+    let lowGain = null;
+    if (m.lowGain) {
+        const icon = ic("alert", 16);
+        icon.classList.add("sc-banner__icon");
+        lowGain = el(
+            "div",
+            {
+                class: "sc-banner sc-banner--red res__lowgain",
+                role: "note",
+                aria: { label: t("flow.qr.warning") },
+                data: { part: "low-gain", tone: "red" },
+            },
+            icon,
+            el("span", { class: "sc-banner__text", text: tt(t, m.lowGain.key, m.lowGain.vars) }),
+        );
+    }
     const v = m.viz;
     if (v && v.kind === "bands")
         add(

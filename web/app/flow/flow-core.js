@@ -61,7 +61,7 @@ export const STEPS = {
         items: ["flow.ms.dir"],
         how: ["flow.pp.dir.1", "flow.pp.dir.2", "flow.pp.dir.3"],
         // 指向可选，又要在调增益之前做：声音太大或太小都会测不准；念不完也没关系，每个方向到时间自己停
-        notes: ["flow.pp.dir.opt", "flow.pp.dir.4"],
+        notes: ["flow.pp.dir.opt"],
     },
 };
 /** 方向步的方向数与转动提示；方向步在 live.rounds 里也会给出，这里只用来写准备页。 */
@@ -804,6 +804,8 @@ export function remoteModel(state, o = {}) {
                 sub: { key: "flow.rm.dir.sub" },
             });
         } else {
+            // 读五个字时才需要提醒不用赶。放在中间，给手动分段的底栏留出剩余秒数，自动推进时也能看到。
+            if (!live.waiting) m.sub = { key: "flow.rm.dir.relax" };
             const i = Math.min(DIRECTION_HINT.length - 1, Math.max(0, live.directionIndex));
             Object.assign(m, {
                 cmd: againCmd || { key: "flow.rm.dir.cmd", vars: { d: { word: DIRECTION_HINT[i] }, sec } },
@@ -819,10 +821,6 @@ export function remoteModel(state, o = {}) {
         m.count = null;
         m.sub2 = { key: "flow.rm.wait" };
         m.go = true;
-        // 五个字读不完会着急：开始之前就说清楚，每个方向到时间都自己停（读够了也可以提前点“结束”），读多少都行。
-        // 写在底栏左边空着的地方：中间一栏已经排满（法语的指令两行、提醒两行），再加一行会压到顶上的步骤名；
-        // 开始以后底栏左边要写“还差几秒才能结束”，不再有这句
-        if (running === "direction" && live.phase !== "confirm") m.need = { key: "flow.rm.dir.relax" };
     } else if (manual) {
         m.end = { can: live.canEnd === true };
         const counted = countedPart(running, live);
@@ -1164,12 +1162,14 @@ export const resultCards = {
             ...sec(g),
         };
     },
-    noise: (nz) => ({
+    noise: (nz, lowGain = false) => ({
         id: "noise",
         word: noiseWord(nz),
         nums: [num(fmtDb(nz.snrDb), "dB(A)")],
         note: null,
         ...sec(nz),
+        // 信噪比取决于增益步的人声电平。只覆盖当前卡的结论和颜色，建议仍读取原生结果。
+        ...(lowGain && !nz.stale ? { word: "flow.w.doubt", tone: "gray" } : {}),
     }),
     hum(hm) {
         const h = hm || NO_HUM;
@@ -1513,13 +1513,14 @@ export function resultModel(state, id) {
         } else if (hm.kind === "whistle") {
             expl = act("flow.qr.whine.e");
             acts = [act("flow.qr.whine.a1"), act("flow.qr.whine.a2")];
-        } else {
-            expl = act("flow.qr.none.e", { w: { word: noiseWord(nz) } });
+        }
+        const lowGain = gainIsLow(r.gain);
+        if (!expl) {
+            // 增益偏小时卡上写“存疑”，这句跟卡一致，不再写原生给的档位
+            expl = act("flow.qr.none.e", { w: { word: lowGain && !nz.stale ? "flow.w.doubt" : noiseWord(nz) } });
             acts = nz.band === "bad" ? [act("flow.qr.bad.a1")] : [];
         }
-        const noiseCard = resultCards.noise(nz);
-        // 信噪比用的是增益那一步的人声电平：增益偏小时，调好增益后底噪的结果可能会变。只加说明和一个按钮，不改判定
-        const lowGain = gainIsLow(r.gain);
+        const noiseCard = resultCards.noise(nz, lowGain);
         return {
             cards: [
                 dev ? { ...noiseCard, retest: true, why: "flow.cf.why.device" } : noiseCard,

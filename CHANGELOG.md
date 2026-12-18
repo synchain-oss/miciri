@@ -101,11 +101,10 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
-- The Connect page now reminds you to turn on the track's monitor button (input monitoring) in the host before starting, since the plug-in cannot hear the mic otherwise.
-- The mic direction screens now say there is no need to rush, that it is fine not to finish the five words, and that each direction stops by itself when time is up.
-- The Gain step now suggests shouting "Wahahahahahahaha!" as an example, shown in large type while measuring, and says you can also sing or read your own material.
-- The Connect page and the Gain preparation page now say to leave the mic, stand and gain knob alone once the gain is set, and to stay in your usual recording position for the later steps.
-- When the gain result is low, the Noise floor result page and the report's noise card now say the noise result may change once the gain is set properly, and offer "Re-test gain and noise floor".
+- Connect now asks you to turn on input monitoring for the track in your host. Connect and the Gain preparation page explain why you should stay in your usual recording position and keep the mic, stand and gain knob steady once the gain is set.
+- While recording each of the four mic directions, the large display reminds you to read at your own pace. It is fine to leave words unread when recording stops automatically.
+- The Gain recording screen shows "Wahahahahahahaha!" in large type and suggests singing or reading your own material. The example appears only during recording.
+- When gain is low, the Noise floor result and report cards show "Uncertain" in gray alongside the measured value. A red warning on the result page explains why the reading may change and points to "Re-test gain and noise floor". The report keeps the same priorities and advice.
 - Re-tests started from the report now stop on each step's result page with a "Continue re-testing: next step" or "Back to the report" button, instead of moving on by themselves; closing and reopening the window while stopped there keeps the button.
 - The Chinese name next to the title is now 見切り (written in Japanese, meaning "judging the distance"), replacing 见切.
 - The large-type remote mode now uses the main window's pink-and-lavender gradient with two soft lights instead of a flat colour.

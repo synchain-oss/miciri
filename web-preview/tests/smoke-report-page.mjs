@@ -284,6 +284,14 @@ try {
             `${M}.mutate((s) => { s.results.gain = { ...s.results.gain, band: "quiet", tone: "amber" }; })`,
         );
         await page.waitFor(`!!${q('.rc[data-card="noise"] .rc__note')}`, { label: `${lang}：底噪卡带增益偏小的说明` });
+        run.eq(
+            [
+                await text('.rc[data-card="noise"] .rc__word'),
+                await page.eval(`${q('.rc[data-card="noise"]')}.dataset.tone`),
+            ],
+            [{ zh: "存疑", en: "Uncertain", fr: "Incertain" }[lang], "gray"],
+            `${lang}：底噪卡显示灰色存疑`,
+        );
         run.eq(await fitReport(["top", "icon"]), [], `${lang}：增益偏小时底噪卡的说明不溢出`);
     }
 

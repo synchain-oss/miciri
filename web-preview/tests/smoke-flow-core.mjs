@@ -669,6 +669,25 @@ run.check(
     run.check(!auto.back && !auto.finish && !auto.redo && auto.count === 2, "自动推进：没有回到上一个和停住");
     // 自动推进没有待开始：念的这一页仍写怎么转
     const autoSecond = dir({ need: "none", needLeft: 0, phaseElapsedSec: 1, directionIndex: 1 });
+    run.check(!first.sub && !first.need && !second.sub && !second.need, "方向待开始：中间和底栏都不写不用赶");
+    run.eq(
+        [rec.sub.key, rec.need.key, rec.need.vars.n],
+        ["flow.rm.dir.relax", "flow.rm.need.voice", 2],
+        "正在录：中间写不用赶，底栏保留还差几秒",
+    );
+    run.eq(
+        [auto.sub.key, autoSecond.sub.key],
+        ["flow.rm.dir.relax", "flow.rm.dir.relax"],
+        "自动推进的方向录音也提醒不用赶",
+    );
+    run.eq(held.sub.key, "flow.rm.dir.held.sub", "收完停住不再说不用赶");
+    for (const waiting of [true, false]) {
+        const confirm = dir({ phase: "confirm", rounds: 2, waiting });
+        run.check(
+            confirm.sub.key === "flow.rm.dir.sub" && confirm.need?.key !== "flow.rm.dir.relax",
+            "确认待开始和录音时只保留确认说明",
+        );
+    }
     run.eq(autoSecond.cmd.key, "flow.rm.dir.cmd", "自动推进：念的时候仍写转动的说法");
 }
 
@@ -877,7 +896,23 @@ run.eq(
     run.eq(R("quiet", ["gain", "quiet"]).lowGain, null, "增益合适：底噪结果页没有偏小的说明");
     for (const band of ["quiet", "too-quiet"]) {
         const m = lowGain(band);
+        const normal = R("quiet", ["gain", "quiet"]);
+        run.eq(
+            [m.cards[0].word, m.cards[0].tone, m.cards[0].nums, m.acts, m.ctas[0]],
+            ["flow.w.doubt", "gray", normal.cards[0].nums, normal.acts, normal.ctas[0]],
+            "增益偏小：底噪卡灰色存疑，保留读数、建议和主按钮",
+        );
         run.eq(m.lowGain && m.lowGain.key, "flow.qr.lowgain", `增益${band}：底噪结果页写“这次增益偏小……”`);
+        // 没有电流声时结果页那句结论带底噪的档位：增益偏小时和卡一样写“存疑”
+        const noHum = R("quiet", ["gain", "quiet"], (s) => {
+            s.results.gain = { ...s.results.gain, band };
+            s.results.hum = { ...s.results.hum, kind: "none", slight: false };
+        });
+        run.eq(
+            [noHum.expl.key, noHum.expl.vars.w],
+            ["flow.qr.none.e", { word: "flow.w.doubt" }],
+            `增益${band}：结果页那句结论也写“存疑”，和卡一致`,
+        );
         run.eq(
             keysOf(m),
             ["flow.btn.next.room", "flow.btn.retest.gainQuiet", "flow.btn.retest.here"],
@@ -958,52 +993,17 @@ run.eq(
         ["flow.rm.gain.eg", { key: "flow.rm.gain.also" }, { key: "flow.rm.gain.sub" }],
         "增益测试中：大字例子“哇哈哈哈哈哈哈哈”、下面一行小字“也可以唱或读你自己的”、再下面是原来的副句",
     );
-    const d = flow.remoteModel(
-        running("direction", {
-            phase: "direction",
-            round: 1,
-            rounds: 4,
-            directionIndex: 0,
-            phaseDurationSec: 3,
-            phaseElapsedSec: 0,
-        }),
-    );
-    run.check(
-        d.sub === undefined && !(d.need && d.need.key === "flow.rm.dir.relax"),
-        "方向测试中：中间一栏已排满，不再加“不用赶”（底栏左边写还差几秒）",
-    );
-    const dw = flow.remoteModel(
-        running("direction", {
-            phase: "direction",
-            round: 1,
-            rounds: 4,
-            directionIndex: 0,
-            phaseDurationSec: 3,
-            phaseElapsedSec: 0,
-            waiting: true,
-        }),
-    );
-    run.eq(
-        dw.need,
-        { key: "flow.rm.dir.relax" },
-        "方向待开始：底栏左边写不用赶、读不完也没关系、到时间会自动停（开始前就说清楚）",
-    );
-    const dc = flow.remoteModel(
-        running("direction", {
-            phase: "confirm",
-            round: 1,
-            rounds: 2,
-            phaseDurationSec: 3,
-            phaseElapsedSec: 0,
-            waiting: true,
-        }),
-    );
-    run.check(!(dc.need && dc.need.key === "flow.rm.dir.relax"), "方向的确认阶段不写“不用赶”（它不是读五个字）");
     const gainPrep = flow.prepModel(snap(), "gain");
+    const strings = (await at("web/app/flow/flow-strings.js")).default;
+    run.eq(
+        ["zh", "en", "fr"].map((lang) => strings[lang][gainPrep.how[1].key]),
+        ["尽可能大声地发声", "Use your voice as loudly as you can", "Utilisez votre voix le plus fort possible"],
+        "三语增益准备页只说尽可能大声，不给例子",
+    );
     run.eq(
         [gainPrep.notes, flow.prepModel(snap(), "quiet").notes, flow.prepModel(snap(), "direction").notes],
-        [["flow.pp.stay"], [], ["flow.pp.dir.opt", "flow.pp.dir.4"]],
-        "准备页右栏的补充说明：增益页写别动位置，方向页写可选和不用赶，其余没有",
+        [["flow.pp.stay"], [], ["flow.pp.dir.opt"]],
+        "准备页右栏的补充说明：增益页写别动位置，方向页只写可选，其余没有",
     );
     run.eq(
         flow.prepModel(snap(), "direction").how.map((h) => h.key),
