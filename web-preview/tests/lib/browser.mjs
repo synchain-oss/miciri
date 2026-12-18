@@ -223,9 +223,9 @@ export class Page {
         const deadline = Date.now() + timeout;
         const target = new URL(url).href;
         const frameUrl = (frame) => frame.url + (frame.urlFragment ?? "");
-        const timeLeft = () => {
+        const timeLeft = (minimum = 0) => {
             const remaining = deadline - Date.now();
-            if (remaining <= 0) throw new Error(`导航超时（${timeout} ms）`);
+            if (remaining <= 0 || remaining < minimum) throw new Error(`导航超时（${timeout} ms）`);
             return remaining;
         };
         let current;
@@ -242,7 +242,8 @@ export class Page {
             let expectedLoaderId;
             for (let attempt = 0; ; attempt++) {
                 const before = current;
-                const remaining = timeLeft();
+                // 退避计时器可能提前醒，剩余时限不足一次最短退避就不重发。
+                const remaining = timeLeft(attempt > 0 ? GOTO_BACKOFF_START_MS : 0);
                 retries = attempt;
                 const { loaderId, errorText } = await this.send("Page.navigate", { url }, remaining);
                 if (!errorText) {
@@ -257,9 +258,12 @@ export class Page {
                     Math.min(GOTO_BACKOFF_START_MS + GOTO_BACKOFF_STEP_MS * retries, GOTO_BACKOFF_MAX_MS, timeLeft()),
                 );
                 await readFrame();
+                const currentUrl = frameUrl(current);
+                // 新开页的初始 about:blank 也可能提交新 loader，除非它就是目标，否则仍需重发。
                 if (
-                    current.loaderId !== before.loaderId ||
-                    (frameUrl(current) === target && frameUrl(before) !== target)
+                    (current.loaderId !== before.loaderId &&
+                        (current.url !== "about:blank" || currentUrl === target)) ||
+                    (currentUrl === target && frameUrl(before) !== target)
                 ) {
                     expectedLoaderId = current.loaderId;
                     break;

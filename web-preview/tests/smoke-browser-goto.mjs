@@ -67,6 +67,17 @@ function fakePage(navigate, initialFrame = blank) {
 }
 
 {
+    const { page, calls } = fakePage((attempt) =>
+        attempt === 1
+            ? { result: aborted, frame: { ...blank, loaderId: "initial-document" } }
+            : { result: { loaderId: "preview" }, nextFrame: { url, loaderId: "preview" } },
+    );
+    await page.goto(url);
+    run.eq(calls.urls, [url, url], "中止后即使换了 loader，仍在 about:blank 也应重发");
+    run.eq(calls.evaluated, [url], "应在重发成功后读取目标文档的 readyState");
+}
+
+{
     const redirected = `${url}?redirected=1`;
     const { page, calls } = fakePage(() => ({
         result: aborted,
@@ -123,6 +134,36 @@ function fakePage(navigate, initialFrame = blank) {
         /重发 0 次.*net::ERR_ABORTED.*about:blank.*超时/.test(error?.message),
         `超时时应保留中止诊断，实得 ${error?.message}`,
     );
+}
+
+{
+    const timeout = 100;
+    let now = 0;
+    const { page, calls } = fakePage(() => {
+        now++;
+        return { result: aborted };
+    });
+    const clock = mock.method(Date, "now", () => now);
+    const setTimer = globalThis.setTimeout;
+    const timer = mock.method(globalThis, "setTimeout", (callback, ms) => {
+        // 首次导航耗时 1 ms，模拟随后的退避计时器提前 1 ms 唤醒。
+        if (ms !== timeout - 1) return setTimer(callback, ms);
+        return setTimer(() => {
+            now = timeout - 1;
+            callback();
+        }, 0);
+    });
+    try {
+        const error = await page.goto(url, { timeout }).catch((e) => e);
+        run.eq(calls.urls, [url], "退避提前醒来且只剩 1 ms 时，不应重发");
+        run.check(
+            /重发 0 次.*net::ERR_ABORTED.*about:blank.*超时/.test(error?.message),
+            `提前醒来后按超时报错时应保留中止诊断，实得 ${error?.message}`,
+        );
+    } finally {
+        timer.mock.restore();
+        clock.mock.restore();
+    }
 }
 
 {
