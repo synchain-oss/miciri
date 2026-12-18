@@ -277,20 +277,30 @@ run.eq(
         "做完指向：下一步写增益",
     );
     run.eq(
-        flow.remoteModel(pos, { justFinished: "position", after: flow.REPORT }).sub,
-        { key: "flow.rm.back" },
-        "从报告重测位置：成功屏写“下一步：回到报告”，不写方向",
+        flow.remoteModel(pos, { justFinished: "position", toResult: true }).sub,
+        { key: "flow.rm.result" },
+        "从报告重测位置：成功屏写“下一步：看这一项的结果”，不写方向，也不写回报告（先停在这一步的结果页）",
     );
     run.eq(
-        flow.remoteModel(done(snap(), ["gain"]), { justFinished: "gain", after: "quiet" }).sub,
-        { key: "flow.rm.next", vars: { name: { word: "flow.step.quiet" } } },
-        "从报告重测增益加安静：成功屏写队列的下一步（安静）",
+        flow.remoteModel(done(snap(), ["gain"]), { justFinished: "gain", toResult: true }).sub,
+        { key: "flow.rm.result" },
+        "从报告重测增益加安静：每一步的成功屏都先说去看这一项的结果，不直接说队列的下一步",
     );
     const strings = (await at("web/app/flow/flow-strings.js")).default;
     run.eq(
-        [strings.zh["flow.rm.back"], strings.en["flow.rm.back"]],
-        ["下一步：回到报告", "Next: back to the report"],
-        "“回到报告”的词条",
+        [strings.zh["flow.rm.result"], strings.en["flow.rm.result"]],
+        ["下一步：看这一项的结果", "Next: the result of this step"],
+        "“看这一项的结果”的词条",
+    );
+    run.eq(
+        [
+            strings.zh["flow.btn.retest.next"],
+            strings.zh["flow.btn.retest.back"],
+            strings.en["flow.btn.retest.next"],
+            strings.en["flow.btn.retest.back"],
+        ],
+        ["继续重测：{name}", "回到报告", "Continue re-testing: {name}", "Back to the report"],
+        "结果页上继续按钮的词条",
     );
 }
 {
@@ -323,7 +333,9 @@ run.eq(
     // 重开窗口：由 nav 算首屏和“从报告发起的重测”的去处（restoreNav）。nav 来自处理器，不可信，坏值回接通页
     const base = (patch = {}) => ({ page: "connect", retest: false, queue: [], armed: false, ...patch });
     const view = (s, nav) => flow.restoreNav(s, nav);
-    const plainAt = (v) => ({ view: v, retest: false, queue: [], armed: null, prep: false });
+    const plainAt = (v) => ({ view: v, retest: false, queue: [], armed: null, prep: false, hold: false });
+    // 停在刚重测完的这一步的结果页、继续按钮还在
+    const holdAt = (v, queue = []) => ({ view: v, retest: true, queue, armed: null, prep: false, hold: true });
     const measuredAll = done(snap(), ["gain", "quiet", "room", "position"]);
     measuredAll.connect.signalState = "ok";
     run.eq(view(snap(), base()), plainAt("connect"), "新实例：接通页");
@@ -354,6 +366,12 @@ run.eq(
     // 接通的观察每一轮都记 done：回退到接通页后，没有这条就会把“接通做完了”误当成重测的这一步做完了
     const headset = { ...measuredAll, micType: "headset" };
     headset.steps = { ...headset.steps, connect: { ...headset.steps.connect, status: "done" } };
+    for (const armed of [false, true])
+        run.eq(
+            view(headset, base({ retest: true, queue: ["gain"], armed })),
+            plainAt("connect"),
+            `接通页不属于重测，接通已完成也只恢复页面（armed=${armed}）`,
+        );
     for (const [label, nav] of [
         ["等开始", base({ page: "direction", retest: true, armed: true })],
         ["带队列", base({ page: "direction", retest: true, queue: ["gain"] })],
@@ -368,7 +386,7 @@ run.eq(
     const gainRunning = running("gain", {}, {});
     run.eq(
         view(gainRunning, base({ page: "gain", retest: true, queue: ["quiet"] })),
-        { view: "gain", retest: true, queue: ["quiet"], armed: null, prep: false },
+        { view: "gain", retest: true, queue: ["quiet"], armed: null, prep: false, hold: false },
         "关窗时从报告重测的增益还在跑：首屏是增益，回报告的去处与队列都在",
     );
     run.eq(
@@ -390,19 +408,24 @@ run.eq(
     // 没有步骤在跑，nav 记着从报告发起的重测
     run.eq(
         view(measuredAll, base({ page: "quiet", retest: true, queue: ["room"], armed: true })),
-        { view: "quiet", retest: true, queue: ["room"], armed: "quiet", prep: true },
+        { view: "quiet", retest: true, queue: ["room"], armed: "quiet", prep: true, hold: false },
         "停在队列下一步的准备页等开始：回到那一页的准备页，队列照旧",
     );
     const finishedNav = base({ page: "gain", retest: true, queue: ["quiet"] });
     run.eq(
         view(measuredAll, finishedNav),
-        { view: "quiet", retest: true, queue: [], armed: "quiet", prep: true },
-        "窗口关着时增益做完了、队列还有安静：去安静的准备页等开始",
+        holdAt("gain", ["quiet"]),
+        "窗口关着时增益做完了、队列还有安静：落在增益的结果页，继续按钮还在（去安静的准备页）",
     );
     run.eq(
         view(measuredAll, base({ page: "gain", retest: true })),
-        plainAt("report"),
-        "窗口关着时单项重测做完了：回报告，不再算重测",
+        holdAt("gain"),
+        "窗口关着时单项重测做完了：落在这一步的结果页，继续按钮写回到报告，不直接回报告",
+    );
+    run.eq(
+        view(measuredAll, base({ page: "position", retest: true, queue: ["quiet"] })),
+        holdAt("position", ["quiet"]),
+        "做完的是别的一步（位置）：同样落在它的结果页，队列照旧",
     );
     const gainFailed = {
         ...measuredAll,
@@ -425,8 +448,8 @@ run.eq(
             { ...measuredAll, micType: "headset" },
             base({ page: "gain", retest: true, queue: ["direction", "quiet"] }),
         ),
-        { view: "quiet", retest: true, queue: [], armed: "quiet", prep: true },
-        "队列里的步骤此刻不在步骤条上（耳机麦没有方向）：跳过它，不算写坏",
+        holdAt("gain", ["quiet"]),
+        "队列里的步骤此刻不在步骤条上（耳机麦没有方向）：留着的队列跳过它，不算写坏",
     );
     run.eq(
         view(measuredAll, base({ page: "gain", retest: true, queue: "quiet" })).retest,
@@ -449,6 +472,11 @@ run.eq(
         flow.navPayload({ ...here, view: flow.REPORT }),
         { page: "report", retest: false, queue: [], armed: false },
         "上报：报告页上没有重测",
+    );
+    run.eq(
+        flow.navPayload({ ...here, view: "connect", armed: "connect" }),
+        { page: "connect", retest: false, queue: [], armed: false },
+        "上报：接通页上没有重测",
     );
     run.eq(
         flow.navPayload({ view: "room", retesting: false, queue: ["quiet"], armed: "quiet" }),
@@ -641,6 +669,29 @@ run.check(
     run.check(!auto.back && !auto.finish && !auto.redo && auto.count === 2, "自动推进：没有回到上一个和停住");
     // 自动推进没有待开始：念的这一页仍写怎么转
     const autoSecond = dir({ need: "none", needLeft: 0, phaseElapsedSec: 1, directionIndex: 1 });
+    // “不用赶”只在四个方向的等开始屏写在底栏左边：开始以后底栏左边要写还差几秒，中间一栏也不加
+    const relax = { key: "flow.rm.dir.relax" };
+    run.eq(
+        [first.need, second.need, back.need, redo.need],
+        [relax, relax, relax, relax],
+        "四个方向的等开始屏（含回到上一个、重测最后一个）：底栏左边写不用赶",
+    );
+    run.check(
+        [first, second, back, redo, rec, auto, autoSecond, held].every((m) => m.sub?.key !== "flow.rm.dir.relax"),
+        "中间一栏从不写不用赶",
+    );
+    run.eq(
+        [rec.need.key, rec.need.vars.n, auto.need?.key, autoSecond.need?.key, held.need?.key],
+        ["flow.rm.need.voice", 2, undefined, undefined, undefined],
+        "正在录（含自动推进、收完停住）：底栏不写不用赶，手动分段仍写还差几秒",
+    );
+    for (const waiting of [true, false]) {
+        const confirm = dir({ phase: "confirm", rounds: 2, waiting });
+        run.check(
+            confirm.sub.key === "flow.rm.dir.sub" && confirm.need?.key !== "flow.rm.dir.relax",
+            `确认那一对（${waiting ? "等开始" : "正在录"}）：只保留确认说明，不写不用赶`,
+        );
+    }
     run.eq(autoSecond.cmd.key, "flow.rm.dir.cmd", "自动推进：念的时候仍写转动的说法");
 }
 
@@ -825,6 +876,168 @@ run.eq(
     ["noise", "hum"],
     "安静：底噪与电流声两张卡",
 );
+// 增益偏小时底噪的结果可能会变：底噪结果页写一句，并给出“重测增益和底噪”（走增益的准备页，不是报告发起的重测）
+{
+    const lowGain = (band, extra = {}) =>
+        R("quiet", ["gain", "quiet"], (s) => {
+            s.results.gain = { ...s.results.gain, band, ...extra };
+        });
+    const keysOf = (m) => m.ctas.map((c) => c.key);
+    run.eq(
+        [flow.gainIsLow(null), flow.gainIsLow({ band: "good" }), flow.gainIsLow({ band: "loud" })],
+        [false, false, false],
+        "增益合适、偏响或没有结果：不算偏小",
+    );
+    run.eq(
+        [
+            flow.gainIsLow({ band: "quiet" }),
+            flow.gainIsLow({ band: "too-quiet" }),
+            flow.gainIsLow({ band: "quiet", stale: true }),
+        ],
+        [true, true, false],
+        "增益偏小或太小算偏小；这一项已经过期（重测过别的、结果不再算数）不算",
+    );
+    run.eq(R("quiet", ["gain", "quiet"]).lowGain, null, "增益合适：底噪结果页没有偏小的说明");
+    for (const band of ["quiet", "too-quiet"]) {
+        const m = lowGain(band);
+        const normal = R("quiet", ["gain", "quiet"]);
+        run.eq(
+            [m.cards[0].word, m.cards[0].tone, m.cards[0].nums, m.acts, m.ctas[0]],
+            ["flow.w.doubt", "gray", normal.cards[0].nums, normal.acts, normal.ctas[0]],
+            "增益偏小：底噪卡灰色存疑，保留读数、建议和主按钮",
+        );
+        run.eq(
+            [m.cards[0].doubt, normal.cards[0].doubt],
+            [true, undefined],
+            `增益${band}：底噪卡带存疑标记（卡底的可信度据此写“存疑”），增益合适时没有`,
+        );
+        run.eq(m.lowGain && m.lowGain.key, "flow.qr.lowgain", `增益${band}：底噪结果页写“这次增益偏小……”`);
+        // 没有电流声时结果页那句结论带底噪的档位：增益偏小时和卡一样写“存疑”
+        const noHum = R("quiet", ["gain", "quiet"], (s) => {
+            s.results.gain = { ...s.results.gain, band };
+            s.results.hum = { ...s.results.hum, kind: "none", slight: false };
+        });
+        run.eq(
+            [noHum.expl.key, noHum.expl.vars.w],
+            ["flow.qr.none.e", { word: "flow.w.doubt" }],
+            `增益${band}：结果页那句结论也写“存疑”，和卡一致`,
+        );
+        run.eq(
+            keysOf(m),
+            ["flow.btn.next.room", "flow.btn.retest.gainQuiet", "flow.btn.retest.here"],
+            `增益${band}：按钮是下一步（主）、重测增益和底噪、重新测试`,
+        );
+        const gq = m.ctas[1];
+        run.check(
+            gq.prep === "gain" && !gq.retest && !gq.primary,
+            "“重测增益和底噪”打开增益的准备页，不是直接重测，也不是主按钮",
+        );
+    }
+    run.eq(
+        lowGain("quiet", { stale: true }).lowGain,
+        null,
+        "增益结果已过期：底噪页不再提示增益偏小（要重测的是增益本身）",
+    );
+    run.eq(lowGain("quiet", { stale: true }).cards[0].doubt, undefined, "增益结果已过期：底噪卡不带存疑标记");
+    run.eq(
+        R("quiet", ["gain", "quiet"], (s) => {
+            s.results.gain = { ...s.results.gain, band: "quiet" };
+            s.results.noise = { ...s.results.noise, stale: true };
+        }).cards[0].doubt,
+        undefined,
+        "底噪本身已过期：卡写“已过期”，不带存疑标记",
+    );
+    run.eq(R("gain", ["gain"]).lowGain, undefined, "别的结果页没有 lowGain 字段");
+    const strings = (await at("web/app/flow/flow-strings.js")).default;
+    run.eq(
+        strings.zh["flow.qr.lowgain"],
+        "这次增益偏小。增益调好以后，底噪的结果可能会变，请调好增益后重测增益和底噪。",
+        "增益偏小的说明（中文）",
+    );
+    run.eq(
+        ["zh", "en", "fr"].map((lang) => [strings[lang]["flow.w.doubt"], strings[lang]["flow.cf.doubt"]]),
+        [
+            ["存疑", "存疑"],
+            ["Uncertain", "Uncertain"],
+            ["Incertain", "Incertain"],
+        ],
+        "三语：卡顶的结论词和卡底的可信度同写存疑",
+    );
+    run.check(
+        !/高估|低估|overestimat|underestimat/i.test(strings.zh["flow.qr.lowgain"] + strings.en["flow.qr.lowgain"]),
+        "说明不下“高估”“低估”的结论，只说结果可能会变",
+    );
+}
+// 从报告发起的重测停在结果页：继续按钮取代“下一步”，排第一、是主按钮；其余按钮降为次要
+{
+    const quietPage = R("quiet", ["gain", "quiet"]);
+    const toRoom = flow.holdCtas(quietPage.ctas, "room");
+    run.eq(
+        toRoom[0],
+        {
+            key: "flow.btn.retest.next",
+            vars: { name: { word: "flow.step.room" } },
+            icon: "arrow-r",
+            primary: true,
+            cont: "room",
+        },
+        "队列还有下一步：继续按钮写“继续重测：{下一项}”，去那一项的准备页",
+    );
+    run.eq(
+        toRoom.slice(1).map((c) => [c.key, c.primary]),
+        [["flow.btn.retest.here", false]],
+        "原来的“下一步”被取代、重新测试留着并降为次要",
+    );
+    run.check(
+        toRoom.every((c) => !c.to),
+        "停在结果页时没有别的“去别页”的按钮，只有继续按钮一个出口",
+    );
+    const last = flow.holdCtas(quietPage.ctas, flow.REPORT)[0];
+    run.eq(
+        [last.key, last.cont, last.vars, last.primary],
+        ["flow.btn.retest.back", flow.REPORT, undefined, true],
+        "队列空了：继续按钮写“回到报告”",
+    );
+    const lowCtas = R("quiet", ["gain", "quiet"], (s) => {
+        s.results.gain = { ...s.results.gain, band: "quiet" };
+    }).ctas;
+    run.eq(
+        flow.holdCtas(lowCtas, flow.REPORT).map((c) => c.key),
+        ["flow.btn.retest.back", "flow.btn.retest.gainQuiet", "flow.btn.retest.here"],
+        "增益偏小的底噪页停着时：继续按钮第一，其余按钮跟在后面",
+    );
+    run.eq(flow.holdCtas(quietPage.ctas, "room").length, quietPage.ctas.length, "按钮个数不变（继续按钮顶替“下一步”）");
+    run.check(
+        quietPage.ctas.every((c) => c.key !== "flow.btn.retest.next"),
+        "没有改动传进来的按钮数组",
+    );
+}
+// 增益的大字页：大字例子加一行小字；方向的大字页：不用赶、到时间会自己停
+{
+    const g = flow.remoteModel(running("gain", { phaseDurationSec: 8, phaseElapsedSec: 3 }));
+    run.eq(
+        [g.words, g.keep, g.sub],
+        ["flow.rm.gain.eg", { key: "flow.rm.gain.also" }, { key: "flow.rm.gain.sub" }],
+        "增益测试中：大字例子“哇哈哈哈哈哈哈哈”、下面一行小字“也可以唱或读你自己的”、再下面是原来的副句",
+    );
+    const gainPrep = flow.prepModel(snap(), "gain");
+    const strings = (await at("web/app/flow/flow-strings.js")).default;
+    run.eq(
+        ["zh", "en", "fr"].map((lang) => strings[lang][gainPrep.how[1].key]),
+        ["尽可能大声地发声", "Use your voice as loudly as you can", "Utilisez votre voix le plus fort possible"],
+        "三语增益准备页只说尽可能大声，不给例子",
+    );
+    run.eq(
+        [gainPrep.notes, flow.prepModel(snap(), "quiet").notes, flow.prepModel(snap(), "direction").notes],
+        [["flow.pp.stay"], [], ["flow.pp.dir.opt"]],
+        "准备页右栏的补充说明：增益页写别动位置，方向页只写可选，其余没有",
+    );
+    run.eq(
+        flow.prepModel(snap(), "direction").how.map((h) => h.key),
+        ["flow.pp.dir.1", "flow.pp.dir.2", "flow.pp.dir.3"],
+        "方向准备页左栏的“怎么做”仍是三条（法语放不下第四条，补充的句子在右栏）",
+    );
+}
 // 电流声的说明以“高出本底 X dB”为主，占噪声能量的百分比放在括号里作参考
 {
     const strings = (await at("web/app/flow/flow-strings.js")).default;

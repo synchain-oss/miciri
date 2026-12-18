@@ -4,7 +4,7 @@
 
 > An open-source plugin that checks your vocal recording setup: gain, distance, mic direction, room reverb and noise.
 
-**Miciri** (pronounced *MIC-i-ri*; Chinese name 见切, "judging the distance") is for people who are new to recording vocals. It
+**Miciri** (pronounced *MIC-i-ri*; the name comes from the Japanese 見切り, "judging the distance") is for people who are new to recording vocals. It
 walks you through a few short tests, then tells you the one thing worth changing first and shows the numbers behind it.
 Audio passes through unchanged: Miciri only listens, it never edits your sound.
 
@@ -19,7 +19,7 @@ You put Miciri on the track you record vocals on and follow the steps in its win
 | Connect | Pick your mic type (or skip) and speak | Whether signal arrives, left and right channels, sample rate and buffer size |
 | Mic direction (optional) | Read aloud toward four directions of the mic | Whether the current direction is the loudest and brightest; no verdict if the recording clips or is too quiet |
 | Gain | Use your voice at your loudest, up to about 8 seconds | Peak level, clipping, how much to turn the gain up or down |
-| Noise floor | Stay quiet, up to about 8 seconds | Noise floor, mains hum, signs that the device processes the sound |
+| Noise floor | Stay quiet, up to about 8 seconds | Noise floor, mains hum, signs that the device processes the sound. Low gain marks the reading "Uncertain" on the result page and report |
 | Room reverb | Clap hard from about 1 metre away | Reverberation time (T20) in four bands |
 | Distance | From your recording spot: clap lightly, read the plosive and sibilant material aloud, then read a short passage | Direct-to-reverb ratio (D/R), plosives, sibilance, mouth noise, and a before/after check of whether you moved closer or farther |
 
@@ -54,9 +54,9 @@ step-by-step instructions, including how to clear the macOS quarantine flag.
 
 ## Quick start
 
-1. Put Miciri on the track you record into, and turn on monitoring so audio reaches the plug-in. Wear headphones.
+1. Put Miciri on the track you record into, and turn on input monitoring for that track in your host. Wear headphones.
 2. Open the plug-in window and speak. When the level meter on the left moves, the signal is arriving.
-3. Do Mic direction first (optional, you can skip it), then follow the steps from Gain to Distance.
+3. Do Mic direction first (optional, you can skip it), then follow the steps from Gain to Distance. Once gain is set, keep the mic, stand and gain knob steady and stay in your usual recording position.
 4. Read the report, change the one thing it names, and retest that part.
 
 ## Privacy

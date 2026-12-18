@@ -1012,6 +1012,78 @@ run.eq(
     delete noBands.bands;
     run.eq(core.fixModel(noBands).acts.length, 1, "缺 bands：不写数字");
 }
+// ---- 调整格的确认框：这次动作让哪几步过期；增益偏小时底噪卡的说明 ----
+{
+    const ready = SCENES.ready();
+    run.eq(
+        ["gain", "position", "room"].map((k) => core.changeSteps(k, ready)),
+        [
+            ["gain", "quiet"],
+            ["gain", "quiet", "position"],
+            ["gain", "quiet", "room", "position"],
+        ],
+        "调了增益过期增益与底噪；挪了位置多一个位置；换了房间再多房混（按步骤先后）",
+    );
+    run.eq(core.changeSteps("elsewhere", ready), [], "不认识的动作：没有要重测的步骤");
+    const noRoom = measured();
+    delete noRoom.results.reverb;
+    run.eq(
+        core.changeSteps("room", noRoom),
+        ["gain", "quiet", "position"],
+        "没测过房混：换了房间时只列有结果的几步（没结果的没有什么可过期）",
+    );
+    run.eq(
+        core.changeSteps("gain", { ...ready, results: {} }),
+        [],
+        "一步都没测过：列表为空（确认框写“还没有需要重测的结果”）",
+    );
+    // 过期标记不影响列表：回执先到、快照后到，或者反过来，答案一样
+    run.eq(
+        core.changeSteps("gain", staled(ready, "gain")),
+        core.changeSteps("gain", ready),
+        "已经标了过期的结果仍在列表里：列表只看有没有结果，不看过期标记",
+    );
+    // 增益偏小：底噪卡带一句说明，重测按钮写“重测增益和底噪”，把增益也带上
+    const low = withSection(measured(), "gain", { band: "quiet", tone: "amber" });
+    const noiseCard = (st) => core.cardOf("noise", st);
+    const original = noiseCard(measured());
+    run.eq(
+        noiseCard(low),
+        { ...original, word: "flow.w.doubt", tone: "gray", doubt: true, note: { key: "report.cd.noise.low" } },
+        "增益偏小：底噪卡灰色存疑，带存疑标记（卡底的可信度也写存疑），保留数字",
+    );
+    run.eq(original.doubt, undefined, "增益合适：底噪卡没有存疑标记，卡底仍写可信");
+    run.eq(core.cardOf("noise", low, { ...low.results }), original, "上次的卡仍显示原生结论，不带存疑标记");
+    run.eq(noiseCard(withSection(low, "noise", { stale: true })), { ...original, stale: true }, "底噪过期时不写存疑");
+    const priority = { ...SCENES.maybeTooFar(), fixes: ["noise", "gain"] };
+    const quiet = withSection(priority, "gain", { band: "quiet", tone: "amber" });
+    run.eq(
+        [noiseCard(quiet).tone, core.fixModel(quiet)],
+        ["gray", core.fixModel(priority)],
+        "原生把底噪排第一时，存疑不改变首项、建议、颜色或主按钮",
+    );
+    run.eq(
+        [noiseCard(low).note && noiseCard(low).note.key, noiseCard(ready).note, core.cardOf("hum", low).note],
+        ["report.cd.noise.low", null, core.cardOf("hum", measured()).note],
+        "增益偏小：只有底噪卡带这句（卡片高度固定，用短一些的说法），电流声卡照旧（不带增益的话），增益合适时底噪卡也没有",
+    );
+    run.eq(
+        [core.cardRetest("noise", low).steps, core.cardRetest("noise", low).key],
+        [["gain", "quiet"], "flow.btn.retest.gainQuiet"],
+        "增益偏小：底噪卡的重测先测增益再测底噪",
+    );
+    run.eq(
+        [core.cardRetest("hum", low).steps, core.cardRetest("hum", low).key],
+        [["quiet"], "flow.btn.retest.quiet"],
+        "增益偏小：电流声卡的重测不动（电流声与增益无关）",
+    );
+    const lowStale = staled(low, "gain");
+    run.eq(noiseCard(withSection(low, "gain", { stale: true })), original, "增益过期时不写存疑");
+    run.eq(noiseCard(lowStale).note, null, "增益已过期：底噪卡不再写“增益偏小”（过期的卡写已过期）");
+    const tooQuiet = withSection(measured(), "gain", { band: "too-quiet", tone: "red" });
+    run.eq(noiseCard(tooQuiet).word, "flow.w.doubt", "增益太小也显示存疑");
+    run.eq(noiseCard(tooQuiet).note && noiseCard(tooQuiet).note.key, "report.cd.noise.low", "增益太小：同样带说明");
+}
 {
     const m = core.fixModel(SCENES.room1Dir());
     run.eq(

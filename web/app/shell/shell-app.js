@@ -97,7 +97,8 @@ export function createShell(o) {
             { class: "brand" },
             icon(MARK, 18),
             el("span", { class: "brand__name", text: "Miciri" }),
-            el("span", { class: "brand__cn", text: "见切" }),
+            // 日文名“見切り”（Miciri 名字的来源）：lang="ja" 让汉字按日文字形排
+            el("span", { class: "brand__cn", lang: "ja", text: "見切り" }),
         ),
         stepsSlot,
         el("div", { class: "sc-seg lang", role: "group", data: { "t-aria": "shell.lang.aria" } }, langButtons),

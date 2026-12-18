@@ -21,6 +21,7 @@ import {
     bandwidthCause,
     cardExtras,
     distanceReading,
+    gainIsLow,
     isVoiceBandwidth,
     lowCutMessage,
     recDistance,
@@ -54,6 +55,16 @@ const SECTIONS_OF = {
 /** 重测按钮能带上的步骤，按先后；方向是可选的，不在“重测这几项”里。 */
 const RETEST_STEPS = ["gain", "quiet", "room", "position"];
 export const CHANGE_KINDS = ["gain", "position", "room"];
+/**
+ * 用户说“我动过了”（reportChange）之后，哪几步的结果会标成过期，按步骤先后。和原生的过期规则、报告顶部卡里 report.fx.rs1
+ * 到 rs3 的说法一致：调了增益过期的是增益与安静（齿音跟着过期，但不催用户重测一整步位置）；挪了位置多一个位置，
+ * 房混与电流声的结论仍有效；换了房间全部过期。
+ */
+const CHANGE_STEPS = {
+    gain: ["gain", "quiet"],
+    position: ["gain", "quiet", "position"],
+    room: ["gain", "quiet", "room", "position"],
+};
 
 const statusOf = (state, id) => (state.steps && state.steps[id] && state.steps[id].status) || "idle";
 const results = (state) => state.results || {};
@@ -83,6 +94,16 @@ export function bandwidthNotice(state) {
 
 const inOrder = (steps) => RETEST_STEPS.filter((id) => steps.includes(id));
 
+/**
+ * 一次“我动过了”让哪几步的结果过期：按 CHANGE_STEPS，只列已经有结果的（没结果的步骤没有什么可过期）。
+ * 只看有没有结果、不看过期标记，所以不论回执与快照谁先到，答案都一样。
+ * @param {string} kind ENUM_CHANGE_KIND 之一
+ * @returns {string[]} 步骤名，按先后；不认识的 kind 是空表
+ */
+export function changeSteps(kind, state) {
+    return (CHANGE_STEPS[kind] || []).filter((id) => SECTIONS_OF[id].some((s) => results(state)[s]));
+}
+
 /** 一张卡。区段缺失时是“未测”的灰卡；上次（previous）也用同一个函数画。 */
 export function cardOf(id, state, from = results(state)) {
     const r = from;
@@ -90,7 +111,13 @@ export function cardOf(id, state, from = results(state)) {
     const x = cardExtras(state, from === state.results);
     const built = {
         level: () => r.gain && resultCards.level(state, r.gain),
-        noise: () => r.noise && resultCards.noise(r.noise),
+        noise: () => {
+            if (!r.noise) return null;
+            // 上次和过期的卡保留原结论。报告卡高度固定，警告的完整说明放在底噪结果页。
+            const lowGain = from === state.results && !r.noise.stale && gainIsLow(r.gain);
+            const card = resultCards.noise(r.noise, lowGain);
+            return lowGain ? { ...card, note: act("report.cd.noise.low") } : card;
+        },
         hum: () => {
             if (!r.noise && !r.hum) return null;
             const c = resultCards.hum(r.hum);
@@ -552,14 +579,16 @@ const RETEST_KEY = {
  * 一张卡的重测：重测产出这一项的整步（位置步只能整步测，四段一起；口水音要三段说话拼起来算）。
  * 没测过的卡没有（详情里是“去测”，走准备页，照常的流程）。返回 {key, step, steps, prep}：
  *   steps 是要依次做的步骤；底噪的信噪比要用增益步留下的说话电平，增益没有结果或已过期（过期时原生已清掉旧的说话电平）
- *   时只重测安静必然得到“再测”，所以先带上增益，key 也随之写两步；
+ *   时只重测安静必然得到“再测”，所以先带上增益，key 也随之写两步；底噪那张卡在增益偏小时也一样（卡上写着
+ *   “请调好增益后重测增益和底噪”，旁边的按钮就是它），电流声卡不受增益影响，仍只重测安静；
  *   prep 为真时先开准备页（方向要用户先摆好话筒），其余直接开始。
  */
 export function cardRetest(id, state) {
     const step = STEP_OF[id];
     if (!step || cardOf(id, state).missing) return null;
     const gain = results(state).gain;
-    const steps = step === "quiet" && (!gain || gain.stale) ? ["gain", "quiet"] : [step];
+    const steps =
+        step === "quiet" && (!gain || gain.stale || (id === "noise" && gainIsLow(gain))) ? ["gain", "quiet"] : [step];
     return { key: steps.length > 1 ? RETEST_GAIN_QUIET : RETEST_KEY[step], step, steps, prep: step === "direction" };
 }
 
