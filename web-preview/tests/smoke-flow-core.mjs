@@ -956,7 +956,7 @@ run.eq(
     run.eq(
         [g.words, g.keep, g.sub],
         ["flow.rm.gain.eg", { key: "flow.rm.gain.also" }, { key: "flow.rm.gain.sub" }],
-        "增益测试中：大字例子“娃哈哈哈哈哈”、下面一行小字“也可以唱或读你自己的”、再下面是原来的副句",
+        "增益测试中：大字例子“哇哈哈哈哈哈哈哈”、下面一行小字“也可以唱或读你自己的”、再下面是原来的副句",
     );
     const d = flow.remoteModel(
         running("direction", {

@@ -514,7 +514,7 @@ const PLAIN_PERIOD = {
     en: /(?<!\.)\.$/,
     fr: /(?<!\.)\.$/,
 };
-// 例词（要用户喊出来的那一声）：感叹号是例词的一部分，不是句末；中文的“娃哈哈哈哈哈”不带，英法的 Wa-ha-ha-ha-ha! 带，
+// 例词（要用户喊出来的那一声）：感叹号是例词的一部分，不是句末；中文的“哇哈哈哈哈哈哈哈”不带，英法的 Wahahahahahahaha! 带，
 // 所以不查三种语言的句末是否一致
 export const EXAMPLE_KEYS = ["flow.rm.gain.eg"];
 /** @returns {string[]} 违反的规则，每条形如 “语言 键：规则名” */
@@ -1245,11 +1245,11 @@ run.check(
 );
 run.check(pp("说明", "Note.", "Note", "x.note", []).length > 0, "反例：中文不收句号、英文收了应当被查出");
 run.check(
-    pp("娃哈哈哈哈哈", "Wa-ha-ha-ha-ha!", `Wa-ha-ha-ha-ha${NNBSP}!`, "flow.rm.gain.eg", []).length === 0,
+    pp("哇哈哈哈哈哈哈哈", "Wahahahahahahaha!", `Wahahahahahahaha${NNBSP}!`, "flow.rm.gain.eg", []).length === 0,
     "正例：要喊出来的例词，英法的感叹号是例词的一部分，不查三种语言的句末是否一致",
 );
 run.check(
-    pp("娃哈哈哈哈哈", "Wa-ha-ha-ha-ha!", `Wa-ha-ha-ha-ha${NNBSP}!`, "x.other", []).length > 0,
+    pp("哇哈哈哈哈哈哈哈", "Wahahahahahahaha!", `Wahahahahahahaha${NNBSP}!`, "x.other", []).length > 0,
     "反例：不在例词清单里的键，中文没收、英法收了仍应当被查出",
 );
 run.check(

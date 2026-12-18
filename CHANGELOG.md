@@ -103,7 +103,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 - The Connect page now reminds you to turn on the track's monitor button (input monitoring) in the host before starting, since the plug-in cannot hear the mic otherwise.
 - The mic direction screens now say there is no need to rush, that it is fine not to finish the five words, and that each direction stops by itself when time is up.
-- The Gain step now suggests shouting "Wa-ha-ha-ha-ha!" as an example, shown in large type while measuring, and says you can also sing or read your own material.
+- The Gain step now suggests shouting "Wahahahahahahaha!" as an example, shown in large type while measuring, and says you can also sing or read your own material.
 - The Connect page and the Gain preparation page now say to leave the mic, stand and gain knob alone once the gain is set, and to stay in your usual recording position for the later steps.
 - When the gain result is low, the Noise floor result page and the report's noise card now say the noise result may change once the gain is set properly, and offer "Re-test gain and noise floor".
 - Re-tests started from the report now stop on each step's result page with a "Continue re-testing: next step" or "Back to the report" button, instead of moving on by themselves; closing and reopening the window while stopped there keeps the button.

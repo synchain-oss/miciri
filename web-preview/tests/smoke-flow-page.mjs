@@ -149,14 +149,14 @@ try {
         [
             await text('[data-part="prep-note"][data-note="flow.pp.stay"]'),
             (await text('[data-part="prep"] .pn__steps')).includes(
-                "比如喊一声“娃哈哈哈哈哈”；也可以唱或读你自己的内容。",
+                "比如喊一声“哇哈哈哈哈哈哈哈”；也可以唱或读你自己的内容。",
             ),
         ],
         [
             "增益调好以后，话筒、支架和增益旋钮都不要再动；除了拍手那一步，你也一直留在平时录音的位置。后面测的就是这个位置。",
             true,
         ],
-        "增益准备页：右栏写别动位置；“怎么做”里写尽可能大声、例子“娃哈哈哈哈哈”、也可以唱或读自己的",
+        "增益准备页：右栏写别动位置；“怎么做”里写尽可能大声、例子“哇哈哈哈哈哈哈哈”、也可以唱或读自己的",
     );
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没听过时其他步骤的开始不可用");
     run.check(
@@ -349,7 +349,7 @@ try {
     run.eq(await page.eval(`${q(".rm")}.dataset.rtone`), "violet", "进行中是紫色");
     run.eq(
         [await text('[data-part="words"]'), await text('[data-part="keep"]'), await text('[data-part="sub"]')],
-        ["娃哈哈哈哈哈", "例子：也可以唱或读你自己的", "用录音时最大的力度发声，随后等待结果。"],
+        ["哇哈哈哈哈哈哈哈", "例子：也可以唱或读你自己的", "用录音时最大的力度发声，随后等待结果。"],
         "增益大字页：大字例子、下面一行小字、再下面是原来的说明",
     );
     run.check((await fontPx(".rm__words")) >= 64, "增益的例子和方向的“一 二 三 四 五”同一套大字，字号 ≥ 64 px");
