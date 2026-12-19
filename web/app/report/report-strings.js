@@ -393,7 +393,8 @@ export default {
         "report.fx.low.a2":
             "Pendant le nouveau test de réverbération, restez silencieux après chaque claquement jusqu’à ce que la fin du son ait complètement disparu",
         "report.fx.low.a3": "Cliquez sur «\u202fRefaire ces tests\u202f» pour refaire seulement les étapes incertaines",
-        "report.fx.low.a3.low": "Cliquez sur «\u202fRefaire ces tests\u202f» pour mesurer à nouveau {steps}, dans l’ordre",
+        "report.fx.low.a3.low":
+            "Cliquez sur «\u202fRefaire ces tests\u202f» pour mesurer à nouveau {steps}, dans l’ordre",
         "report.fx.none.h": "Aucun test n’a encore été effectué",
         "report.fx.none.a1": "Commencez par la connexion et suivez les conseils de chaque page pour terminer les tests",
         "report.fx.none.cta": "Lancer les tests",

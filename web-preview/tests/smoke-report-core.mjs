@@ -1186,7 +1186,13 @@ run.eq(
     ]) {
         const fix = core.fixModel(state);
         run.eq(
-            [fix.warn?.key, fix.acts.some((a) => a.dir || a.key === "report.fx.ok.a2"), fix.sec, fix.dirToCard, core.directionSlot(state)],
+            [
+                fix.warn?.key,
+                fix.acts.some((a) => a.dir || a.key === "report.fx.ok.a2"),
+                fix.sec,
+                fix.dirToCard,
+                core.directionSlot(state),
+            ],
             [warnKey, false, null, true, "go"],
             `${key}：有警告时，方向提示移到方向卡`,
         );
