@@ -105,13 +105,7 @@ try {
         await page.waitFor(`${q(".stk")}?.dataset.step === ${JSON.stringify(id)}`, { label: `翻到 ${id}` });
     };
     const loadPage = async (query = "") => {
-        await page.goto(`${server.url}/web-preview/index.html${query}`);
-        await page.waitFor(
-            `${FD}?.documentElement.dataset.ready === "1" || !!${FD}?.documentElement.dataset.bootError`,
-            {
-                label: "首个快照应用后 data-ready 应为 1",
-            },
-        );
+        await page.openPreview(`${server.url}/web-preview/index.html${query}`, { allowBootError: true });
         run.eq(await page.eval(`${FD}.documentElement.dataset.bootError ?? null`), null, "不应有启动错误");
     };
 

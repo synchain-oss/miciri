@@ -77,10 +77,7 @@ try {
     const click = (sel) => page.eval(`${q(sel)}.click()`);
     const calls = () => page.eval(`${M}.calls.map((c) => [c.name, ...c.args])`);
     const load = async (query, scene) => {
-        await page.goto(`${server.url}/web-preview/index.html${query}`);
-        await page.waitFor(`${FD}?.documentElement.dataset.ready === "1"`, {
-            label: "首个快照应用后 data-ready 应为 1",
-        });
+        await page.openPreview(`${server.url}/web-preview/index.html${query}`);
         await show(scene, (/lang=(en|fr)/.exec(query) || [])[1] || "zh");
     };
     const show = async (scene, lang = "zh") => {

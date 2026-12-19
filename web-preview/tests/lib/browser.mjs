@@ -102,6 +102,14 @@ export const NO_BROWSER_HINT =
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// 机器忙时，加载预览和应用首个快照会变慢，后续的交互断言仍用原来的时限。
+const PREVIEW_STARTUP_TIMEOUT = 30000;
+
+export const GOTO_MAX_RETRIES = 4;
+export const GOTO_BACKOFF_START_MS = 250;
+export const GOTO_BACKOFF_STEP_MS = 100;
+export const GOTO_BACKOFF_MAX_MS = 500;
+
 /**
  * fetch 的禁用端口表：Fetch 标准的 bad port 列表（https://fetch.spec.whatwg.org/#port-blocking），Node 的 fetch（undici）
  * 对这些端口直接抛 `TypeError: fetch failed`（cause 是 bad port），根本不发请求。调试端口由系统随机分配（--remote-debugging-port=0），
@@ -158,7 +166,7 @@ export async function withLaunchRetry(
 }
 
 /** 一个页面：eval、goto、等条件、收集错误。 */
-class Page {
+export class Page {
     constructor(ws, targetId, port) {
         this.ws = ws;
         this.targetId = targetId;
@@ -184,10 +192,13 @@ class Page {
         });
     }
 
-    send(method, params = {}) {
+    send(method, params = {}, timeout = 30000) {
         return new Promise((resolve, reject) => {
             const id = ++this.id;
-            const timer = setTimeout(() => reject(new Error(`CDP ${method} 超时`)), 30000);
+            const timer = setTimeout(() => {
+                this.pending.delete(id);
+                reject(new Error(`CDP ${method} 超时`));
+            }, timeout);
             this.pending.set(id, (m) => {
                 clearTimeout(timer);
                 if (m.error) reject(new Error(`CDP ${method}：${m.error.message}`));
@@ -208,34 +219,131 @@ class Page {
         return this.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor, mobile: false });
     }
 
-    async goto(url) {
-        await this.send("Page.navigate", { url });
-        await this.waitFor("document.readyState === 'complete'", { timeout: 20000 });
+    async goto(url, { timeout = 20000 } = {}) {
+        const deadline = Date.now() + timeout;
+        const target = new URL(url).href;
+        const frameUrl = (frame) => frame.url + (frame.urlFragment ?? "");
+        const timeLeft = (minimum = 0) => {
+            const remaining = deadline - Date.now();
+            if (remaining <= 0 || remaining < minimum) throw new Error(`导航超时（${timeout} ms）`);
+            return remaining;
+        };
+        let current;
+        let retries = 0;
+        let lastErrorText;
+        const readFrame = async () => {
+            const { frameTree } = await this.send("Page.getFrameTree", {}, timeLeft());
+            current = frameTree.frame;
+        };
+        const loaded = "document.readyState === 'complete'";
+        const atTarget = `location.href === ${JSON.stringify(target)} ? ${loaded} : location.href`;
+        try {
+            await readFrame();
+            let expectedLoaderId;
+            for (let attempt = 0; ; attempt++) {
+                const before = current;
+                // 退避计时器可能提前醒，剩余时限不足一次最短退避就不重发。
+                const remaining = timeLeft(attempt > 0 ? GOTO_BACKOFF_START_MS : 0);
+                retries = attempt;
+                const { loaderId, errorText } = await this.send("Page.navigate", { url }, remaining);
+                if (!errorText) {
+                    expectedLoaderId = loaderId;
+                    break;
+                }
+                lastErrorText = errorText;
+                if (errorText !== "net::ERR_ABORTED") throw new Error("浏览器拒绝导航");
+
+                // 机器忙时，新开页的首次导航会被中止并停在 about:blank。短等后仍在旧文档就重发。
+                await sleep(
+                    Math.min(GOTO_BACKOFF_START_MS + GOTO_BACKOFF_STEP_MS * retries, GOTO_BACKOFF_MAX_MS, timeLeft()),
+                );
+                await readFrame();
+                const currentUrl = frameUrl(current);
+                // 新开页的初始 about:blank 也可能提交新 loader，除非它就是目标，否则仍需重发。
+                if (
+                    (current.loaderId !== before.loaderId &&
+                        (current.url !== "about:blank" || currentUrl === target)) ||
+                    (currentUrl === target && frameUrl(before) !== target)
+                ) {
+                    expectedLoaderId = current.loaderId;
+                    break;
+                }
+                if (retries === GOTO_MAX_RETRIES) throw new Error("已达到重发上限");
+            }
+
+            await this.waitFor(
+                async () => {
+                    // 导航应答可能早于提交，先确认 loaderId，以免读到旧文档的 complete。
+                    await readFrame();
+                    if (expectedLoaderId && current.loaderId !== expectedLoaderId) return "目标文档尚未提交";
+                    return this.eval(expectedLoaderId ? loaded : atTarget, timeLeft());
+                },
+                { timeout: timeLeft(), label: loaded },
+            );
+        } catch (cause) {
+            const stoppedAt = current ? frameUrl(current) : "未知";
+            throw new Error(
+                `页面导航失败：${target}；重发 ${retries} 次；最后的 errorText：${lastErrorText ?? "无"}；停在 ${stoppedAt}；${cause.message}`,
+                { cause },
+            );
+        }
+    }
+
+    async openPreview(url, { allowBootError = false, label = "首个快照应用后 data-ready 应为 1" } = {}) {
+        // 导航和首个快照共用首屏时限，导航用掉的时间要从轮询里扣除。
+        const deadline = Date.now() + PREVIEW_STARTUP_TIMEOUT;
+        await this.goto(url, { timeout: PREVIEW_STARTUP_TIMEOUT });
+        const timeout = deadline - Date.now();
+        if (timeout <= 0) throw new Error(`等待超时（${PREVIEW_STARTUP_TIMEOUT} ms）：${label}；导航已用完首屏时限`);
+
+        // #frame 写在外层 HTML 里，外壳文档和快照可能稍后才就绪。区分缺少 iframe 和还在等快照。
+        const expression = `(() => {
+            const frame = document.getElementById("frame");
+            if (!frame) return "外层页面缺少 #frame";
+            const state = frame.contentDocument?.documentElement?.dataset;
+            const bootError = state?.bootError;
+            const acceptsBootError = ${Boolean(allowBootError)};
+            if (!acceptsBootError && bootError !== undefined) return { bootError };
+            return state?.ready === "1" || (acceptsBootError && !!bootError);
+        })()`;
+        let last;
+        const result = await this.waitFor(
+            async () => {
+                // 到点后保留最后一次的诊断，避免再发一条 CDP 命令。
+                const remaining = deadline - Date.now();
+                if (remaining > 0) last = await this.eval(expression, remaining);
+                return last;
+            },
+            { timeout, label },
+        );
+        // waitFor 会捕获轮询里的异常，所以先带出启动错误，再在这里抛出。
+        if (result.bootError !== undefined) throw new Error(`预览启动失败：${label}；bootError：${result.bootError}`);
     }
 
     /** 在页面里求值（可返回 Promise），按值返回；页面抛异常时这里也抛。 */
-    async eval(expression) {
-        const r = await this.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    async eval(expression, timeout) {
+        const r = await this.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, timeout);
         if (r.exceptionDetails) {
             throw new Error(`页面求值失败：${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`);
         }
         return r.result.value;
     }
 
-    /** 轮询到表达式为真；超时抛错，带最后一次的值。 */
-    async waitFor(expression, { timeout = 10000, step = 40, label = expression } = {}) {
+    /** 轮询页面表达式或回调；超时抛错，带最后一次的值。 */
+    async waitFor(condition, { timeout = 10000, step = 40, label = condition } = {}) {
         const t0 = Date.now();
         let last;
         for (;;) {
             try {
-                last = await this.eval(expression);
+                last = await (typeof condition === "function" ? condition() : this.eval(condition));
             } catch (e) {
                 last = String(e.message);
             }
             if (last === true || (last && typeof last !== "string")) return last;
-            if (Date.now() - t0 > timeout)
+            const remaining = timeout - (Date.now() - t0);
+            if (remaining <= 0)
                 throw new Error(`等待超时（${timeout} ms）：${label}；最后读到 ${JSON.stringify(last)}`);
-            await sleep(step);
+            await sleep(Math.min(step, remaining));
         }
     }
 

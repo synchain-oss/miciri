@@ -24,8 +24,8 @@ try {
 
     // 空白页里装上假宿主和守卫，再执行 setup（字符串形式的页面脚本），等 waitMs 后取守卫报出的启动错误。
     const bootErrors = async (setup, waitMs = 1200) => {
-        // 同源的一页纯文本当底（不装页面自己的脚本），再用 DOM 方法装上假宿主和守卫
-        await page.goto(`${server.url}/LICENSE`);
+        // 用同源空白页装假宿主和守卫。静态服务器只放行 /web/ 和 /web-preview/，需要把空白页放在允许的路径下。
+        await page.goto(`${server.url}/web-preview/tests/fixtures/boot-signal.html`);
         await page.eval(`(() => {
             window.__posted = [];
             window.__JUCE__ = { postMessage(m) { window.__posted.push(JSON.parse(m)); } };
