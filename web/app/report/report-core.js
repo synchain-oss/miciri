@@ -12,8 +12,8 @@
 //   5. fixes 为空：四步都做过是绿的“可以录”，否则灰的“还没测完”。
 // 距离与位置步四项（D/R、喷麦、齿音、口水音）都不进 fixes：距离只有第一次的弱提示和重测后的前后对比，放在距离卡上；
 // 四项分三档、档界是经验值，所以不占“最该改”。但结论不能和它们矛盾：第 5 条里四项有较差（原生给红）的卡时，
-// 顶部卡不写“可以开始录音了”，也不写“已测的几项没有要改的”，改成琥珀的“现在的结论”：增益、安静和房间合格，
-// 位置有几项较差，动作是那几张卡的提示，主按钮重测位置。
+// 顶部卡改成琥珀的“现在的结论”：位置有几项较差，动作是那几张卡的提示，主按钮重测位置。
+// 当前增益偏小、底噪存疑时，顶部的结论只确认房混，并用横幅提醒重测增益和底噪。
 // 结果是工程里存的上次结果时（快照的 restored），页顶多一行说明测于何时（restoredModel）。
 
 import { kHz } from "../../shared/numfmt.js";
@@ -69,6 +69,11 @@ const CHANGE_STEPS = {
 const statusOf = (state, id) => (state.steps && state.steps[id] && state.steps[id].status) || "idle";
 const results = (state) => state.results || {};
 
+export function lowGainDoubt(state) {
+    const { noise, gain } = results(state);
+    return !!noise && !noise.stale && gainIsLow(gain);
+}
+
 function highBandwidthNotice(bw) {
     if (!bw || bw.stale) return null;
     if (bw.state === "lacking") {
@@ -113,8 +118,8 @@ export function cardOf(id, state, from = results(state)) {
         level: () => r.gain && resultCards.level(state, r.gain),
         noise: () => {
             if (!r.noise) return null;
-            // 上次和过期的卡保留原结论。报告卡高度固定，警告的完整说明放在底噪结果页。
-            const lowGain = from === state.results && !r.noise.stale && gainIsLow(r.gain);
+            // 上次和过期的卡保留原结论，当前底噪卡与顶部警告使用同一判定。
+            const lowGain = from === state.results && lowGainDoubt(state);
             const card = resultCards.noise(r.noise, lowGain);
             return lowGain ? { ...card, note: act("report.cd.noise.low") } : card;
         },
@@ -451,7 +456,17 @@ export function fixModel(state) {
     const stale = RETEST_STEPS.filter((id) => STALE_PRIMARY[id].some(isStale));
     const head0 = fixes[0];
     const fixed = head0 === "no-signal" || head0 === "digital-clip";
-    const out = (m) => ({ eyebrow: m.tone === "green" ? "report.fix.ok" : "report.fix", sec: null, ...m });
+    const doubt = lowGainDoubt(state);
+    const out = (m, showWarn = true) => {
+        const warn = showWarn && doubt ? act("report.fx.lowgain") : null;
+        let acts = m.acts;
+        // 横幅占一条建议的位置，方向提示与次要按钮配套，优先保留。
+        if (warn && acts.length > 2) {
+            const dir = acts.find((a) => a.dir);
+            acts = dir ? [acts[0], dir] : acts.slice(0, 2);
+        }
+        return { eyebrow: m.tone === "green" ? "report.fix.ok" : "report.fix", sec: null, ...m, warn, acts };
+    };
 
     if (stale.length && !fixed) {
         const k = (STALE_CAUSE.find(([, secs]) => secs.some(isStale)) || STALE_CAUSE[2])[0];
@@ -462,7 +477,7 @@ export function fixModel(state) {
             cta: retestCta(stale),
         });
     }
-    if (fixed) return withDirection(out(fixFor(head0, state, p)), state, p);
+    if (fixed) return out(withDirection(fixFor(head0, state, p), p), false);
     const rt = retestSteps(state);
     if (rt.length)
         return out({
@@ -475,7 +490,10 @@ export function fixModel(state) {
             ],
             cta: retestCta(rt),
         });
-    if (head0) return withDirection(out(fixFor(head0, state, p)), state, p);
+    if (head0) {
+        const m = fixFor(head0, state, p);
+        return out(withDirection(m, p), head0 !== "gain" && m.head.key !== "report.fx.noisequiet.h");
+    }
     const miss = missingSteps(state);
     if (miss.length === RETEST_STEPS.length)
         return out({
@@ -491,7 +509,7 @@ export function fixModel(state) {
             // 已测的位置里有较差的卡时不说“已测的几项没有要改的”
             head: poor.length
                 ? act(countKey("report.fx.partvoice.h", poor), { n: poor.length })
-                : act("report.fx.part.h"),
+                : act(doubt ? "report.fx.part.low.h" : "report.fx.part.h"),
             acts: [act("report.fx.part.a1", { steps: miss }), ...poorActs(poor).slice(0, 1)],
             cta: { key: "report.fx.part.cta", kind: "go", to: miss[0] },
         });
@@ -507,7 +525,7 @@ export function fixModel(state) {
         return out({
             tone: "amber",
             eyebrow: "report.fix.ok",
-            head: act(countKey("report.fx.voice.h", poor), { n: poor.length }),
+            head: act(countKey(doubt ? "report.fx.voice.low.h" : "report.fx.voice.h", poor), { n: poor.length }),
             acts: poorActs(poor),
             cta: { ...retestCta(["position"]), key: "flow.btn.retest.pos" },
             dirToCard: !!dirSec,
@@ -515,7 +533,7 @@ export function fixModel(state) {
     return out({
         tone: "green",
         head: act("report.fx.ok.h"),
-        acts: [act("report.fx.ok.a1"), ...(dirOpen ? [act("report.fx.ok.a2")] : [])],
+        acts: [act(doubt ? "report.fx.ok.a1.low" : "report.fx.ok.a1"), ...(dirOpen ? [act("report.fx.ok.a2")] : [])],
         cta: COPY,
         sec: dirSec,
     });
@@ -538,7 +556,7 @@ const poorActs = (poor) =>
  * 顶部卡最多放 3 条动作（英文四条会挤出卡外），所以方向那条占第 3 条，原来的第 3 条（只是解释主按钮）让位。
  */
 const ACTS_WITH_DIR = 3;
-function withDirection(m, state, p) {
+function withDirection(m, p) {
     if (p !== "action-with-button") return m;
     const key = m.dirAct || "report.fx.dirhint";
     return {
@@ -596,7 +614,7 @@ export function cardRetest(id, state) {
 // 复制结果
 
 /**
- * 一句话结果的组成：有结论的卡各一小段，最后接顶部卡的那句（灰色的不接）。
+ * 一句话结果的组成：有结论的卡各一小段，接顶部卡的那句（灰色的不接），最后带上顶部警告。
  * 顶部卡是“现在的结论”（可以录，或位置有几项较差）时不写成“最该改”。
  */
 export function copyParts(state, cards = cardsOf(state), fix = fixModel(state)) {
@@ -612,7 +630,7 @@ export function copyParts(state, cards = cardsOf(state), fix = fixModel(state)) 
     ]
         .map(([key, id]) => ({ key, v: num(id) }))
         .filter((p) => p.v !== null);
-    return { parts, fix: fix.tone === "gray" ? null : fix.head, ok: fix.eyebrow === "report.fix.ok" };
+    return { parts, fix: fix.tone === "gray" ? null : fix.head, ok: fix.eyebrow === "report.fix.ok", warn: fix.warn };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

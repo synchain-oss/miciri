@@ -273,13 +273,15 @@ try {
         "换了房间：标题写换了房间",
     );
     await click('[data-part="change-later"]');
-    // 增益偏小：底噪卡多一句说明，三种语言都不能把卡撑出去（卡的高度是固定的）
+    // 增益偏小：底噪卡多一句说明，顶部卡多一条警告，两张卡的高度都是固定的。
     for (const [query, lang] of [
         ["", "zh"],
         ["?lang=en", "en"],
         ["?lang=fr", "fr"],
     ]) {
         await load(query, "ready");
+        const warn = '.fix [data-part="fix-warn"]';
+        run.eq(await exists(warn), false, `${lang}：增益合适时顶部没有警告`);
         // 底噪卡底部的可信度：增益偏小时写“存疑”（灰色），增益合适时仍写“可信”（绿色）
         const conf = '.rc[data-card="noise"] .rc__conf';
         const confOf = async () => [await text(conf), await page.eval(`${q(`${conf} .sc-dot`)}.dataset.tone`)];
@@ -292,6 +294,17 @@ try {
             `${M}.mutate((s) => { s.results.gain = { ...s.results.gain, band: "quiet", tone: "amber" }; })`,
         );
         await page.waitFor(`!!${q('.rc[data-card="noise"] .rc__note')}`, { label: `${lang}：底噪卡带增益偏小的说明` });
+        run.eq(
+            [
+                await exists(`.fix__head + [data-part="fix-warn"] + .fix__row`),
+                await page.eval(`${q(warn)}?.getAttribute("role")`),
+                await page.eval(`${q(warn)}?.getAttribute("aria-label")`),
+                await page.eval(`${q(warn)}?.dataset.tone`),
+                await text(`${warn} .sc-banner__text`),
+            ],
+            [true, "note", FLOW_STRINGS[lang]["flow.qr.warning"], "red", STRINGS[lang]["report.fx.lowgain"]],
+            `${lang}：增益偏小时，标题和建议之间有红色警告横幅`,
+        );
         run.eq(
             [
                 await text('.rc[data-card="noise"] .rc__word'),

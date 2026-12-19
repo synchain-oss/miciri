@@ -42,6 +42,7 @@ export default {
         "report.cp.join": "{body}。{fix}",
         "report.cp.fix": "优先调整项：{t}。",
         "report.cp.ok": "{t}。",
+        "report.cp.warn": "{fix}{warn}",
         // 句子里的步骤名（法语小写）；导航里的步骤名是 flow.step.*
         "report.sn.gain": "增益",
         "report.sn.quiet": "底噪",
@@ -85,16 +86,21 @@ export default {
         "report.fx.none.a1": "从连接开始，跟随页面上的提示完成测试",
         "report.fx.none.cta": "开始测试",
         "report.fx.part.h": "已测的几项没有要改的，还有几步没测",
+        "report.fx.part.low.h": "还有几步没测",
         "report.fx.partvoice.h": "还有几项未测试；已测的项目有 {n} 项较差",
         "report.fx.partvoice.h.one": "还有几项未测试；已测的项目有 1 项较差",
         "report.fx.part.a1": "还没测：{steps}",
         "report.fx.part.cta": "继续测试",
         "report.fx.ok.h": "可以开始录音了",
         "report.fx.ok.a1": "增益、底噪和房混都在合格范围，距离四项没有低于标准",
+        "report.fx.ok.a1.low": "房混在合格范围，距离四项没有低于标准",
         "report.fx.voice.h": "增益、底噪和房混都合格；距离有 {n} 项较差",
         "report.fx.voice.h.one": "增益、底噪和房混都合格；距离有 1 项较差",
+        "report.fx.voice.low.h": "房混合格；距离有 {n} 项较差",
+        "report.fx.voice.low.h.one": "房混合格；距离有 1 项较差",
         "report.fx.voice.see": "{c}较差：详情请点击卡片",
         "report.fx.ok.a2": "话筒指向检查是可选的，需要时再做",
+        "report.fx.lowgain": "这次增益偏小，底噪结果存疑。调好增益后请重测增益和底噪。",
         "report.ev.plosive": "喷麦（最显著的样本）",
         "report.ev.sib": "齿音（6–12 kHz 电平）",
         "report.ev.sib.mid": "齿音（3–6 kHz 电平）",
@@ -184,6 +190,7 @@ export default {
         "report.cp.join": "{body}. {fix}",
         "report.cp.fix": "Adjust first: {t}.",
         "report.cp.ok": "{t}.",
+        "report.cp.warn": "{fix} {warn}",
         // 句子里的步骤名（法语小写）；导航里的步骤名是 flow.step.*
         "report.sn.gain": "Gain",
         "report.sn.quiet": "Noise floor",
@@ -229,6 +236,7 @@ export default {
         "report.fx.none.a1": "Start with Connect and follow the hints on each page to complete the tests",
         "report.fx.none.cta": "Start testing",
         "report.fx.part.h": "Nothing to fix in what has been measured, but some steps are not done yet",
+        "report.fx.part.low.h": "Some steps are not done yet",
         "report.fx.partvoice.h": "Some items are not tested yet, and {n} of the tested items are poor",
         "report.fx.partvoice.h.one": "Some items are not tested yet, and 1 of the tested items is poor",
         "report.fx.part.a1": "Not measured yet: {steps}",
@@ -236,10 +244,15 @@ export default {
         "report.fx.ok.h": "You are ready to record",
         "report.fx.ok.a1":
             "Gain, noise floor and room reverb are in range, and none of the four distance readings is below standard",
+        "report.fx.ok.a1.low": "Room reverb is in range, and none of the four distance readings is below standard",
         "report.fx.voice.h": "Gain, noise floor and room reverb are in range; {n} of the distance readings are poor",
         "report.fx.voice.h.one": "Gain, noise floor and room reverb are in range; 1 of the distance readings is poor",
+        "report.fx.voice.low.h": "Room reverb is in range; {n} of the distance readings are poor",
+        "report.fx.voice.low.h.one": "Room reverb is in range; 1 of the distance readings is poor",
         "report.fx.voice.see": "{c} is poor: click the card for details",
         "report.fx.ok.a2": "The mic direction check is optional; run it if you need it",
+        "report.fx.lowgain":
+            "The gain was low this time, so the noise-floor result is uncertain. After adjusting the gain, re-test gain and noise floor.",
         "report.ev.plosive": "Plosives (most prominent)",
         "report.ev.sib": "Sibilance (6–12 kHz level)",
         "report.ev.sib.mid": "Sibilance (3–6 kHz level)",
@@ -330,6 +343,7 @@ export default {
         "report.cp.join": "{body}. {fix}",
         "report.cp.fix": "À ajuster en priorité. {t}.",
         "report.cp.ok": "{t}.",
+        "report.cp.warn": "{fix} {warn}",
         // 句子里的步骤名（法语小写）；导航里的步骤名是 flow.step.*
         "report.sn.gain": "gain",
         "report.sn.quiet": "bruit de fond",
@@ -381,6 +395,7 @@ export default {
         "report.fx.none.a1": "Commencez par la connexion et suivez les conseils de chaque page pour terminer les tests",
         "report.fx.none.cta": "Lancer les tests",
         "report.fx.part.h": "Rien à corriger dans ce qui a été mesuré, mais certaines étapes ne sont pas encore faites",
+        "report.fx.part.low.h": "Certaines étapes ne sont pas encore faites",
         "report.fx.partvoice.h":
             "Certains éléments ne sont pas encore testés, et {n} des éléments testés sont médiocres",
         "report.fx.partvoice.h.one":
@@ -390,12 +405,19 @@ export default {
         "report.fx.ok.h": "Vous pouvez enregistrer",
         "report.fx.ok.a1":
             "Gain, bruit de fond et réverbération sont dans la plage, et aucune des quatre mesures de distance n’est en dessous du standard",
+        "report.fx.ok.a1.low":
+            "La réverbération est dans la plage, et aucune des quatre mesures de distance n’est en dessous du standard",
         "report.fx.voice.h":
             "Gain, bruit de fond et réverbération sont dans la plage\u202f; {n} des mesures de distance sont médiocres",
         "report.fx.voice.h.one":
             "Gain, bruit de fond et réverbération sont dans la plage\u202f; une des mesures de distance est médiocre",
+        "report.fx.voice.low.h": "La réverbération est dans la plage\u202f; {n} des mesures de distance sont médiocres",
+        "report.fx.voice.low.h.one":
+            "La réverbération est dans la plage\u202f; une des mesures de distance est médiocre",
         "report.fx.voice.see": "{c}\u202f: résultat médiocre, cliquez sur la carte pour le détail",
         "report.fx.ok.a2": "La vérification de l’orientation du micro est facultative\u202f; lancez-la si besoin",
+        "report.fx.lowgain":
+            "Le gain était bas cette fois, donc le résultat du bruit de fond est incertain. Après réglage, retestez le gain et le bruit de fond.",
         "report.ev.plosive": "Plosives (le plus marqué)",
         "report.ev.sib": "Sibilantes (niveau 6–12\u00a0kHz)",
         "report.ev.sib.mid": "Sibilantes (niveau 3–6\u00a0kHz)",

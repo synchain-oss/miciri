@@ -828,6 +828,17 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         !/。。|\.\./.test(["zh", "en", "fr"].map((l) => line(SCENES.veryBoomy(), l)).join("\n")),
         "复制一行里没有叠在一起的句号",
     );
+    const quiet = withSection(SCENES.ready(), "gain", { band: "quiet", tone: "amber" });
+    for (const lang of ["zh", "en", "fr"]) {
+        const t = tOf(lang);
+        const copied = line(quiet, lang);
+        const ending = t("report.cp.warn", {
+            fix: t("report.cp.ok", { t: t("report.fx.ok.h") }),
+            warn: t("report.fx.lowgain"),
+        });
+        run.check(copied.endsWith(ending), `${lang}：复制结果把警告接在顶部结论之后`);
+        run.check(!/[\u00a0\u202f]/.test(copied), `${lang}：带警告的复制结果也用普通空格`);
+    }
 }
 {
     const c = core.copyParts(SCENES.ready());
@@ -1059,7 +1070,7 @@ run.eq(
     const quiet = withSection(priority, "gain", { band: "quiet", tone: "amber" });
     run.eq(
         [noiseCard(quiet).tone, core.fixModel(quiet)],
-        ["gray", core.fixModel(priority)],
+        ["gray", { ...core.fixModel(priority), warn: { key: "report.fx.lowgain", vars: undefined } }],
         "原生把底噪排第一时，存疑不改变首项、建议、颜色或主按钮",
     );
     run.eq(
@@ -1083,6 +1094,72 @@ run.eq(
     const tooQuiet = withSection(measured(), "gain", { band: "too-quiet", tone: "red" });
     run.eq(noiseCard(tooQuiet).word, "flow.w.doubt", "增益太小也显示存疑");
     run.eq(noiseCard(tooQuiet).note && noiseCard(tooQuiet).note.key, "report.cd.noise.low", "增益太小：同样带说明");
+}
+{
+    const quiet = (s) => withSection(s, "gain", { band: "quiet", tone: "amber" });
+    const ready = SCENES.ready();
+    const low = quiet(ready);
+    const warnKey = "report.fx.lowgain";
+    const m = core.fixModel(low);
+    run.eq(
+        [m.tone, m.head.key, m.warn?.key, m.acts[0].key],
+        ["green", "report.fx.ok.h", warnKey, "report.fx.ok.a1.low"],
+        "四步测完、增益偏小：保留绿色结论，警告底噪存疑，建议只提房混和距离",
+    );
+    const normal = core.fixModel(ready);
+    run.eq([normal.warn, normal.acts[0].key], [null, "report.fx.ok.a1"], "增益正常：沿用原来的建议，无警告");
+    for (const section of ["noise", "gain"]) {
+        run.eq(core.fixModel(withSection(low, section, { stale: true })).warn, null, `${section} 过期：无警告`);
+    }
+    const noNoise = quiet(SCENES.ready());
+    delete noNoise.results.noise;
+    run.eq(core.fixModel(noNoise).warn, null, "没有底噪结果：无警告");
+    for (const item of ["no-signal", "digital-clip", "gain", "noise"]) {
+        const fix = core.fixModel({ ...low, fixes: [item] });
+        run.eq(fix.warn, null, `${item} 已在说输入或增益：无警告`);
+        if (item === "noise") run.eq(fix.head.key, "report.fx.noisequiet.h", "底噪的增益偏小分支仍提示调高输入音量");
+    }
+    const room = core.fixModel(quiet(SCENES.room1Dir()));
+    run.eq(
+        [room.head.key, room.warn?.key, room.acts.map((a) => a.key), room.acts[1]?.dir],
+        ["report.fx.room1.h", warnKey, ["flow.rr.a1", "report.fx.dirhint"], true],
+        "房混优先：显示警告，保留第一条和方向建议",
+    );
+    for (const [item, key] of [
+        ["hum", "report.fx.hum.h"],
+        ["direction", "report.fx.dir.h"],
+    ]) {
+        const fix = core.fixModel({ ...low, fixes: [item] });
+        run.eq([fix.head.key, fix.warn?.key], [key, warnKey], `${item} 优先：保留结论和警告`);
+    }
+    const poor = quiet(SCENES.voicePoor());
+    const voice = core.fixModel(poor);
+    run.eq(
+        [voice.tone, voice.head, voice.warn?.key, voice.acts],
+        [
+            "amber",
+            { key: "report.fx.voice.low.h", vars: { n: 4 } },
+            warnKey,
+            core.fixModel(SCENES.voicePoor()).acts.slice(0, 2),
+        ],
+        "四项距离较差：标题只提房混和距离，保留前两条建议",
+    );
+    const one = withSection(quiet(SCENES.voiceMixed()), "click", { severity: "moderate", tone: "amber" });
+    run.eq(headKey(one), "report.fx.voice.low.h.one", "只有一项距离较差：仍用单数标题");
+    const partial = quiet(SCENES.ready());
+    delete partial.results.reverb;
+    partial.steps.room.status = "idle";
+    for (const [state, key] of [
+        [partial, "report.fx.part.low.h"],
+        [withSection({ ...low, fixes: ["gain"] }, "reverb", { stale: true }), "report.fx.rs3.h"],
+        [quiet(SCENES.lowConfidence()), "report.fx.low.h"],
+    ]) {
+        const fix = core.fixModel(state);
+        run.eq([fix.tone, fix.head.key, fix.warn?.key], ["gray", key, warnKey], `${key}：灰色卡也有警告`);
+    }
+    run.eq(core.copyParts(low).warn, m.warn, "复制结果保留顶部警告");
+    const copiedPartial = core.copyParts(partial);
+    run.eq([copiedPartial.fix, copiedPartial.warn], [null, m.warn], "复制灰色卡时只接警告");
 }
 {
     const m = core.fixModel(SCENES.room1Dir());

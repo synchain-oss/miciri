@@ -44,9 +44,10 @@ export function copyText(state, t) {
     const c = copyParts(state);
     const body = c.parts.map((p) => t(p.key, { v: p.v })).join(t("report.cp.sep"));
     const line = t("report.cp.head") + body;
-    const text = c.fix
-        ? t("report.cp.join", { body: line, fix: t(c.ok ? "report.cp.ok" : "report.cp.fix", { t: say(t, c.fix) }) })
-        : line;
+    const fix = c.fix ? t(c.ok ? "report.cp.ok" : "report.cp.fix", { t: say(t, c.fix) }) : null;
+    const warn = c.warn ? say(t, c.warn) : null;
+    const summary = fix && warn ? t("report.cp.warn", { fix, warn }) : fix || warn;
+    const text = summary ? t("report.cp.join", { body: line, fix: summary }) : line;
     // 这一行是要贴进论坛、工单、聊天和命令行的：窄不换行空格在一些字体和终端里显示成方块，也搜不到带它的串，
     // 所以复制出去的文字里的不换行空格一律换成普通空格（界面里照常显示）
     return text.replace(/[\u00a0\u202f]/g, " ");
@@ -60,6 +61,22 @@ function runCta(c, state, ctx) {
 
 function fixCard(m, state, ctx) {
     const { t } = ctx;
+    let warn = null;
+    if (m.warn) {
+        const icon = ic("alert", 16);
+        icon.classList.add("sc-banner__icon");
+        warn = el(
+            "div",
+            {
+                class: "sc-banner sc-banner--red fix__warn",
+                role: "note",
+                aria: { label: t("flow.qr.warning") },
+                data: { part: "fix-warn", tone: "red" },
+            },
+            icon,
+            el("span", { class: "sc-banner__text", text: say(t, m.warn) }),
+        );
+    }
     const acts = m.acts.map((a, i) =>
         el(
             "li",
@@ -78,6 +95,7 @@ function fixCard(m, state, ctx) {
             el("span", { class: "sc-eyebrow", text: t(m.eyebrow) }),
         ),
         el("h2", { class: "fix__head", role: "status", aria: { live: "polite" }, text: say(t, m.head) }),
+        warn,
         el(
             "div",
             { class: "fix__row" },
