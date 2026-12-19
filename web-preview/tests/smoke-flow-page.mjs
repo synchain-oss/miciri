@@ -19,6 +19,8 @@
 //
 // 用法：node web-preview/tests/smoke-flow-page.mjs [仓库根]
 
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { createRun, repoRoot } from "./lib/harness.mjs";
 import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
@@ -30,6 +32,7 @@ import { DESIGN } from "../../web/shared/design-box.js";
 const ROOT = repoRoot();
 const run = createRun("流程页（页面）");
 if (!findBrowser()) run.skip(NO_BROWSER_HINT);
+const { default: FLOW_STRINGS } = await import(pathToFileURL(path.join(ROOT, "web/app/flow/flow-strings.js")).href);
 
 const FD = "document.getElementById('frame').contentDocument";
 const M = "window.__MICIRI_MOCK__";
@@ -119,8 +122,33 @@ try {
     run.eq(await connectStarts(), 0, "打开后不自动调用 startStep(connect)");
     run.eq(await text('[data-part="cta"]'), "开始", "首次连接页主按钮是“开始”");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "首次连接页“开始”按钮可点");
+    // 开始之前的提醒同在一条灰色横幅里：戴耳机、先开监听、调好增益后别再动位置
+    run.eq(
+        await page.eval(
+            `[...${FD}.querySelectorAll('[data-part="connect-notes"] [data-note]')].map((n) => n.dataset.note)`,
+        ),
+        ["flow.cn.phones", "flow.cn.monitor", "flow.pp.stay"],
+        "首次连接页：一条横幅里依次是耳机、监听、别动位置",
+    );
+    run.eq(
+        await text('[data-note="flow.cn.monitor"]'),
+        "请在宿主中打开这条轨道的监听按钮（输入监听）。",
+        "首次连接页：点“开始”之前先提醒打开宿主里这条轨道的监听按钮",
+    );
+    const stay =
+        "增益调好以后，话筒、支架和增益旋钮在测试过程中尽量保持一致；并且一直留在平时录音的位置。我们测试的正是这个位置是否合理。";
+    run.eq(await text('[data-note="flow.pp.stay"]'), stay, "首次连接页：保持平常的录音位置");
     // 未听过时去其他步骤：开始不可点，原因引导回连接页点“开始”，并提供返回连接按钮
     await goStep("gain");
+    run.eq(
+        [
+            await text('[data-part="prep-note"][data-note="flow.pp.stay"]'),
+            await text('[data-part="prep"] .pn__steps li:nth-child(2) > div'),
+            (await text('[data-part="prep"]')).includes("哇哈哈"),
+        ],
+        [stay, "尽可能大声地发声", false],
+        "增益准备页：右栏提醒保持录音位置，怎么做里没有例子",
+    );
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没听过时其他步骤的开始不可用");
     run.check(
         (await text("#pp-why")).includes("连接") && (await text("#pp-why")).includes("开始"),
@@ -310,6 +338,12 @@ try {
     );
     run.eq(await page.eval(`getComputedStyle(${q("#hdr")}).visibility`), "hidden", "远距离模式下外壳本体不可见");
     run.eq(await page.eval(`${q(".rm")}.dataset.rtone`), "violet", "进行中是紫色");
+    run.eq(
+        [await text('[data-part="words"]'), await text('[data-part="keep"]'), await text('[data-part="sub"]')],
+        ["哇哈哈哈哈哈哈哈", "也可以唱或者读你自己的内容", "用录音时最大的力度发声，随后等待结果。"],
+        "增益大字页：大字例子、下面一行小字、再下面是原来的说明",
+    );
+    run.check((await fontPx(".rm__words")) >= 64, "增益的例子和方向的“一 二 三 四 五”同一套大字，字号 ≥ 64 px");
     await checkLegibility(run, page, FD, "远距离模式（增益）");
     // 均方根很低（−45）、真峰值很高（−9）：全宽条的液面按峰值画（刻度 −60..0 上约 85%），不跟均方根（约 25%）
     await call(`emitMeters({ levelDbfsL: -45, peakDbfsL: -9 })`);
@@ -470,6 +504,12 @@ try {
     const sayOne = async (running, label) => {
         await click('[data-part="start"]');
         await struct(running, `${label} 开始`);
+        // 正在录时不写不用赶：底栏左边要写还差几秒，中间只有确认那一对的说明
+        run.eq(
+            [(await text(".rm")).includes("不用赶"), await text('[data-part="sub"]')],
+            [false, running.startsWith("direction:confirm") ? "疑似话筒指向摆放错误，二次确认中。" : null],
+            `${label}：录音时没有不用赶，中间栏只在确认时有说明`,
+        );
         await call(`sim.advance(2.5)`);
         await page.waitFor(`${q('[data-part="end"]')}?.getAttribute("aria-disabled") === "false"`, {
             label: `${label} 收够`,
@@ -490,6 +530,11 @@ try {
             `方向 ${d}：提醒离嘴的距离和说话的音量保持一样`,
         );
         run.eq(await exists('[data-part="back"]'), d > 1, `方向 ${d}：${d > 1 ? "有" : "没有"}“回到上一个”`);
+        run.eq(
+            await text('[data-part="need"]'),
+            "不用赶，按平常的速度读，读不完也没关系，到时间会自动停。",
+            `方向 ${d}：待开始时底栏写不用赶、读不完也没关系、到时间会自动停`,
+        );
         if (d === 2) {
             run.eq(await fits(), [true, true], "方向 2 待开始（提醒与回到上一个都在）：整窗不溢出");
             // 录到一半回到上一个：正在录的和上一个方向都丢掉，回到第一个方向等“开始”
@@ -538,6 +583,7 @@ try {
         cf1.includes("第 1 遍") && cf1.includes("正面朝向你") && cf1.includes("朗读\u00a03\u00a0秒"),
         "确认第 1 遍：写明第几遍、哪一面朝你，数和单位不拆开",
     );
+    run.eq((await text(".rm")).includes("不用赶"), false, "确认那一对的等开始屏不写不用赶（它不是读五个字）");
     run.eq(await exists('[data-part="back"]'), false, "确认的第 1 遍不回到四个方向");
     await sayOne("direction:confirm", "确认第 1 遍");
     await struct("direction:confirm:wait", "确认第 2 遍等开始");
@@ -592,6 +638,32 @@ try {
     await goStep("quiet");
     run.eq(await page.eval(`${FD}.querySelectorAll(".rc").length`), 2, "安静：两张结果卡");
     await checkLegibility(run, page, FD, "安静结果页");
+    const noiseNums = await text('[data-card="noise"] .rc__nums');
+    // 卡底部的可信度：增益合适写“可信”（绿），增益偏小写“存疑”（灰），和卡顶的结论一致
+    const noiseConf = async () => [
+        await text('[data-card="noise"] .rc__conf'),
+        await page.eval(`${q('[data-card="noise"] .rc__conf .sc-dot')}.dataset.tone`),
+    ];
+    run.eq(await noiseConf(), ["可信", "green"], "增益合适：底噪卡底部写可信、绿色");
+    await call(`mutate((s) => { s.results.gain.band = "quiet"; })`);
+    const warning = '[data-part="low-gain"]';
+    await page.waitFor(`!!${q(warning)}`, { label: "增益偏小显示警告" });
+    run.check(
+        await exists(
+            `${warning}.sc-banner.sc-banner--red[data-tone="red"][role="note"][aria-label="警告"] svg.sc-banner__icon`,
+        ),
+        "带图标和读屏名称的静态红色警告卡",
+    );
+    run.eq(
+        [await text('[data-card="noise"][data-tone="gray"] .rc__word'), await text('[data-card="noise"] .rc__nums')],
+        ["存疑", noiseNums],
+        "底噪卡灰色存疑，读数不变",
+    );
+    run.eq(await noiseConf(), ["存疑", "gray"], "增益偏小：底噪卡底部写存疑、灰色");
+    run.check((await text(".res .pn__cta")).includes("重测增益和底噪"), "警告配有重测增益和底噪按钮");
+    await call(`mutate((s) => { s.results.gain.band = "good"; })`);
+    await page.waitFor(`!${q(warning)}`, { label: "增益正常后没有警告" });
+    run.eq(await noiseConf(), ["可信", "green"], "增益调好以后：底噪卡底部回到可信、绿色");
     await goStep("room");
     await checkLegibility(run, page, FD, "房间结果页");
     // 房间步要再测：结果页里是拍手槽位的小图（.slots-mini），槽位下的字也是浅玻璃上的小字。看完换回原样
@@ -748,6 +820,45 @@ try {
     run.eq(await exists('[data-part="start"]'), false, "自动推进：段与段之间不等开始");
     await click('[data-part="cancel"]');
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "自动推进：取消" });
+
+    // 等开始屏底栏左边的“不用赶”在三种语言下最长（法语折两行）：不能溢出、不压步骤名；
+    // 开始以后（以及自动推进的方向录音）不写它，底栏左边换回还差几秒。
+    for (const lang of ["zh", "en", "fr"]) {
+        const relax = FLOW_STRINGS[lang]["flow.rm.dir.relax"];
+        for (const auto of [false, true]) {
+            await loadPage(`?lang=${lang}${auto ? "&phases=auto" : ""}`);
+            await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
+            await goStep("direction");
+            await click('[data-part="cta"]');
+            for (let d = 1; d <= 4; d++) {
+                const label = `${lang} ${auto ? "自动" : "手动"}方向 ${d}`;
+                if (!auto) {
+                    await struct("direction:direction:wait", label);
+                    await page.eval(`${FD}.fonts.ready.then(() => 1)`);
+                    run.eq(await text('[data-part="need"]'), relax, `${label} 等开始：底栏左边写不用赶`);
+                    run.eq(await pageLayoutProblems(page, FD, winBox), [], `${label} 等开始：不用赶不溢出、不压步骤名`);
+                    await click('[data-part="start"]');
+                }
+                await struct("direction:direction", label);
+                await page.waitFor(`${q(".rm__aux")}?.textContent.includes("${d}")`, { label });
+                await page.eval(`${FD}.fonts.ready.then(() => 1)`);
+                run.eq(
+                    [(await text(".rm")).includes(relax), await exists('[data-part="sub"]')],
+                    [false, false],
+                    `${label}：录音时不写不用赶，中间栏没有提示`,
+                );
+                run.eq(await pageLayoutProblems(page, FD, winBox), [], `${label}：录音时不溢出、不压步骤名`);
+                if (auto) await call(`sim.advance(3)`);
+                else {
+                    await call(`sim.advance(2.5)`);
+                    await page.waitFor(`${q('[data-part="end"]')}?.getAttribute("aria-disabled") === "false"`, {
+                        label,
+                    });
+                    await click('[data-part="end"]');
+                }
+            }
+        }
+    }
 
     // ---- ⑥ 关窗再开 ----
     // 插件的编辑器析构时取消接通观察，快照和结果留在处理器里：预览里让假后端“关窗”，再重新装载页面

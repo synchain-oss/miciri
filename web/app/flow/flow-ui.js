@@ -4,7 +4,9 @@
 // 只把 flow-core 算出的数据模型画成 DOM；不读快照、不碰桥，动作经 ctx 回调交给 flow-main。
 // 全程只用 DOM API，文字走词条或 textContent。
 //
-// ctx：{ t, go(view), start(step), retest(step), recheck(), dismiss(), animate }
+// ctx：{ t, go(view), start(step), retest(step), recheck(), dismiss(), animate,
+//   hold(step)（从报告发起的重测停在这一步的结果页时给 { next }，否则 null）, continueRetest()（点“继续”）,
+//   openPrep(step)（直接打开某一步的准备页，不算重测） }
 
 import { el, svg } from "../../shared/dom.js";
 import { kHz, withUnit } from "../../shared/numfmt.js";
@@ -14,6 +16,7 @@ import {
     cardMode,
     connectModel,
     DIR_NAMES,
+    holdCtas,
     neighbour,
     peekSegments,
     PHRASE,
@@ -279,7 +282,7 @@ export const ctaBtn = (ctx, key, on, o = {}) =>
         text: ctx.t(key, o.vars),
         disabled: o.disabled,
         aria: { describedby: o.describedby },
-        data: { glow: "1", part: "cta" },
+        data: { glow: "1", part: "cta", ...o.data },
         on: { click: on },
     });
 export const ghostBtn = (ctx, key, on, icon, vars, part) =>
@@ -327,12 +330,17 @@ function connectPage(state, ctx) {
     const sentence = () =>
         el("p", { class: "pn__sentence", data: { part: "connect-sentence" }, text: t("flow.cn.sentence") });
     const reread = () => ghostBtn(ctx, "flow.cn.reread", () => ctx.recheck(), "retry", null, "connect-reread");
-    const phones = () =>
+    // 开始之前的几句提醒放在同一条灰色横幅里，一句一行：戴耳机；还没听到声音时先开监听；调好增益后别再动
+    const phones = (...keys) =>
         el(
             "div",
-            { class: "sc-banner pn__phones", data: { tone: "gray" } },
+            { class: "sc-banner pn__phones", data: { tone: "gray", part: "connect-notes" } },
             ic("ear", 16),
-            el("span", { class: "sc-banner__text", text: t("flow.cn.phones") }),
+            el(
+                "div",
+                { class: "sc-banner__text pn__notes" },
+                ["flow.cn.phones", ...keys].map((key) => el("span", { text: t(key), data: { note: key } })),
+            ),
         );
     const names = {
         ch: t(`flow.ch.${m.lane === "left" ? "left" : "right"}`),
@@ -433,7 +441,7 @@ function connectPage(state, ctx) {
             ),
             el("h2", { class: "pn__title", text: t("flow.cn.title.first") }),
             el("p", { class: "pn__lead", text: t("flow.cn.lead.first") }),
-            phones(),
+            phones("flow.cn.monitor", "flow.pp.stay"),
             el("p", { class: "pn__sub", text: t("flow.cn.mic.hint") }),
             el(
                 "div",
@@ -475,7 +483,9 @@ function connectPage(state, ctx) {
         sentence(),
         spectrum ? null : result(),
         el("p", { class: "pn__lead", text: t(m.stereo ? "flow.cn.lead.ok.st" : "flow.cn.lead.ok") }),
-        phones(),
+        // 带频谱图的版面高度已排满（人声结论的横幅最多时，多一句话按钮就掉出卡片）：这一句只在没有频谱图时写，
+        // 开始之前的首次接通页与增益的准备页里都有
+        phones(...(spectrum ? [] : ["flow.pp.stay"])),
         spectrum ? null : cta,
     );
     const dev = state.device || {};
@@ -591,8 +601,9 @@ function prepPage(state, id, ctx) {
             { class: "pn__list" },
             p.items.map((key) => el("div", { class: "pn__row" }, el("span", { text: t(key, itemVars) }))),
         ),
-        // 指向可选，又要在调增益之前做：声音太大或太小都会测不准。放在右边这张卡里：左边这一页的步骤已经占满了高度
-        id === "direction" ? el("p", { class: "pn__sub", text: t("flow.pp.dir.opt") }) : null,
+        // 几句提醒（指向：可选，又要在调增益之前做，念不完也没关系；增益：之后别再动位置）放在右边这张卡里：
+        // 左边这一页的步骤已经占满了高度
+        p.notes.map((key) => el("p", { class: "pn__sub", data: { part: "prep-note", note: key }, text: t(key) })),
     );
     return el("div", { class: "panel sc-glass", data: { part: "prep", step: id } }, col, viz);
 }
@@ -635,6 +646,11 @@ export function resultCard(card, big, multi, ctx) {
     } else if (card.retest || card.why) {
         confTone = "amber";
         confText = [t("flow.cf.retry"), card.why ? t(card.why, { need: card.need }) : null];
+    } else if (card.doubt) {
+        // 原本会写“可信”的卡，结论本身存疑（增益偏小时的底噪）：底部和卡顶一样写“存疑”、灰色。
+        // 过期、没测、需要重测的分支优先，上面已经处理
+        confTone = "gray";
+        confText = [t("flow.cf.doubt")];
     }
     return el(
         "div",
@@ -887,6 +903,23 @@ function resultPage(state, id, m, ctx) {
     const more = m.more
         ? el("p", { class: "res__more", data: { part: "acts-more" }, text: tt(t, m.more.key, m.more.vars) })
         : null;
+    // 随结果页一起出现的静态警告，读屏按顺序读到名称即可，不打断当前播报。
+    let lowGain = null;
+    if (m.lowGain) {
+        const icon = ic("alert", 16);
+        icon.classList.add("sc-banner__icon");
+        lowGain = el(
+            "div",
+            {
+                class: "sc-banner sc-banner--red res__lowgain",
+                role: "note",
+                aria: { label: t("flow.qr.warning") },
+                data: { part: "low-gain", tone: "red" },
+            },
+            icon,
+            el("span", { class: "sc-banner__text", text: tt(t, m.lowGain.key, m.lowGain.vars) }),
+        );
+    }
     const v = m.viz;
     if (v && v.kind === "bands")
         add(
@@ -932,6 +965,7 @@ function resultPage(state, id, m, ctx) {
         lead,
         acts,
         more,
+        lowGain,
         // 右栏还要放建议、频谱图和推荐距离：高频、低频的警告用短句，和建议一样（完整的原句在条的悬停说明里，读屏读完整的）
         m.voiceBandwidth || m.voiceLowCut
             ? bandwidthNote([m.voiceBandwidth, m.voiceLowCut].filter(Boolean), t, "position-bandwidth", {
@@ -941,14 +975,26 @@ function resultPage(state, id, m, ctx) {
         m.voiceSpectrum ? voiceSpectrumBlock(m.voiceSpectrum, state.bands, t, { width: 272, height: 92 }) : null,
         recDistLine(m.rec, ctx),
     );
+    // 从报告发起的重测刚做完这一步：继续按钮（队列的下一步，或回报告）取代“下一步”，是页上的主按钮
+    const hold = ctx.hold ? ctx.hold(id) : null;
+    const ctas = hold ? holdCtas(m.ctas, hold.next) : m.ctas;
     add(
         col,
         el(
             "div",
-            { class: "pn__cta" },
-            m.ctas.map((b) => {
-                const on = b.retest ? () => ctx.retest(b.retest) : () => ctx.go(b.to);
-                return b.primary ? ctaBtn(ctx, b.key, on) : ghostBtn(ctx, b.key, on, b.icon);
+            { class: `pn__cta${ctas.length > 2 ? " pn__cta--wrap" : ""}` },
+            ctas.map((b) => {
+                const on = b.cont
+                    ? () => ctx.continueRetest()
+                    : b.prep
+                      ? () => ctx.openPrep(b.prep)
+                      : b.retest
+                        ? () => ctx.retest(b.retest)
+                        : () => ctx.go(b.to);
+                const vars = tv(t, b.vars);
+                return b.primary
+                    ? ctaBtn(ctx, b.key, on, { vars, data: b.cont ? { retest: "continue" } : null })
+                    : ghostBtn(ctx, b.key, on, b.icon, vars);
             }),
         ),
     );

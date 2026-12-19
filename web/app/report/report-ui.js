@@ -3,7 +3,7 @@
 // 报告页的组件：工程里存的上次结果那一行、最该改的一件事、距离卡（前后对比）、九张结果卡加一个“做了改动？”格。
 // 只把 report-core 算出的数据画成 DOM；不读桥，动作经 ctx 回调交给 flow-main。全程只用 DOM API，文字走词条。
 //
-// ctx：{ t, go(view), openPrep(step), retestSteps(steps), retestItem(retest), reportChange(kind), copy(text), openDetail(cardId) }
+// ctx：{ t, go(view), openPrep(step), retestSteps(steps), retestItem(retest), reportChange(kind)（点完弹确认窗）, copy(text), openDetail(cardId) }
 
 import { el } from "../../shared/dom.js";
 import { phraseEntry } from "../phrase/phrase-ui.js";
@@ -44,9 +44,10 @@ export function copyText(state, t) {
     const c = copyParts(state);
     const body = c.parts.map((p) => t(p.key, { v: p.v })).join(t("report.cp.sep"));
     const line = t("report.cp.head") + body;
-    const text = c.fix
-        ? t("report.cp.join", { body: line, fix: t(c.ok ? "report.cp.ok" : "report.cp.fix", { t: say(t, c.fix) }) })
-        : line;
+    const fix = c.fix ? t(c.ok ? "report.cp.ok" : "report.cp.fix", { t: say(t, c.fix) }) : null;
+    const warn = c.warn ? say(t, c.warn) : null;
+    const summary = fix && warn ? t("report.cp.warn", { fix, warn }) : fix || warn;
+    const text = body && summary ? t("report.cp.join", { body: line, fix: summary }) : line + (summary || "");
     // 这一行是要贴进论坛、工单、聊天和命令行的：窄不换行空格在一些字体和终端里显示成方块，也搜不到带它的串，
     // 所以复制出去的文字里的不换行空格一律换成普通空格（界面里照常显示）
     return text.replace(/[\u00a0\u202f]/g, " ");
@@ -60,6 +61,22 @@ function runCta(c, state, ctx) {
 
 function fixCard(m, state, ctx) {
     const { t } = ctx;
+    let warn = null;
+    if (m.warn) {
+        const icon = ic("alert", 16);
+        icon.classList.add("sc-banner__icon");
+        warn = el(
+            "div",
+            {
+                class: "sc-banner sc-banner--red fix__warn",
+                role: "note",
+                aria: { label: t("flow.qr.warning") },
+                data: { part: "fix-warn", tone: "red" },
+            },
+            icon,
+            el("span", { class: "sc-banner__text", text: say(t, m.warn) }),
+        );
+    }
     const acts = m.acts.map((a, i) =>
         el(
             "li",
@@ -78,6 +95,7 @@ function fixCard(m, state, ctx) {
             el("span", { class: "sc-eyebrow", text: t(m.eyebrow) }),
         ),
         el("h2", { class: "fix__head", role: "status", aria: { live: "polite" }, text: say(t, m.head) }),
+        warn,
         el(
             "div",
             { class: "fix__row" },
@@ -275,7 +293,8 @@ function changeCell(ctx, state) {
         "div",
         { class: "chg sc-glass", data: { part: "changes" } },
         el("span", { class: "sc-eyebrow", text: t("report.acts") }),
-        CHANGE_KINDS.map((k) => ghostBtn(ctx, label[k], () => ctx.reportChange(k))),
+        // 点了之后弹确认窗（flow-main 的 reportChange）：写清记下了什么、哪些结果过期了；part 供关窗后把焦点还回这个按钮
+        CHANGE_KINDS.map((k) => ghostBtn(ctx, label[k], () => ctx.reportChange(k), null, null, `change-${k}`)),
         ghostBtn(ctx, "report.copy", () => ctx.copy(copyText(state, t)), "copy"),
         state.phrase?.hasReference ? phraseEntry(ctx) : null,
     );
@@ -379,6 +398,7 @@ export function renderReport(state, ctx) {
                 step: "report",
                 restored: restored ? "1" : null,
                 "low-cut": lowCutFrequency(state.results?.bandwidth) !== null ? "1" : null,
+                "fix-warn": fix.warn ? "1" : null,
             },
         },
         restored ? restoredLine(restored, ctx) : null,

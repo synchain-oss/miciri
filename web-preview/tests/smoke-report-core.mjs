@@ -130,11 +130,27 @@ const stepsOf = (m) => m.cta.steps;
     run.eq(headKey(keep), "report.fx.ok.h", "旧的“别退后”“退后一点”不再单独成卡");
 }
 {
-    const m = core.fixModel(SCENES.lowConfidence());
+    const lowConfidence = SCENES.lowConfidence();
+    const m = core.fixModel(lowConfidence);
     run.eq(
         [m.tone, m.head.key, m.head.vars.n, stepsOf(m), m.acts.length],
         ["gray", "report.fx.low.h", 2, ["quiet", "room"], 3],
         "两项要再测：灰，写项数，重测它们",
+    );
+    run.eq(m.acts[2], { key: "report.fx.low.a3", vars: undefined }, "增益正常时沿用只重测不确定步骤的建议");
+    const quiet = core.fixModel(withSection(lowConfidence, "gain", { band: "quiet", tone: "amber" }));
+    run.eq(
+        [quiet.tone, quiet.head, stepsOf(quiet)],
+        ["gray", { key: "report.fx.low.h", vars: { n: 2 } }, ["gain", "quiet", "room"]],
+        "两项读数不确定且增益偏小：项数仍是两项，按钮依次重测增益、底噪和房混",
+    );
+    run.eq(
+        quiet.acts,
+        [
+            { key: "report.fx.low.a1", vars: undefined },
+            { key: "report.fx.low.a3.low", vars: { steps: ["gain", "quiet", "room"] } },
+        ],
+        "有增益警告时只留两条建议，其中一条写清按钮重测的步骤",
     );
 }
 {
@@ -828,6 +844,54 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         !/。。|\.\./.test(["zh", "en", "fr"].map((l) => line(SCENES.veryBoomy(), l)).join("\n")),
         "复制一行里没有叠在一起的句号",
     );
+    const quiet = (scene) => withSection(scene, "gain", { band: "quiet", tone: "amber" });
+    const green = quiet(SCENES.ready());
+    const gray = quiet(SCENES.lowConfidence());
+    const empty = withSection(withSection(buildSnapshot(), "gain", { band: "quiet", reliability: "retest" }), "noise", {
+        reliability: "retest",
+    });
+    const noSignal = { ...buildSnapshot(), fixes: ["no-signal"] };
+    for (const [lang, greenText, grayText, emptyText, noSignalText, head] of [
+        [
+            "zh",
+            "Miciri：增益 −8.4 dBTP，底噪（信噪比）47.6 dB(A)，房混 T20 0.38 s，D/R +14.2 dB。可以开始录音了。" +
+                "这次增益偏小，底噪结果存疑。调好增益后请重测增益和底噪。",
+            "Miciri：增益 −8.4 dBTP，D/R +13.8 dB。这次增益偏小，底噪结果存疑。调好增益后请重测增益和底噪。",
+            "Miciri：这次增益偏小，底噪结果存疑。调好增益后请重测增益和底噪。",
+            "Miciri：优先调整项：没有收到音频：先检查话筒和输入。",
+            "Miciri：",
+        ],
+        [
+            "en",
+            "Miciri: gain −8.4 dBTP, noise floor (SNR) 47.6 dB(A), room reverb T20 0.38 s, D/R +14.2 dB. " +
+                "You are ready to record. The gain was low this time, so the noise-floor result is uncertain. " +
+                "After adjusting the gain, re-test gain and noise floor.",
+            "Miciri: gain −8.4 dBTP, D/R +13.8 dB. The gain was low this time, so the noise-floor result is uncertain. " +
+                "After adjusting the gain, re-test gain and noise floor.",
+            "Miciri: The gain was low this time, so the noise-floor result is uncertain. " +
+                "After adjusting the gain, re-test gain and noise floor.",
+            "Miciri: Adjust first: No audio is arriving: check the mic and the input first.",
+            "Miciri: ",
+        ],
+        [
+            "fr",
+            "Miciri : gain −8.4 dBTP, bruit de fond (RSB) 47.6 dB(A), réverbération T20 0.38 s, D/R +14.2 dB. " +
+                "Vous pouvez enregistrer. Le gain était bas cette fois, donc le résultat du bruit de fond est incertain. " +
+                "Après réglage, retestez le gain et le bruit de fond.",
+            "Miciri : gain −8.4 dBTP, D/R +13.8 dB. Le gain était bas cette fois, " +
+                "donc le résultat du bruit de fond est incertain. Après réglage, retestez le gain et le bruit de fond.",
+            "Miciri : Le gain était bas cette fois, donc le résultat du bruit de fond est incertain. " +
+                "Après réglage, retestez le gain et le bruit de fond.",
+            "Miciri : À ajuster en priorité. Aucun audio n’arrive : vérifiez d’abord le micro et l’entrée.",
+            "Miciri : ",
+        ],
+    ]) {
+        run.eq(line(green, lang), greenText, `${lang}：复制数字、绿色结论及警告`);
+        run.eq(line(gray, lang), grayText, `${lang}：复制数字及灰卡警告`);
+        run.eq(line(empty, lang), emptyText, `${lang}：没有可复制的数字时，前缀直接接警告`);
+        run.eq(line(noSignal, lang), noSignalText, `${lang}：没有数字和警告时，前缀直接接优先调整项`);
+        run.eq(line(buildSnapshot(), lang), head, `${lang}：没有数字、结论或警告时只复制前缀`);
+    }
 }
 {
     const c = core.copyParts(SCENES.ready());
@@ -1012,11 +1076,190 @@ run.eq(
     delete noBands.bands;
     run.eq(core.fixModel(noBands).acts.length, 1, "缺 bands：不写数字");
 }
+// ---- 调整格的确认框：这次动作让哪几步过期；增益偏小时底噪卡的说明 ----
 {
-    const m = core.fixModel(SCENES.room1Dir());
+    const ready = SCENES.ready();
     run.eq(
-        [m.acts.length, m.acts.map((a) => a.key).slice(0, 2), m.acts[2].dir, m.sec && m.sec.to],
-        [3, ["flow.rr.a1", "report.fx.closer"], true, "direction"],
+        ["gain", "position", "room"].map((k) => core.changeSteps(k, ready)),
+        [
+            ["gain", "quiet"],
+            ["gain", "quiet", "position"],
+            ["gain", "quiet", "room", "position"],
+        ],
+        "调了增益过期增益与底噪；挪了位置多一个位置；换了房间再多房混（按步骤先后）",
+    );
+    run.eq(core.changeSteps("elsewhere", ready), [], "不认识的动作：没有要重测的步骤");
+    const noRoom = measured();
+    delete noRoom.results.reverb;
+    run.eq(
+        core.changeSteps("room", noRoom),
+        ["gain", "quiet", "position"],
+        "没测过房混：换了房间时只列有结果的几步（没结果的没有什么可过期）",
+    );
+    run.eq(
+        core.changeSteps("gain", { ...ready, results: {} }),
+        [],
+        "一步都没测过：列表为空（确认框写“还没有需要重测的结果”）",
+    );
+    // 过期标记不影响列表：回执先到、快照后到，或者反过来，答案一样
+    run.eq(
+        core.changeSteps("gain", staled(ready, "gain")),
+        core.changeSteps("gain", ready),
+        "已经标了过期的结果仍在列表里：列表只看有没有结果，不看过期标记",
+    );
+    // 增益偏小：底噪卡带一句说明，重测按钮写“重测增益和底噪”，把增益也带上
+    const low = withSection(measured(), "gain", { band: "quiet", tone: "amber" });
+    const noiseCard = (st) => core.cardOf("noise", st);
+    const original = noiseCard(measured());
+    run.eq(
+        noiseCard(low),
+        { ...original, word: "flow.w.doubt", tone: "gray", doubt: true, note: { key: "report.cd.noise.low" } },
+        "增益偏小：底噪卡灰色存疑，带存疑标记（卡底的可信度也写存疑），保留数字",
+    );
+    run.eq(original.doubt, undefined, "增益合适：底噪卡没有存疑标记，卡底仍写可信");
+    run.eq(core.cardOf("noise", low, { ...low.results }), original, "上次的卡仍显示原生结论，不带存疑标记");
+    run.eq(noiseCard(withSection(low, "noise", { stale: true })), { ...original, stale: true }, "底噪过期时不写存疑");
+    const priority = { ...SCENES.maybeTooFar(), fixes: ["noise", "gain"] };
+    const quiet = withSection(priority, "gain", { band: "quiet", tone: "amber" });
+    run.eq(
+        [noiseCard(quiet).tone, core.fixModel(quiet)],
+        ["gray", { ...core.fixModel(priority), warn: { key: "report.fx.lowgain", vars: undefined } }],
+        "原生把底噪排第一时，存疑不改变首项、建议、颜色或主按钮",
+    );
+    run.eq(
+        [noiseCard(low).note && noiseCard(low).note.key, noiseCard(ready).note, core.cardOf("hum", low).note],
+        ["report.cd.noise.low", null, core.cardOf("hum", measured()).note],
+        "增益偏小：只有底噪卡带这句（卡片高度固定，用短一些的说法），电流声卡照旧（不带增益的话），增益合适时底噪卡也没有",
+    );
+    run.eq(
+        [core.cardRetest("noise", low).steps, core.cardRetest("noise", low).key],
+        [["gain", "quiet"], "flow.btn.retest.gainQuiet"],
+        "增益偏小：底噪卡的重测先测增益再测底噪",
+    );
+    run.eq(
+        [core.cardRetest("hum", low).steps, core.cardRetest("hum", low).key],
+        [["quiet"], "flow.btn.retest.quiet"],
+        "增益偏小：电流声卡的重测不动（电流声与增益无关）",
+    );
+    const lowStale = staled(low, "gain");
+    run.eq(noiseCard(withSection(low, "gain", { stale: true })), original, "增益过期时不写存疑");
+    run.eq(noiseCard(lowStale).note, null, "增益已过期：底噪卡不再写“增益偏小”（过期的卡写已过期）");
+    const tooQuiet = withSection(measured(), "gain", { band: "too-quiet", tone: "red" });
+    run.eq(noiseCard(tooQuiet).word, "flow.w.doubt", "增益太小也显示存疑");
+    run.eq(noiseCard(tooQuiet).note && noiseCard(tooQuiet).note.key, "report.cd.noise.low", "增益太小：同样带说明");
+}
+{
+    const quiet = (s) => withSection(s, "gain", { band: "quiet", tone: "amber" });
+    const ready = SCENES.ready();
+    const low = quiet(ready);
+    const warnKey = "report.fx.lowgain";
+    const m = core.fixModel(low);
+    run.eq(
+        [m.tone, m.head.key, m.warn?.key, m.acts[0].key],
+        ["green", "report.fx.ok.h", warnKey, "report.fx.ok.a1.low"],
+        "四步测完、增益偏小：保留绿色结论，警告底噪存疑，建议只提房混和距离",
+    );
+    const normal = core.fixModel(ready);
+    run.eq([normal.warn, normal.acts[0].key], [null, "report.fx.ok.a1"], "增益正常：沿用原来的建议，无警告");
+    for (const section of ["noise", "gain"]) {
+        run.eq(core.fixModel(withSection(low, section, { stale: true })).warn, null, `${section} 过期：无警告`);
+    }
+    const noNoise = quiet(SCENES.ready());
+    delete noNoise.results.noise;
+    run.eq(core.fixModel(noNoise).warn, null, "没有底噪结果：无警告");
+    for (const item of ["no-signal", "digital-clip", "gain", "noise"]) {
+        const state = { ...low, fixes: [item], advice: SCENES.conflicting().advice };
+        const fix = core.fixModel(state);
+        run.eq(
+            [fix.warn, fix.acts.at(-1)?.dir, fix.sec?.to, core.directionSlot(state)],
+            [null, true, "direction", null],
+            `${item} 已在说输入或增益：无警告，方向建议和次按钮仍在顶部卡`,
+        );
+        if (item === "noise") run.eq(fix.head.key, "report.fx.noisequiet.h", "底噪的增益偏小分支仍提示调高输入音量");
+    }
+    const roomState = quiet(SCENES.room1Dir());
+    const room = core.fixModel(roomState);
+    run.eq(
+        [room.head.key, room.warn?.key, room.acts.map((a) => a.key)],
+        ["report.fx.room1.h", warnKey, ["flow.rr.a1", "report.fx.closer"]],
+        "房混优先：显示警告，保留前两条房混建议",
+    );
+    const roomFallback = core.fixModel({ ...roomState, advice: { ...roomState.advice, room: "unknown" } });
+    run.eq(
+        [roomFallback.head.key, roomFallback.acts.map((a) => a.key), roomFallback.dirToCard],
+        ["report.fx.room0.h", ["flow.rr.a2"], true],
+        "房混只有一条建议时，方向提示仍移到方向卡",
+    );
+    const grayKey = "report.fx.low.h";
+    for (const [state, key] of [
+        [roomState, "report.fx.room1.h"],
+        [quiet(SCENES.conflicting()), "report.fx.ok.h"],
+        [{ ...quiet(SCENES.lowConfidence()), advice: roomState.advice }, grayKey],
+    ]) {
+        const fix = core.fixModel(state);
+        run.eq(fix.head.key, key, `${key}：顶部卡走预期分支`);
+        if (key !== grayKey) {
+            run.eq(
+                [fix.acts.some((a) => a.dir || a.key === "report.fx.ok.a2"), fix.sec],
+                [false, null],
+                `${key}：顶部没有方向建议和次按钮`,
+            );
+        }
+        run.eq(
+            [fix.warn?.key, fix.dirToCard, core.directionSlot(state)],
+            [warnKey, true, "go"],
+            `${key}：有警告时，方向提示移到方向卡`,
+        );
+    }
+    const farState = quiet(SCENES.maybeTooFar());
+    const far = core.fixModel(farState);
+    run.eq(
+        [far.warn?.key, far.cta, far.sec, core.directionSlot(farState)],
+        [warnKey, core.fixModel(SCENES.maybeTooFar()).cta, null, null],
+        "底噪偏大且要靠近时，带警告的方向主按钮仍进方向准备页",
+    );
+    for (const [item, key] of [
+        ["hum", "report.fx.hum.h"],
+        ["direction", "report.fx.dir.h"],
+    ]) {
+        const fix = core.fixModel({ ...low, fixes: [item] });
+        run.eq([fix.head.key, fix.warn?.key], [key, warnKey], `${item} 优先：保留结论和警告`);
+    }
+    const poor = quiet(SCENES.voicePoor());
+    const voice = core.fixModel(poor);
+    run.eq(
+        [voice.tone, voice.head, voice.warn?.key, voice.acts],
+        [
+            "amber",
+            { key: "report.fx.voice.low.h", vars: { n: 4 } },
+            warnKey,
+            core.fixModel(SCENES.voicePoor()).acts.slice(0, 2),
+        ],
+        "四项距离较差：标题只提房混和距离，保留前两条建议",
+    );
+    const one = withSection(quiet(SCENES.voiceMixed()), "click", { severity: "moderate", tone: "amber" });
+    run.eq(headKey(one), "report.fx.voice.low.h.one", "只有一项距离较差：仍用单数标题");
+    const partial = quiet(SCENES.ready());
+    delete partial.results.reverb;
+    partial.steps.room.status = "idle";
+    for (const [state, key] of [
+        [partial, "report.fx.part.low.h"],
+        [withSection({ ...low, fixes: ["gain"] }, "reverb", { stale: true }), "report.fx.rs3.h"],
+        [quiet(SCENES.lowConfidence()), "report.fx.low.h"],
+    ]) {
+        const fix = core.fixModel(state);
+        run.eq([fix.tone, fix.head.key, fix.warn?.key], ["gray", key, warnKey], `${key}：灰色卡也有警告`);
+    }
+    run.eq(core.copyParts(low).warn, m.warn, "复制结果保留顶部警告");
+    const copiedPartial = core.copyParts(partial);
+    run.eq([copiedPartial.fix, copiedPartial.warn], [null, m.warn], "复制灰色卡时只接警告");
+}
+{
+    const state = SCENES.room1Dir();
+    const m = core.fixModel(state);
+    run.eq(
+        [m.acts.length, m.acts.map((a) => a.key).slice(0, 2), m.acts[2].dir, m.sec?.to, core.directionSlot(state)],
+        [3, ["flow.rr.a1", "report.fx.closer"], true, "direction", null],
         "房间要换且提示是动作加按钮：最多 3 条，方向占第 3 条，原来的第 3 条（解释主按钮）让位",
     );
 }
