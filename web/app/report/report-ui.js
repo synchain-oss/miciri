@@ -47,7 +47,7 @@ export function copyText(state, t) {
     const fix = c.fix ? t(c.ok ? "report.cp.ok" : "report.cp.fix", { t: say(t, c.fix) }) : null;
     const warn = c.warn ? say(t, c.warn) : null;
     const summary = fix && warn ? t("report.cp.warn", { fix, warn }) : fix || warn;
-    const text = summary ? t("report.cp.join", { body: line, fix: summary }) : line;
+    const text = body && summary ? t("report.cp.join", { body: line, fix: summary }) : line + (summary || "");
     // 这一行是要贴进论坛、工单、聊天和命令行的：窄不换行空格在一些字体和终端里显示成方块，也搜不到带它的串，
     // 所以复制出去的文字里的不换行空格一律换成普通空格（界面里照常显示）
     return text.replace(/[\u00a0\u202f]/g, " ");
@@ -398,6 +398,7 @@ export function renderReport(state, ctx) {
                 step: "report",
                 restored: restored ? "1" : null,
                 "low-cut": lowCutFrequency(state.results?.bandwidth) !== null ? "1" : null,
+                "fix-warn": fix.warn ? "1" : null,
             },
         },
         restored ? restoredLine(restored, ctx) : null,

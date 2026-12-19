@@ -106,21 +106,27 @@ try {
     run.eq(await page.eval(`${q('[data-part="distance"]')}.dataset.st`), "fresh", "距离卡");
     run.eq(await exists(".stk--report .rp"), true, "报告在整页容器里，没有叠卡的上下露出");
     run.eq(await page.eval(`${qa(".stk__peek")}.length`), 0, "报告页没有摘要卡");
-    // skip：法语下顶部卡的高度、重测图标与小标题的间距另由 smoke-fr-page 的版面检查把关，这里不判；
-    // 法语只用本函数核对“页顶那一行没有把卡片挤出主区、挤得内容溢出”
+    // 法语恢复结果的检查可略过顶部行高和图标，相关布局另由 smoke-fr-page 检查。
+    // 有增益警告时允许卡片超出首屏底边，但仍要检查卡内溢出，并确认能滚到最后一行。
     const fitReport = (skip = []) =>
         page.eval(`(() => {
         const skip = ${JSON.stringify(skip)};
         const main = ${q("#main")}.getBoundingClientRect();
+        const mayScroll = skip.includes("main");
+        const rp = ${q(".rp")};
+        const viewport = rp.getBoundingClientRect();
+        const bottom = mayScroll ? Math.min(main.bottom, viewport.bottom) : main.bottom;
         const bad = [];
-        // 顶部一行的高度是固定的：卡里的内容不能把它撑出去压到下面的卡上
+        let needsScroll = false;
+        // 顶部卡片要留在顶部一行内，避免压住下方的读数卡。
         const top = ${q(".rp__top")}.getBoundingClientRect();
         for (const n of skip.includes("top") ? [] : ${qa(".rp .fix, .rp .dist")}) {
             if (n.getBoundingClientRect().bottom > top.bottom + 1) bad.push(n.className + " 超出顶部一行");
         }
         for (const n of ${qa(".rp .rc, .rp .fix, .rp .dist, .rp .chg, .rp__restored, .rp__bandwidth, .rp__bandwidth > span")}) {
             const r = n.getBoundingClientRect();
-            if (r.left < main.left - 1 || r.right > main.right + 1 || r.top < main.top - 1 || r.bottom > main.bottom + 1) bad.push(n.className + " 超出主区");
+            if (r.left < main.left - 1 || r.right > main.right + 1 || r.top < main.top - 1 || (!mayScroll && r.bottom > bottom + 1)) bad.push(n.className + " 超出主区");
+            if (mayScroll && r.bottom > bottom + 1) needsScroll = true;
             if (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1) bad.push((n.dataset.card || n.className || n.localName) + " 内容溢出");
         }
         // 卡角的重测图标叠在卡上：整个在卡内，不压住卡名、词和数字
@@ -133,6 +139,23 @@ try {
             for (const t of card.querySelectorAll(".rc__eb .sc-eyebrow, .rc__word span, .rc__num b")) {
                 const x = t.getBoundingClientRect();
                 if (x.right > r.left && x.left < r.right && x.bottom > r.top && x.top < r.bottom) bad.push("重测图标压住了 " + id + " 的 " + t.className);
+            }
+        }
+        if (needsScroll) {
+            const overflowY = ${FD}.defaultView.getComputedStyle(rp).overflowY;
+            if (rp.scrollHeight <= rp.clientHeight || !["auto", "scroll"].includes(overflowY)) {
+                bad.push("卡片超出首屏，报告无法纵向滚动");
+            } else {
+                const start = rp.scrollTop;
+                rp.scrollTop = rp.scrollHeight;
+                const rowTop = ${q(".rp__grid .chg")}.getBoundingClientRect().top;
+                const lastRow = [...${qa(".rp__grid > *")}]
+                    .map((n) => n.getBoundingClientRect())
+                    .filter((r) => Math.abs(r.top - rowTop) <= 1);
+                if (lastRow.some((r) => r.top < Math.max(main.top, viewport.top) - 1 || r.bottom > bottom + 1)) {
+                    bad.push("报告滚到底时最后一行卡片未完整显示");
+                }
+                rp.scrollTop = start;
             }
         }
         return bad;
@@ -270,7 +293,7 @@ try {
         "换了房间：标题写换了房间",
     );
     await click('[data-part="change-later"]');
-    // 增益偏小：底噪卡多一句说明，顶部卡多一条警告，两张卡的高度都是固定的。
+    // 增益偏小时，底噪卡加一句说明，顶部卡按警告、建议和按钮所需的高度排布。
     for (const [query, lang] of [
         ["", "zh"],
         ["?lang=en", "en"],
@@ -315,7 +338,36 @@ try {
             [{ zh: "存疑", en: "Uncertain", fr: "Incertain" }[lang], "gray"],
             `${lang}：增益偏小时底噪卡底部写存疑、灰色`,
         );
-        run.eq(await fitReport(["top", "icon"]), [], `${lang}：增益偏小时底噪卡的说明不溢出`);
+        await page.eval(`${FD}.fonts.ready.then(() => 1)`);
+        run.eq(await fitReport(["main"]), [], `${lang}：增益偏小时卡片内容完整，末行可见`);
+        run.eq(await nextProblems(lang), [], `${lang}：增益偏小时录音入口留在右下角`);
+
+        for (const [key, roomOverride] of [
+            ["report.fx.room1.h", ""],
+            ["report.fx.room3.h", 's.fixes = ["room", "gain"]; s.advice.room = "move-closer-then-treat";'],
+        ]) {
+            await show("room1Dir", lang);
+            await page.eval(
+                `${M}.mutate((s) => { s.results.gain = { ...s.results.gain, band: "quiet", tone: "amber" }; ${roomOverride} })`,
+            );
+            const label = `${lang} ${key} 加增益警告和方向按钮`;
+            await page.waitFor(
+                `!!${q(warn)} && ${q(".fix__head")}.textContent === ${JSON.stringify(STRINGS[lang][key])}`,
+                { label },
+            );
+            run.eq(
+                [
+                    await exists('.rc-slot[data-dirhint="card"] .rc[data-card="dir"] .rc-slot__go'),
+                    await exists('.fix__acts [data-dirhint="act"]'),
+                    await page.eval(`${qa(".fix__btns .sc-btn")}.length`),
+                ],
+                [true, false, 1],
+                `${label}：方向小按钮在方向卡，顶部只留主按钮`,
+            );
+            await page.eval(`${FD}.fonts.ready.then(() => 1)`);
+            run.eq(await fitReport(["main"]), [], `${label}：报告卡片内容完整，末行可见`);
+            run.eq(await nextProblems(label), [], `${label}：录音入口留在右下角`);
+        }
     }
 
     // ---- ④ 方向提示、耳机麦 ----

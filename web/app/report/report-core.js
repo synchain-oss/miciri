@@ -457,15 +457,18 @@ export function fixModel(state) {
     const head0 = fixes[0];
     const fixed = head0 === "no-signal" || head0 === "digital-clip";
     const doubt = lowGainDoubt(state);
+    const moveDirection = doubt && p === "action-with-button";
     const out = (m, showWarn = true) => {
         const warn = showWarn && doubt ? act("report.fx.lowgain") : null;
-        let acts = m.acts;
-        // 横幅占一条建议的位置，方向提示与次要按钮配套，优先保留。
-        if (warn && acts.length > 2) {
-            const dir = acts.find((a) => a.dir);
-            acts = dir ? [acts[0], dir] : acts.slice(0, 2);
-        }
-        return { eyebrow: m.tone === "green" ? "report.fix.ok" : "report.fix", sec: null, ...m, warn, acts };
+        // 警告占一条建议的位置，方向次按钮挪到方向卡，给顶部卡的主按钮和录音入口留空间。
+        return {
+            eyebrow: m.tone === "green" ? "report.fix.ok" : "report.fix",
+            sec: null,
+            ...m,
+            ...(warn && moveDirection ? { sec: null, dirToCard: true } : {}),
+            warn,
+            acts: warn ? m.acts.slice(0, 2) : m.acts,
+        };
     };
 
     if (stale.length && !fixed) {
@@ -479,20 +482,25 @@ export function fixModel(state) {
     }
     if (fixed) return out(withDirection(fixFor(head0, state, p), p), false);
     const rt = retestSteps(state);
-    if (rt.length)
+    if (rt.length) {
+        // 底噪结果依赖增益测得的说话电平，增益偏小时先重测这两步。
+        const cta = retestCta(doubt ? ["gain", "quiet", ...rt] : rt);
+        const reasons = [
+            ...(rt.includes("quiet") ? [act("report.fx.low.a1")] : []),
+            ...(rt.includes("room") ? [act("report.fx.low.a2")] : []),
+        ];
+        const rerun = doubt ? act("report.fx.low.a3.low", { steps: cta.steps }) : act("report.fx.low.a3");
         return out({
             tone: "gray",
             head: act("report.fx.low.h", { n: rt.length }),
-            acts: [
-                ...(rt.includes("quiet") ? [act("report.fx.low.a1")] : []),
-                ...(rt.includes("room") ? [act("report.fx.low.a2")] : []),
-                act("report.fx.low.a3"),
-            ],
-            cta: retestCta(rt),
+            acts: [...(doubt ? reasons.slice(0, 1) : reasons), rerun],
+            cta,
         });
+    }
     if (head0) {
         const m = fixFor(head0, state, p);
-        return out(withDirection(m, p), head0 !== "gain" && m.head.key !== "report.fx.noisequiet.h");
+        const showWarn = head0 !== "gain" && m.head.key !== "report.fx.noisequiet.h";
+        return out(showWarn && moveDirection ? m : withDirection(m, p), showWarn);
     }
     const miss = missingSteps(state);
     if (miss.length === RETEST_STEPS.length)
@@ -533,7 +541,10 @@ export function fixModel(state) {
     return out({
         tone: "green",
         head: act("report.fx.ok.h"),
-        acts: [act(doubt ? "report.fx.ok.a1.low" : "report.fx.ok.a1"), ...(dirOpen ? [act("report.fx.ok.a2")] : [])],
+        acts: [
+            act(doubt ? "report.fx.ok.a1.low" : "report.fx.ok.a1"),
+            ...(dirOpen && !moveDirection ? [act("report.fx.ok.a2")] : []),
+        ],
         cta: COPY,
         sec: dirSec,
     });
@@ -567,7 +578,7 @@ function withDirection(m, p) {
 }
 
 /**
- * 方向卡上的“测一下方向”小按钮：只在方向还没有结果时放（card-button，或位置有较差时挪过来的动作加按钮）。
+ * 方向卡上的“测一下方向”小按钮：只在方向还没有结果时放（card-button，或顶部卡有增益警告、位置有较差时挪过来的动作加按钮）。
  * 方向有结果（包括过期）时重测由卡角的重测图标负责，这里不再放文字的“重测”，免得一张卡上有两个重测。耳机麦没有方向卡。
  */
 export function directionSlot(state, fix = fixModel(state)) {

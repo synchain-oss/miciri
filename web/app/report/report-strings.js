@@ -82,6 +82,7 @@ export default {
         "report.fx.low.a1": "重测底噪时，保持安静",
         "report.fx.low.a2": "重测房混时，拍手后保持安静直到尾音完全消失",
         "report.fx.low.a3": "点“重新进行这几项测试”，只重测读数不确定的步骤",
+        "report.fx.low.a3.low": "点“重新进行这几项测试”，依次重测{steps}",
         "report.fx.none.h": "暂未进行测试",
         "report.fx.none.a1": "从连接开始，跟随页面上的提示完成测试",
         "report.fx.none.cta": "开始测试",
@@ -232,6 +233,7 @@ export default {
         "report.fx.low.a1": "Stay quiet during the noise floor re-test",
         "report.fx.low.a2": "In the reverb re-test, stay quiet after each clap until the tail is gone",
         "report.fx.low.a3": "Press “Re-run these tests” to re-measure only the uncertain steps",
+        "report.fx.low.a3.low": "Press “Re-run these tests” to re-measure {steps} in turn",
         "report.fx.none.h": "No tests have been run yet",
         "report.fx.none.a1": "Start with Connect and follow the hints on each page to complete the tests",
         "report.fx.none.cta": "Start testing",
@@ -391,6 +393,7 @@ export default {
         "report.fx.low.a2":
             "Pendant le nouveau test de réverbération, restez silencieux après chaque claquement jusqu’à ce que la fin du son ait complètement disparu",
         "report.fx.low.a3": "Cliquez sur «\u202fRefaire ces tests\u202f» pour refaire seulement les étapes incertaines",
+        "report.fx.low.a3.low": "Cliquez sur «\u202fRefaire ces tests\u202f» pour mesurer à nouveau {steps}, dans l’ordre",
         "report.fx.none.h": "Aucun test n’a encore été effectué",
         "report.fx.none.a1": "Commencez par la connexion et suivez les conseils de chaque page pour terminer les tests",
         "report.fx.none.cta": "Lancer les tests",
