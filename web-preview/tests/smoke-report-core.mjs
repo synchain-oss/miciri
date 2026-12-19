@@ -850,13 +850,15 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
     const empty = withSection(withSection(buildSnapshot(), "gain", { band: "quiet", reliability: "retest" }), "noise", {
         reliability: "retest",
     });
-    for (const [lang, greenText, grayText, emptyText, head] of [
+    const noSignal = { ...buildSnapshot(), fixes: ["no-signal"] };
+    for (const [lang, greenText, grayText, emptyText, noSignalText, head] of [
         [
             "zh",
             "Miciri：增益 −8.4 dBTP，底噪（信噪比）47.6 dB(A)，房混 T20 0.38 s，D/R +14.2 dB。可以开始录音了。" +
                 "这次增益偏小，底噪结果存疑。调好增益后请重测增益和底噪。",
             "Miciri：增益 −8.4 dBTP，D/R +13.8 dB。这次增益偏小，底噪结果存疑。调好增益后请重测增益和底噪。",
             "Miciri：这次增益偏小，底噪结果存疑。调好增益后请重测增益和底噪。",
+            "Miciri：优先调整项：没有收到音频：先检查话筒和输入。",
             "Miciri：",
         ],
         [
@@ -868,6 +870,7 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
                 "After adjusting the gain, re-test gain and noise floor.",
             "Miciri: The gain was low this time, so the noise-floor result is uncertain. " +
                 "After adjusting the gain, re-test gain and noise floor.",
+            "Miciri: Adjust first: No audio is arriving: check the mic and the input first.",
             "Miciri: ",
         ],
         [
@@ -879,12 +882,14 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
                 "donc le résultat du bruit de fond est incertain. Après réglage, retestez le gain et le bruit de fond.",
             "Miciri : Le gain était bas cette fois, donc le résultat du bruit de fond est incertain. " +
                 "Après réglage, retestez le gain et le bruit de fond.",
+            "Miciri : À ajuster en priorité. Aucun audio n’arrive : vérifiez d’abord le micro et l’entrée.",
             "Miciri : ",
         ],
     ]) {
         run.eq(line(green, lang), greenText, `${lang}：复制数字、绿色结论及警告`);
         run.eq(line(gray, lang), grayText, `${lang}：复制数字及灰卡警告`);
         run.eq(line(empty, lang), emptyText, `${lang}：没有可复制的数字时，前缀直接接警告`);
+        run.eq(line(noSignal, lang), noSignalText, `${lang}：没有数字和警告时，前缀直接接优先调整项`);
         run.eq(line(buildSnapshot(), lang), head, `${lang}：没有数字、结论或警告时只复制前缀`);
     }
 }
@@ -1179,21 +1184,30 @@ run.eq(
         ["report.fx.room1.h", warnKey, ["flow.rr.a1", "report.fx.closer"]],
         "房混优先：显示警告，保留前两条房混建议",
     );
+    const roomFallback = core.fixModel({ ...roomState, advice: { ...roomState.advice, room: "unknown" } });
+    run.eq(
+        [roomFallback.head.key, roomFallback.acts.map((a) => a.key), roomFallback.dirToCard],
+        ["report.fx.room0.h", ["flow.rr.a2"], true],
+        "房混只有一条建议时，方向提示仍移到方向卡",
+    );
+    const grayKey = "report.fx.low.h";
     for (const [state, key] of [
         [roomState, "report.fx.room1.h"],
         [quiet(SCENES.conflicting()), "report.fx.ok.h"],
-        [{ ...quiet(SCENES.lowConfidence()), advice: roomState.advice }, "report.fx.low.h"],
+        [{ ...quiet(SCENES.lowConfidence()), advice: roomState.advice }, grayKey],
     ]) {
         const fix = core.fixModel(state);
+        run.eq(fix.head.key, key, `${key}：顶部卡走预期分支`);
+        if (key !== grayKey) {
+            run.eq(
+                [fix.acts.some((a) => a.dir || a.key === "report.fx.ok.a2"), fix.sec],
+                [false, null],
+                `${key}：顶部没有方向建议和次按钮`,
+            );
+        }
         run.eq(
-            [
-                fix.warn?.key,
-                fix.acts.some((a) => a.dir || a.key === "report.fx.ok.a2"),
-                fix.sec,
-                fix.dirToCard,
-                core.directionSlot(state),
-            ],
-            [warnKey, false, null, true, "go"],
+            [fix.warn?.key, fix.dirToCard, core.directionSlot(state)],
+            [warnKey, true, "go"],
             `${key}：有警告时，方向提示移到方向卡`,
         );
     }

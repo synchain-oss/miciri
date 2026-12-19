@@ -108,8 +108,8 @@ try {
     run.eq(await page.eval(`${qa(".stk__peek")}.length`), 0, "报告页没有摘要卡");
     // 法语恢复结果的检查可略过顶部行高和图标，相关布局另由 smoke-fr-page 检查。
     // 有增益警告时允许卡片超出首屏底边，但仍要检查卡内溢出，并确认能滚到最后一行。
-    const fitReport = (skip = []) =>
-        page.eval(`(() => {
+    const fitReport = async (skip = [], observeScroll) => {
+        const { bad, needsScroll } = await page.eval(`(() => {
         const skip = ${JSON.stringify(skip)};
         const main = ${q("#main")}.getBoundingClientRect();
         const mayScroll = skip.includes("main");
@@ -158,8 +158,11 @@ try {
                 rp.scrollTop = start;
             }
         }
-        return bad;
+        return { bad, needsScroll };
     })()`);
+        observeScroll?.(needsScroll);
+        return bad;
+    };
     run.eq(await fitReport(), [], "报告里的卡片都在主区内、内容不溢出（卡内不滚动）");
     // “下一步：录音”在“最该改”卡内容区的右下角：靠右缘；整个在建议文字与按钮列的下面（与最后一条建议同一水平或更低），不压它们
     async function nextProblems(label) {
@@ -294,6 +297,7 @@ try {
     );
     await click('[data-part="change-later"]');
     // 增益偏小时，底噪卡加一句说明，顶部卡按警告、建议和按钮所需的高度排布。
+    let tallReportNeedsScroll = false;
     for (const [query, lang] of [
         ["", "zh"],
         ["?lang=en", "en"],
@@ -302,6 +306,12 @@ try {
         await load(query, "ready");
         const warn = '.fix [data-part="fix-warn"]';
         run.eq(await exists(warn), false, `${lang}：增益合适时顶部没有警告`);
+        run.eq(await exists(".rp[data-fix-warn]"), false, `${lang}：无警告时报告没有警告布局标记`);
+        run.eq(
+            await page.eval(`${FD}.defaultView.getComputedStyle(${q(".rp__top")}).height`),
+            "224px",
+            `${lang}：无警告时顶部一行高 224px`,
+        );
         // 底噪卡底部的可信度：增益偏小时写“存疑”（灰色），增益合适时仍写“可信”（绿色）
         const conf = '.rc[data-card="noise"] .rc__conf';
         const confOf = async () => [await text(conf), await page.eval(`${q(`${conf} .sc-dot`)}.dataset.tone`)];
@@ -325,6 +335,8 @@ try {
             [true, "note", FLOW_STRINGS[lang]["flow.qr.warning"], "red", STRINGS[lang]["report.fx.lowgain"]],
             `${lang}：增益偏小时，标题和建议之间有红色警告横幅`,
         );
+        run.eq(await exists(`${warn}.sc-banner--red`), true, `${lang}：顶部警告带红色横幅类名`);
+        run.eq(await exists(`${warn} svg.sc-banner__icon`), true, `${lang}：顶部警告带 SVG 图标`);
         run.eq(
             [
                 await text('.rc[data-card="noise"] .rc__word'),
@@ -368,7 +380,39 @@ try {
             run.eq(await fitReport(["main"]), [], `${label}：报告卡片内容完整，末行可见`);
             run.eq(await nextProblems(label), [], `${label}：录音入口留在右下角`);
         }
+
+        for (const [scene, key, count] of [
+            ["lowConfidence", "report.fx.low.h", 2],
+            ["voicePoor", "report.fx.voice.low.h", 4],
+        ]) {
+            await show(scene, lang);
+            await page.eval(
+                `${M}.mutate((s) => { s.results.gain = { ...s.results.gain, band: "quiet", tone: "amber" }; })`,
+            );
+            const label = `${lang} ${scene} 加增益警告`;
+            await page.waitFor(`!!${q(warn)}`, { label });
+            run.eq(await text(".fix__head"), STRINGS[lang][key].replace("{n}", count), `${label}：顶部卡标题`);
+            if (scene === "lowConfidence") {
+                const steps = ["gain", "quiet", "room"]
+                    .map((id) => STRINGS[lang][`report.sn.${id}`])
+                    .join(FLOW_STRINGS[lang]["flow.list.sep"]);
+                run.eq(
+                    await text(".fix__acts li:last-child span:last-child"),
+                    STRINGS[lang]["report.fx.low.a3.low"].replace("{steps}", steps),
+                    `${label}：重测建议列出增益、底噪和房混`,
+                );
+            }
+            await page.eval(`${FD}.fonts.ready.then(() => 1)`);
+            run.eq(
+                await fitReport(["main"], (needsScroll) => {
+                    tallReportNeedsScroll ||= needsScroll;
+                }),
+                [],
+                `${label}：报告卡片内容完整，末行可见`,
+            );
+        }
     }
+    run.check(tallReportNeedsScroll, "六个带增益警告的灰卡和人声较差场景中，至少一个需要整页滚动");
 
     // ---- ④ 方向提示、耳机麦 ----
     await load("", "veryBoomy");
