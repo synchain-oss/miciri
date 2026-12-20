@@ -170,24 +170,29 @@ export function checkAxePins(read) {
  * 引号逐行判断，不处理跨行的字符串：单引号里什么都不转义（YAML 与 PowerShell 的 '' 连写正好开合一次，结果不变）；
  * 引号外与双引号里，转义字符转义下一个字符：bash 是反斜杠，PowerShell 是反引号（它的反斜杠只是路径里的字符，
  * "C:\out\" 在最后的引号处就结束了）。esc 由调用方按文件的语言给。
- * 不是完整的解析器：行尾还有没闭合的引号，多半是把撇号（YAML 里的 Don't）或别处的转义当成了引号，这一行退回只认
- * 空白加 # 的老写法，宁可多报，不让引号的误判把后面的真注释当成代码、或把真代码当成注释。
+ * 不是完整的解析器：到行尾还没闭合的引号，多半是撇号（YAML 里的 Don't），就把它当普通字符，从它后面接着扫；
+ * 这样后面的真注释照样去掉，后面成对引号里的 # 也不会把真代码吞掉。
  */
 function stripComments(text, esc) {
     return text
         .replace(/\r\n/g, "\n")
         .split("\n")
         .map((line) => {
-            let quote = null;
-            for (let i = 0; i < line.length; i++) {
+            let open = -1; // 开引号的位置；不在引号里是 -1
+            for (let i = 0; ; i++) {
+                if (i >= line.length) {
+                    if (open < 0) return line;
+                    i = open;
+                    open = -1;
+                    continue;
+                }
                 const c = line[i];
-                if (c === esc && quote !== "'") i++;
-                else if (quote === null) {
-                    if (c === '"' || c === "'") quote = c;
-                    else if (c === "#" && (i === 0 || /\s/.test(line[i - 1]))) return line.slice(0, i);
-                } else if (c === quote) quote = null;
+                if (c === esc && line[open] !== "'") i++;
+                else if (open >= 0) {
+                    if (c === line[open]) open = -1;
+                } else if (c === '"' || c === "'") open = i;
+                else if (c === "#" && (i === 0 || /\s/.test(line[i - 1]))) return line.slice(0, i);
             }
-            return quote === null ? line : line.replace(/(^|\s)#.*$/, "$1");
         })
         .join("\n");
 }
@@ -708,6 +713,19 @@ export default {
                 with_({
                     [BUILD_WORKFLOW]: `${BUILD_GOOD}      - name: Don't open the GUI # was --strictness-level 5\n`,
                 }),
+            ],
+            // 没配对的撇号只当普通字符：后面成对引号里的 # 照样不是注释，再后面写死的档位要抓到
+            [
+                "build.yml 没配对的撇号之后的引号里有 #，其后写死档位",
+                true,
+                with_({
+                    [BUILD_WORKFLOW]: `${BUILD_GOOD}        run: Write-Host don't "a # b"; pluginval --strictness-level 5 x\n`,
+                }),
+            ],
+            [
+                "mac.sh 没配对的撇号之后的引号里有 #，其后写死档位",
+                true,
+                mac("lv=$(level)\n", 'lv=$(level)\necho don\'t "a # b"; "$PV" --strictness-level 5 "$b"\n'),
             ],
             ["mac.sh 没传 --strictness-level", true, mac('--strictness-level "$lv" ', "")],
             ["缺 scripts/ci/mac.sh", true, with_({ [MAC_SCRIPT]: null })],
