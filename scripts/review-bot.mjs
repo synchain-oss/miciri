@@ -16,7 +16,8 @@
 //            去掉所有尾注行照发（注明结论不可用）并判红；形似凭据的内容一律不发。贴出之后打印一行
 //            `miciri-review-posted id=<n> sha256=<hex>`（同时追加到 GITHUB_STEP_SUMMARY），下一轮核对这条总结没被改过。
 //            总结能用、但尾注 red 或 important 大于 0 时，照发之后这一步失败（blockingVerdict）：claude-pr-review 这个 check
-//            的状态与尾注一致，GitHub 上看得见、也能被设成 required，不再只有 pr-merge 读尾注。
+//            的状态与尾注一致，GitHub 上看得见、也能被设成 required，不再只有 pr-merge 读尾注。评论发出后、判红之前
+//            在 RUNNER_TEMP 写 review-dispatch-reported，/review 通道的失败回帖见到它就不再说「没有审查结论」。
 //   node scripts/review-bot.mjs prepare --pr <n> --repo <owner/name> --base <sha40> --head <sha40>
 //                               [--bot claude] [--out .miciri-review]
 //   node scripts/review-bot.mjs config --pr <n> --repo <owner/name> --output <文件> [--model <id>] [--dispatch-base <分支>]
@@ -550,6 +551,39 @@ export function blockingVerdict(footerLine) {
     return red > 0 || important > 0 ? `尾注 red=${red} important=${important}` : null;
 }
 
+/** review-dispatch.yml 的「Report failure on the PR」见到这个标记就不再补发「/review 未完成」。 */
+export const REPORTED_MARK = "review-dispatch-reported";
+
+/**
+ * 评论发出去之后：记下编号与哈希，写 REPORTED_MARK（设了 RUNNER_TEMP 时），再按结论定退出码。
+ * 标记必须写在判红之前：/review 通道里总结已经贴上 PR，判红只是 check 的状态，不是「审查没有结论」，
+ * 否则失败回帖会说「PR 上没有审查结论」，与刚发的总结互相矛盾。claude-review.yml 不读这个标记，写了也无妨。
+ */
+export function afterPost({
+    c,
+    id,
+    body,
+    env = process.env,
+    record = recordPosted,
+    log = console.log,
+    err = console.error,
+}) {
+    record(postedRecord(id, body));
+    if (env.RUNNER_TEMP) fs.writeFileSync(path.join(env.RUNNER_TEMP, REPORTED_MARK), "");
+    if (!c.ok) {
+        err(`审查总结${c.reason}：已去掉尾注照发，并注明结论不可用`);
+        return 1;
+    }
+    const footer = c.body.split("\n").at(-1);
+    const blocking = blockingVerdict(footer);
+    if (blocking) {
+        err(`已发审查总结，${blocking}：check 判红，处理完这些意见、下一轮审查干净后转绿`);
+        return 1;
+    }
+    log(`已发审查总结：${footer}`);
+    return 0;
+}
+
 function post({ pr, repo, head, exec, bot, runUrl }) {
     const summary = exec && fs.existsSync(exec) ? extractResult(fs.readFileSync(exec, "utf8")) : null;
     if (!summary) {
@@ -576,19 +610,7 @@ function post({ pr, repo, head, exec, bot, runUrl }) {
     }
     const id = String(posted?.id ?? "");
     if (!/^\d+$/.test(id)) throw new Error("发评论的响应里没有评论编号，下一轮核对不了这条总结");
-    recordPosted(postedRecord(id, body));
-    if (!c.ok) {
-        console.error(`审查总结${c.reason}：已去掉尾注照发，并注明结论不可用`);
-        return 1;
-    }
-    const footer = c.body.split("\n").at(-1);
-    const blocking = blockingVerdict(footer);
-    if (blocking) {
-        console.error(`已发审查总结，${blocking}：check 判红，处理完这些意见、下一轮审查干净后转绿`);
-        return 1;
-    }
-    console.log(`已发审查总结：${footer}`);
-    return 0;
+    return afterPost({ c, id, body });
 }
 
 // ---- 自测 ----
@@ -970,6 +992,28 @@ export function selfTest() {
         "发帖记录行：没有设置 GITHUB_STEP_SUMMARY 时只写日志",
         false,
         !recordPosted(postedRecord("7", "abc"), { log: () => {}, summaryFile: "" }).includes("id=7 "),
+    );
+    // 发帖之后：判红前先写好 /review 通道的标记，失败回帖不再与总结矛盾
+    const quiet = { record: () => {}, log: () => {}, err: () => {} };
+    const markFile = path.join(sumDir, REPORTED_MARK);
+    const after = (summary, env) => {
+        const c = buildComment({ summary, head: "a".repeat(40), bot: "claude", runUrl: "" });
+        return afterPost({ c, id: "9", body: c.body, env, ...quiet });
+    };
+    const redCode = after(`${S(["x"], [], [])}\n${F(1, 0, 0)}`, { RUNNER_TEMP: sumDir });
+    t("尾注 red=1：发帖后返回 1，且标记已经写好", false, !(redCode === 1 && fs.existsSync(markFile)));
+    fs.rmSync(markFile, { force: true });
+    const cleanCode = after(`${S([], [], ["y"])}\n${F(0, 0, 1)}`, { RUNNER_TEMP: sumDir });
+    t("尾注干净：发帖后返回 0，标记也写好", false, !(cleanCode === 0 && fs.existsSync(markFile)));
+    fs.rmSync(markFile, { force: true });
+    const unusable = after(S([], [], []), { RUNNER_TEMP: sumDir });
+    t("缺尾注、结论不可用：照发后返回 1，标记也写好", false, !(unusable === 1 && fs.existsSync(markFile)));
+    fs.rmSync(markFile, { force: true });
+    t("尾注 important=1：发帖后返回 1", true, after(`${S([], ["z"], [])}\n${F(0, 1, 0)}`, {}) === 1);
+    t(
+        "没设 RUNNER_TEMP 时不写标记",
+        false,
+        after(`${S([], [], [])}\n${F(0, 0, 0)}`, {}) !== 0 || fs.existsSync(markFile),
     );
     cleanupTempDir(sumDir);
     return caseResult(cases);
