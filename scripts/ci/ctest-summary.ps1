@@ -47,7 +47,11 @@ function Get-CtestFailure([xml]$Doc) {
 function Find-SourceLocation([string]$Output, [string]$Root, [scriptblock]$Exists) {
     $rootN = ($Root -replace '\\', '/').TrimEnd('/') + '/'
     $lines = $Output -split '\r?\n'
-    for ($i = 0; $i -lt $lines.Count; $i++) {
+    # Catch2 先打印 TEST_CASE / SECTION 所在的 path(line)，断言失败的 path(line): FAILED: 在后面：
+    # 先找带 FAILED 或 error 的行，找不到再退回第一处位置
+    $order = @(0..($lines.Count - 1) | Where-Object { $lines[$_] -match 'FAILED|\berror\b' }) +
+        @(0..($lines.Count - 1) | Where-Object { $lines[$_] -notmatch 'FAILED|\berror\b' })
+    foreach ($i in $order) {
         foreach ($m in [regex]::Matches($lines[$i], '((?:[A-Za-z]:)?[^\s:()<>"'']+\.(?:cpp|cc|cxx|c|h|hpp|mm))(?::(\d+)|\((\d+)\))')) {
             $file = $m.Groups[1].Value -replace '\\', '/'
             if ($file -match '^(?:[A-Za-z]:)?/') {
@@ -98,7 +102,8 @@ function Invoke-SelfTest {
         "<testcase name=`"$name`" classname=`"$name`" time=`"0.5`" status=`"$status`">$body<system-out>$([Security.SecurityElement]::Escape($out))</system-out></testcase>"
     }
     $doc = { param([string[]]$cases) [xml]"<?xml version=`"1.0`"?><testsuite name=`"x`" tests=`"$($cases.Count)`">$($cases -join '')</testsuite>" }
-    $catch2 = "Randomness seeded to: 1`nD:\a\miciri\miciri\tests\contracts\result_test.cpp(42): FAILED:`n  REQUIRE( a == b )`nwith expansion:`n  1 == 2"
+    $catch2 = "Randomness seeded to: 1`n$('-' * 79)`nresult contract`n$('-' * 79)`nD:\a\miciri\miciri\tests\contracts\result_test.cpp(30)`n$('.' * 79)`n`nD:\a\miciri\miciri\tests\contracts\result_test.cpp(42): FAILED:`n  REQUIRE( a == b )`nwith expansion:`n  1 == 2"
+    $noFail = "D:/a/miciri/miciri/tests/contracts/result_test.cpp:7`nsomething else"
     $clang = "/Users/runner/work/miciri/miciri/src/core/level.cpp:17: FAILED:`n  CHECK( x )"
     $juce = "D:/a/miciri/miciri/JUCE/modules/juce_core/x.cpp:9: FAILED:"
     $mixed = (& $doc @((& $case 'ok' 'run' '' 'fine'), (& $case 'bad' 'fail' 'Failed' $catch2), (& $case 'off' 'notrun' 'Disabled' ''), (& $case 'crash' 'fail' 'SEGFAULT' $juce)))
@@ -107,6 +112,7 @@ function Invoke-SelfTest {
     $annBad = Format-Annotation $fails[0] $root $exists
     $annMac = Format-Annotation ([pscustomobject]@{ Name = 'lvl'; Message = 'Failed'; Time = '1'; Output = $clang }) '/Users/runner/work/miciri/miciri' $exists
     $annJuce = Format-Annotation $fails[1] $root $exists
+    $annNoFail = Format-Annotation ([pscustomobject]@{ Name = 'nf'; Message = 'Timeout'; Time = '1'; Output = $noFail }) $root $exists
     $annEsc = Format-Annotation ([pscustomobject]@{ Name = 'a,b:c'; Message = "50%`nnext"; Time = '1'; Output = '' }) $root $exists
     $annLong = Format-Annotation ([pscustomobject]@{ Name = 'long'; Message = ('x' * 500); Time = '1'; Output = '' }) $root $exists
     $sumMany = @(Format-Summary 'win' 13 $many)
@@ -115,6 +121,7 @@ function Invoke-SelfTest {
         # 正例
         @('失败的用例恰好两个（notrun 与 run 不算）', ($fails.Count -eq 2 -and $fails[0].Name -eq 'bad' -and $fails[1].Name -eq 'crash')),
         @('MSVC 的 path(line) 挂到仓内相对路径', ($annBad -like '::error file=tests/contracts/result_test.cpp,line=42,title=ctest bad::Failed - tests/contracts/result_test.cpp(42): FAILED: / REQUIRE( a == b ) / *')),
+        @('没有 FAILED 行时退回第一处位置', ($annNoFail -like '::error file=tests/contracts/result_test.cpp,line=7,*')),
         @('clang 的 path:line 挂到仓内相对路径', ($annMac -like '::error file=src/core/level.cpp,line=17,*')),
         @('全部通过时一行总数', ($sumPass.Count -eq 1 -and $sumPass[0] -eq 'ctest (mac): all 3 tests passed')),
         # 坏样例：不该挂文件、不该漏转义、不该超长、不该列满 13 行
@@ -126,7 +133,7 @@ function Invoke-SelfTest {
     $bad = @($checks | Where-Object { -not $_[1] })
     foreach ($c in $bad) { Write-Host "自测失败：$($c[0])" }
     if ($bad.Count) { exit 1 }
-    Write-Host 'ctest-summary 自测通过（正例 4、坏样例 4）'
+    Write-Host 'ctest-summary 自测通过（正例 5、坏样例 4）'
     exit 0
 }
 

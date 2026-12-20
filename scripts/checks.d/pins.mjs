@@ -189,16 +189,27 @@ export function checkPins(read, sha256Of = null) {
             `scripts/ci/mac/pluginval-macos.sha256 登记的是 ${macPluginval[1]}，与 .pluginval-version 的 ${value[".pluginval-version"] || "（没有）"} 不一致`,
         );
     }
-    // CI 的 pluginval 档位只有一处真源：两个调用方都要读档位文件，不能各自写死一个数
+    // CI 的 pluginval 档位只有一处真源：两个调用方都要读档位文件，不能各自写死一个数。
+    // 先去掉 # 注释（YAML、bash、PowerShell 都是 #）：注释里提到档位文件不算读了它。
     for (const file of [BUILD_WORKFLOW, MAC_SCRIPT]) {
         const text = read(file);
-        if (text === null) errors.push(`缺 ${file}`);
-        else {
-            if (!text.includes(STRICTNESS_PIN))
-                errors.push(`${file} 没有读 ${STRICTNESS_PIN}：CI 的 pluginval 档位只许来自这个文件`);
-            if (/--strictness-level['"]?[\s,]+['"]?\d/.test(text))
-                errors.push(`${file} 里写死了 pluginval 的 --strictness-level，改读 ${STRICTNESS_PIN}`);
+        if (text === null) {
+            errors.push(`缺 ${file}`);
+            continue;
         }
+        const code = text.replace(/(^|\s)#.*$/gm, "$1");
+        if (!code.includes(STRICTNESS_PIN))
+            errors.push(`${file} 没有读 ${STRICTNESS_PIN}：CI 的 pluginval 档位只许来自这个文件`);
+        if (/--strictness-level['"]?[\s,]+['"]?\d/.test(code))
+            errors.push(`${file} 里写死了 pluginval 的 --strictness-level，改读 ${STRICTNESS_PIN}`);
+        if (file !== BUILD_WORKFLOW) continue;
+        // build-win 经 build.ps1 跑 pluginval：-Validate 的那一行必须带 -Strictness，而且传的不能是数字字面量，
+        // 否则 build.ps1 悄悄退回本机的默认档位
+        if (/-Strictness\s+['"]?\d/.test(code))
+            errors.push(`${file} 里给 -Strictness 写死了数字，改读 ${STRICTNESS_PIN}`);
+        for (const line of code.split(/\r?\n/))
+            if (/build\.ps1\b.*\s-Validate\b/.test(line) && !/\s-Strictness\s/.test(line))
+                errors.push(`${file} 里调 build.ps1 -Validate 没带 -Strictness：${line.trim()}`);
     }
     // 翻译文件的钉版：版本与 Inno Setup 钉版同一个，哈希就是提交进来的那个文件
     const islPin = /^(\S+) ([0-9a-f]{64})$/.exec(value[ISL_PIN] || "");
@@ -263,8 +274,11 @@ const BUILD_GOOD = [
     "      # npm install 只出现在注释里，不算数",
     "      - name: Install",
     '        run: (cd "$D" && npm ci --ignore-scripts --no-audit --no-fund)',
+    "      # 档位只取 .pluginval-strictness",
     "      - name: pluginval",
-    "        run: $s = (Get-Content .pluginval-strictness -Raw).Trim()",
+    "        run: |",
+    "          $s = (Get-Content .pluginval-strictness -Raw).Trim()",
+    "          pwsh -NoProfile -File scripts/build.ps1 -NoBuild -Validate -Strictness $s",
     "      - name: Install Inno Setup",
     "        run: Get-Content packaging/win/innosetup.sha256",
     "      - name: Web smoke",
@@ -492,7 +506,7 @@ export default {
             [
                 "build.yml 没读 pluginval 档位文件",
                 true,
-                with_({ [BUILD_WORKFLOW]: BUILD_GOOD.replace(".pluginval-strictness", "strictness.txt") }),
+                with_({ [BUILD_WORKFLOW]: BUILD_GOOD.replaceAll(".pluginval-strictness", "strictness.txt") }),
             ],
             [
                 "build.yml 写死了 pluginval 档位",
@@ -500,6 +514,31 @@ export default {
                 with_({ [BUILD_WORKFLOW]: `${BUILD_GOOD}        run: pluginval --strictness-level 5 x.vst3\n` }),
             ],
             ["mac.sh 写死了 pluginval 档位", true, with_({ [MAC_SCRIPT]: GOOD[MAC_SCRIPT].replace('"$lv"', "10") })],
+            [
+                "build.yml 只在注释里提到档位文件",
+                true,
+                with_({
+                    [BUILD_WORKFLOW]: BUILD_GOOD.replace(
+                        "$s = (Get-Content .pluginval-strictness -Raw).Trim()",
+                        "$s = 10 # 原来读 .pluginval-strictness",
+                    ),
+                }),
+            ],
+            [
+                "build.yml 给 -Strictness 写死数字",
+                true,
+                with_({ [BUILD_WORKFLOW]: BUILD_GOOD.replace("-Strictness $s", "-Strictness 5") }),
+            ],
+            [
+                "build.yml 调 -Validate 不带 -Strictness",
+                true,
+                with_({ [BUILD_WORKFLOW]: BUILD_GOOD.replace(" -Strictness $s", "") }),
+            ],
+            [
+                "mac.sh 只在注释里提到档位文件",
+                true,
+                with_({ [MAC_SCRIPT]: '# 档位取 .pluginval-strictness\nlv=10\n"$PV" --strictness-level "$lv" "$b"\n' }),
+            ],
             ["mac.sh 没读 pluginval 档位文件", true, with_({ [MAC_SCRIPT]: '"$PV" --strictness-level "$lv" "$b"\n' })],
             ["缺 scripts/ci/mac.sh", true, with_({ [MAC_SCRIPT]: null })],
             ["Catch2 GIT_TAG 写的是 tag 名", true, with_({ [CATCH2_FILE]: catch2Source("GIT_TAG v3.5.4") })],
