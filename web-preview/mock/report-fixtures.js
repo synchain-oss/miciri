@@ -69,6 +69,16 @@ export function restoredFrom(snap, at = new Date(new Date().getFullYear(), 10, 3
     return out;
 }
 
+/** 页顶多一行“缺高频”的带宽提示：把话筒缺高频场景里的带宽读数并进快照（不改别的读数）。 */
+export function withBandwidthNotice(snap) {
+    const b = SCENES.bandwidthMic();
+    const out = structuredClone(snap);
+    out.connect.bandwidth = b.connect.bandwidth;
+    if (b.results.bandwidth) out.results.bandwidth = b.results.bandwidth;
+    if (b.speechBandwidth) out.speechBandwidth = b.speechBandwidth;
+    return out;
+}
+
 /** 重测会换掉读数、让卡上写“上次 → 现在”的九个区段。 */
 const RETESTED_SECTIONS = [
     "gain",
@@ -331,28 +341,35 @@ export const SCENES = {
         for (const name of RETESTED_SECTIONS) retest(name, name === "reverb" ? "low-pnr" : "device-processing");
         return s;
     },
-    /** 方向两次都是“话筒可能指向错误”：词、读数、最长的方向说明和“上次 → 现在”都在一张卡里。 */
+    /** 方向两次都是“话筒可能指向错误”，读数是两位整数：词、读数、说明和“上次 → 现在”都在一张卡里。 */
     retestedDir: () =>
         retested(
             SCENES.ready(),
             {
                 direction: {
                     kind: "maybe-reversed",
-                    levelDb: [-9, -8, -2.8, -10],
+                    levelDb: [-28.8, -28, -10, -28],
                     repeatIndex: 1,
-                    confirmedAdvantageDb: 5,
+                    confirmedAdvantageDb: 18,
                     tone: "red",
                 },
             },
             {
                 direction: {
                     kind: "maybe-reversed",
-                    levelDb: [-9, -7.5, -2.8, -10],
+                    levelDb: [-28.8, -27, -10, -28],
                     repeatIndex: 1,
-                    confirmedAdvantageDb: 5,
+                    confirmedAdvantageDb: 18,
                     tone: "red",
                 },
             },
+        ),
+    /** 方向两次都与其他方向一样响：卡上最长的方向说明（法语占四行），加“上次 → 现在”。 */
+    retestedDirTie: () =>
+        retested(
+            SCENES.ready(),
+            { direction: { kind: "small-difference", levelDb: [-3, -3, -9, -4], repeatIndex: 1, tone: "amber" } },
+            { direction: { kind: "small-difference", levelDb: [-3, -3, -9, -4], repeatIndex: 1, tone: "amber" } },
         ),
     /** 有效带宽不够，齿音两次都退回 3-6 kHz 的电平：带频段标签、最长的齿音说明和“上次 → 现在”。 */
     retestedSibNarrow: () =>

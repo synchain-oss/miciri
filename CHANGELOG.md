@@ -364,8 +364,9 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   there is no gain result, and the button says so.
 - Report: after a retest, a result card in French (for example Plosives) could be taller than its slot, so its bottom line
   ("Fiable") was cut off by the card edge. Cards now give up their bottom padding first, French cards use slightly tighter
-  spacing, and the "Avant … → Maintenant …" line breaks at the arrow. No wording or text size changed, and every card fits at
-  every window scale in Chinese, English and French.
+  spacing, and the "Avant … → Maintenant …" line breaks at the arrow. If the page is still too short (a notice line at the top,
+  or a long note on a card that was retested), the cards grow to fit their content and the report scrolls, so no line is cut.
+  No wording or text size changed.
 
 ### Known limits
 
