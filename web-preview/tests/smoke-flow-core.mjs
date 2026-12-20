@@ -330,6 +330,21 @@ run.eq(
     for (const [label, s, o, want] of cases) run.eq(flow.runEnd(s, "gain", o), want, `停下来：${label}`);
 }
 {
+    const s = snap();
+    const view = (retesting, cancelSent, end = "cancelled") =>
+        flow.stoppedView(s, "gain", { end, cancelSent, retesting });
+    s.connect.signalState = "all-zero-after-signal";
+    run.eq(view(true, false), "connect", "报告重测遇到全零：回连接页");
+    run.eq(view(false, false), "connect", "步骤页开始遇到全零：回连接页");
+    run.eq(view(true, true), flow.REPORT, "红色诊断时主动取消重测：回报告");
+    run.eq(view(false, true), "gain", "红色诊断时主动取消：回原步骤");
+    s.connect.signalState = "no-callback";
+    run.eq(view(false, false, "stopped"), "connect", "没有回调而作废：回连接页");
+    s.connect.signalState = "ok";
+    run.eq(view(true, false), flow.REPORT, "信号正常时取消重测：回报告");
+    run.eq(view(true, false, "stopped"), "gain", "信号正常时作废：留在原步骤看原因");
+}
+{
     // 重开窗口：由 nav 算首屏和“从报告发起的重测”的去处（restoreNav）。nav 来自处理器，不可信，坏值回接通页
     const base = (patch = {}) => ({ page: "connect", retest: false, queue: [], armed: false, ...patch });
     const view = (s, nav) => flow.restoreNav(s, nav);

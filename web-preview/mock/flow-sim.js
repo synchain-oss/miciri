@@ -114,7 +114,7 @@ export function createFlowSim(snap, io, o = {}) {
     let held = false; // 方向步收完一个阶段，等 finishPhase 或 redoPhase
     let again = "none"; // ENUM_TAKE_AGAIN：这一段是回到上一个、还是重测最后一个来的
     let starts = []; // 每一段开始收时的 elapsed，回去时进度退回这里
-    // 下一轮接通观察会看到的信号状态（ENUM_SIGNAL_STATE 之一），null 时不改快照
+    // 接通观察和测量步会看到的信号状态，null 时不改快照
     let input = null;
     let tapPattern = TAP_PATTERN;
     // 参考句对照模拟（与普通步骤互斥）
@@ -213,11 +213,28 @@ export function createFlowSim(snap, io, o = {}) {
         if (id !== "connect") snap.restored = false;
     };
 
+    const restoreStep = () => {
+        Object.assign(snap.steps[running], before || { status: "idle", progressSec: 0 });
+        markStale(snap, running);
+        snap.live = idleLive();
+        running = null;
+    };
+
     const finish = (id) => {
+        const allZero = input === "all-zero-from-start" || input === "all-zero-after-signal";
+        if (id !== "connect" && allZero) {
+            restoreStep();
+            snap.connect.signalState = input;
+            snap.connect.allZero = true;
+            snap.fixes = ["no-signal", ...snap.fixes.filter((item) => item !== "no-signal")];
+            return;
+        }
         done(id);
         snap.steps[id].progressSec = snap.steps[id].durationSec;
         if (id === "connect" && input) {
             snap.connect.signalState = input;
+            snap.connect.allZero = allZero;
+            if (input === "ok") snap.fixes = snap.fixes.filter((item) => item !== "no-signal");
             const heard = input === "ok" ? "signal" : "silent";
             snap.connect.channelStatusL = heard;
             snap.connect.channelStatusR = snap.device.layout === "stereo" ? heard : "unknown";
@@ -404,10 +421,7 @@ export function createFlowSim(snap, io, o = {}) {
                 return;
             }
             if (!running) return;
-            Object.assign(snap.steps[running], before || { status: "idle", progressSec: 0 });
-            markStale(snap, running);
-            snap.live = idleLive();
-            running = null;
+            restoreStep();
             io.push();
         },
         advance(sec) {
@@ -535,7 +549,7 @@ export function createFlowSim(snap, io, o = {}) {
         setTaps(pattern) {
             tapPattern = pattern;
         },
-        /** 下一轮接通观察结束时快照里的信号状态（例如 "ok"）；null 时不改。 */
+        /** 接通观察的信号状态；测量步遇到全零也会停下来。null 时不改。 */
         setInput(state) {
             input = state;
         },

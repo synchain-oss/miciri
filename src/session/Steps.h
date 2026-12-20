@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "direction/Direction.h"
+#include "level/Level.h"
 #include "phrase/Phrase.h"
 #include "result/Results.h"
 #include "room/Room.h"
@@ -117,6 +118,7 @@ public:
     // 按到达顺序喂样本；right 在单声道时为空。done() 之后再喂的样本被忽略
     void feed(const double* left, const double* right, std::size_t frames);
     bool done() const { return done_; }
+    std::optional<core::NoSignalResult> noSignal() const;
     // 用户的意图，只在 Manual 下有效：开始在等开始的那一段；结束正在进行、已收够最低量的那一段。做不到时返回
     // false、什么都不改
     bool begin();
@@ -225,6 +227,8 @@ private:
     std::size_t noticeLeft_ = 0;
     long restarts_ = 0; // 这一步已经重来的次数
     bool done_ = false;
+    core::ZeroWatch zeros_; // 重来时也保留听到过的信号
+    bool closedOne_ = false;
     bool waiting_ = false;
     bool reached_ = false; // 这一段已收够最低量
     std::size_t guardFrames_ = 0; // 点击保护的帧数（Auto 为 0）

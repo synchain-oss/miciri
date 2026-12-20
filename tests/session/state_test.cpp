@@ -66,6 +66,17 @@ struct SessionTestAccess
         }
         s.invalidate(id, why);
     }
+    static void noSignalStop(Session& s, StepId id, core::NoSignalResult ns)
+    {
+        {
+            const std::lock_guard<std::mutex> lock(s.state_);
+            auto& step = s.steps_[static_cast<std::size_t>(id)];
+            s.before_ = step;
+            step = StepState{StepStatus::Running, core::RetestReason::None, 0.0};
+            s.current_ = id;
+        }
+        s.noSignalStop(id, std::move(ns));
+    }
 };
 } // namespace miciri::session
 
@@ -303,6 +314,50 @@ std::uint64_t revOf(const session::Session& s, StepId id)
     return s.view().evidenceRev[static_cast<std::size_t>(id)];
 }
 } // namespace
+
+TEST_CASE("a no-signal stop keeps earlier results and flips the connect diagnosis")
+{
+    session::Session s;
+    s.prepare(kFs, 2);
+    SessionTestAccess::complete(s, StepId::Connect,
+                                run(StepId::Connect, voice(kFs, thr::no_signal::low_flat_window_s + 0.5, 0.1, 5)));
+    for (double level : {0.05, 0.1})
+        SessionTestAccess::complete(s, StepId::Gain,
+                                    run(StepId::Gain, voice(kFs, thr::session::gain_s, level, 6), s.context()));
+    const auto before = s.view();
+    REQUIRE(before.results.gain);
+    REQUIRE(before.previous.gain);
+    const auto evidence = s.evidence(StepId::Gain);
+    const std::vector<double> zeros(static_cast<std::size_t>(kFs * thr::no_signal::strict_zero_window_s));
+    for (auto id : {StepId::Gain, StepId::Quiet})
+    {
+        SessionTestAccess::noSignalStop(s, id, core::analyseNoSignal(zeros, kFs, {s.context().signalSeenBefore}));
+        const auto v = s.view();
+        CHECK(v.steps[static_cast<std::size_t>(StepId::Gain)].status == StepStatus::Done);
+        CHECK(v.steps[static_cast<std::size_t>(StepId::Quiet)].status == StepStatus::Idle);
+        CHECK_FALSE(v.results.noise);
+        CHECK(v.runs == before.runs);
+        CHECK(v.evidenceRev == before.evidenceRev);
+        CHECK(v.doneAtMs == before.doneAtMs);
+        CHECK(s.evidence(StepId::Gain) == evidence);
+        REQUIRE(v.results.noSignal);
+        CHECK(v.results.noSignal->verdict.state == core::SignalState::AllZeroAfterSignal);
+        auto expected = v;
+        expected.results.gain = before.results.gain;
+        expected.previous.gain = before.previous.gain;
+        const auto json = session::snapshotJson(v);
+        CHECK(json == session::snapshotJson(expected));
+        const auto j = JsonReader(json).parse();
+        CHECK(j["connect"]["signalState"].text == "all-zero-after-signal");
+        CHECK(j["connect"]["allZero"].flag);
+        REQUIRE_FALSE(j["fixes"].items.empty());
+        CHECK(j["fixes"].items.front().text == "no-signal");
+    }
+    session::Session restored;
+    restored.restore(s.save());
+    CHECK(comparable(restored, core::MicType::Dynamic) == comparable(s, core::MicType::Dynamic));
+    sameEvidence(s, restored);
+}
 
 TEST_CASE("a state with every step done reads back into a new session with the same snapshot and evidence")
 {

@@ -278,10 +278,18 @@ void StepScript::delay(const Segment& seg, const double* left, const double* rig
     }
 }
 
+std::optional<core::NoSignalResult> StepScript::noSignal() const
+{
+    if (!closedOne_ && !done())
+        return std::nullopt;
+    return zeros_.verdict(ctx_.sampleRate, {ctx_.signalSeenBefore});
+}
+
 void StepScript::forward(const Segment& seg, const double* left, const double* right, std::size_t frames)
 {
     if (frames == 0)
         return;
+    zeros_.push(pick(left, right), frames); // 和读数一样只看分析的那一路
     if (recordEvidence_)
         envelope_.push(pick(left, right), frames);
     take(seg, left, right, frames);
@@ -297,6 +305,7 @@ void StepScript::closeSegment(const Segment& seg, bool keep, bool early)
     delayL_.clear();
     delayR_.clear();
     delayHead_ = 0;
+    closedOne_ = true;
     segmentClosed(seg, !keep);
     const bool phaseEnds = early || segment_ + 1 == plan_.size() || plan_[segment_ + 1].phase != seg.phase;
     if (phaseEnds && !early && manual() && holdsAtEnd(seg.phase))

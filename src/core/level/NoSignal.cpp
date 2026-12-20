@@ -8,6 +8,31 @@
 
 namespace miciri::core
 {
+void ZeroWatch::push(const double* samples, std::size_t frames) noexcept
+{
+    for (std::size_t i = 0; !heard_ && i < frames; ++i)
+    {
+        const double x = dsp::audibleOrZero(samples[i]);
+        if (frames_ == 0 && i == 0)
+            first_ = x;
+        else
+            heard_ = x != first_;
+    }
+    frames_ += frames;
+}
+
+std::optional<NoSignalResult> ZeroWatch::verdict(double fs, const NoSignalContext& ctx) const
+{
+    if (heard_ || static_cast<double>(frames_) < thr::no_signal::strict_zero_window_s * fs)
+        return std::nullopt;
+    // 和 analyseNoSignal 对整段常数的读数一致：全零时零段是整段；直流没有零段，帧电平就是常数的功率
+    NoSignalResult result;
+    result.measures.zeroSeconds = first_ == 0.0 ? static_cast<double>(frames_) / fs : 0.0;
+    result.measures.maxFrameDbfs = result.measures.p10FrameDbfs = dsp::powerToDb(first_ * first_);
+    result.verdict.state = ctx.signalSeenBefore ? SignalState::AllZeroAfterSignal : SignalState::AllZeroFromStart;
+    return result;
+}
+
 NoSignalResult analyseNoSignal(const std::vector<double>& input, double sampleRate, const NoSignalContext& ctx)
 {
     NoSignalResult result;
@@ -18,7 +43,7 @@ NoSignalResult analyseNoSignal(const std::vector<double>& input, double sampleRa
 
     std::vector<double> samples(n);
     for (std::size_t i = 0; i < n; ++i)
-        samples[i] = dsp::finiteOrZero(input[i]);
+        samples[i] = dsp::audibleOrZero(input[i]);
 
     // 末尾连续严格零的长度；整段相同的非零常数（直流）和全零同样处理
     std::size_t trailingZeros = 0;

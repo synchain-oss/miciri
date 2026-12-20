@@ -94,6 +94,102 @@ std::vector<std::string> withCommon(const std::array<std::string_view, N>& t)
 }
 } // namespace
 
+TEST_CASE("a measurement step fed digital silence reports no signal once a segment closes")
+{
+    const double fs = 16000.0;
+    using session::PhaseControl;
+    for (auto control : {PhaseControl::Auto, PhaseControl::Manual})
+    {
+        auto ctx = mono(fs);
+        ctx.control = control;
+        const bool manual = control == PhaseControl::Manual;
+        for (auto id : {StepId::Gain, StepId::Quiet, StepId::Room, StepId::Position, StepId::Direction})
+        {
+            if (!manual && (id == StepId::Direction || id == StepId::Position))
+                continue;
+            CAPTURE(id, manual);
+            auto s = session::makeScript(id, ctx, nullptr);
+            if (id == StepId::Direction)
+            {
+                feedAll(*s, voice(fs, 2.0, 0.1, 1));
+                REQUIRE(s->begin());
+            }
+            if (manual)
+                feedAll(*s, whiteNoise(silence(fs, thr::session::click_guard_s).size(), 0.1, 3));
+            auto x = silence(fs, s->live().phaseDurationSec);
+            x.pop_back();
+            feedAll(*s, x);
+            CHECK_FALSE(s->noSignal());
+            s->feed(x.data(), nullptr, 1);
+            REQUIRE(s->noSignal());
+            CHECK(s->noSignal()->measures.zeroSeconds == Catch::Approx(static_cast<double>(x.size() + 1) / fs));
+        }
+    }
+    auto quiet = session::makeScript(StepId::Quiet, mono(fs), nullptr);
+    feedAll(*quiet, whiteNoise(static_cast<std::size_t>(fs * thr::session::quiet_s), 1e-4, 4));
+    REQUIRE(quiet->done());
+    CHECK_FALSE(quiet->noSignal());
+
+    auto ctx = mono(fs);
+    ctx.control = PhaseControl::Manual;
+    auto direction = session::makeScript(StepId::Direction, ctx, nullptr);
+    feedAll(*direction, silence(fs, thr::session::direction_take_s));
+    CHECK_FALSE(direction->noSignal());
+    REQUIRE(direction->begin());
+    feedAll(*direction, voice(fs, thr::session::direction_take_s + thr::session::click_guard_s, 0.1, 5));
+    REQUIRE(direction->live().waiting);
+    CHECK_FALSE(direction->noSignal());
+}
+
+TEST_CASE("a stereo measurement step watches only the analysed channel for no signal")
+{
+    const double fs = 16000.0;
+    for (auto id : {StepId::Gain, StepId::Quiet})
+    {
+        for (auto channel : {core::AnalysedChannel::Left, core::AnalysedChannel::Right})
+        {
+            for (bool analysedSilent : {true, false})
+            {
+                CAPTURE(id, channel == core::AnalysedChannel::Right, analysedSilent);
+                auto ctx = mono(fs);
+                ctx.stereo = true;
+                ctx.channel = channel;
+                auto s = session::makeScript(id, ctx, nullptr);
+                const auto n = silence(fs, s->live().phaseDurationSec).size();
+                const auto zero = std::vector<double>(n, 0.0);
+                const auto noise = whiteNoise(n, 1e-3, 7);
+                const bool rightSilent = (channel == core::AnalysedChannel::Right) == analysedSilent;
+                const auto& l = rightSilent ? noise : zero;
+                const auto& r = rightSilent ? zero : noise;
+                for (std::size_t i = 0; i < n && !s->done(); i += 517)
+                    s->feed(l.data() + i, r.data() + i, std::min<std::size_t>(517, n - i));
+                REQUIRE(s->done());
+                CHECK(static_cast<bool>(s->noSignal()) == analysedSilent);
+            }
+        }
+    }
+}
+
+TEST_CASE("gain fed a DC offset or samples under the dB floor reports no signal")
+{
+    const double fs = 16000.0;
+    for (double level : {0.01, 1e-20, -1.0})
+    {
+        CAPTURE(level);
+        auto s = session::makeScript(StepId::Gain, mono(fs), nullptr);
+        auto x = silence(fs, s->live().phaseDurationSec);
+        if (level > 0)
+            std::fill(x.begin(), x.end(), level);
+        else
+            x = whiteNoise(x.size(), 1e-17, 9); // 有起伏，但都在下限之下
+        feedAll(*s, x);
+        REQUIRE(s->done());
+        const auto ns = s->noSignal();
+        REQUIRE(ns);
+        CHECK(ns->verdict.state == core::SignalState::AllZeroFromStart);
+    }
+}
+
 TEST_CASE("planned step lengths come from the thresholds")
 {
     using namespace thr::session;
