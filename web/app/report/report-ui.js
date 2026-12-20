@@ -5,7 +5,7 @@
 //
 // ctx：{ t, go(view), openPrep(step), retestSteps(steps), retestItem(retest), reportChange(kind)（点完弹确认窗）, copy(text), openDetail(cardId) }
 
-import { el, num } from "../../shared/dom.js";
+import { el, num, unitGap } from "../../shared/dom.js";
 import { phraseEntry } from "../phrase/phrase-ui.js";
 import { ctaBtn, ghostBtn, resultCard } from "../flow/flow-ui.js";
 import { STEP_KEY } from "../flow/flow-core.js";
@@ -143,7 +143,7 @@ function signChip(ctx, c, compared) {
             el("span", { class: "ev__k", text: t(c.name, null, "nodes") }),
             dir === "none" ? null : ic(DIR_ICON[dir], 12),
             shown ? el("b", { class: "ev__sign", text: shown }) : null,
-            c.delta ? el("b", { class: "ev__d sc-num", text: t("report.sign.db", { v: c.delta }) }) : null,
+            c.delta ? el("b", { class: "ev__d sc-num", text: unitGap(t("report.sign.db", { v: c.delta })) }) : null,
         ),
         el("span", { class: "sr-only", text: full }),
     );
@@ -165,8 +165,10 @@ function recPill(rec, ctx) {
             { class: "dist__rec-vis", aria: { hidden: "true" } },
             ic("mic", 14),
             el("span", { text: t("report.dist.rec") }),
-            el("b", { class: "sc-num", text: t("report.dist.cm", { a: rec.vars.a }) }),
-            rec.vars.min ? el("span", { class: "dist__rng sc-num", text: t("report.dist.range", rec.vars) }) : null,
+            el("b", { class: "sc-num", text: unitGap(t("report.dist.cm", { a: rec.vars.a })) }),
+            rec.vars.min
+                ? el("span", { class: "dist__rng sc-num", text: unitGap(t("report.dist.range", rec.vars)) })
+                : null,
         ),
         el("span", { class: "sr-only", text: full }),
     );

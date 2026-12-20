@@ -1306,7 +1306,7 @@
     background: linear-gradient(rgba(var(--sem-amber), 0.85), rgba(var(--sem-amber), 0.85));
     width: var(--w);
 }
-.res__bar span:last-child {
+.res__bar > span:last-child {
     text-align: right;
     color: var(--txt-1);
 }

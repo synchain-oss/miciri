@@ -9,7 +9,7 @@
 // 削波灯亮多久由原生侧定（最后一次削波后 5 秒，点灯立即清），这里只照事件里的状态画灯。
 // 全程只用 DOM API，文字走词条。
 
-import { el } from "../../shared/dom.js";
+import { el, unitGap } from "../../shared/dom.js";
 import { kHz, withUnit } from "../../shared/numfmt.js";
 import { installMenu } from "../../shared/menu.js";
 import { lowCutMessage, voiceBandwidthMessage } from "../flow/flow-core.js";
@@ -272,13 +272,17 @@ export function createMeterCard(o) {
         const mk = currentMarks.find((m) => m.id === id);
         if (id === "zone" ? !zone : !mk) return;
         const key = (k) => el("div", {}, el("i", { text: t(k) }));
-        const val = (k, v) => el("div", {}, el("i", { text: t(k) }), el("b", { text: v }));
+        const val = (k, v) => el("div", {}, el("i", { text: t(k) }), el("b", { text: unitGap(v) }));
         const db = (k, v) => val(k, withUnit(fmtDb(v), "dBFS"));
         let rows;
         if (id === "zone") {
             rows = [
                 key("meter.in.target"),
-                el("div", {}, el("b", { text: withUnit(`${fmtDb(zone.lo, 0)}..${fmtDb(zone.hi, 0)}`, "dBTP") })),
+                el(
+                    "div",
+                    {},
+                    el("b", { text: unitGap(withUnit(`${fmtDb(zone.lo, 0)}..${fmtDb(zone.hi, 0)}`, "dBTP")) }),
+                ),
                 key("meter.mk.tip.zone"),
             ];
         } else if (mk.kind === "dot") {
@@ -444,8 +448,8 @@ export function createMeterCard(o) {
         pillAct.setAttribute("aria-label", ariaKey ? t(ariaKey, { ch: chName }) : pillText.textContent);
         // 小标签
         const dev = next.device || {};
-        chipRate.textContent = dev.sampleRate ? rateText(dev.sampleRate) : "";
-        // 让整句只占一个弹性项，芯片的 gap 不介入词内间距。
+        // 让整句只占一个弹性项，芯片的 gap 不介入词内间距（读数与单位之间的 .num__gap 也不能自成弹性项）。
+        chipRate.replaceChildren(...(dev.sampleRate ? [el("span", null, unitGap(rateText(dev.sampleRate)))] : []));
         chipBuf.replaceChildren(
             el("span", null, dev.bufferSize ? t("meter.in.buf", { n: dev.bufferSize }, "nodes") : ""),
         );

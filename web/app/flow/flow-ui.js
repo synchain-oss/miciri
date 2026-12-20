@@ -8,7 +8,7 @@
 //   hold(step)（从报告发起的重测停在这一步的结果页时给 { next }，否则 null）, continueRetest()（点“继续”）,
 //   openPrep(step)（直接打开某一步的准备页，不算重测） }
 
-import { el, svg } from "../../shared/dom.js";
+import { el, svg, unitGap } from "../../shared/dom.js";
 import { kHz, withUnit } from "../../shared/numfmt.js";
 import { fmtDb, rateText } from "../meter/meter-core.js";
 import {
@@ -503,7 +503,7 @@ function connectPage(state, ctx) {
                 "div",
                 { class: "pn__row" },
                 el("span", { class: "k", text: t("flow.cn.rate") }),
-                el("span", { class: "v sc-num", text: rateText(dev.sampleRate || 0) }),
+                el("span", { class: "v sc-num", text: unitGap(rateText(dev.sampleRate || 0)) }),
             ),
             el(
                 "div",
@@ -759,7 +759,7 @@ export function radar(v, ctx) {
             "div",
             { class: "radar__lb", data: { [POS[i]]: "1" } },
             el("span", { text: t((v.names || DIR_NAMES)[i]) }),
-            el("b", { class: "sc-num", text: withUnit(fmtDb(v.rel[i]), "dB") }),
+            el("b", { class: "sc-num", text: unitGap(withUnit(fmtDb(v.rel[i]), "dB")) }),
         );
     return [
         el("span", { class: "sc-eyebrow", text: t("flow.ms.dir") }),
@@ -965,7 +965,7 @@ function resultPage(state, id, m, ctx) {
                     el(
                         "div",
                         { class: "res__bar" },
-                        el("span", { text: b.label }),
+                        el("span", { text: unitGap(b.label) }),
                         el("i", { style: { "--w": `${b.width}%` } }),
                         el("span", { class: "sc-num", text: b.text }),
                     ),

@@ -8,7 +8,7 @@
 // 0 与复位按钮两个方向一起复位。纵向放大后超出画框的部分在上下边缘截断，截断处画一小段红线。图例、读数、提示、时间刻度都是 DOM 文字；canvas 本身是 role=img，带标签，可聚焦。
 // 返回的节点在面板重画时被原样搬进新结构，所以缩放状态不会因快照更新而丢。
 
-import { clear, el, svg } from "../../shared/dom.js";
+import { clear, el, svg, unitGap } from "../../shared/dom.js";
 import { fixed, withUnit } from "../../shared/numfmt.js";
 import {
     FULL_VIEW,
@@ -235,7 +235,9 @@ export function createEvidence(o) {
 
         clear(axis);
         ticks.labels.forEach((s, i) =>
-            axis.append(el("span", { text: withUnit(s, "s"), style: { left: `${(i * 100) / (TICKS - 1)}%` } })),
+            axis.append(
+                el("span", { text: unitGap(withUnit(s, "s")), style: { left: `${(i * 100) / (TICKS - 1)}%` } }),
+            ),
         );
         zoom.replaceChildren(...t("detail.ev.zoom", { z: zoomText(view) }, "nodes"));
         vzoom.replaceChildren(...t("detail.ev.vzoom", { z: vzoomText(vz) }, "nodes"));

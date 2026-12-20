@@ -118,9 +118,17 @@ const label = {
     family: "Miciri Sans",
 };
 const zh = { ...label, lang: "zh", text: "输入", family: "Miciri Mono", tracking: 0.22, transform: "uppercase" };
-const reading = { lang: "en", number: true, text: "−6.0 dBFS", family: "Miciri Mono" };
+// 读数的数字与单位是 .num 里各自的文字节点，中间的空格在 .num__gap 里（见下面单位前空格的正反例）。
+const reading = { lang: "en", number: true, text: "−6.0", family: "Miciri Mono" };
 run.eq(
-    fontRoleProblems([zh, label, reading, { ...reading, text: "1,5\u00a0demi-tons" }]),
+    fontRoleProblems([
+        zh,
+        label,
+        reading,
+        { ...reading, text: "dBFS" },
+        { ...reading, lang: "fr", text: "1,5" },
+        { ...reading, lang: "fr", text: "demi-tons" },
+    ]),
     [],
     "中法小标与带单位的读数",
 );
@@ -192,6 +200,37 @@ for (const bad of [
     { ...numZh, size: NaN },
 ])
     run.eq(fontRoleProblems([bad]).length, 1, "反例：数字与所在元素不协调 " + JSON.stringify(bad));
+// 英法读数里数字与单位之间的空格：单独的 .num__gap 用正文字体画；等宽文字节点里不得留着“数字 空格 单位”。
+const gapEn = { lang: "en", gap: true, text: " ", family: "Miciri Sans" };
+run.eq(
+    fontRoleProblems([
+        gapEn,
+        { ...gapEn, lang: "fr", text: "\u00a0" },
+        { ...gapEn, lang: "zh", family: "Miciri Mono" },
+        { lang: "en", family: "Miciri Mono", text: "12" },
+        { lang: "en", family: "Miciri Mono", text: "dB" },
+        { lang: "fr", family: "Miciri Mono", text: "16\u202f000" },
+        { lang: "zh", family: "Miciri Mono", text: "48 kHz" },
+        { lang: "en", family: "Miciri Mono", text: "−18..−6" },
+    ]),
+    [],
+    "正例：单位前的空格是正文字体、法语分组空格留在数字里、中文不管",
+);
+for (const bad of [
+    { ...gapEn, family: "Miciri Mono" },
+    { ...gapEn, lang: "fr", text: "\u00a0", family: "Miciri Mono" },
+    { lang: "en", family: "Miciri Mono", text: "48 kHz" },
+    { lang: "fr", family: "Miciri Mono", text: "15\u00a0cm" },
+    { lang: "en", family: "Miciri Mono", text: "−3.0 dBFS" },
+    { ...gapEn, family: "Consolas" },
+])
+    run.eq(fontRoleProblems([bad]).length, 1, "反例：单位前的空格画成等宽 " + JSON.stringify(bad));
+// 空格的父元素是 flex/grid 容器时，数字、空格、单位各成一个弹性项，容器的 gap 加在空格两边：所有语言都报。
+for (const bad of [
+    { ...gapEn, flexItem: true },
+    { ...gapEn, lang: "zh", family: "Miciri Mono", flexItem: true },
+])
+    run.eq(fontRoleProblems([bad]).length, 1, "反例：单位前的空格成了弹性项 " + JSON.stringify(bad));
 run.eq(
     fontRoleProblems([{ ...numZh, size: 11, weight: 500 }]).length,
     2,
@@ -201,9 +240,19 @@ run.eq(
 // 执行页面冒烟实际交给浏览器的采集代码，覆盖没有 .num 的整个文字节点。
 const visibleText = (
     data,
-    { lang = "en", family = "Miciri Sans", selector = "", size = 13, weight = 400, fwUi = 500, parent = null } = {},
+    {
+        lang = "en",
+        family = "Miciri Sans",
+        selector = "",
+        size = 13,
+        weight = 400,
+        fwUi = 500,
+        parent = null,
+        display = "inline",
+    } = {},
 ) => {
     const el = {
+        display,
         childNodes: [{ nodeType: 3, data }],
         fontFamily: `"${family}", sans-serif`,
         fontSize: `${size}px`,
@@ -220,8 +269,9 @@ const collect = async (elements, want, label) => {
     const doc = {
         body: { querySelectorAll: () => elements },
         defaultView: {
-            getComputedStyle: ({ fontFamily, fontSize, fontWeight, fwUi }) => ({
+            getComputedStyle: ({ fontFamily, fontSize, fontWeight, fwUi, display }) => ({
                 visibility: "visible",
+                display,
                 fontFamily,
                 fontSize,
                 fontWeight,
@@ -244,6 +294,25 @@ for (const lang of ["en", "fr"]) {
         [],
         lang + "：正确拆分的缓冲读数",
     );
+}
+// 单位前的空格（.num__gap）走同一段采集：纯空白也要采到；父元素是 flex 容器时所有语言都报。
+for (const lang of ["en", "fr", "zh"]) {
+    const sp = lang === "fr" ? "\u00a0" : " ";
+    const chip = (display) => visibleText("48", { lang, family: "Miciri Mono", display });
+    const gapIn = (parent, family = lang === "zh" ? "Miciri Mono" : "Miciri Sans") =>
+        visibleText(sp, { lang, family, selector: ".num__gap", parent });
+    await collect([gapIn(chip("inline"))], [], lang + "：普通行内读数里的单位前空格不报");
+    await collect(
+        [gapIn(chip("inline-flex"))],
+        [`读数里单位前的空格成了弹性项，父元素是 flex/grid：${JSON.stringify(sp)}`],
+        lang + "：单位前空格直接放进 flex 芯片要报",
+    );
+    if (lang !== "zh")
+        await collect(
+            [gapIn(chip("inline"), "Miciri Mono")],
+            [`读数里单位前的空格没用正文字体（Miciri Mono）：${JSON.stringify(sp)}`],
+            lang + "：单位前空格用了等宽字要报",
+        );
 }
 
 // .num 与所在元素协调：推荐距离整句（12.5px、600）里嵌着 .num。旧的 .recd span 误伤嵌套的 .num，
