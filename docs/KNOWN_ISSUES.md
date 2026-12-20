@@ -219,14 +219,14 @@ people's.
 
 v1 提供 Windows x64 的 VST3，以及 macOS arm64 的 VST3 与 Audio Unit。没有 Intel Mac、Windows ARM、Linux、AAX（Pro Tools）和独立运行版。
 插件只接受输入输出相同的单声道或立体声布局，其他布局宿主会拒绝加载；这两种之外的情形未测。
-macOS 的 VST3 与 Audio Unit 目前只在持续集成的 macOS 构建机上通过了 pluginval（strictness 5）和 `auval`，没有在真机的宿主里测过。
+macOS 的 VST3 与 Audio Unit 目前只在持续集成的 macOS 构建机上通过了 pluginval（strictness 10）和 `auval`，没有在真机的宿主里测过。
 
 ## Supported platforms and channel layouts
 
 v1 ships a VST3 for Windows x64, and a VST3 and an Audio Unit for macOS arm64. There is no Intel Mac, Windows ARM, Linux, AAX
 (Pro Tools) or standalone build. The plug-in accepts only a mono or a stereo layout with the same input and output; a host is
 refused any other layout, and anything outside those two layouts is untested. The macOS VST3 and Audio Unit have so far only passed
-pluginval (strictness 5) and `auval` on the continuous-integration macOS runner; they have not been tested in a host on a real Mac.
+pluginval (strictness 10) and `auval` on the continuous-integration macOS runner; they have not been tested in a host on a real Mac.
 
 ## 没有签名和公证
 
