@@ -555,8 +555,8 @@ export function blockingVerdict(footerLine) {
 export const REPORTED_MARK = "review-dispatch-reported";
 
 /**
- * 评论发出去之后：记下编号与哈希，写 REPORTED_MARK（设了 RUNNER_TEMP 时），再按结论定退出码。
- * 标记必须写在判红之前：/review 通道里总结已经贴上 PR，判红只是 check 的状态，不是「审查没有结论」，
+ * 评论发出去之后：写 REPORTED_MARK（设了 RUNNER_TEMP 时），记下编号与哈希，再按结论定退出码。
+ * 标记最先写，写摘要失败或判红都不影响它：/review 通道里总结已经贴上 PR，判红只是 check 的状态，不是「审查没有结论」，
  * 否则失败回帖会说「PR 上没有审查结论」，与刚发的总结互相矛盾。claude-review.yml 不读这个标记，写了也无妨。
  */
 export function afterPost({
@@ -568,8 +568,8 @@ export function afterPost({
     log = console.log,
     err = console.error,
 }) {
-    record(postedRecord(id, body));
     if (env.RUNNER_TEMP) fs.writeFileSync(path.join(env.RUNNER_TEMP, REPORTED_MARK), "");
+    record(postedRecord(id, body));
     if (!c.ok) {
         err(`审查总结${c.reason}：已去掉尾注照发，并注明结论不可用`);
         return 1;
@@ -1008,6 +1008,30 @@ export function selfTest() {
     fs.rmSync(markFile, { force: true });
     const unusable = after(S([], [], []), { RUNNER_TEMP: sumDir });
     t("缺尾注、结论不可用：照发后返回 1，标记也写好", false, !(unusable === 1 && fs.existsSync(markFile)));
+    fs.rmSync(markFile, { force: true });
+    // 摘要文件写不进去时 record 会抛错：标记要先写好，失败回帖才不会说“没有审查结论”
+    let threw = false;
+    try {
+        const c = buildComment({
+            summary: `${S([], [], [])}\n${F(0, 0, 0)}`,
+            head: "a".repeat(40),
+            bot: "claude",
+            runUrl: "",
+        });
+        afterPost({
+            c,
+            id: "9",
+            body: c.body,
+            env: { RUNNER_TEMP: sumDir },
+            ...quiet,
+            record: () => {
+                throw new Error("摘要写不进去");
+            },
+        });
+    } catch {
+        threw = true;
+    }
+    t("写摘要抛错：标记已经先写好", false, !(threw && fs.existsSync(markFile)));
     fs.rmSync(markFile, { force: true });
     t("尾注 important=1：发帖后返回 1", true, after(`${S([], ["z"], [])}\n${F(0, 1, 0)}`, {}) === 1);
     t(

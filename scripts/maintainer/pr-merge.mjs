@@ -218,6 +218,8 @@ export function evaluate({
             if (!SHA40.test(g.baseSha || "")) why.push("gates 结果没有 40 位的 baseSha，请用当前的 gates.ps1 重跑");
             else if (!ancestry) why.push(`核对不了 gates 的基线 ${short(g.baseSha)}（compare 接口取不到）`);
             else if (!ancestry.onLine) why.push(`gates 的基线 ${short(g.baseSha)} 不在当前 origin/${pr.base} 的历史上`);
+            else if (!SHA40.test(ancestry.gatesBase || "") || !SHA40.test(ancestry.prBase || ""))
+                why.push(`核对不了 gates 的基线 ${short(g.baseSha)}（compare 没有给出共同祖先）`);
             else if (ancestry.gatesBase !== ancestry.prBase)
                 why.push(
                     `gates 算 diff 用的共同祖先 ${short(ancestry.gatesBase)} 不是 PR head 与当前 origin/${pr.base} 的共同祖先 ${short(ancestry.prBase)}：fetch 后在 PR head 上重跑 gates`,
@@ -270,7 +272,9 @@ export function evaluate({
                     "manual-build",
                     false,
                     `${what}，要对当前 head 手动构建一次（${how}）：${
-                        latest ? `最近一次 ${latest.id} ${runVerdict(latest)}` : "当前 head 还没有手动构建"
+                        latest
+                            ? `最近一次 ${latest.id} ${runVerdict(latest)}`
+                            : "没有查到当前 head 的手动构建（在别的分支上触发的只查最近 100 条）"
                     }`,
                 );
         }
@@ -791,6 +795,11 @@ export function selfTest() {
         bad(
             "基线不在当前 base 的历史上",
             mut((x) => (x.ancestry.onLine = false)),
+            "local-gates",
+        ),
+        bad(
+            "两边的共同祖先都取不到：两个空值相等不算核对过",
+            mut((x) => (x.ancestry.gatesBase = x.ancestry.prBase = null)),
             "local-gates",
         ),
         bad(
