@@ -46,7 +46,7 @@ off, where audio arriving faster than real time voids the step: it is covered by
 下表是摘要，只写实测过的结果。**没测过的一律写“未测”**；测完后每行补上宿主版本、日期和证据，超过 6 个月没有重测的行降回“未验证”。
 目前只有 REAPER（Windows，VST3）有自动化测试记录；Cubase 15（Windows）由维护者手动试过：先发现了界面启动的问题，修复后复测通过，测试流程能走完；
 其余都没有做过手测。每一行的版本、日期、证据和没有测到的部分，
-见 [DAW_COMPATIBILITY.md](DAW_COMPATIBILITY.md)。开发中用 pluginval（strictness 5）检查插件的基本行为，那是格式校验，不等于在宿主里能用。
+见 [DAW_COMPATIBILITY.md](DAW_COMPATIBILITY.md)。开发中用 pluginval 检查插件的基本行为（持续集成用 strictness 10，本机快速检查用 5），那是格式校验，不等于在宿主里能用。
 
 | 宿主 | 系统与格式 | 状态 |
 |---|---|---|
@@ -69,7 +69,7 @@ for 6 months goes back to "Unverified". At the moment only REAPER on Windows (VS
 Windows was tried by hand by a maintainer, which first found a UI start-up problem and, after the fix, passed the re-test (the UI
 starts and the test flow runs through); nothing else has been tested by hand. The version, date, evidence and the parts that were
 not covered for each row are in
-[DAW_COMPATIBILITY.md](DAW_COMPATIBILITY.md). During development the plug-in is checked with pluginval (strictness 5); that
+[DAW_COMPATIBILITY.md](DAW_COMPATIBILITY.md). During development the plug-in is checked with pluginval (strictness 10 in continuous integration, 5 for quick local checks); that
 validates the plug-in format and does not mean it works in a host.
 
 | Host | OS and format | Status |

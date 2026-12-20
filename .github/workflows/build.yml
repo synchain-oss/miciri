@@ -12,8 +12,16 @@
 # 四个 job 的名字就是 dev / prod ruleset 里 required check 的 context（见 .github/required-checks.json），不要改名，也不要加 job 级 if。
 # 钉版：JUCE 按 .juce-version 的 tag 浅克隆，build.ps1 再断言它就是 .juce-commit；pluginval 的版本取 .pluginval-version，
 # mac 的 sha256 在 scripts/ci/mac/pluginval-macos.sha256；Windows 的 ninja 与 pluginval 在下面各自核 sha256（ninja 没有钉版文件）。
-# build-win：构建（第一方零 warning）、ctest、DSP golden、分配计数器、pluginval strictness 5 无 GUI；再打 Inno Setup 安装包（英文与简体中文向导）和 zip，静默安装到临时目录核内容、静默卸载，并核 zip 内容与向导语言。
+# build-win：构建（第一方零 warning）、ctest、DSP golden、分配计数器、pluginval 无 GUI（档位取 .pluginval-strictness）；再打 Inno Setup 安装包（英文与简体中文向导）和 zip，静默安装到临时目录核内容、静默卸载，并核 zip 内容与向导语言。
 # build-mac（macos-15）：同上，再加 AU 的 auval（auval -v 通过，auval -a 里恰好出现一次）与 pluginval 验 VST3 和已装的 AU；再打 pkg 并展开核内容。
+#   编辑器（GUI）的 pluginval 只在 mac 上跑、只记录不拦合并（continue-on-error）：WebView 编辑器在无头的托管 runner 上
+#   可能崩溃，先积累结果再决定它能不能当门禁；Windows 不跑。
+# pluginval 档位：CI 用 .pluginval-strictness（现为 10，状态恢复、参数模糊、线程安全、process 中分配等测试只在 5 级以上跑），
+#   本机 gates 的 G8 用 build.ps1 的默认 5 求快。已知失败用 pluginval 的 --disabled-tests 逐项豁免并注明原因与 issue，不降档。
+# ctest：两个构建 job 都写 JUnit（build.ps1 -JUnit），scripts/ci/ctest-summary.ps1 把失败用例写进 step summary 与注释，
+#   JUnit 作为 Miciri-ctest-junit-* 产物上传。
+# 缓存：tag 触发的发布构建（github.ref_type == tag）一律不读缓存。tag 的运行能读到默认分支作用域的缓存，
+#   发布产物不能依赖任何一次别的运行写下的东西；JUCE 走浅克隆，build.ps1 再核 .juce-commit。
 # 两个 job 都上传安装包和手动安装用的 zip（Miciri-packages-*，每个平台一个，里面各两个文件），release.yml 在 build 通过后取回它们建草稿 Release；打包脚本是 scripts/package.ps1。
 # core-sanitizers（ubuntu、clang-18）：asan_ubsan 与 tsan 两个配置各自配置、构建、跑全部 ctest；不需要 JUCE。
 # web-smoke：先按 web-preview/tests/axe/ 的锁文件装钉版 playwright、axe-core 与 chromium，再跑 web-preview/tests/run-all.mjs（页面冒烟与 axe 无障碍检查在里面；axe 缺包即失败），run-all 不存在时打印注记并通过。
@@ -37,8 +45,7 @@ on:
         required: false
         type: string
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: build-${{ github.event_name == 'pull_request' && format('pr{0}', github.event.pull_request.number) || inputs.ref || github.sha }}
@@ -48,6 +55,8 @@ jobs:
   build-win:
     name: build-win
     runs-on: windows-2022
+    permissions:
+      contents: read
     timeout-minutes: 75
     defaults:
       run:
@@ -79,6 +88,7 @@ jobs:
 
       - name: Restore JUCE
         id: juce-cache
+        if: github.ref_type != 'tag'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.JUCE_DIR }}
@@ -89,6 +99,9 @@ jobs:
         run: |
           $tag = (Get-Content .juce-version -Raw).Trim()
           git clone --quiet --depth 1 --branch $tag https://github.com/juce-framework/JUCE.git $env:JUCE_DIR
+
+      - name: Script self-tests
+        run: pwsh -NoProfile -File scripts/ci/ctest-summary.ps1 -SelfTest
 
       - name: Install pinned ninja and pluginval
         run: |
@@ -116,8 +129,24 @@ jobs:
 
       # 构建通过才往下跑。DSP golden 等步骤失败时后面的步骤照跑，job 仍因那一步变红（不用 continue-on-error）。
       - name: ctest
+        id: ctest
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: pwsh -NoProfile -File scripts/build.ps1 -NoBuild -Test
+        run: pwsh -NoProfile -File scripts/build.ps1 -NoBuild -Test -JUnit (Join-Path $env:RUNNER_TEMP 'ctest-junit/ctest-win64.xml')
+
+      # 只做诊断：失败用例写进 step summary 与注释，本身不判红（判红的是上面的 ctest）
+      - name: ctest summary
+        if: ${{ !cancelled() && steps.ctest.outcome != 'skipped' }}
+        run: pwsh -NoProfile -File scripts/ci/ctest-summary.ps1 -JUnit (Join-Path $env:RUNNER_TEMP 'ctest-junit/ctest-win64.xml') -Label win64
+
+      - name: Upload ctest JUnit
+        if: ${{ !cancelled() && steps.ctest.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Miciri-ctest-junit-win64-${{ github.sha }}
+          path: ${{ runner.temp }}/ctest-junit
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true
 
       - name: DSP golden
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -127,9 +156,12 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/build.ps1 -NoBuild -Canary
 
-      - name: pluginval (strictness 5, no GUI)
+      # 档位只取 .pluginval-strictness（pins 检查核对）；本机 gates 不传 -Strictness，用 build.ps1 的默认档位
+      - name: pluginval (CI strictness, no GUI)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: pwsh -NoProfile -File scripts/build.ps1 -NoBuild -Validate
+        run: |
+          $level = (Get-Content .pluginval-strictness -Raw).Trim()
+          pwsh -NoProfile -File scripts/build.ps1 -NoBuild -Validate -Strictness $level
 
       - name: Stage
         run: pwsh -NoProfile -File scripts/build.ps1 -NoBuild -Stage (Join-Path $env:RUNNER_TEMP 'dist')
@@ -177,6 +209,8 @@ jobs:
   build-mac:
     name: build-mac
     runs-on: macos-15
+    permissions:
+      contents: read
     timeout-minutes: 90
     env:
       JUCE_DIR: ${{ github.workspace }}/JUCE
@@ -198,6 +232,7 @@ jobs:
 
       - name: Restore JUCE
         id: juce-cache
+        if: github.ref_type != 'tag'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.JUCE_DIR }}
@@ -211,7 +246,10 @@ jobs:
         run: command -v ninja >/dev/null 2>&1 || brew install ninja
 
       - name: Script self-tests
-        run: bash scripts/ci/mac.sh --self-test
+        run: |
+          set -euo pipefail
+          bash scripts/ci/mac.sh --self-test
+          pwsh -NoProfile -File scripts/ci/ctest-summary.ps1 -SelfTest
 
       - name: Build (first-party zero warnings)
         id: build
@@ -219,8 +257,24 @@ jobs:
 
       # 构建通过才往下跑。DSP golden 等步骤失败时后面的步骤照跑，job 仍因那一步变红（不用 continue-on-error）。
       - name: ctest
+        id: ctest
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: pwsh -NoProfile -File scripts/build.ps1 -NoBuild -Test
+        run: pwsh -NoProfile -File scripts/build.ps1 -NoBuild -Test -JUnit "$RUNNER_TEMP/ctest-junit/ctest-macos-arm64.xml"
+
+      # 只做诊断：失败用例写进 step summary 与注释，本身不判红（判红的是上面的 ctest）
+      - name: ctest summary
+        if: ${{ !cancelled() && steps.ctest.outcome != 'skipped' }}
+        run: pwsh -NoProfile -File scripts/ci/ctest-summary.ps1 -JUnit "$RUNNER_TEMP/ctest-junit/ctest-macos-arm64.xml" -Label macos-arm64
+
+      - name: Upload ctest JUnit
+        if: ${{ !cancelled() && steps.ctest.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Miciri-ctest-junit-macos-arm64-${{ github.sha }}
+          path: ${{ runner.temp }}/ctest-junit
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true
 
       - name: DSP golden
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -234,7 +288,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: bash scripts/ci/mac.sh pluginval-install
 
-      - name: pluginval on VST3 (strictness 5, no GUI)
+      - name: pluginval on VST3 (CI strictness, no GUI)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           set -euo pipefail
@@ -249,6 +303,21 @@ jobs:
           comps=$(find build -type d -name '*.component' -not -path '*/_deps/*')
           if [ -z "$comps" ]; then echo '::error::no .component in the build tree'; exit 1; fi
           printf '%s\n' "$comps" | while IFS= read -r c; do bash scripts/ci/mac.sh auval "$c"; bash scripts/ci/mac.sh pluginval "$HOME/Library/Audio/Plug-Ins/Components/$(basename "$c")"; done
+
+      # 编辑器（GUI）测试只记录、不拦合并：WebView 编辑器在无头的托管 runner 上可能崩溃或挂住，先看一段时间的结果，
+      # 再决定能不能当门禁。结果写进 step summary；失败时这一步显示为失败，但 continue-on-error 让 job 照常通过。
+      # 步骤级 timeout 只拦挂死，同样被 continue-on-error 放行。只验 VST3：AU 的非 GUI 门禁在上一步。
+      - name: pluginval on VST3 with GUI (record only)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          bundles=$(find build -type d -name '*.vst3' -not -path '*/_deps/*')
+          if [ -z "$bundles" ]; then echo '::warning::no .vst3 in the build tree'; exit 1; fi
+          rc=0
+          while IFS= read -r b; do bash scripts/ci/mac.sh pluginval-gui "$b" || rc=$?; done <<< "$bundles"
+          exit "$rc"
 
       - name: Stage
         run: pwsh -NoProfile -File scripts/build.ps1 -NoBuild -Stage "$RUNNER_TEMP/dist"
@@ -278,6 +347,8 @@ jobs:
   core-sanitizers:
     name: core-sanitizers
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     timeout-minutes: 30
     env:
       WANT_REF: ${{ inputs.ref }}
@@ -338,6 +409,8 @@ jobs:
   web-smoke:
     name: web-smoke
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

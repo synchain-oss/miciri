@@ -4,12 +4,14 @@
 #
 # 构建、测试与验证的同一份配方：本机 gates 与 CI 的 build-win、build-mac、core-sanitizers 都调它。
 #   pwsh scripts/build.ps1 [-JucePath <目录>] [-BuildDir build] [-Config Release] [-CoreOnly] [-Sanitizer asan_ubsan|tsan]
-#                          [-NoBuild] [-Test] [-Golden] [-Canary] [-Validate] [-Stage <目录>]
+#                          [-NoBuild] [-Test [-JUnit <文件>]] [-Golden] [-Canary] [-Validate [-Strictness 1..10]] [-Stage <目录>]
 # 不给 -Test / -Golden / -Canary / -Validate / -Stage 时只配置并构建；给了其中任何一个且带 -NoBuild，就只跑那几步。
 # 与 CMake 的约定（CMake 由契约那张卡建立，建好后先对照这里核对、再改正）：
 #   -DJUCE_PATH=<目录>、-DMICIRI_CORE_ONLY=ON|OFF（ON 时不需要 JUCE，只建 core 与它的测试）、
 #   -DMICIRI_SANITIZER=none|asan_ubsan|tsan、-DMICIRI_WARNINGS_AS_ERRORS=ON（第一方零 warning）；
 #   测试都登记进 ctest：DSP golden 带标签 golden，分配计数器与它的反例带标签 alloc。
+# -JUnit：全量 ctest 另写一份 JUnit（ctest --output-junit），CI 读它写失败摘要、并作为产物上传。
+# -Strictness：pluginval 的档位，默认 5（本机 gates 求快）；CI 传 .pluginval-strictness 里的档位（见 build.yml）。
 # JUCE 只经 -JucePath 或环境变量 MICIRI_JUCE_PATH 传入，检出必须恰好是 .juce-commit。
 # 退出码：0 通过；1 失败；2 没有东西可跑（没有 CMakeLists.txt、没有 golden 夹具等）：调用方记 SKIP 并写明原因，
 # 不当作通过。CI 的 job 在没有 CMakeLists.txt 时自己判红，不靠这个退出码。
@@ -21,7 +23,9 @@ param(
     [switch]$CoreOnly,
     [ValidateSet('', 'asan_ubsan', 'tsan')][string]$Sanitizer = '',
     [switch]$NoBuild, [switch]$Test, [switch]$Golden, [switch]$Canary, [switch]$Validate,
-    [string]$Stage = ''
+    [string]$Stage = '',
+    [string]$JUnit = '',
+    [ValidateRange(1, 10)][int]$Strictness = 5
 )
 
 $ErrorActionPreference = 'Stop'
@@ -69,7 +73,14 @@ if (-not $NoBuild) {
 }
 
 if ($Test) {
-    Invoke-Native ctest @('--test-dir', $BuildDir, '--output-on-failure', '--no-tests=error', '--timeout', '300')
+    $ctestArgs = @('--test-dir', $BuildDir, '--output-on-failure', '--no-tests=error', '--timeout', '300')
+    if ($JUnit) {
+        # 相对路径按仓库根解析（上面 Set-Location 过），不按进程的当前目录
+        $junitPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($JUnit)
+        $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $junitPath)
+        $ctestArgs += @('--output-junit', $junitPath)
+    }
+    Invoke-Native ctest $ctestArgs
 }
 if ($Golden) {
     if (-not (Test-Path -LiteralPath 'tests/golden/dsp')) { Skip 'DSP golden：tests/golden/dsp 还不存在' }
@@ -90,7 +101,7 @@ if ($Validate) {
     $bundles = Get-Bundles '*.vst3'
     if (-not $bundles.Count) { Skip '构建目录里没有 .vst3，没有插件可验证' }
     foreach ($b in $bundles) {
-        Invoke-Native $pv @('--strictness-level', '5', '--timeout-ms', '60000', '--skip-gui-tests', $b.FullName)
+        Invoke-Native $pv @('--strictness-level', "$Strictness", '--timeout-ms', '60000', '--skip-gui-tests', $b.FullName)
     }
 }
 if ($Stage) {

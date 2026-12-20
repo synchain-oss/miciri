@@ -82,7 +82,7 @@
 ## 6. 环境与钉版
 
 - JUCE 8.0.8，commit 记在 `.juce-commit`，构建时用 `-DJUCE_PATH=<checkout>` 传入，`scripts/build.ps1` 会核对 commit。
-- 工具版本由 `.node-version`、`.pluginval-version`、`.gitleaks-version`、`.clang-format-version`、`.actionlint-version`、`.prettier-version`、`requirements-tools.txt` 钉住；`docs-truth` 里的 pins 检查核对它们与 workflow 一致。仓内脚本只用钉版 Node，不用全局版本。
+- 工具版本由 `.node-version`、`.pluginval-version`、`.gitleaks-version`、`.clang-format-version`、`.actionlint-version`、`.prettier-version`、`requirements-tools.txt` 钉住；CI 的 pluginval 档位钉在 `.pluginval-strictness`（本机 gates 用 `build.ps1` 的默认 5）。`docs-truth` 里的 pins 检查核对它们与 workflow 一致。仓内脚本只用钉版 Node，不用全局版本。
 - 递归删除只许两种：本进程新建的临时目录，或仓内写死的输出目录（先对真实路径做前缀断言）；不对参数、配置或环境推出的路径做递归删除。`recursive-delete` 检查在 compliance 组里把关。
 
 ## 7. 实时线程、直通与隐私

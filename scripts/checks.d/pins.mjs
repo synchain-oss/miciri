@@ -5,6 +5,8 @@
 // （.clang-format 头注释、requirements-tools.txt 与 .clang-format-version 对拍）。
 // 构建用的钉版文件（JUCE、pluginval）与工具钉版一样是必需的，缺一个就判红。mac 的 pluginval 包 sha256 也在这里：
 // 它登记的是 .pluginval-version 所指那个 tag 的包，两者对不上就判红。
+// CI 的 pluginval 档位钉在 .pluginval-strictness（1 到 10 的整数）：build.yml（经 build.ps1 -Strictness）与 scripts/ci/mac.sh
+// 都必须读它，不许在这两处写死 --strictness-level 的数字；本机 gates 用 build.ps1 的默认档位，不受它约束。
 // 新增钉版依赖（例如 Catch2、pocketfft）的那一张卡，同一个 PR 在这里加它的判据。
 // axe 无障碍冒烟的 npm 工具链（playwright、axe-core）钉在 web-preview/tests/axe/ 的 package.json 与 package-lock.json：
 // 版本必须是确切版本、锁文件里每个包都带 sha512 完整性哈希并来自 npm 官方源，build.yml 里只许 `npm ci --ignore-scripts`。
@@ -20,6 +22,8 @@ const COMMIT = /^[0-9a-f]{40}$/;
 const AXE_DIR = "web-preview/tests/axe";
 const AXE_PACKAGES = ["axe-core", "playwright"];
 const BUILD_WORKFLOW = ".github/workflows/build.yml";
+const MAC_SCRIPT = "scripts/ci/mac.sh";
+const STRICTNESS_PIN = ".pluginval-strictness";
 const INTEGRITY = /^sha512-[A-Za-z0-9+/]+={0,2}$/;
 const NPM_REGISTRY = "https://registry.npmjs.org/";
 
@@ -32,6 +36,8 @@ export const PINS = {
     ".juce-commit": /^[0-9a-f]{40}$/,
     ".juce-version": SEMVER,
     ".pluginval-version": /^v?\d+\.\d+\.\d+$/,
+    // CI 的 pluginval 档位（见 STRICTNESS_PIN 的判据）
+    ".pluginval-strictness": /^(?:[1-9]|10)$/,
     "scripts/ci/mac/pluginval-macos.sha256": /^v\d+\.\d+\.\d+ [0-9a-f]{64}$/,
     // Windows 安装包用的 Inno Setup：版本与官方安装程序的 sha256，build.yml 下载后按它核哈希（见 INNO_PIN）
     "packaging/win/innosetup.sha256": /^\d+\.\d+\.\d+ [0-9a-f]{64}$/,
@@ -183,6 +189,17 @@ export function checkPins(read, sha256Of = null) {
             `scripts/ci/mac/pluginval-macos.sha256 登记的是 ${macPluginval[1]}，与 .pluginval-version 的 ${value[".pluginval-version"] || "（没有）"} 不一致`,
         );
     }
+    // CI 的 pluginval 档位只有一处真源：两个调用方都要读档位文件，不能各自写死一个数
+    for (const file of [BUILD_WORKFLOW, MAC_SCRIPT]) {
+        const text = read(file);
+        if (text === null) errors.push(`缺 ${file}`);
+        else {
+            if (!text.includes(STRICTNESS_PIN))
+                errors.push(`${file} 没有读 ${STRICTNESS_PIN}：CI 的 pluginval 档位只许来自这个文件`);
+            if (/--strictness-level['"]?[\s,]+['"]?\d/.test(text))
+                errors.push(`${file} 里写死了 pluginval 的 --strictness-level，改读 ${STRICTNESS_PIN}`);
+        }
+    }
     // 翻译文件的钉版：版本与 Inno Setup 钉版同一个，哈希就是提交进来的那个文件
     const islPin = /^(\S+) ([0-9a-f]{64})$/.exec(value[ISL_PIN] || "");
     const innoVersion = /^(\S+) [0-9a-f]{64}$/.exec(value[INNO_PIN] || "")?.[1];
@@ -246,6 +263,8 @@ const BUILD_GOOD = [
     "      # npm install 只出现在注释里，不算数",
     "      - name: Install",
     '        run: (cd "$D" && npm ci --ignore-scripts --no-audit --no-fund)',
+    "      - name: pluginval",
+    "        run: $s = (Get-Content .pluginval-strictness -Raw).Trim()",
     "      - name: Install Inno Setup",
     "        run: Get-Content packaging/win/innosetup.sha256",
     "      - name: Web smoke",
@@ -258,6 +277,8 @@ const GOOD = {
     [`${AXE_DIR}/package.json`]: axePkgJson(),
     [`${AXE_DIR}/package-lock.json`]: axeLockJson(),
     [BUILD_WORKFLOW]: BUILD_GOOD,
+    [MAC_SCRIPT]:
+        'lv=$(tr -d \'[:space:]\' < .pluginval-strictness)\n"$PV" --strictness-level "$lv" --skip-gui-tests "$b"\n',
     [CATCH2_FILE]: catch2Source(`GIT_TAG ${CATCH2_SHA}`),
     ".gitleaks-version": "8.30.1\n",
     ".clang-format-version": "18.1.8\n",
@@ -267,6 +288,7 @@ const GOOD = {
     ".juce-commit": `${"d6181bde".repeat(5)}\n`,
     ".juce-version": "8.0.8\n",
     ".pluginval-version": "v1.0.4\n",
+    [STRICTNESS_PIN]: "10\n",
     "scripts/ci/mac/pluginval-macos.sha256": `v1.0.4 ${"3c".repeat(32)}\n`,
     [INNO_PIN]: `6.7.4 ${"a5".repeat(32)}\n`,
     [ISL_PIN]: `6.7.4 ${"b6".repeat(32)}\n`,
@@ -463,6 +485,23 @@ export default {
                 true,
                 with_({ "scripts/ci/mac/pluginval-macos.sha256": `v1.0.4 ${"3c".repeat(31)}\n` }),
             ],
+            ["pluginval 档位 5 也合法", false, with_({ [STRICTNESS_PIN]: "5\n" })],
+            ["pluginval 档位是 11", true, with_({ [STRICTNESS_PIN]: "11\n" })],
+            ["pluginval 档位是 0", true, with_({ [STRICTNESS_PIN]: "0\n" })],
+            ["pluginval 档位不是整数", true, with_({ [STRICTNESS_PIN]: "high\n" })],
+            [
+                "build.yml 没读 pluginval 档位文件",
+                true,
+                with_({ [BUILD_WORKFLOW]: BUILD_GOOD.replace(".pluginval-strictness", "strictness.txt") }),
+            ],
+            [
+                "build.yml 写死了 pluginval 档位",
+                true,
+                with_({ [BUILD_WORKFLOW]: `${BUILD_GOOD}        run: pluginval --strictness-level 5 x.vst3\n` }),
+            ],
+            ["mac.sh 写死了 pluginval 档位", true, with_({ [MAC_SCRIPT]: GOOD[MAC_SCRIPT].replace('"$lv"', "10") })],
+            ["mac.sh 没读 pluginval 档位文件", true, with_({ [MAC_SCRIPT]: '"$PV" --strictness-level "$lv" "$b"\n' })],
+            ["缺 scripts/ci/mac.sh", true, with_({ [MAC_SCRIPT]: null })],
             ["Catch2 GIT_TAG 写的是 tag 名", true, with_({ [CATCH2_FILE]: catch2Source("GIT_TAG v3.5.4") })],
             [
                 "Catch2 GIT_TAG 是 7 位短哈希",
@@ -513,6 +552,7 @@ export default {
                 ".juce-commit",
                 ".juce-version",
                 ".pluginval-version",
+                STRICTNESS_PIN,
                 "scripts/ci/mac/pluginval-macos.sha256",
                 INNO_PIN,
                 ISL_PIN,
