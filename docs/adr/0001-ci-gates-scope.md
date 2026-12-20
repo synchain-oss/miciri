@@ -27,7 +27,7 @@ CI 与 gates 从同组织另一个仓的做法派生而来，那个仓有四十�
 | path-case、offline、recursive-delete | Windows 与 macOS 大小写冲突；插件不联网；递归删除只许删自己建的目录 |
 | wav-size | 公开仓只放合成夹具：单个 ≤ 200 KB，合计 < 5 MB，只在 `tests/fixtures/` 与 `tests/golden/` |
 | algorithms-doc | `docs/ALGORITHMS.md` 里的阈值表由 `thresholds.json` 生成；改了阈值而没重新生成就判红，文档不会悄悄落后于数据 |
-| pr-merge（v0，只读） | 合并前核对 bot 尾注、pr-agent、thread、required checks，并列出全部评论 |
+| pr-merge（只读） | 合并前核对 bot 尾注、pr-agent、thread、required checks、当前 head 的本地 gates 结果与关键路径的手动构建，并列出全部评论；gates 结果是本机自报的，最低档按 PR 文件列表重算 |
 
 ## 砍掉的内容
 
