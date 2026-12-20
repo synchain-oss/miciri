@@ -6,11 +6,14 @@
 //
 // 用法：node web-preview/tests/smoke-legibility-core.mjs [仓库根]
 
+import { runInNewContext } from "node:vm";
 import { createRun, repoRoot } from "./lib/harness.mjs";
 import { readText } from "./lib/files.mjs";
 import {
     MONO_MEDIUM_MIN_RATIO,
     SMALL_TEXT_MAX_PX,
+    checkFontRoles,
+    fontRoleProblems,
     monoWeightProblems,
     pillProblems,
     smallTextProblems,
@@ -62,14 +65,14 @@ run.eq(
 );
 
 // ③ 等宽小字真画成 500：画布按字体栈画同一行字，500 的墨量要比 400 多
-const stack = '"Miciri Mono", "Noto Sans SC", ui-monospace, monospace';
+const stack = '"Miciri Mono", "Miciri Sans", "Noto Sans SC", ui-monospace, monospace';
 run.eq(
-    monoWeightProblems({ stack, ink400: 99319, ink500: 115611 }),
+    monoWeightProblems({ stack, ink400: 93589, ink500: 111188 }),
     [],
-    "正例：500 的墨量是 400 的 1.16 倍（有 Medium 字面时 10px 的实测值）",
+    "正例：500 的墨量是 400 的 1.19 倍（DM Mono 有 Medium 字面时 10px 的实测值）",
 );
 run.eq(
-    monoWeightProblems({ stack, ink400: 99319, ink500: 99319 }).length,
+    monoWeightProblems({ stack, ink400: 93589, ink500: 93589 }).length,
     1,
     "反例：500 与 400 墨量逐像素相同（没有 500 的字面，500 的请求落到了 Regular）要报",
 );
@@ -94,7 +97,7 @@ run.check(
 );
 run.check(
     MONO_MEDIUM_MIN_RATIO > 1.02 && MONO_MEDIUM_MIN_RATIO < 1.15,
-    "下限应在 1 和实测的 1.16 之间，留出渲染差异的余量",
+    "下限应在 1 和实测的 1.19 之间，留出渲染差异的余量",
 );
 
 // tokens.css 里要有 --fw-ui，且是 400 以上的数字字重
@@ -103,6 +106,197 @@ const decl = /--fw-ui\s*:\s*([^;]+);/.exec(css);
 run.check(
     !!decl && Number(decl[1].trim()) > 400,
     `tokens.css 应声明比 400 重的 --fw-ui（实际 ${decl?.[1] ?? "没有"}）`,
+);
+
+const label = {
+    lang: "fr",
+    text: "Niveau",
+    eyebrow: true,
+    tracking: 0.025,
+    weight: 600,
+    transform: "none",
+    family: "Miciri Sans",
+};
+const zh = { ...label, lang: "zh", text: "输入", family: "Miciri Mono", tracking: 0.22, transform: "uppercase" };
+const reading = { lang: "en", number: true, text: "−6.0 dBFS", family: "Miciri Mono" };
+run.eq(
+    fontRoleProblems([zh, label, reading, { ...reading, text: "1,5\u00a0demi-tons" }]),
+    [],
+    "中法小标与带单位的读数",
+);
+for (const bad of [
+    { lang: "en", text: "Buffer 512", family: "Miciri Sans" },
+    { lang: "fr", text: "Encore 2 secondes", family: "Miciri Sans" },
+    { lang: "fr", text: "Buffer ５１２", family: "Miciri Sans" },
+    { lang: "en", text: "T20 0.5 s", family: "Miciri Sans" },
+    { lang: "en", text: "−6.0", family: "Space Grotesk" },
+    { lang: "en", text: "−6.0", family: "Miciri Sans", large: true },
+    { ...zh, transform: "none" },
+    { ...zh, tracking: 0.025 },
+    { ...label, tracking: 0.22 },
+    { ...label, weight: 500 },
+    { ...label, lang: "en", transform: "uppercase" },
+    { ...label, family: "Space Grotesk" },
+    { ...reading, text: "Buffer 512" },
+    { ...reading, text: "←" },
+    { ...reading, family: "Miciri Sans" },
+])
+    run.eq(fontRoleProblems([bad]).length, 1, "应查出字体分工错误 " + JSON.stringify(bad));
+
+run.eq(
+    fontRoleProblems([
+        { lang: "fr", family: "Miciri Sans", text: "Réverb T20" },
+        { lang: "en", family: "Miciri Sans", text: "100%", plain: true },
+        { lang: "en", family: "Space Grotesk", text: "−6.0", large: true },
+        { lang: "zh", family: "Miciri Sans", text: "缓冲 512" },
+    ]),
+    [],
+    "术语、纯文本提示、大数字和中文正文不误报",
+);
+
+// .num 与所在元素：字号恒等；中文字重、字体族也恒等；英法字重等于 --fw-ui。
+const sans = '"Miciri Sans", sans-serif';
+const mono = '"Miciri Mono", sans-serif';
+const numZh = {
+    lang: "zh",
+    number: true,
+    text: "15",
+    family: "Miciri Sans",
+    stack: sans,
+    size: 12.5,
+    weight: 600,
+    fwUi: 500,
+    parent: { size: 12.5, weight: 600, stack: sans },
+};
+const numEn = {
+    ...numZh,
+    lang: "en",
+    family: "Miciri Mono",
+    stack: mono,
+    weight: 500,
+    parent: { size: 12.5, weight: 500, stack: sans },
+};
+run.eq(
+    fontRoleProblems([numZh, numEn, { ...numEn, lang: "fr", weight: 400, fwUi: 400 }]),
+    [],
+    "正例：中文数字与所在元素一致，英法数字字重等于 --fw-ui（浅玻璃面 500，深色面 400）",
+);
+for (const bad of [
+    { ...numZh, size: 11 },
+    { ...numEn, size: 11 },
+    { ...numZh, weight: 500 },
+    { ...numZh, stack: mono },
+    { ...numEn, weight: 400 },
+    { ...numEn, fwUi: 400 },
+    { ...numEn, weight: 600 },
+    { ...numZh, size: NaN },
+])
+    run.eq(fontRoleProblems([bad]).length, 1, "反例：数字与所在元素不协调 " + JSON.stringify(bad));
+run.eq(
+    fontRoleProblems([{ ...numZh, size: 11, weight: 500 }]).length,
+    2,
+    "反例：旧选择器把中文整句里的数字压成 11px、500，字号与字重各报一条",
+);
+
+// 执行页面冒烟实际交给浏览器的采集代码，覆盖没有 .num 的整个文字节点。
+const visibleText = (
+    data,
+    { lang = "en", family = "Miciri Sans", selector = "", size = 13, weight = 400, fwUi = 500, parent = null } = {},
+) => {
+    const el = {
+        childNodes: [{ nodeType: 3, data }],
+        fontFamily: `"${family}", sans-serif`,
+        fontSize: `${size}px`,
+        fontWeight: String(weight),
+        fwUi,
+        parentElement: parent,
+        getClientRects: () => [{}],
+        matches: (query) => query.split(/,\s*/).includes(selector),
+        closest: (query) => (query === "[lang]" ? { getAttribute: () => lang } : el.matches(query) ? el : null),
+    };
+    return el;
+};
+const collect = async (elements, want, label) => {
+    const doc = {
+        body: { querySelectorAll: () => elements },
+        defaultView: {
+            getComputedStyle: ({ fontFamily, fontSize, fontWeight, fwUi }) => ({
+                visibility: "visible",
+                fontFamily,
+                fontSize,
+                fontWeight,
+                getPropertyValue: (name) => (name === "--fw-ui" ? ` ${fwUi}` : ""),
+            }),
+        },
+        createRange: () => ({
+            selectNodeContents() {},
+            getBoundingClientRect: () => ({ width: 1 }),
+        }),
+    };
+    const page = { eval: (source) => runInNewContext(source, { doc }) };
+    await checkFontRoles({ eq: (got) => run.eq(got, want, label) }, page, "doc", label);
+};
+for (const lang of ["en", "fr"]) {
+    await collect([visibleText("Buffer 512", { lang })], ["读数未用等宽字体：Buffer 512"], lang + "：采集漏包的数字");
+    const host = visibleText("Buffer ", { lang });
+    await collect(
+        [host, visibleText("512", { lang, family: "Miciri Mono", selector: ".num", weight: 500, parent: host })],
+        [],
+        lang + "：正确拆分的缓冲读数",
+    );
+}
+
+// .num 与所在元素协调：推荐距离整句（12.5px、600）里嵌着 .num。旧的 .recd span 误伤嵌套的 .num，
+// 把它压成 11px、500，这里要用采集到的真实计算样式把它抓出来。
+const recSentence = (lang, weight = 600) => visibleText("推荐距离约 ", { lang, size: 12.5, weight });
+const recNum = (lang, o) =>
+    visibleText("15", { lang, selector: ".num", parent: recSentence(lang, o.parentWeight), ...o });
+await collect(
+    [recNum("zh", { size: 11, weight: 500 })],
+    ["数字字号 11px 与所在元素 12.5px 不同：15", "数字字重 500 应与所在元素 600 相同：15"],
+    "中文：旧选择器把整句里的数字压成 11px、500，字号与字重都要报",
+);
+await collect([recNum("zh", { size: 12.5, weight: 600 })], [], "中文：数字与整句字号、字重、字体族一致，不报");
+await collect(
+    [recNum("zh", { size: 12.5, weight: 600, family: "Miciri Mono" })],
+    ["数字字体族应与所在元素相同：15"],
+    "中文：数字换了字体族要报",
+);
+for (const lang of ["en", "fr"]) {
+    await collect(
+        [recNum(lang, { size: 11, weight: 500, family: "Miciri Mono", parentWeight: 600 })],
+        ["数字字号 11px 与所在元素 12.5px 不同：15"],
+        lang + "：旧选择器把整句里的数字压成 11px 要报",
+    );
+    await collect(
+        [recNum(lang, { size: 12.5, weight: 500, family: "Miciri Mono", parentWeight: 500 })],
+        [],
+        lang + "：浅玻璃面上数字 500、与整句同字号，不报",
+    );
+    await collect(
+        [recNum(lang, { size: 12.5, weight: 400, fwUi: 400, family: "Miciri Mono", parentWeight: 400 })],
+        [],
+        lang + "：深色面上 --fw-ui 是 400，数字 400 不报",
+    );
+    await collect(
+        [recNum(lang, { size: 12.5, weight: 500, fwUi: 400, family: "Miciri Mono", parentWeight: 400 })],
+        ["英法数字字重 500 应等于 --fw-ui 400：15"],
+        lang + "：深色面上数字写死 500 要报",
+    );
+}
+await collect(
+    [
+        visibleText("100%", { selector: ".sc-tip" }),
+        visibleText("© 2026", { selector: "[data-part='about-copyright']" }),
+        visibleText("Contact 2", { selector: "[data-part='about-contact']" }),
+        visibleText("Summary 512", { selector: ".mc-copy__text" }),
+        visibleText("Host 2", { selector: ".dg__title > .sc-chip" }),
+        visibleText(" secondes", { lang: "fr" }),
+        visibleText("−6.0", { selector: ".readout__val", family: "Space Grotesk" }),
+        visibleText("Buffer 512", { selector: "[data-tip]" }),
+    ],
+    ["读数未用等宽字体：Buffer 512"],
+    "仅豁免清单中的来源，带悬停提示的触发器仍检查",
 );
 
 run.finish();

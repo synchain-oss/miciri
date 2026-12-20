@@ -89,10 +89,13 @@ try {
     const checkNote = async (host, { plain = [], bars = [], titles = null }, label) => {
         const got = await page.eval(`(() => {
             const box = (n) => n.getBoundingClientRect();
-            // 读屏读得到的文字：跳过 aria-hidden 的子树，每个文字节点一段
-            const spoken = (n) => n.nodeType === 3
-                ? (n.textContent.trim() ? [n.textContent] : [])
-                : n.getAttribute?.("aria-hidden") === "true" ? [] : [...n.childNodes].flatMap(spoken);
+            // 读屏读得到的文字：跳过 aria-hidden 的子树，每个文字节点一段；句中包着数字的 .num 和两边的字连成一段
+            const spoken = (n) => {
+                if (n.nodeType === 3) return n.textContent.trim() ? [n.textContent] : [];
+                if (n.getAttribute?.("aria-hidden") === "true") return [];
+                const parts = [...n.childNodes].flatMap(spoken);
+                return n.querySelector?.(":scope > .num") ? [parts.join("")] : parts;
+            };
             const ps = [...${doc}.querySelectorAll(${JSON.stringify(`${host} > p`)})];
             return {
                 plain: ps.map((n) => n.textContent).join("\\n"),
@@ -801,7 +804,12 @@ try {
         await page.waitFor(`${q(part("result"))}?.dataset.step === "position"`);
         await page.eval(`Promise.all(${q(".stk__track")}.getAnimations().map(a => a.finished))`);
         const actText = (key, vars = {}) =>
-            flat(Object.entries(vars).reduce((s, [k, v]) => s.split(`{${k}}`).join(String(v)), flowStrings[lang][key]));
+            flat(
+                Object.entries({ oneMore: lang === "fr" ? "Un" : 1, angle: "15–30°", ...vars }).reduce(
+                    (s, [k, v]) => s.split(`{${k}}`).join(String(v)),
+                    flowStrings[lang][key],
+                ),
+            );
         for (const [name, speech, note] of combos)
             for (const list of ADVICE_SETS) {
                 const { results, advice } = adviceState(list);

@@ -25,7 +25,7 @@ import { createRun, repoRoot } from "./lib/harness.mjs";
 import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
 import { checkFontsLoaded } from "./lib/fonts.mjs";
-import { checkLegibility } from "./lib/legibility.mjs";
+import { checkFontRoles, checkLegibility } from "./lib/legibility.mjs";
 import { pageLayoutProblems } from "./lib/layout.mjs";
 import { DESIGN } from "../../web/shared/design-box.js";
 
@@ -1074,6 +1074,8 @@ try {
     await loadPage("?lang=en");
     run.eq(await page.eval(`${FD}.documentElement.lang`), "en", "英文开窗");
     await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
+    await page.waitFor(`${q('[data-part="chip-buffer"]')}?.textContent === "Buffer 512"`);
+    await checkFontRoles(run, page, FD, "英文接通页");
     // 英文走到自然念的待开始，看整段放不放得下
     await call(`sim.setTaps(["valid", "valid", "valid"])`);
     await goStep("position");

@@ -61,11 +61,19 @@ export function dict(lang) {
  * 原样留着而不是填空串：词条里留下一个 {x}，是「调用方少传了一个值」的可见证据；
  * 填空串会让它变成一句读起来通顺、内容却缺了一块的话，没人会注意到。
  */
-export function format(text, vals) {
-    const v = vals || {};
-    return String(text).replace(/\{(\w+)\}/g, (m, k) =>
-        Object.prototype.hasOwnProperty.call(v, k) ? String(v[k]) : m,
-    );
+export function format(text, vals, defaults) {
+    return formatParts(text, vals, defaults).join("");
+}
+
+// 奇数位是占位符，偶数位是原文。只读取用到的自有属性（含不可枚举项），每次出现只读一次。
+export function formatParts(text, vals, defaults, convert = String) {
+    const parts = String(text).split(/(\{\w+\})/g);
+    for (let i = 1; i < parts.length; i += 2) {
+        const key = parts[i].slice(1, -1);
+        if (vals != null && Object.hasOwn(vals, key)) parts[i] = convert(vals[key]);
+        else if (defaults != null && Object.hasOwn(defaults, key)) parts[i] = convert(defaults[key]);
+    }
+    return parts;
 }
 
 /**

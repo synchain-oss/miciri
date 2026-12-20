@@ -11,7 +11,7 @@ export default {
         "common.scale.overflow": "超出当前屏幕",
         "common.scale.confirmBody": "窗口已按新档位缩放。{s} 秒内不保存，会自动回到原来的档位。",
         "common.scale.keep": "保存",
-        "common.scale.lockedLegacy": "当前系统版本只支持 100% 缩放。",
+        "common.scale.lockedLegacy": "当前系统版本只支持 {fullScale}% 缩放。",
     },
     en: {
         "common.cancel": "Cancel",
@@ -21,7 +21,7 @@ export default {
         "common.scale.confirmBody":
             "The window now uses the new scale. If you do not keep it within {s} seconds, it returns to the previous one.",
         "common.scale.keep": "Keep",
-        "common.scale.lockedLegacy": "This system version only supports 100% scale.",
+        "common.scale.lockedLegacy": "This system version only supports {fullScale}% scale.",
     },
     fr: {
         "common.cancel": "Annuler",
@@ -31,6 +31,33 @@ export default {
         "common.scale.confirmBody":
             "La fenêtre utilise la nouvelle échelle. Si vous ne la conservez pas dans les {s}\u00a0s, elle revient à la précédente.",
         "common.scale.keep": "Conserver",
-        "common.scale.lockedLegacy": "Cette version du système ne prend en charge que l’échelle 100\u00a0%.",
+        "common.scale.lockedLegacy": "Cette version du système ne prend en charge que l’échelle {fullScale}\u00a0%.",
     },
 };
+
+// 词条里的固定读数。保留各语言原有的数字或拼写形式，纯文本与带数值节点的显示共用。
+// 带 {…} 占位符的键只能经 makeT / fmtNodes 渲染，不能写成 data-t：applyI18n 不做占位符替换。
+export function readingValues(lang) {
+    const fr = lang === "fr";
+    return {
+        fullScale: 100,
+        hzLow: 50,
+        hzHigh: 60,
+        decay: 60,
+        resetKey: 0,
+        minRate: 40,
+        zero: 0,
+        metres: 1,
+        firstTake: 1,
+        secondTake: 2,
+        angle: "15–30°",
+        highBand: "6–12",
+        midBand: "3–6",
+        agreementTotal: 3,
+        oneMore: fr ? "Un" : 1,
+        oneItem: fr ? "un" : 1,
+        oneReading: fr ? "une" : 1,
+        figureEight: fr ? "huit" : 8,
+        threeReadings: fr ? 3 : lang === "en" ? "three" : "三",
+    };
+}

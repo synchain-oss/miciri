@@ -78,7 +78,7 @@ function start(shell) {
         guideStrings,
         phraseStrings,
     );
-    const t = (k, v) => shell.t(k, v);
+    const t = (...args) => shell.t(...args);
 
     // ---- 左栏 ----
     const meter = createMeterCard({ host: shell.regions.left, bridge, shell });
@@ -520,7 +520,7 @@ function start(shell) {
         chModal.panel.setAttribute("aria-labelledby", "chp-title");
         chModal.panel.replaceChildren(
             title,
-            el("p", { class: "sc-modal__body", text: t(m.diag.b, names) }),
+            el("p", { class: "sc-modal__body", text: t(m.diag.b, names, "nodes") }),
             el(
                 "div",
                 { class: "mc-modal__actions" },

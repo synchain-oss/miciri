@@ -159,10 +159,10 @@
     z-index: 4;
 }
 .lt__lbl {
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-105);
     font-weight: var(--fw-ui);
-    letter-spacing: var(--mono-ls);
+    letter-spacing: var(--label-ls, var(--mono-ls));
     color: var(--txt-1);
 }
 .meter[data-ch="mono"] .lt[data-ch="R"] {
@@ -252,7 +252,7 @@
     border: 1px solid rgba(var(--wh), 0.16);
     box-shadow: var(--dark-toast-shadow);
     color: var(--txt-dark-2);
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-105);
     line-height: 15px;
     white-space: nowrap;
@@ -270,6 +270,7 @@
     font-style: normal;
 }
 .lt-tip b {
+    font-family: var(--ff-mono);
     font-weight: 400;
 }
 .lt-mk {
@@ -294,11 +295,11 @@
     bottom: calc(var(--y) - 7px);
     display: flex;
     gap: var(--sp-4);
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-95);
     font-weight: var(--fw-ui);
     line-height: 14px;
-    letter-spacing: var(--mono-ls-ui);
+    letter-spacing: var(--label-ls, var(--mono-ls-ui));
     color: var(--tn-ink);
     white-space: nowrap;
 }
@@ -306,6 +307,7 @@
     font-style: normal;
 }
 .lt-mk__lb b {
+    font-family: var(--ff-mono);
     font-weight: var(--fw-ui);
     color: var(--txt-1);
     font-variant-numeric: tabular-nums;
@@ -322,7 +324,7 @@
     left: 0;
     bottom: calc(4px + var(--zmid) * (var(--lt-h) - 8px));
     transform: translateY(50%);
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-95);
     font-weight: var(--fw-ui);
     line-height: 1.25;

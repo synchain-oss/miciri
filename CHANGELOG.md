@@ -89,7 +89,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - Opening screen of the plug-in window: until the page draws its first frame, the plug-in paints the page's own purple-to-pink
   gradient with its three soft halos, instead of a pale grey that looked like a white window. A page smoke test checks that its
   colours, angle and halo positions match the page's design tokens.
-- Offline fonts for the window: subsets of Space Grotesk, IBM Plex (shipped as Miciri Sans and Miciri Mono) and Noto Sans SC under
+- Offline fonts for the window: subsets of Space Grotesk, Source Sans 3 (Miciri Sans), DM Mono (Miciri Mono) and Noto Sans SC under
   the SIL Open Font License, compiled into the plug-in. They are rebuilt by `scripts/fetch_fonts.py` and checked by the local checks.
 - Installers and zips: Windows installer (with a Simplified Chinese wizard) and zip, macOS package and zip. All unsigned.
 - Documentation: README (English and Chinese), user guide, privacy page, known issues, third-party notices with the full
@@ -102,6 +102,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- English and French labels and headings use Source Sans 3. Readings and their units use DM Mono. Small headings keep their original case.
 - Connect now asks you to turn on input monitoring for the track in your host. Connect and the Gain preparation page explain why you should stay in your usual recording position and keep the mic, stand and gain knob steady once the gain is set.
 - Before each of the four mic directions starts, the large display reminds you there is no need to rush. It is fine to leave words unread when recording stops automatically.
 - The Gain recording screen shows "Wahahahahahahaha!" in large type and suggests singing or reading your own material. The example appears only during recording.
@@ -281,24 +282,12 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - Small text in the plug-in window is easier to read. On the light glass, text of 11.5 px or less and the steps of the step
   bar that are not the current one are drawn at weight 500 instead of 400. In Chinese that covers all of it: labels, the
   mic-type and zoom pickers, status pills, chips, meter scale and marks, card notes, small secondary buttons and the footer.
-  In English the same holds: the proportional text (card notes and other short notes, small secondary buttons, the footer, the
-  step bar) and the monospaced labels, pickers, pills, chips and meter scale are all drawn at 500. In both languages the small
-  labels and the values of the two pickers are one step darker. Dialogs, the detail view, open
-  menus and the meter tooltip are not made heavier; body text, headings, the main buttons and the large readings are
-  unchanged.
+  In English and French, small labels, pickers, pills, chips and meter scales use at least weight 500 on light surfaces.
+  The small labels and the values of the two pickers are one step darker.
 - The embedded body font (Miciri Sans) is now a variable font with weights 400 to 600, so English text that asks for medium
   or semibold is drawn with real glyphs; before, every weight looked like 400. In the detail view this makes the highlighted
   entry of the evidence legend semibold in English, as it already was in Chinese.
-- The embedded monospaced font (Miciri Mono) now comes in two files, Regular (400) and Medium (500), because IBM Plex Mono has no
-  variable version. The small monospaced labels in English (input, mic type, true peak and the other labels, the signal pill, the
-  rate and buffer chips, the meter scale and units) are drawn at weight 500 instead of 400, as the proportional text already
-  was. The two weights have the same character width, so no line wraps or clips differently. The two numbers that ask for
-  weight 600 in the monospaced font (the readings beside the marks on the result bars, and the "Advanced" badge of the current
-  step) are drawn at 500, the nearest weight the font has. In Chinese the same applies to the Latin letters and digits that
-  the interface draws in the monospaced font (the rate chip, the scale numbers, the units and the like): they were Regular and
-  are now Medium, next to Chinese characters that were already at 500. Dialogs and the detail view stay at 400; in the detail
-  table the short notes shown instead of a reading when there is none (such as “not measured”) were drawn at 500 in Chinese
-  and are now at 400 like the readings beside them.
+- Miciri Mono ships as two static files, Regular (400) and Medium (500).
 - Opening the plug-in window again puts you back on the page you left (a step or the report), instead of always starting at
   Connect. The page is reported to the plug-in each time it changes and kept with it, so closing the window loses nothing; a
   plug-in that has never been opened starts at Connect, and a project you load again opens on the page saved with it (see the

@@ -14,6 +14,12 @@ import { readText } from "./lib/files.mjs";
 import { FONT_SAMPLES, fontProblems } from "./lib/fonts.mjs";
 import { readFont } from "../../scripts/checks.d/fonts.mjs";
 
+import { el, fmtNodes, makeT } from "../../web/shared/dom.js";
+import { format, installDicts } from "../../web/shared/i18n.js";
+import shell from "../../web/app/shell/shell-strings.js";
+import flow from "../../web/app/flow/flow-strings.js";
+import report from "../../web/app/report/report-strings.js";
+
 const ROOT = repoRoot();
 const run = createRun("字体加载判读");
 
@@ -98,18 +104,113 @@ run.eq(nameOf(monoMedium, 1), ["Miciri Mono Medium"], "Medium 的族名（nameID
 run.eq(nameOf(monoMedium, 4), ["Miciri Mono Medium"], "Medium 的全名（nameID 4）应是 Miciri Mono Medium");
 run.eq(nameOf(monoMedium, 6), ["MiciriMono-Medium"], "Medium 的 PostScript 名（nameID 6）应是 MiciriMono-Medium");
 run.check(
-    monoMedium.names.every((r) => [0, 7, 13, 14].includes(r.id) || !/plex/i.test(r.value)),
-    "Medium 的 name 表在署名记录（0、7、13、14）之外不得出现保留字体名 Plex",
+    sans.names.every((r) => [0, 7, 13, 14].includes(r.id) || !/source/i.test(r.value)),
+    "Miciri Sans 的 name 表在署名记录（0、7、13、14）之外不得出现保留字体名 Source",
 );
 run.eq(
     nameOf(monoMedium, 0),
     nameOf(monoRegular, 0),
-    "Medium 与 Regular 的版权行（nameID 0）应逐字相同（都是上游 IBM 的那一行）",
+    "Medium 与 Regular 的版权行（nameID 0）应逐字相同（都是上游 DM Mono 的那一行）",
 );
 run.eq(
     [...monoMedium.cmap].sort((a, b) => a - b),
     [...monoRegular.cmap].sort((a, b) => a - b),
     "Medium 与 Regular 的字符集应相同（同一套子集字符）",
 );
+
+// 纯 Node 里只模拟建节点和追加文字，能区分 SVG、HTML 与文本，保留节点身份。
+class TestNode {
+    constructor(tag, ns) {
+        this.tag = tag;
+        this.ns = ns;
+        this.textContent = "";
+    }
+    setAttribute(name, value) {
+        this[name] = value;
+    }
+    cloneNode(deep) {
+        const copy = new TestNode(this.tag, this.ns);
+        if (deep) copy.textContent = this.textContent;
+        return copy;
+    }
+    append(child) {
+        this.textContent += child.textContent;
+    }
+}
+globalThis.Node = TestNode;
+globalThis.document = {
+    createElement: (tag) => new TestNode(tag),
+    createElementNS: (ns, tag) => new TestNode(tag, ns),
+    createTextNode: (textContent) => ({ textContent }),
+};
+try {
+    const node = new TestNode("span");
+    const parts = fmtNodes("A{n}/{x}{word}", { n: node, word: "<b>" });
+    run.check(parts[1] === node, "占位符插入原节点");
+    run.eq(parts.slice(2), ["/", "{x}", "<b>"], "缺值保留占位符，字符串保持文本");
+    installDicts(shell, flow, report);
+    const t = makeT("en");
+    const rendered = (text, vals) => el("span", null, fmtNodes(text, vals, "nodes")).textContent;
+    for (const x of [false, null, undefined, 0, "", ["a", "b"], Symbol("s")]) {
+        const want = String(x);
+        run.eq([rendered("{x}", { x }), format("{x}", { x })], [want, want], "节点保留纯文本值 " + want);
+    }
+    run.eq([rendered("{x}", null), format("{x}", null)], ["{x}", "{x}"], "空参数表保留占位符");
+    run.eq(rendered(null, {}), format(null, {}), "非字符串模板按纯文本转换");
+    run.eq(t(0, {}), "0", "非字符串的缺失词条键沿用纯文本转换");
+    const hidden = Object.defineProperty({}, "v", { value: 7 });
+    run.eq(rendered("{v}", hidden), "7", "节点读取不可枚举的自有属性");
+    run.eq(t("shell.version", hidden), "Synchain 7", "纯文本词条读取不可枚举的自有属性");
+    run.eq(
+        el("span", null, t("shell.version", hidden, "nodes")).textContent,
+        "Synchain 7",
+        "显示词条读取不可枚举的自有属性",
+    );
+    run.eq(rendered("{x}", Object.create({ x: 1 })), "{x}", "忽略原型链里的同名属性");
+    const seven = el("span", null, "7");
+    for (const text of ["{x}/{x}", "{x}/{y}"]) {
+        const nodes = fmtNodes(text, { x: seven, y: seven }, "nodes");
+        run.check(
+            nodes[0] === seven && nodes[2] !== seven && nodes[2] instanceof Node && nodes[2].textContent === "7",
+            "重复引用节点时深克隆 " + text,
+        );
+        run.eq(el("span", null, nodes).textContent, "7/7", "两个位置都有节点文字 " + text);
+    }
+    let n = 0;
+    run.eq(
+        rendered("{x}/{x}", {
+            get x() {
+                return ++n;
+            },
+        }),
+        "1/2",
+        "区间中的每个占位符只读一次",
+    );
+    run.eq(t("shell.about.aria", { v: "0.1.0" }), "Synchain 0.1.0, about Miciri", "关于按钮的无障碍名称仍是纯文本");
+    const prev = t("report.prev", { a: "−1", b: "2" }, "nodes");
+    run.eq(
+        prev.map((x) => (typeof x === "string" ? x : [x.class, x.textContent])),
+        ["Before ", ["num", "−1"], " → Now ", ["num", "2"]],
+        "箭头在两个数值之外",
+    );
+    const label = makeT("fr")("flow.bw.approx", { khz: "1,5" }, "svg").at(-1);
+    run.eq(
+        [label.ns, label.tag, label.class, label.textContent],
+        ["http://www.w3.org/2000/svg", "tspan", "num", "1,5\u00a0kHz"],
+        "频谱图用 tspan 包住读数与单位",
+    );
+    const ratio = t("report.dist.s.closer", { n: 2 }, "nodes")[0];
+    run.eq([ratio.tag, ratio.class, ratio.textContent], ["span", "num", "2/3"], "同意项数和总数共用一个等宽节点");
+    const override = Object.defineProperty({ n: 2 }, "agreementTotal", { value: undefined });
+    run.check(t("report.dist.s.closer", override).startsWith("2/undefined "), "自有属性 undefined 优先于固定值");
+    run.eq(
+        el("span", null, t("report.dist.s.closer", override, "nodes")).textContent,
+        t("report.dist.s.closer", override),
+        "节点词条与纯文本词条读取相同的覆盖值",
+    );
+} finally {
+    delete globalThis.document;
+    delete globalThis.Node;
+}
 
 run.finish();

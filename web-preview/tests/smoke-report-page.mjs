@@ -35,7 +35,7 @@ import { pathToFileURL } from "node:url";
 import { createRun, repoRoot } from "./lib/harness.mjs";
 import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
-import { checkLegibility } from "./lib/legibility.mjs";
+import { checkLegibility, checkFontRoles } from "./lib/legibility.mjs";
 import { pageLayoutProblems } from "./lib/layout.mjs";
 import { readText } from "./lib/files.mjs";
 
@@ -951,6 +951,7 @@ try {
         );
         await page.eval(`${q('[data-part="card-open"][data-card="sib"]')}.click()`);
         await page.waitFor(`!!${q('[data-part="detail"] .dt__notes')}`, { label: "齿音详情" });
+        await checkFontRoles(run, page, FD, lang + " 齿音详情");
         const sn = await text('[data-part="detail"] .dt__notes');
         run.check(
             sn.includes("15–30°") &&
@@ -1226,9 +1227,11 @@ try {
             ],
             [
                 T["report.dist.v.closer"],
-                T["report.dist.s.closer"].replace("{n}", "2"),
+                T["report.dist.s.closer"].replace("{n}", "2").replace("{agreementTotal}", "3"),
                 "near",
-                FLOW_STRINGS[lang]["flow.pr.e.closer"].replace("{n}", "2"),
+                FLOW_STRINGS[lang]["flow.pr.e.closer"]
+                    .replace("{n}", "2")
+                    .replace("{threeReadings}", lang === "zh" ? "三" : lang === "fr" ? "3" : "three"),
             ],
             `${lang}：结论先行：结论词、几项指向它；读屏读原来那一句`,
         );
@@ -1244,7 +1247,7 @@ try {
                 c.querySelector(".sr-only").textContent];
         })()`);
         const sibFull = T["report.ev.say"]
-            .replace("{k}", T["report.ev.sib"])
+            .replace("{k}", T["report.ev.sib"].replace("{highBand}", "6–12"))
             .replace("{s}", T["report.sign.gain-changed"]);
         run.eq(
             sib,
@@ -1364,7 +1367,13 @@ try {
                         await page.eval(`[...${qa(".dist__list .ev")}].map((e) => e.dataset.tip)`),
                         (why || ["—", "—", "—"]).map((k, i) =>
                             T["report.ev.say"]
-                                .replace("{k}", T[["report.ev.dr", "report.ev.plosive", "report.ev.sib"][i]])
+                                .replace(
+                                    "{k}",
+                                    T[["report.ev.dr", "report.ev.plosive", "report.ev.sib"][i]].replace(
+                                        "{highBand}",
+                                        "6–12",
+                                    ),
+                                )
                                 .replace("{s}", T[`report.sign.${k === "—" ? "pending" : k}`]),
                         ),
                         `${label}：原因与全名在悬停说明里`,
