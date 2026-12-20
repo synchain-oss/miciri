@@ -46,17 +46,22 @@ const lastLine = (body) =>
         .at(-1) || "";
 
 /**
- * 改到这些路径的子支线合入前要对它的 head 手动构建一次。只取 CMake、mac、打包与 build / release 两个 workflow：
- * tier-rules.json 的 Full 列表还含全部 workflow 与脚本目录，照用的话只改 workflow 的 PR 也要等一次完整构建。
+ * 改到这些路径的子支线合入前要对它的 head 手动构建一次。只取 CMake、mac、打包、CI 构建脚本与 build / release 两个
+ * workflow：tier-rules.json 的 Full 列表还含全部 workflow 与 scripts/lib，照用的话只改 workflow 的 PR 也要等一次完整构建。
+ * scripts/ci/ 与 scripts/build.ps1 的 mac 分支只在 build-mac 上跑，本机 Windows gates 测不到，所以也在表里。
+ * release.yml 在表里只是为了让改它的 PR 至少构建一次；build.yml 的手动运行不执行 release.yml 本身，它的改动要另行核对。
  * 大小写不敏感，与 gates 定档用的 PowerShell -match 一致。
  */
 export const DISPATCH_PATHS = [
     "(^|/)CMakeLists\\.txt$",
     "\\.cmake$",
     "^cmake/",
+    "^CMakePresets\\.json$",
     "\\.mm$",
     "(^|/)mac/",
     "(^|/)macos/",
+    "^scripts/ci/",
+    "^scripts/build\\.ps1$",
     "^\\.github/workflows/build\\.yml$",
     "^\\.github/workflows/release\\.yml$",
     "^packaging/",
@@ -177,75 +182,98 @@ export function evaluate({
         );
     }
 
-    // 5. 本地 gates
-    const paths = Array.isArray(files) ? changedPaths(files) : null;
-    const tiers = tierRules?.tiers || [];
-    const rank = (t) => tiers.indexOf(t);
-    const g = gates?.data;
-    const why = [];
-    if (!paths) why.push("取不到 PR 的改动文件列表，算不出最低档");
-    if (tiers.length !== 3) why.push("tier-rules.json 读不出三档");
-    // 文件列表被接口截断时按最高档要求
-    const fromFiles = paths && tiers.length === 3 ? (filesTruncated ? tiers[2] : minTierFor(paths, tierRules)) : null;
-    const need = fromFiles ? Math.max(rank(fromFiles), rank(g?.cardTier)) : -1;
-    if (!g) why.push(gatesProblem || `缺当前 head 的 gates 结果 gates-${head}.json`);
-    else {
-        if (g.sha !== head) why.push(`gates 结果的 sha ${short(g.sha)} 不是当前 head ${short(head)}`);
-        if (g.base !== `origin/${pr.base}`) why.push(`gates 的基线是 ${g.base || "（无）"}，不是 origin/${pr.base}`);
-        if (rank(g.tier) < 0) why.push(`gates 结果的档位不认识：${g.tier}`);
-        else if (need >= 0 && rank(g.tier) < need)
+    // 5、6 只管进 feature/* 的子 PR：dev、prod 的 PR 在 pull_request 上跑完整 build.yml，由上面的 required-checks
+    // 核对；gates.ps1 的 -Base 也只收 origin/feature/*，对这些 base 写不出合格的结果文件
+    if (!/^feature\//.test(pr.base)) {
+        const note = `base 是 ${pr.base}，由 required-checks 的完整构建覆盖`;
+        add("local-gates", true, `${note}，不要求本地 gates 结果`);
+        add("manual-build", true, `${note}，不要求手动构建`);
+    } else {
+        // 5. 本地 gates
+        const paths = Array.isArray(files) ? changedPaths(files) : null;
+        const tiers = tierRules?.tiers || [];
+        const rank = (t) => tiers.indexOf(t);
+        const g = gates?.data;
+        const why = [];
+        if (!paths) why.push("取不到 PR 的改动文件列表，算不出最低档");
+        if (tiers.length !== 3) why.push("tier-rules.json 读不出三档");
+        // 文件列表被接口截断时按最高档要求
+        const fromFiles =
+            paths && tiers.length === 3 ? (filesTruncated ? tiers[2] : minTierFor(paths, tierRules)) : null;
+        const need = fromFiles ? Math.max(rank(fromFiles), rank(g?.cardTier)) : -1;
+        if (!g)
             why.push(
-                `gates 跑的是 ${g.tier}，低于按改动重算的最低档 ${tiers[need]}${filesTruncated ? "（文件列表被截断，按最高档要求）" : ""}`,
+                (gatesProblem || `缺当前 head 的 gates 结果 gates-${head}.json`) +
+                    (need >= 0 ? `；按改动至少要 ${tiers[need]} 档（pwsh scripts/gates.ps1 -${tiers[need]}）` : ""),
             );
-        if (!SHA40.test(g.baseSha || "")) why.push("gates 结果没有 40 位的 baseSha，请用当前的 gates.ps1 重跑");
-        else if (!ancestry) why.push(`核对不了 gates 的基线 ${short(g.baseSha)}（compare 接口取不到）`);
-        else if (!ancestry.onLine) why.push(`gates 的基线 ${short(g.baseSha)} 不在当前 origin/${pr.base} 的历史上`);
-        else if (ancestry.gatesBase !== ancestry.prBase)
-            why.push(
-                `gates 算 diff 用的共同祖先 ${short(ancestry.gatesBase)} 不是 PR head 与当前 origin/${pr.base} 的共同祖先 ${short(ancestry.prBase)}：fetch 后在 PR head 上重跑 gates`,
-            );
-        if (!(Number(g.pass) >= 1)) why.push("gates 一项也没通过（pass=0），不算跑过");
-        if (g.exit !== 0 || g.fail !== 0) why.push(`gates 没有通过（exit=${g.exit}，fail=${g.fail}）`);
-        if (g.dirty !== false) why.push("gates 跑在不干净的工作区上，或运行期间 HEAD 变了");
-    }
-    if (why.length) add("local-gates", false, why.join("；"));
-    else {
-        const skipped = (g.gates || []).filter((x) => x.status === "SKIP").map((x) => x.id);
-        add(
-            "local-gates",
-            true,
-            `gates ${g.tier}（最低 ${tiers[need]}）PASS ${g.pass} / SKIP ${g.skip}${skipped.length ? `（${skipped.join("、")}）` : ""}，基线 ${short(g.baseSha)}`,
-        );
-    }
-
-    // 6. 手动构建
-    const hits = paths ? paths.filter((p) => DISPATCH_PATHS.some((r) => r.test(p))) : null;
-    if (!hits) add("manual-build", false, "取不到 PR 的改动文件列表，判断不了要不要手动构建");
-    else if (!hits.length && !filesTruncated)
-        add("manual-build", true, "改动不涉及 CMake、mac、打包与构建 workflow，不需要手动构建");
-    else if (!Array.isArray(dispatchRuns)) add("manual-build", false, "要手动构建，但取不到 build.yml 的手动运行");
-    else {
-        const mine = dispatchRuns
-            .filter(
-                (r) =>
-                    r.event === "workflow_dispatch" &&
-                    String(r.path || "").split("@")[0] === BUILD_WORKFLOW &&
-                    builtSha(r) === head,
-            )
-            .sort((a, b) => (`${a.created_at || ""}|${a.id}` < `${b.created_at || ""}|${b.id}` ? 1 : -1));
-        const okRun = mine.find((r) => r.status === "completed" && r.conclusion === "success");
-        const what = filesTruncated
-            ? "文件列表被截断"
-            : `改到 ${hits.slice(0, 5).join("、")}${hits.length > 5 ? ` 等 ${hits.length} 个路径` : ""}`;
-        if (okRun) add("manual-build", true, `${what}；手动构建 ${okRun.id} 在当前 head 上成功`);
-        else
+        else {
+            if (g.sha !== head) why.push(`gates 结果的 sha ${short(g.sha)} 不是当前 head ${short(head)}`);
+            if (g.base !== `origin/${pr.base}`)
+                why.push(`gates 的基线是 ${g.base || "（无）"}，不是 origin/${pr.base}`);
+            if (rank(g.tier) < 0) why.push(`gates 结果的档位不认识：${g.tier}`);
+            else if (need >= 0 && rank(g.tier) < need)
+                why.push(
+                    `gates 跑的是 ${g.tier}，低于按改动重算的最低档 ${tiers[need]}${filesTruncated ? "（文件列表被截断，按最高档要求）" : ""}：在 PR head 上跑 pwsh scripts/gates.ps1 -${tiers[need]}`,
+                );
+            if (!SHA40.test(g.baseSha || "")) why.push("gates 结果没有 40 位的 baseSha，请用当前的 gates.ps1 重跑");
+            else if (!ancestry) why.push(`核对不了 gates 的基线 ${short(g.baseSha)}（compare 接口取不到）`);
+            else if (!ancestry.onLine) why.push(`gates 的基线 ${short(g.baseSha)} 不在当前 origin/${pr.base} 的历史上`);
+            else if (ancestry.gatesBase !== ancestry.prBase)
+                why.push(
+                    `gates 算 diff 用的共同祖先 ${short(ancestry.gatesBase)} 不是 PR head 与当前 origin/${pr.base} 的共同祖先 ${short(ancestry.prBase)}：fetch 后在 PR head 上重跑 gates`,
+                );
+            if (!(Number(g.pass) >= 1)) why.push("gates 一项也没通过（pass=0），不算跑过");
+            if (g.exit !== 0 || g.fail !== 0) why.push(`gates 没有通过（exit=${g.exit}，fail=${g.fail}）`);
+            if (g.dirty !== false) why.push("gates 跑在不干净的工作区上，或运行期间 HEAD 变了");
+        }
+        if (why.length) add("local-gates", false, why.join("；"));
+        else {
+            const skipped = (g.gates || []).filter((x) => x.status === "SKIP").map((x) => x.id);
             add(
-                "manual-build",
-                false,
-                `${what}，要对当前 head 手动构建一次（gh workflow run build.yml --ref <PR 分支> -f ref=${head}）：${
-                    mine.length ? `最近一次 ${runVerdict(mine[0]) || "成功"}` : "当前 head 还没有手动构建"
-                }`,
+                "local-gates",
+                true,
+                `gates ${g.tier}（最低 ${tiers[need]}）PASS ${g.pass} / SKIP ${g.skip}${skipped.length ? `（${skipped.join("、")}）` : ""}，基线 ${short(g.baseSha)}`,
             );
+        }
+
+        // 6. 手动构建
+        const hits = paths ? paths.filter((p) => DISPATCH_PATHS.some((r) => r.test(p))) : null;
+        if (!hits) add("manual-build", false, "取不到 PR 的改动文件列表，判断不了要不要手动构建");
+        else if (!hits.length && !filesTruncated)
+            add("manual-build", true, "改动不涉及 CMake、mac、打包与构建 workflow，不需要手动构建");
+        else if (!Array.isArray(dispatchRuns)) add("manual-build", false, "要手动构建，但取不到 build.yml 的手动运行");
+        else {
+            // workflow_dispatch 用的是触发分支上那份 build.yml。PR 改了 build.yml（或文件列表被截断、看不全）时，
+            // 只认在 PR 分支上触发的运行（head_sha 也等于 head），别的分支上触发的跑的是旧定义，没验证这次改动
+            const strict = filesTruncated || paths.some((p) => /^\.github\/workflows\/build\.yml$/i.test(p));
+            const mine = dispatchRuns
+                .filter(
+                    (r) =>
+                        r.event === "workflow_dispatch" &&
+                        String(r.path || "").split("@")[0] === BUILD_WORKFLOW &&
+                        builtSha(r) === head &&
+                        (!strict || r.head_sha === head),
+                )
+                .sort((a, b) => (`${a.created_at || ""}|${a.id}` < `${b.created_at || ""}|${b.id}` ? 1 : -1));
+            // 只看同一 head 最近一次运行：更新的失败或还在跑的运行不能被更早的成功盖过
+            const latest = mine[0];
+            const what = filesTruncated
+                ? "文件列表被截断"
+                : `改到 ${hits.slice(0, 5).join("、")}${hits.length > 5 ? ` 等 ${hits.length} 个路径` : ""}`;
+            const how = strict
+                ? `在 PR 分支上触发，改了 build.yml 时别的分支上的运行用的是旧定义，不算：gh workflow run build.yml --ref <PR 分支> -f ref=${head}`
+                : `gh workflow run build.yml --ref <PR 分支> -f ref=${head}`;
+            if (latest && !runVerdict(latest))
+                add("manual-build", true, `${what}；当前 head 最近一次手动构建 ${latest.id} 成功`);
+            else
+                add(
+                    "manual-build",
+                    false,
+                    `${what}，要对当前 head 手动构建一次（${how}）：${
+                        latest ? `最近一次 ${latest.id} ${runVerdict(latest)}` : "当前 head 还没有手动构建"
+                    }`,
+                );
+        }
     }
 
     // 评论清单
@@ -310,7 +338,10 @@ export function evaluate({
  * 就读其中的 gates-<head>.json。返回 { data, from } 或 { problem }；读不出来的文件报原因，不当作没跑过。
  * 原因里不写路径：这段文字可能被贴到 PR 上。
  */
-export function readGates(head, { gatesArg, env = process.env, root = ROOT } = {}) {
+export function readGates(
+    head,
+    { gatesArg, env = process.env, root = ROOT, read = (f) => fs.readFileSync(f, "utf8") } = {},
+) {
     const name = `gates-${head}.json`;
     const dirs = gatesArg ? [gatesArg] : [env.MICIRI_LOG_DIR, path.join(root, "build", "gates")].filter(Boolean);
     for (const d of dirs) {
@@ -321,8 +352,15 @@ export function readGates(head, { gatesArg, env = process.env, root = ROOT } = {
         } catch {
             continue;
         }
+        let text;
         try {
-            const data = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+            text = read(file);
+        } catch (e) {
+            // fs 的 message 带完整路径，只取错误码
+            return { problem: `gates 结果读不出来：${e.code || "读文件失败"}` };
+        }
+        try {
+            const data = JSON.parse(text.replace(/^\uFEFF/, ""));
             if (!data || typeof data !== "object" || Array.isArray(data))
                 return { problem: "gates 结果不是 JSON 对象" };
             return { data, from: gatesArg ? "--gates" : d === env.MICIRI_LOG_DIR ? "MICIRI_LOG_DIR" : "build/gates" };
@@ -813,6 +851,89 @@ export function selfTest() {
             ),
         ),
         bad(
+            "改了 build.yml，只有别的分支上触发的成功运行（跑的是旧定义）",
+            mut(
+                (x) => (
+                    touch(x, ".github/workflows/build.yml"),
+                    (x.gates.data.tier = "Full"),
+                    (x.dispatchRuns = [dispatchRun({ head_sha: BASE })])
+                ),
+            ),
+            "manual-build",
+        ),
+        good(
+            "改了 build.yml，在 PR 分支上触发的手动构建成功",
+            mut(
+                (x) => (
+                    touch(x, ".github/workflows/build.yml"),
+                    (x.gates.data.tier = "Full"),
+                    (x.dispatchRuns = [dispatchRun()])
+                ),
+            ),
+        ),
+        bad(
+            "文件列表被截断，只有别的分支上触发的成功运行",
+            mut(
+                (x) => (
+                    (x.filesTruncated = true),
+                    (x.gates.data.tier = "Full"),
+                    (x.dispatchRuns = [dispatchRun({ head_sha: BASE })])
+                ),
+            ),
+            "manual-build",
+        ),
+        bad(
+            "同一 head 先成功、后来又失败：不跨过新的失败",
+            mut(
+                (x) => (
+                    needBuild(x),
+                    (x.gates.data.tier = "Full"),
+                    (x.dispatchRuns = [
+                        dispatchRun(),
+                        dispatchRun({ id: 43, conclusion: "failure", created_at: "2026-01-01T00:09:00Z" }),
+                    ])
+                ),
+            ),
+            "manual-build",
+        ),
+        good(
+            "同一 head 先失败、后来成功",
+            mut(
+                (x) => (
+                    needBuild(x),
+                    (x.gates.data.tier = "Full"),
+                    (x.dispatchRuns = [
+                        dispatchRun({ id: 41, conclusion: "failure", created_at: "2026-01-01T00:01:00Z" }),
+                        dispatchRun(),
+                    ])
+                ),
+            ),
+        ),
+        bad(
+            "只改 scripts/ci/mac.sh 也要手动构建",
+            mut((x) => (touch(x, "scripts/ci/mac.sh"), (x.gates.data.tier = "Full"))),
+            "manual-build",
+        ),
+        good(
+            "base 是 dev：不要求本地 gates 与手动构建",
+            mut(
+                (x) => (
+                    (x.pr.base = "dev"),
+                    needBuild(x),
+                    (x.gates = null),
+                    (x.gatesProblem = "缺"),
+                    (x.dispatchRuns = []),
+                    (x.checkRuns = x.checkRuns.filter((r) => r.name !== "compliance"))
+                ),
+            ),
+            (e) => e.ready && e.checks.filter((c) => /^(local-gates|manual-build)$/.test(c.id)).every((c) => c.ok),
+        ),
+        good(
+            "档位偏低时提示用哪一档重跑",
+            mut((x) => touch(x, "src/core/level/Level.cpp")),
+            (e) => e.checks.some((c) => c.id === "local-gates" && !c.ok && /gates\.ps1 -Standard/.test(c.detail)),
+        ),
+        bad(
             "手动构建是旧 head 的",
             mut(
                 (x) => (
@@ -912,7 +1033,10 @@ function dispatchPathCases() {
         "cmake/x.txt",
         "a/b.cmake",
         "src/mac/Bridge.mm",
-        "scripts/ci/mac/x.sh",
+        "scripts/ci/mac.sh",
+        "scripts/ci/mac/pluginval-macos.sha256",
+        "scripts/build.ps1",
+        "CMakePresets.json",
         "src/macos/x.h",
         ".github/workflows/build.yml",
         ".github/workflows/release.yml",
@@ -946,6 +1070,13 @@ function readGatesCases(head) {
         const other = path.join(dir, "other.json");
         fs.writeFileSync(other, "{ broken");
         const broken = readGates(head, { gatesArg: other, env });
+        const denied = readGates(head, {
+            gatesArg: other,
+            env,
+            read: (f) => {
+                throw Object.assign(new Error(`EACCES: permission denied, open '${f}'`), { code: "EACCES" });
+            },
+        });
         return [
             {
                 label: "readGates：没有结果文件报缺",
@@ -962,6 +1093,11 @@ function readGatesCases(head) {
                 label: "readGates：坏 JSON 报读不出来，不当作没跑过",
                 bad: true,
                 passed: /读不出来/.test(broken.problem || ""),
+            },
+            {
+                label: "readGates：读文件出错只报错误码，不带本机路径",
+                bad: true,
+                passed: /EACCES/.test(denied.problem || "") && !denied.problem.includes(dir),
             },
         ];
     } finally {

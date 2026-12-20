@@ -56,7 +56,7 @@
 - 评审 bot：`claude-pr-review`（`claude-review.yml`，常规 PR 用 Sonnet，只有改到 `src/core/voice`、`src/core/room`、`src/core/direction`、`src/core/decide`、`src/session` 的 PR 用 Opus，由 `scripts/review-bot.mjs` 的 `model` 子命令判定）与 `pr-agent-claude`（共享 workflow，各个 base 上都是唯一的 pr-agent，`secondary_on_bases` 为 `[]`）。`deepseek-review.yml` 保留但不启用，只能手动触发。三者都不是 required check。
 - 每轮固定步骤：等 bot 在当前 head 上跑完 → 一次处理完全部意见（【红旗】【重要】只能修复或由维护者豁免；【建议】采纳、写明不改的理由或开 issue）→ 重跑 gates → 先贴「评审处置汇总」再推送，每轮只推一次。三轮仍不干净交给维护者。
 - 合并判据只解析 bot 的机读尾注 `<!-- miciri-review v1 red=N important=N suggest=N -->`，不数正文里的字样。尾注 red 或 important 大于 0 时，`claude-pr-review` 照发总结之后判红，check 的状态与尾注一致。
-- `node scripts/maintainer/pr-merge.mjs check --pr <n> [--gates <文件或目录>]`（只读，在已 fetch 到当前 `feature/v1` 的主 clone 上运行）核对六项：当前 head 上的 bot 尾注 `red=0 important=0`、`pr-agent-claude` 在当前 head 上已完成且成功、所有 thread 已 resolved、required checks 全绿、当前 head 的本地 gates 结果（档位不低于按改动重算的最低档、无 FAIL、基线与当前 `feature/v1` 对得上）、改到 CMake / mac / 打包 / `build.yml` / `release.yml` 时当前 head 有成功的手动构建；并把全部评论及处置状态列成 JSON。它不替代逐条阅读。
+- `node scripts/maintainer/pr-merge.mjs check --pr <n> [--gates <文件或目录>]`（只读，在已 fetch 到当前 `feature/v1` 的主 clone 上运行）核对六项：当前 head 上的 bot 尾注 `red=0 important=0`、`pr-agent-claude` 在当前 head 上已完成且成功、所有 thread 已 resolved、required checks 全绿、当前 head 的本地 gates 结果（档位不低于按改动重算的最低档、无 FAIL、基线与当前 `feature/v1` 对得上）、改到 CMake / mac / `scripts/ci/` / `scripts/build.ps1` / 打包 / `build.yml` / `release.yml` 时当前 head 最近一次手动构建成功（改了 `build.yml` 的要在 PR 分支上触发）；后两项只对进 `feature/*` 的 PR 要求；并把全部评论及处置状态列成 JSON。它不替代逐条阅读。
 
 ## 3. 本地 gates 与静态检查
 
