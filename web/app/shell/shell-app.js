@@ -326,7 +326,7 @@ export function createShell(o) {
         if (request !== langRequest) return;
         pendingLang = null;
         if (!failed) {
-            if (!LANGS.includes(state?.lang)) nativeLang = code;
+            nativeLang = code;
             return;
         }
         if (nativeLang === code) return;

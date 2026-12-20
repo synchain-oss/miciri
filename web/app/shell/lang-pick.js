@@ -116,12 +116,13 @@ export function createLangPick(o) {
         );
     }
 
-    // 挂在 document 的捕获阶段：焦点落到空白处（点了这一层的空白）时方向键与 Esc 照样有效，
+    // 挂在 document 的捕获阶段：焦点落到空白处（点了这一层的空白）时方向键、回车与 Esc 照样有效，
     // 页面上别的全局按键处理在这一层打开期间也收不到这几个键
     function onKey(e) {
         // 组合键留给宿主和系统，只有 Shift+Tab 属于这里的焦点循环。
         if (!ov || e.ctrlKey || e.metaKey || e.altKey || (e.shiftKey && e.key !== "Tab")) return;
-        if (e.key === "Escape") {
+        // 焦点在按钮上时，回车归那枚按钮
+        if (e.key === "Escape" || (e.key === "Enter" && !rows().includes(doc.activeElement))) {
             e.preventDefault();
             e.stopPropagation();
             o.onPick(primary);

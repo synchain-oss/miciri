@@ -386,6 +386,27 @@ try {
     run.eq(await htmlLang(), "en", "较早的切换失败，界面仍是后来选的英文");
     run.eq(await toastKey(), null, "较早的切换失败时不弹提示");
 
+    // 换语言成功的回执比快照先到：这时再换一次而失败，要回到刚换成的语言，不是更早的那一种
+    await load("?langPick=1", "zh-CN");
+    await stub(`(code) => ({ ok: code === "fr" })`);
+    await click(`${LP} button[data-lang="fr"]`);
+    await expectGone("选了法语，回执成功，快照还没来");
+    await sleep(100);
+    await click('.lang [data-lang="en"]');
+    await page.waitFor(`${q('[data-part="toast"]')}?.dataset.state === "shell.err.generic"`, {
+        label: "第二次切换失败应弹提示",
+    });
+    run.eq(await htmlLang(), "fr", "第二次切换失败：回到刚换成的法语");
+
+    // 点了空白处、焦点不在按钮上时，回车同样选预选的那一枚
+    await load("?langPick=1", "zh-CN");
+    await page.eval(`${FD}.activeElement.blur()`);
+    run.eq(await key("Enter", "shiftKey: true,"), true, "shiftKey+Enter 应放行");
+    run.eq(await shown(), true, "组合键不收起选语言页");
+    await key("Enter");
+    await expectGone("焦点在空白处时按回车");
+    run.eq(await langCalls(), ['setLang:["zh"]'], "焦点在空白处时按回车，选的是预选的中文");
+
     // ---- ⑦ 与已经打开的指南和模态窗叠放 ----
     await load("", "zh-CN");
     await click('[data-part="help"]');

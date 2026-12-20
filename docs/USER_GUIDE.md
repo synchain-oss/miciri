@@ -72,8 +72,8 @@ To remove it, delete the installed items. A macOS package has no uninstaller.
 - Leave the DAW playing or monitoring in real time while you test. Miciri does not run tests during an offline render.
 
 The first time the window opens, it asks for the interface language: three rows (中文, English, Français) with your system
-language preselected (English if your system uses another language). Click a row, or just press Enter. It does not ask again;
-use the language buttons in the top-right corner to change it later.
+language preselected (English if your system uses another language). Click a row, or press Enter or Esc to take the
+preselected one. It does not ask again; use the language buttons in the top-right corner to change it later.
 
 After that the window shows a large level meter. Press Start and read the example sentence on screen. When the meter moves, the signal is arriving.
 
