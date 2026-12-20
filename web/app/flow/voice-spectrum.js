@@ -120,7 +120,7 @@ export function voiceSpectrumBlock(bw, bands, t, opts = {}) {
     ].flatMap(([hz, key, vars]) => {
         if (!hz) return [];
         const x = clamp(xAt(hz), left, right);
-        return [{ x, labelX: clamp(x, left + 52, right - 52), text: t(key, vars) }];
+        return [{ x, labelX: clamp(x, left + 52, right - 52), text: t(key, vars, "svg") }];
     });
     // 两个标签靠得太近时分两行，虚线仍留在各自的频率位置。
     const stackedLabels = cutoffs.length === 2 && Math.abs(cutoffs[0].labelX - cutoffs[1].labelX) < 104;

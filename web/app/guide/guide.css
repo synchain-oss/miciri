@@ -33,7 +33,7 @@
 
 .guide-call__title {
     margin: 0 0 var(--sp-6);
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
     font-size: var(--fs-160);
     color: var(--txt-dark-1);
@@ -49,9 +49,9 @@
 
 .guide-call__hint {
     margin: var(--sp-8) 0 0;
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-105);
-    letter-spacing: var(--mono-ls-pill);
+    letter-spacing: var(--label-ls, var(--mono-ls-pill));
     color: var(--txt-dark-btn);
 }
 
@@ -69,6 +69,9 @@
     gap: var(--sp-10);
 }
 
+.guide-call__step:is(:lang(en), :lang(fr)) {
+    font-weight: var(--fw-ui); /* 导览浮层是深色面，--fw-ui 在这里是 400，与里面的 .num 一致 */
+}
 .guide-call__step {
     font-family: var(--ff-mono);
     font-size: var(--fs-105);

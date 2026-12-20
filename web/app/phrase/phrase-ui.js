@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { el, svg } from "../../shared/dom.js";
+import { el, svg, num } from "../../shared/dom.js";
 import { fixed, integer, withUnit } from "../../shared/numfmt.js";
 import { signed } from "../flow/flow-core.js";
 import { ENUM_PHRASE_CHECK_ITEM } from "../../shared/bridge-api.js";
@@ -143,14 +143,18 @@ const dbOr = (t, value) => (Number.isFinite(value) ? withUnit(signed(value), "dB
 function reading(t, row, result) {
     const { id, delta } = row;
     if (id === "distance")
-        return t("phrase.check.distance-reading", {
-            level: dbOr(t, result.levelDeltaDb),
-            low: dbOr(t, result.lowDeltaDb),
-        });
+        return t(
+            "phrase.check.distance-reading",
+            {
+                level: dbOr(t, result.levelDeltaDb),
+                low: dbOr(t, result.lowDeltaDb),
+            },
+            "nodes",
+        );
     if (!Number.isFinite(delta)) return t("phrase.measure.missing");
-    if (id === "pitch") return t("phrase.semitones", { n: signed(delta) });
-    if (id === "rate") return t("phrase.rate-value", { n: integer(delta * 100) });
-    return dbOr(t, delta);
+    if (id === "pitch") return t("phrase.semitones", { n: signed(delta) }, "nodes");
+    if (id === "rate") return t("phrase.rate-value", { n: integer(delta * 100) }, "nodes");
+    return [num(dbOr(t, delta))];
 }
 
 // 合格区间的文字（浮层里用）：对称项写成 −容差 … +容差；语速按 log2 容差换回百分比，两端不对称
@@ -170,11 +174,11 @@ function tolerance(t, row) {
 // 规则只写一行：浮层要能放在第一行上方或下方而不盖住上面那排开关
 function distanceTip(t, result) {
     const gate = (value) =>
-        Number.isFinite(value) ? t("phrase.tip.threshold", { n: withUnit(fixed(value, 1), "dB") }) : null;
+        Number.isFinite(value) ? t("phrase.tip.threshold", { n: withUnit(fixed(value, 1), "dB") }, "nodes") : null;
     return {
         pairs: [
-            [t("phrase.axis.level", { n: dbOr(t, result.levelDeltaDb) }), gate(result.distanceLevelLimitDb)],
-            [t("phrase.axis.low", { n: dbOr(t, result.lowDeltaDb) }), gate(result.distanceLowSupportDb)],
+            [t("phrase.axis.level", { n: dbOr(t, result.levelDeltaDb) }, "nodes"), gate(result.distanceLevelLimitDb)],
+            [t("phrase.axis.low", { n: dbOr(t, result.lowDeltaDb) }, "nodes"), gate(result.distanceLowSupportDb)],
         ],
         note: t("phrase.tip.distance-rule"),
         lead: "value",
@@ -191,7 +195,7 @@ function tip(t, row, result, id) {
             : {
                   pairs: [
                       [t("phrase.tip.actual"), reading(t, row, result)],
-                      range ? [t("phrase.tip.range"), range] : null,
+                      range ? [t("phrase.tip.range"), [num(range)]] : null,
                   ].filter(Boolean),
                   note: null,
                   lead: "label",
@@ -231,8 +235,8 @@ function value(t, row, result, id) {
     return el(
         "span",
         { id, class: "phr__value phr__value--pair" },
-        el("span", { text: t("phrase.axis.level", { n: dbOr(t, result.levelDeltaDb) }) }),
-        el("span", { text: t("phrase.axis.low", { n: dbOr(t, result.lowDeltaDb) }) }),
+        el("span", { text: t("phrase.axis.level", { n: dbOr(t, result.levelDeltaDb) }, "nodes") }),
+        el("span", { text: t("phrase.axis.low", { n: dbOr(t, result.lowDeltaDb) }, "nodes") }),
     );
 }
 
@@ -298,7 +302,7 @@ function comparisonCard(t, result, checks, detailsOpen) {
             "header",
             { class: "phr__result-head" },
             el("h3", { text: t("phrase.result." + model.conclusion) }),
-            el("span", { class: "phr__round", text: t("phrase.round", { n: integer(result.takeIndex) }) }),
+            el("span", { class: "phr__round", text: t("phrase.round", { n: integer(result.takeIndex) }, "nodes") }),
         ),
         model.actions.map((action) => el("p", { text: t("phrase.action." + action) })),
         el(

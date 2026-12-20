@@ -678,6 +678,11 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 pitch: actualRange(semi(num("−0.4")), semi(span("−1.0", "+1.0"))),
                 rate: actualRange(pct("160"), pct(span("84", "119"))),
             };
+            // 浮层单元格可能含 .num；只读外层单元格和注释，悬停与聚焦共用。
+            const tipTexts = (id) =>
+                page.eval(
+                    `[...${tipOf(id)}.querySelectorAll(".phr__tip-grid > span, .phr__tip-note")].map(n => n.textContent).filter(Boolean)`,
+                );
             run.eq(await page.eval(`getComputedStyle(${tipOf("level")}).opacity`), "0", `${lang}：浮层平时透明`);
             for (const id of ENUM_PHRASE_CHECK_ITEM) {
                 run.eq(
@@ -691,10 +696,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 await page.waitFor(
                     `${tipShown(id)} && getComputedStyle(${part("phrase-row-" + id)}).translate === "0px -1px"`,
                 );
-                const texts = await page.eval(
-                    `[...${tipOf(id)}.querySelectorAll("span, p")].map(n => n.textContent).filter(Boolean)`,
-                );
-                run.eq(texts, tipWants[id], `${lang} ${id}：悬停出浮层，写实际值与合格区间`);
+                run.eq(await tipTexts(id), tipWants[id], `${lang} ${id}：悬停出浮层，写实际值与合格区间`);
                 run.eq(
                     await page.eval(`getComputedStyle(${part("phrase-row-" + id)}).translate`),
                     "0px -1px",
@@ -736,11 +738,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
             }
             run.check(reached, `${lang}：Tab 能走到结果行`);
             await page.waitFor(tipShown("pitch"));
-            run.eq(
-                await page.eval(`[...${tipOf("pitch")}.querySelectorAll("span")].map(n => n.textContent)`),
-                tipWants.pitch,
-                `${lang}：键盘聚焦到行时出同一个浮层`,
-            );
+            run.eq(await tipTexts("pitch"), tipWants.pitch, `${lang}：键盘聚焦到行时出同一个浮层`);
             run.eq(
                 await page.eval(`getComputedStyle(${tipOf("level")}).opacity`),
                 "0",

@@ -35,7 +35,7 @@
     display: flex;
     align-items: center;
     gap: var(--sp-8);
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
     font-size: var(--fs-200);
     color: var(--txt-dark-1);
@@ -107,10 +107,10 @@
     border-bottom: 1px solid rgba(var(--wh), 0.1);
 }
 .dt__tbl thead th {
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-95);
     font-weight: 400;
-    letter-spacing: var(--mono-ls-tag);
+    letter-spacing: var(--label-ls, var(--mono-ls-tag));
     color: var(--txt-dark-3);
 }
 .dt__tbl th:first-child {
@@ -124,6 +124,13 @@
     font-weight: var(--fw-ui);
     font-variant-numeric: tabular-nums;
     color: var(--txt-dark-1);
+}
+.dt__num b.dt__na {
+    font-family: var(--ff-heading);
+}
+.dt i.dt__times {
+    font-family: var(--ff-label);
+    letter-spacing: var(--label-ls, var(--mono-ls-ui));
 }
 .dt__tbl td i {
     margin-left: var(--sp-4);
@@ -226,7 +233,7 @@
 }
 .dt__zoom {
     min-width: 78px;
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-100);
     font-variant-numeric: tabular-nums;
     text-align: right;

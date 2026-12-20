@@ -41,7 +41,7 @@ export const tv = (t, vars) =>
     Object.fromEntries(
         Object.entries(vars).map(([k, v]) => [k, v && typeof v === "object" && "word" in v ? t(v.word) : v]),
     );
-const tt = (t, key, vars) => t(key, tv(t, vars));
+const tt = (t, key, vars) => t(key, tv(t, vars), "nodes");
 
 /** 原生 append 会把 null 写成文字“null”：这里统一滤掉空值。 */
 const add = (parent, ...kids) =>
@@ -92,21 +92,15 @@ function peek(state, id, pos, ctx) {
     const segs = peekSegments(state, id);
     const [icon, tone] = STATE_ICON[st];
     const kids = [];
-    const summary = [];
     segs.forEach((g, n) => {
-        const text = tt(t, g.key, g.vars);
-        summary.push(text);
         if (n) kids.push(el("span", { text: "·" }));
-        kids.push(el("span", { text }));
+        kids.push(el("span", { text: tt(t, g.key, g.vars) }));
     });
     // 下面那张未做的卡写“下一步：X · 约 N 秒”
     if (pos === "down" && id !== REPORT && st !== "done" && st !== "stale" && st !== "fail") {
         const sec = state.steps && state.steps[id] ? Math.round(state.steps[id].durationSec) : 0;
         kids.length = 0;
-        const text = t("flow.stk.next", { name: stepName(t, id), n: sec });
-        summary.length = 0;
-        summary.push(text);
-        kids.push(el("span", { text }));
+        kids.push(el("span", { text: t("flow.stk.next", { name: stepName(t, id), n: sec }, "nodes") }));
     }
     const arrow = ic("up", 14);
     arrow.setAttribute("class", "stk__go");
@@ -144,8 +138,9 @@ function banner(b, ctx) {
 const BANDWIDTH_MESSAGE = "pn__bw-msg";
 function bandwidthNote(messages, t, part, { short = false } = {}) {
     const text = ({ key, vars }) => t(key, vars);
+    const visible = ({ key, vars }) => t(key, vars, "nodes");
     const line = (tag, m, aria = null) =>
-        el(tag, { class: BANDWIDTH_MESSAGE, aria, text: text((short && shortBandwidthMessage(m)) || m) });
+        el(tag, { class: BANDWIDTH_MESSAGE, aria, text: visible((short && shortBandwidthMessage(m)) || m) });
     const barText = (items) =>
         short
             ? [
@@ -272,7 +267,7 @@ const eyebrow = (state, ctx, id) => {
     const ids = visibleSteps(state);
     return el("span", {
         class: "sc-eyebrow",
-        text: ctx.t("flow.pn.step", { n: ids.indexOf(id) + 1, total: ids.length + 1 }),
+        text: ctx.t("flow.pn.step", { n: ids.indexOf(id) + 1, total: ids.length + 1 }, "nodes"),
     });
 };
 export const ctaBtn = (ctx, key, on, o = {}) =>
@@ -400,7 +395,7 @@ function connectPage(state, ctx) {
             spectrum ? el("div", { class: "dg__head" }, heading) : heading,
             sentence(),
             spectrum ? null : result(),
-            el("p", { class: "pn__lead", role: "status", aria: { live: "polite" }, text: t(d.b, names) }),
+            el("p", { class: "pn__lead", role: "status", aria: { live: "polite" }, text: t(d.b, names, "nodes") }),
             spectrum ? null : cta,
         );
         add(
@@ -414,7 +409,7 @@ function connectPage(state, ctx) {
                         "div",
                         { class: "pn__row" },
                         el("span", { class: "k", text: t(k) }),
-                        el("span", { class: "v", text: t(v, names) }),
+                        el("span", { class: "v", text: t(v, names, "nodes") }),
                     ),
                 ),
             ),
@@ -435,7 +430,7 @@ function connectPage(state, ctx) {
                           "span",
                           { class: "sc-chip" },
                           ic("stale", 12),
-                          el("span", { text: t("flow.pn.dur", { n: sec }) }),
+                          el("span", { text: t("flow.pn.dur", { n: sec }, "nodes") }),
                       )
                     : null,
             ),
@@ -514,7 +509,7 @@ function connectPage(state, ctx) {
                 "div",
                 { class: "pn__row" },
                 el("span", { class: "k", text: t("flow.cn.buf") }),
-                el("span", { class: "v", text: t("flow.cn.smp", { n: dev.bufferSize || 0 }) }),
+                el("span", { class: "v", text: t("flow.cn.smp", { n: dev.bufferSize || 0 }, "nodes") }),
             ),
         ),
     );
@@ -546,7 +541,7 @@ function prepPage(state, id, ctx) {
                 el(
                     "div",
                     {},
-                    el("div", { text: t(h.key, p.vars && { ...p.vars, ...h.vars }) }),
+                    el("div", { text: t(h.key, p.vars && { ...p.vars, ...h.vars }, "nodes") }),
                     h.list ? el("div", { class: "pn__words", text: t(h.list) }) : null,
                 ),
             ),
@@ -571,12 +566,12 @@ function prepPage(state, id, ctx) {
                       "span",
                       { class: "sc-chip" },
                       ic("stale", 12),
-                      el("span", { text: t("flow.pn.dur", { n: p.sec }) }),
+                      el("span", { text: t("flow.pn.dur", { n: p.sec }, "nodes") }),
                   )
                 : null,
         ),
-        el("h2", { class: "pn__title", text: t(prepKey(`flow.pp.${k}.t`, p), p.vars) }),
-        el("p", { class: "pn__lead", text: t(prepKey(`flow.pp.${k}.l`, p), p.vars) }),
+        el("h2", { class: "pn__title", text: t(prepKey(`flow.pp.${k}.t`, p), p.vars, "nodes") }),
+        el("p", { class: "pn__lead", text: t(prepKey(`flow.pp.${k}.l`, p), p.vars, "nodes") }),
         recDistLine(p.rec, ctx),
         el("div", {}, el("span", { class: "sc-eyebrow", text: t("flow.pn.how") }), how),
         el(
@@ -599,7 +594,7 @@ function prepPage(state, id, ctx) {
         el(
             "div",
             { class: "pn__list" },
-            p.items.map((key) => el("div", { class: "pn__row" }, el("span", { text: t(key, itemVars) }))),
+            p.items.map((key) => el("div", { class: "pn__row" }, el("span", { text: t(key, itemVars, "nodes") }))),
         ),
         // 几句提醒（指向：可选，又要在调增益之前做，念不完也没关系；增益：之后别再动位置）放在右边这张卡里：
         // 左边这一页的步骤已经占满了高度
@@ -623,7 +618,12 @@ export function recDistLine(rec, ctx) {
         "div",
         { class: "recd", data: { part: "rec-dist" } },
         ic("pos", 14),
-        el("div", {}, el("b", { text: ctx.t(rec.key, rec.vars) }), el("span", { text: ctx.t("flow.rd.note") })),
+        el(
+            "div",
+            {},
+            el("b", { text: ctx.t(rec.key, rec.vars, "nodes") }),
+            el("span", { text: ctx.t("flow.rd.note") }),
+        ),
     );
 }
 
@@ -650,7 +650,7 @@ export function resultCard(card, big, multi, ctx) {
         confText = [t("flow.cf.none")];
     } else if (card.retest || card.why) {
         confTone = "amber";
-        confText = [t("flow.cf.retry"), card.why ? t(card.why, { need: card.need }) : null];
+        confText = [t("flow.cf.retry"), card.why ? t(card.why, { need: card.need }, "nodes") : null];
     } else if (card.doubt) {
         // 原本会写“可信”的卡，结论本身存疑（增益偏小时的底噪）：底部和卡顶一样写“存疑”、灰色。
         // 过期、没测、需要重测的分支优先，上面已经处理
@@ -670,7 +670,7 @@ export function resultCard(card, big, multi, ctx) {
         card.count
             ? el("div", { class: "rc__note", data: { part: "count" }, text: tt(t, card.count.key, card.count.vars) })
             : null,
-        card.prev ? el("div", { class: "rc__prev", text: t("report.prev", card.prev) }) : null,
+        card.prev ? el("div", { class: "rc__prev", text: t("report.prev", card.prev, "nodes") }) : null,
         el(
             "div",
             { class: "rc__conf", data: { ok: confTone === "amber" ? "0" : "1" } },
@@ -766,7 +766,11 @@ export function radar(v, ctx) {
         el("div", { class: "radar", data: { part: "radar" } }, chart, [0, 1, 2, 3].map(label)),
         el("div", {
             class: "radar__ring",
-            text: t("flow.dir.ring", { rings: RADAR_RINGS_DB.map((d) => fmtDb(d, 0)).join(t("flow.list.sep")) }),
+            text: t(
+                "flow.dir.ring",
+                { rings: RADAR_RINGS_DB.map((d) => fmtDb(d, 0)).join(t("flow.list.sep")) },
+                "nodes",
+            ),
         }),
     ];
 }
@@ -828,7 +832,7 @@ function bandwidthChart(bw, t) {
                       x: clamp(cutoff, left + 46, right - 46),
                       y: 13,
                       "text-anchor": "middle",
-                      text: t("flow.bw.approx", { khz: kHz(bw.cutoffHz) }),
+                      text: t("flow.bw.approx", { khz: kHz(bw.cutoffHz) }, "svg"),
                   }),
               ],
     );
@@ -844,7 +848,7 @@ function bandwidthBlock(bw, t) {
         el("h3", { class: "sc-eyebrow", text: t("flow.bw.title") }),
         bandwidthChart(bw, t),
         el("small", { text: t("flow.bw.caption") }),
-        el("p", { text: t("flow.bw.quietCutoff", { khz: kHz(bw.cutoffHz) }) }),
+        el("p", { text: t("flow.bw.quietCutoff", { khz: kHz(bw.cutoffHz) }, "nodes") }),
     );
 }
 
@@ -931,7 +935,11 @@ function resultPage(state, id, m, ctx) {
             viz,
             el("span", {
                 class: "sc-eyebrow sc-eyebrow--units",
-                text: t(v.title, { lo: fmtDb(state.bands.tpQuietDbfs, 0), hi: fmtDb(state.bands.tpLoudDbfs, 0) }),
+                text: t(
+                    v.title,
+                    { lo: fmtDb(state.bands.tpQuietDbfs, 0), hi: fmtDb(state.bands.tpLoudDbfs, 0) },
+                    "nodes",
+                ),
             }),
             bandsViz(v, ctx),
         );

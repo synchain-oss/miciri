@@ -417,7 +417,7 @@ try {
         await lp.eval(
             `(() => { const e = ${FD}.querySelector('[data-part="scale-lock"]'); return [e.hidden, e.textContent]; })()`,
         ),
-        [false, T.zh["common.scale.lockedLegacy"]],
+        [false, T.zh["common.scale.lockedLegacy"].replace("{fullScale}", "100")],
         "旧语义下应显示锁定提示",
     );
     await checkLegibility(run, lp, FD, "外壳（旧语义锁定提示）");

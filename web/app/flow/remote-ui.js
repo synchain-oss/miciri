@@ -43,6 +43,10 @@ export function createRemote(o) {
     const onStop = o.onStop || (() => {});
     let canEnd = false;
     const tr = (m) => (m ? t(m.key, tv(t, m.vars)) : "");
+    // 轮询时只在整句变动后重建，避免反复触发读屏公告。
+    const setMessage = (node, m) => {
+        if (node && node.textContent !== tr(m)) node.replaceChildren(...(m ? t(m.key, tv(t, m.vars), "nodes") : []));
+    };
     let shape = "";
     let refs = null;
     let lvl = rest();
@@ -117,7 +121,12 @@ export function createRemote(o) {
                       "div",
                       { class: "rm__cnt" },
                       r.num,
-                      r.num ? el("span", { class: "rm__unit", text: tr(m.unit) || t("flow.rm.sec") }) : null,
+                      r.num
+                          ? el("span", {
+                                class: m.unit ? "rm__unit" : "rm__unit rm__seconds",
+                                text: tr(m.unit) || t("flow.rm.sec"),
+                            })
+                          : null,
                       r.aux,
                   )
                 : null;
@@ -129,7 +138,8 @@ export function createRemote(o) {
                   zone
                       ? el("span", {
                             style: { left: `${(ratio(zone.lo, BAR_FLOOR) * 100).toFixed(1)}%` },
-                            text: t("flow.rm.zone", { lo: fmtDb(zone.lo, 0), hi: fmtDb(zone.hi, 0) }),
+                            class: "rm__target",
+                            text: t("flow.rm.zone", { lo: fmtDb(zone.lo, 0), hi: fmtDb(zone.hi, 0) }, "nodes"),
                         })
                       : null,
                   el("span", { style: { right: "0" }, text: withUnit("0", "dB") }),
@@ -223,25 +233,23 @@ export function createRemote(o) {
     }
 
     function patch(m) {
-        setText(refs.cmd, tr(m.cmd));
+        setMessage(refs.cmd, m.cmd);
         if (refs.words) setText(refs.words, t(m.words, tv(t, m.wordsVars)));
-        if (refs.sub) setText(refs.sub, tr(m.sub));
-        if (refs.sub2) setText(refs.sub2, tr(m.sub2));
-        if (refs.keep) setText(refs.keep, tr(m.keep));
+        if (refs.sub) setMessage(refs.sub, m.sub);
+        if (refs.sub2) setMessage(refs.sub2, m.sub2);
+        if (refs.keep) setMessage(refs.keep, m.keep);
         if (refs.num) setText(refs.num, String(m.count));
-        if (refs.aux) setText(refs.aux, tr(m.aux));
-        if (refs.need) setText(refs.need, tr(m.need));
+        if (refs.aux) setMessage(refs.aux, m.aux);
+        if (refs.need) setMessage(refs.need, m.need);
         canEnd = !!(m.end && m.end.can);
         if (refs.end) {
             setAttr(refs.end, "aria-disabled", canEnd ? "false" : "true");
             setAttr(refs.end, "data-ready", canEnd ? "1" : "0");
         }
         if (refs.eb)
-            setText(
+            setMessage(
                 refs.eb,
-                m.eyebrow
-                    ? tr(m.eyebrow)
-                    : t("flow.rm.step", { name: t(`flow.step.${STEP_KEY[m.step]}`), n: m.stepNo }),
+                m.eyebrow ?? { key: "flow.rm.step", vars: { name: t(`flow.step.${STEP_KEY[m.step]}`), n: m.stepNo } },
             );
         if (refs.dots && m.dots) {
             [...refs.dots.children].forEach((d, i) => {

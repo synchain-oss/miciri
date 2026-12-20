@@ -94,7 +94,7 @@
     min-height: 44px;
     padding: var(--sp-8) var(--sp-18);
     gap: var(--sp-8);
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-size: var(--fs-140);
     font-weight: 600;
     color: var(--sem-violet-title);
@@ -343,10 +343,10 @@
     border: 1px solid var(--card-border);
     background: var(--card-bg);
     color: var(--txt-label);
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-110);
     font-weight: var(--fw-ui);
-    letter-spacing: var(--mono-ls-tag);
+    letter-spacing: var(--label-ls, var(--mono-ls-tag));
     line-height: 1.4;
     white-space: nowrap;
 }
@@ -574,7 +574,7 @@
     border: 1px solid rgba(var(--wh), 0.16);
     box-shadow: var(--dark-toast-shadow);
     color: var(--txt-dark-2);
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-105);
     font-weight: var(--fw-ui);
     line-height: 15px;

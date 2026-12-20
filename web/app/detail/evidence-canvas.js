@@ -158,7 +158,7 @@ export function createEvidence(o) {
         const pal = palette();
         kinds.forEach((k, i) => pal.kind[k] && (shapes[i].style.color = pal.kind[k]));
         reset.textContent = t("detail.ev.reset");
-        hint.textContent = t("detail.ev.hint");
+        hint.replaceChildren(...t("detail.ev.hint", null, "nodes"));
         cv.setAttribute(
             "aria-label",
             data ? t(kinds.length ? "detail.ev.aria.ev" : "detail.ev.aria", { d: fixed(data.durationSec, 1) }) : "",
@@ -237,8 +237,8 @@ export function createEvidence(o) {
         ticks.labels.forEach((s, i) =>
             axis.append(el("span", { text: withUnit(s, "s"), style: { left: `${(i * 100) / (TICKS - 1)}%` } })),
         );
-        zoom.textContent = t("detail.ev.zoom", { z: zoomText(view) });
-        vzoom.textContent = t("detail.ev.vzoom", { z: vzoomText(vz) });
+        zoom.replaceChildren(...t("detail.ev.zoom", { z: zoomText(view) }, "nodes"));
+        vzoom.replaceChildren(...t("detail.ev.vzoom", { z: vzoomText(vz) }, "nodes"));
         reset.setAttribute("aria-disabled", view.z <= 1 && vz === 0 ? "true" : "false");
     }
 

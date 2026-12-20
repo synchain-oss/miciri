@@ -55,7 +55,7 @@ export function createScaleConfirm(o) {
             }
             modal.panel.setAttribute("data-state", `countdown-${left}`);
             title.textContent = t("common.scale.title");
-            body.textContent = t(SCALE_KEYS.confirmBody, { s: left });
+            body.replaceChildren(...t(SCALE_KEYS.confirmBody, { s: left }, "nodes"));
             cancel.textContent = t(SCALE_KEYS.revert);
             keep.textContent = t(SCALE_KEYS.keep);
             modal.show();

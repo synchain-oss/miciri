@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// 页面冒烟共用：浅玻璃面上的小字不能发虚。三条判据：
+// 页面冒烟共用：浅玻璃面上的小字不能发虚。四条判据：
 //   ① 计算字号 11.5px 及以下的可见文字，计算字重不得低于 --fw-ui。内嵌的 Noto Sans SC 没有 hinting，
 //      100% 缩放下 400 的小号汉字笔画画不到标称颜色；新组件写小字时漏了字重，这里会列出它。
 //      深色面（.dk：模态、详情面板、提示条、引导说明框、展开菜单、电平表的悬停提示）不在此列：浅色字在深底上已经够深。
@@ -10,13 +10,15 @@
 //      曾经把这两样一起盖掉，绿药丸的字在玻璃上只剩约 2.4:1。
 //   ③ 英文等宽小字真的画成 500：①只看计算字重，Miciri Mono 没有 500 的字面时（@font-face 被删，或 Regular 的声明区间盖住 500）
 //      计算字重照样是 500，画出来却是 400，所以另外用画布按 --ff-mono 这条字体栈画同一行拉丁字，500 的墨量要比 400 多出一截。
-//      Plex Mono 的 Medium 比 Regular 约多 16%（10px 时），没有 500 的字面时两者逐像素相同。只比 400 与 500：
+//      DM Mono 的 Medium 比 Regular 约多 19%（10px 时实测 1.188；换字体前的等宽字体是 1.164），没有 500 的字面时两者逐像素相同。只比 400 与 500：
 //      画布不认 font-synthesis:none，600 以上会合成粗体，那个数没有意义。
+//   ④ 读数里的 .num 与所在元素协调（fontRoleProblems）：字号恒等；中文下字重与字体族也恒等（.num 在中文里没有任何视觉差别）；
+//      英法下是等宽，字重等于所在面的 --fw-ui（浅玻璃面 500，深色面 400）。后代选择器误伤嵌套的 .num 会在这里变红。
 // 判读函数是纯函数（smoke-legibility-core 用坏样例与正例核对），页面里的采集只读计算样式，不改页面。
 
 /** 小字的上限（px）：计算字号不大于它的文字要用 --fw-ui。 */
 export const SMALL_TEXT_MAX_PX = 11.5;
-/** 等宽字体画 500 与 400 的墨量比的下限：真的有 500 字面时约 1.16 到 1.22，没有时恰为 1。 */
+/** 等宽字体画 500 与 400 的墨量比的下限：真的有 500 字面时约 1.19（DM Mono，10px），没有时恰为 1。 */
 export const MONO_MEDIUM_MIN_RATIO = 1.06;
 /** 画布探针画的行：只用拉丁字母与数字，保证全部由 Miciri Mono 画，不会回退到 Noto Sans SC。 */
 const MONO_INK_TEXT = "INPUT MIC TYPE TRUE PEAK 48 kHz 0123";
@@ -172,12 +174,120 @@ export function monoWeightProblems(got, minRatio = MONO_MEDIUM_MIN_RATIO) {
     return [];
 }
 
+// 按直接文字节点判定，深色面和 SVG 也检查。以下是允许保留原字体的来源。
+const PLAIN_TEXT = [
+    ".sc-tip", // 共用浮层显示的是纯文本 data-tip，触发器的正文仍检查。
+    ".mc-copy__text", // 手动复制框里的文本需要原样复制，textarea 无法用子节点分段。
+    "[data-part='about-copyright']", // 法定版权年份属于署名。
+    "[data-part='about-contact']", // 联系邮箱作为完整地址显示。
+    ".dg__title > .sc-chip", // 诊断里的宿主名称可能含版本号。
+].join(", ");
+// 大数字沿用 Space Grotesk，只豁免承载数字的元素。
+const LARGE_NUMBER = ".readout__val, .rm__num, .rc__num > b, .dt__num > b";
+const DIGIT = /\p{Decimal_Number}/u;
+
+/**
+ * 读数与词语、小标的字体分工。条目来自 checkFontRoles 的页面采集；带 .num 的条目还带 parent（所在元素的计算样式）
+ * 与 fwUi（该元素处生效的 --fw-ui）：
+ *   所有语言：.num 的字号必须等于所在元素，否则整句里的数字会比整句大或小（后代选择器误伤嵌套的 .num 就是这个症状）。
+ *   中文：.num 没有任何样式，字重与字体族也必须等于所在元素。
+ *   英法：字体族是等宽（上面已查），字重必须等于 --fw-ui：浅玻璃面 500，深色面 400，不得写死。
+ */
+export function fontRoleProblems(items) {
+    const problems = [];
+    for (const {
+        text,
+        lang,
+        family,
+        stack,
+        size,
+        eyebrow,
+        units,
+        number,
+        weight,
+        tracking,
+        transform,
+        plain,
+        large,
+        parent,
+        fwUi,
+    } of items) {
+        const latin = lang === "en" || lang === "fr";
+        if (number && parent) {
+            if (!(Math.abs(size - parent.size) <= 0.01))
+                problems.push(`数字字号 ${size}px 与所在元素 ${parent.size}px 不同：${text}`);
+            if (latin) {
+                if (weight !== fwUi) problems.push(`英法数字字重 ${weight} 应等于 --fw-ui ${fwUi}：${text}`);
+            } else {
+                if (weight !== parent.weight)
+                    problems.push(`数字字重 ${weight} 应与所在元素 ${parent.weight} 相同：${text}`);
+                if (stack !== parent.stack) problems.push(`数字字体族应与所在元素相同：${text}`);
+            }
+        }
+        if (latin && family === "Miciri Mono") {
+            const rest = text
+                .replace(
+                    /(?:demi-tons|semitones|dBFS\(A\)|dB\(A\)|dBFS|dBTP|dB|kHz|Hz|\/min|cm|ms|[skm])(?!\p{L})/gu,
+                    "",
+                )
+                .replace(/[\d\s.,:…+−–—±%×°≈≤≥<>\/()-]/g, "");
+            if (rest) problems.push("等宽文字含非读数：" + text);
+        }
+        // T20 是术语。拼写出的单位词（seconds、samples 等）留在正文，前面的数字仍须单独检查。
+        if (
+            latin &&
+            family !== "Miciri Mono" &&
+            (number || (!plain && !(large && family === "Space Grotesk") && DIGIT.test(text.replace(/\bT20\b/g, ""))))
+        )
+            problems.push("读数未用等宽字体：" + text);
+        if (!eyebrow) continue;
+        if (latin && (family !== "Miciri Sans" || weight !== 600)) problems.push("小标应为 Miciri Sans 600：" + text);
+        if (Math.abs(tracking - (latin ? 0.025 : 0.22)) > 0.001 || !Number.isFinite(tracking))
+            problems.push("小标字距异常：" + text);
+        if (transform !== (latin || units ? "none" : "uppercase")) problems.push("小标大小写异常：" + text);
+    }
+    return problems;
+}
+
+export async function checkFontRoles(run, page, docExpr, label) {
+    const items = await page.eval(`(()=>{
+        const d=${docExpr}, w=d.defaultView, range=d.createRange(), out=[];
+        for(const el of d.body.querySelectorAll("*")){
+            if(el.closest(".sr, .sr-only, [hidden], script, style"))continue;
+            const eyebrow=el.matches(".sc-eyebrow,.rm__eb");
+            const number=el.matches(".num");
+            const cs=w.getComputedStyle(el);
+            if(cs.visibility!=="visible"||!el.getClientRects().length)continue;
+            const family=cs.fontFamily.split(",")[0].replace(/["']/g,"").trim();
+            const ps=number&&el.parentElement?w.getComputedStyle(el.parentElement):null;
+            const parent=ps&&{size:parseFloat(ps.fontSize),weight:Number(ps.fontWeight),stack:ps.fontFamily};
+            const texts=[...el.childNodes].filter(n=>{
+                if(n.nodeType!==3||!n.data.trim())return false;
+                if(!eyebrow&&!number&&family!=="Miciri Mono"&&!${DIGIT}.test(n.data))return false;
+                range.selectNodeContents(n);
+                return range.getBoundingClientRect().width>0;
+            }).map(n=>n.data);
+            if(!eyebrow&&!texts.length)continue;
+            if(eyebrow&&!texts.length)texts.push("");
+            const lang=el.closest("[lang]")?.getAttribute("lang").toLowerCase().split("-")[0];
+            for(const text of texts)out.push({text,lang,family,stack:cs.fontFamily,size:parseFloat(cs.fontSize),eyebrow,number,
+                parent,fwUi:Number(cs.getPropertyValue("--fw-ui")),
+                plain:!!el.closest(${JSON.stringify(PLAIN_TEXT)}),large:el.matches(${JSON.stringify(LARGE_NUMBER)}),
+                units:el.matches(".sc-eyebrow--units"),weight:Number(cs.fontWeight),
+                tracking:parseFloat(cs.letterSpacing)/parseFloat(cs.fontSize),transform:cs.textTransform});
+        }
+        return out;
+    })()`);
+    run.eq(fontRoleProblems(items), [], label + "：读数、词语与小标的字体分工");
+}
+
 /**
  * 三条判据一起跑，结果记进 run。label 写进断言说明，便于区分是哪个页面、哪个状态。
  * monoText 为 false 时不要求页面上有等宽小字：整屏只有大字和按钮的状态（远程模式的收尾屏）没有电平刻度那类读数，
  * 判据③的“有东西可管”在那里不成立；500 与 400 的墨量对比是画布探针，与页面内容无关，照常判。
  */
 export async function checkLegibility(run, page, docExpr, label, { monoText = true } = {}) {
+    await checkFontRoles(run, page, docExpr, label);
     const small = await readSmallText(page, docExpr);
     run.check(small.items.length > 0, `${label}：应采集到浅玻璃面上的文字`);
     run.eq(smallTextProblems(small), [], `${label}：浅玻璃面上 ${SMALL_TEXT_MAX_PX}px 及以下的字不低于 --fw-ui`);

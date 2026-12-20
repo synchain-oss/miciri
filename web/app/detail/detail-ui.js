@@ -23,7 +23,7 @@ const PANEL_W = 640;
 
 export function createDetail(o) {
     const { ctx } = o;
-    const t = (key, vars) => ctx.t(key, vars);
+    const t = (...args) => ctx.t(...args);
     let cur = null;
     const modal = createModal({
         host: o.host,
@@ -39,12 +39,16 @@ export function createDetail(o) {
     });
     modal.panel.setAttribute("aria-labelledby", "dt-title");
 
-    const label = (l) => (l.lit !== undefined ? l.lit : t(l.key, l.vars));
+    const label = (l) => (l.lit !== undefined ? l.lit : t(l.key, l.vars, "nodes"));
     const val = (c) => [
         el("b", { class: "sc-num", text: c.text }),
-        c.unit ? el("i", { text: c.unit }) : c.unitKey ? el("i", { text: t(c.unitKey) }) : null,
+        c.unit
+            ? el("i", { text: c.unit })
+            : c.unitKey
+              ? el("i", { class: c.unitKey === "detail.u.times" ? "dt__times" : null, text: t(c.unitKey) })
+              : null,
     ];
-    const td = (c) => el("td", {}, c ? val(c) : el("span", { text: "—" }));
+    const td = (c) => el("td", {}, c ? val(c) : el("span", { class: "num", text: "—" }));
 
     function table(d) {
         if (!d.rows.length) return null;
@@ -123,7 +127,9 @@ export function createDetail(o) {
             el(
                 "div",
                 { class: "dt__num" },
-                n.na ? el("b", { text: t(n.na) }) : val({ text: n.text, unit: n.unit, unitKey: n.unitKey }),
+                n.na
+                    ? el("b", { class: "dt__na", text: t(n.na) })
+                    : val({ text: n.text, unit: n.unit, unitKey: n.unitKey }),
             ),
         );
         modal.panel.dataset.tone = tone;
@@ -161,7 +167,7 @@ export function createDetail(o) {
                       el("span", { text: t("detail.stale") }),
                   )
                 : null,
-            el("p", { class: "dt__expl", text: t(d.expl.key, tv(t, d.expl.vars)) }),
+            el("p", { class: "dt__expl", text: t(d.expl.key, tv(t, d.expl.vars), "nodes") }),
             d.radar ? el("div", { class: "dt__radar" }, radar({ rel: d.radar.rel, names: d.radar.names }, ctx)) : null,
             table(d),
             ev ? ev.el : null,
@@ -175,7 +181,7 @@ export function createDetail(o) {
                               "div",
                               { class: "dt__note" },
                               ic("info", 14),
-                              el("span", { text: t(n.key, tv(t, n.vars)) }),
+                              el("span", { text: t(n.key, tv(t, n.vars), "nodes") }),
                           ),
                       ),
                   )

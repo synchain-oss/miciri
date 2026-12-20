@@ -801,7 +801,12 @@ try {
         await page.waitFor(`${q(part("result"))}?.dataset.step === "position"`);
         await page.eval(`Promise.all(${q(".stk__track")}.getAnimations().map(a => a.finished))`);
         const actText = (key, vars = {}) =>
-            flat(Object.entries(vars).reduce((s, [k, v]) => s.split(`{${k}}`).join(String(v)), flowStrings[lang][key]));
+            flat(
+                Object.entries({ oneMore: lang === "fr" ? "Un" : 1, angle: "15–30°", ...vars }).reduce(
+                    (s, [k, v]) => s.split(`{${k}}`).join(String(v)),
+                    flowStrings[lang][key],
+                ),
+            );
         for (const [name, speech, note] of combos)
             for (const list of ADVICE_SETS) {
                 const { results, advice } = adviceState(list);

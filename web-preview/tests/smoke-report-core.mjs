@@ -827,9 +827,17 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
 // ---- ⑤ 复制结果、方向确认、常量 ----
 {
     // 复制出去的那一行：数字之后的句号由拼接模板给，后面接“优先调整项：…。”或“现在的结论。”，三种语言都要读得通
-    const fill = (s, v = {}) => s.replace(/\{(\w+)\}/g, (m, n) => (n in v ? String(v[n]) : m));
-    const tOf = (lang) => (k, v) => fill(reportStrings[lang][k] ?? flowStrings[lang][k], v);
-    const line = (scene, lang) => copyText(scene, tOf(lang));
+    const { installDicts } = await at("web/shared/i18n.js");
+    const { makeT } = await at("web/shared/dom.js");
+    installDicts(reportStrings, flowStrings);
+    const line = (scene, lang) => copyText(scene, makeT(lang));
+    run.check(
+        ["zh", "en", "fr"].every((lang) => {
+            const text = line(SCENES.voiceMixed(), lang);
+            return typeof text === "string" && !/[{}<>]|\[object/.test(text) && text.includes("dB");
+        }),
+        "复制的报告只含填完的纯文本",
+    );
     run.check(
         /dB。优先调整项：.+。$/.test(line(SCENES.veryBoomy(), "zh")),
         "复制一行（中文，有要改的）：数字后一个句号，再接“优先调整项：…。”",

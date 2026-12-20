@@ -21,7 +21,7 @@ import { createRun, repoRoot } from "./lib/harness.mjs";
 import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
 import { checkFontsLoaded } from "./lib/fonts.mjs";
-import { checkLegibility } from "./lib/legibility.mjs";
+import { checkLegibility, checkFontRoles } from "./lib/legibility.mjs";
 import { pageLayoutProblems } from "./lib/layout.mjs";
 import { NBSP, NNBSP, renderedFrenchProblems } from "./lib/french.mjs";
 
@@ -88,6 +88,7 @@ try {
             `${label}：版面不裁字、不溢出、不压住别的字`,
         );
         if (legibility) await checkLegibility(run, page, FD, label, { monoText });
+        else await checkFontRoles(run, page, FD, label);
     };
 
     // ---- ① 语言 ----

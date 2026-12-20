@@ -182,9 +182,18 @@ body {
     gap: var(--sp-10);
     padding: var(--sp-5) var(--sp-8);
     border-radius: var(--r-micro);
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-105);
     cursor: pointer;
+}
+.menu[data-part="scale-menu"] li,
+.scalesel .sc-select,
+.sc-chip[data-part="chip-rate"] {
+    font-family: var(--ff-mono);
+}
+.ver:is(:lang(en), :lang(fr)) {
+    font-family: var(--ff-grotesk);
+    font-weight: 600;
 }
 .menu li svg {
     flex: none;
@@ -212,10 +221,10 @@ body {
     border-radius: var(--r-pill);
     background: transparent;
     border: 0;
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-100);
     font-weight: var(--fw-ui);
-    letter-spacing: var(--mono-ls-ui);
+    letter-spacing: var(--label-ls, var(--mono-ls-ui));
     color: var(--txt-ui);
 }
 .help {
@@ -262,7 +271,7 @@ body {
 }
 .lp__title {
     margin: 0;
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
     font-size: var(--fs-200);
     line-height: 1.25;
@@ -339,7 +348,7 @@ body {
     outline-offset: 3px;
 }
 .lp__name {
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
     font-size: var(--fs-260);
     line-height: 1.2;

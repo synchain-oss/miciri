@@ -5,7 +5,7 @@
 //
 // ctx：{ t, go(view), openPrep(step), retestSteps(steps), retestItem(retest), reportChange(kind)（点完弹确认窗）, copy(text), openDetail(cardId) }
 
-import { el } from "../../shared/dom.js";
+import { el, num } from "../../shared/dom.js";
 import { phraseEntry } from "../phrase/phrase-ui.js";
 import { ctaBtn, ghostBtn, resultCard } from "../flow/flow-ui.js";
 import { STEP_KEY } from "../flow/flow-core.js";
@@ -26,8 +26,8 @@ import {
 const TONE_ICON = { red: "alert", amber: "info", green: "circle-check", gray: "stale" };
 
 /** 词条变量里的步骤列表（steps）换成当前语言的步骤名。 */
-function say(t, a) {
-    if (!a.vars) return t(a.key);
+function say(t, a, mode) {
+    if (!a.vars) return t(a.key, null, mode);
     // steps 是步骤名的列表；{word} 是另一个词条（比如卡片的名字）
     const vars = Object.fromEntries(
         Object.entries(a.vars).map(([k, v]) =>
@@ -36,7 +36,7 @@ function say(t, a) {
                 : [k, v && typeof v === "object" && "word" in v ? t(v.word) : v],
         ),
     );
-    return t(a.key, vars);
+    return t(a.key, vars, mode);
 }
 
 /** 一句话结果：各卡的数字加最该改的那句。 */
@@ -74,7 +74,7 @@ function fixCard(m, state, ctx) {
                 data: { part: "fix-warn", tone: "red" },
             },
             icon,
-            el("span", { class: "sc-banner__text", text: say(t, m.warn) }),
+            el("span", { class: "sc-banner__text", text: say(t, m.warn, "nodes") }),
         );
     }
     const acts = m.acts.map((a, i) =>
@@ -82,7 +82,7 @@ function fixCard(m, state, ctx) {
             "li",
             { data: a.dir ? { dirhint: "act" } : null },
             el("span", { class: "pn__n sc-num", text: String(i + 1) }),
-            el("span", { text: say(t, a) }),
+            el("span", { text: say(t, a, "nodes") }),
         ),
     );
     return el(
@@ -94,7 +94,7 @@ function fixCard(m, state, ctx) {
             ic(TONE_ICON[m.tone], 16),
             el("span", { class: "sc-eyebrow", text: t(m.eyebrow) }),
         ),
-        el("h2", { class: "fix__head", role: "status", aria: { live: "polite" }, text: say(t, m.head) }),
+        el("h2", { class: "fix__head", role: "status", aria: { live: "polite" }, text: say(t, m.head, "nodes") }),
         warn,
         el(
             "div",
@@ -140,7 +140,7 @@ function signChip(ctx, c, compared) {
         el(
             "span",
             { class: "ev__vis", aria: { hidden: "true" } },
-            el("span", { class: "ev__k", text: t(c.name) }),
+            el("span", { class: "ev__k", text: t(c.name, null, "nodes") }),
             dir === "none" ? null : ic(DIR_ICON[dir], 12),
             shown ? el("b", { class: "ev__sign", text: shown }) : null,
             c.delta ? el("b", { class: "ev__d sc-num", text: t("report.sign.db", { v: c.delta }) }) : null,
@@ -258,7 +258,7 @@ function distanceCard(m, ctx) {
                       class: "dist__sub",
                       aria: speech ? { hidden: "true" } : null,
                       data: { part: pending ? "compare-hint" : null },
-                      text: say(t, v.sub),
+                      text: say(t, v.sub, "nodes"),
                   })
                 : null,
             speech ? el("span", { class: "sr-only", text: speech }) : null,
@@ -365,16 +365,22 @@ function dirGo(state, ctx) {
             data: { glow: "1", part: "dir-go" },
             on: { click: () => ctx.openPrep("direction") },
         },
-        el("span", { text: ctx.t(sec > 0 ? "report.dir.card" : "report.dir.go", { n: sec }) }),
+        el("span", { text: ctx.t(sec > 0 ? "report.dir.card" : "report.dir.go", { n: sec }, "nodes") }),
     );
 }
 
 /** 结果是工程里存的上次结果时的页顶一行：测于何时（或哪几天）；之后动过什么，点“做了改动？”里对应的按钮再重测。 */
 function restoredLine(m, ctx) {
+    // 日期占位符里还含月份和介词，只有日期数字和时刻是读数。
+    const date = (value) => {
+        const fragment = document.createDocumentFragment();
+        value.split(/(\d+(?::\d+)?)/).forEach((part, i) => fragment.append(i % 2 ? num(part) : part));
+        return fragment;
+    };
     const text = m.from
-        ? ctx.t("report.restored.range", { from: m.from, to: m.to })
+        ? ctx.t("report.restored.range", { from: date(m.from), to: date(m.to) }, "nodes")
         : m.when
-          ? ctx.t("report.restored", { when: m.when })
+          ? ctx.t("report.restored", { when: date(m.when) }, "nodes")
           : ctx.t("report.restored.undated");
     return el("p", { class: "rp__restored", data: { part: "restored" } }, ic("stale", 14), el("span", { text }));
 }
@@ -407,7 +413,12 @@ export function renderReport(state, ctx) {
                   "div",
                   { class: "rp__bandwidth", data: { part: "bandwidth-notice", tone: "amber" } },
                   ic("alert", 14),
-                  el("span", { text: bandwidth.map(({ key, vars }) => ctx.t(key, vars)).join("\n") }),
+                  el("span", {
+                      text: bandwidth.flatMap(({ key, vars }, i) => [
+                          ...(i ? ["\n"] : []),
+                          ...ctx.t(key, vars, "nodes"),
+                      ]),
+                  }),
                   el("button", {
                       type: "button",
                       class: "sc-btn sc-btn--text",

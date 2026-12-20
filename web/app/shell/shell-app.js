@@ -154,7 +154,7 @@ export function createShell(o) {
     const lockHint = el("span", {
         class: "ftr__lock",
         hidden: true,
-        data: { part: "scale-lock", t: "common.scale.lockedLegacy" },
+        data: { part: "scale-lock" },
     });
     const footer = el(
         "footer",
@@ -294,7 +294,8 @@ export function createShell(o) {
         const scaleText = `${decimal(String(currentScale()))}×`;
         scaleBtn.replaceChildren(el("span", { class: "sc-num", text: scaleText }));
         scaleBtn.setAttribute("aria-label", `${t("shell.scale.aria")} ${scaleText}`);
-        versionBtn.textContent = t("shell.version", { v: SHELL_VERSION });
+        lockHint.replaceChildren(...t("common.scale.lockedLegacy", null, "nodes"));
+        versionBtn.replaceChildren(...t("shell.version", { v: SHELL_VERSION }, "nodes"));
         versionBtn.setAttribute("aria-label", t("shell.about.aria", { v: SHELL_VERSION }));
         aboutContact.textContent = t("about.contact", { mail: CONTACT });
     }
@@ -388,7 +389,7 @@ export function createShell(o) {
         bridge,
         regions: { header, steps: stepsSlot, left, main, footer, layers },
         apiVersion: BRIDGE_API_VERSION,
-        t: (k, v) => t(k, v),
+        t: (...args) => t(...args),
         getLang: () => lang,
         getState: () => state,
         setState,

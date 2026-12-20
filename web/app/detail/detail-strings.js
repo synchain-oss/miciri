@@ -67,8 +67,8 @@ export default {
         "detail.n.dbfs": "注意单位为 dBFS，不是声压级 dBA，不能和噪声计的读数直接比较。",
         "detail.n.aw": "A 加权按人耳对不同频率的敏感程度计算响度。",
         "detail.n.noise": "信噪比高于 {hi} dB(A) 为优秀，低于 {lo} dB(A) 为差。",
-        "detail.n.hum": "50 Hz 或 60 Hz（及整数倍）常见于电源干扰；房间里有机器噪音时也可能出现。",
-        "detail.n.t20": "T20 取衰减曲线的前一段拟合，再外推到 60 dB。",
+        "detail.n.hum": "{hzLow} Hz 或 {hzHigh} Hz（及整数倍）常见于电源干扰；房间里有机器噪音时也可能出现。",
+        "detail.n.t20": "T20 取衰减曲线的前一段拟合，再外推到 {decay} dB。",
         "detail.n.sens": "嗓音音调较低时，检测的灵敏度会下降，读数可能偏小。",
         "detail.n.graded": "阈值基于经验值设置。",
         "detail.n.nograde": "无法比较。",
@@ -78,7 +78,7 @@ export default {
         "detail.ev.vzoom": "纵向 {z}×",
         "detail.ev.reset": "复位",
         "detail.ev.hint":
-            "Ctrl + 滚轮横向缩放，Alt（Mac 上是 Option）+ 滚轮纵向放大，滚轮左右移动。键盘：+ 放大，- 缩小，↑ 纵向放大，↓ 纵向缩小，← → 移动，0 两个方向都复位。纵向放大后超出画面的部分在边缘截断，用红线标出。",
+            "Ctrl + 滚轮横向缩放，Alt（Mac 上是 Option）+ 滚轮纵向放大，滚轮左右移动。键盘：+ 放大，- 缩小，↑ 纵向放大，↓ 纵向缩小，← → 移动，{resetKey} 两个方向都复位。纵向放大后超出画面的部分在边缘截断，用红线标出。",
         "detail.ev.aria": "录音的波形包络，时长 {d} 秒。可以放大看细节。",
         "detail.ev.aria.ev": "素材的波形包络，时长 {d} 秒，已标出喷麦、齿音和口水音的位置。可以放大看细节。",
     },
@@ -154,8 +154,8 @@ export default {
             "A-weighting measures loudness by accounting for how sensitive human hearing is to different frequencies.",
         "detail.n.noise": "A signal-to-noise ratio above {hi} dB(A) is excellent, below {lo} dB(A) is poor.",
         "detail.n.hum":
-            "50 Hz or 60 Hz (and multiples) is common with mains interference; machine noise in the room can also cause it.",
-        "detail.n.t20": "T20 is fitted on the early part of the decay curve and extrapolated to 60 dB.",
+            "{hzLow} Hz or {hzHigh} Hz (and multiples) is common with mains interference; machine noise in the room can also cause it.",
+        "detail.n.t20": "T20 is fitted on the early part of the decay curve and extrapolated to {decay} dB.",
         "detail.n.sens": "Detection sensitivity drops for low-pitched voices, so the reading may be low.",
         "detail.n.graded": "The thresholds are set from rules of thumb.",
         "detail.n.nograde": "Cannot be compared.",
@@ -166,7 +166,7 @@ export default {
         "detail.ev.vzoom": "Height {z}×",
         "detail.ev.reset": "Reset",
         "detail.ev.hint":
-            "Ctrl + scroll wheel zooms in time, Alt (Option on a Mac) + scroll wheel zooms the height, the wheel pans. Keyboard: + zooms in, - zooms out, ↑ raises the height zoom, ↓ lowers it, ← → pan, 0 resets both. Where the height zoom cuts the waveform off at the edge, a red line marks it.",
+            "Ctrl + scroll wheel zooms in time, Alt (Option on a Mac) + scroll wheel zooms the height, the wheel pans. Keyboard: + zooms in, - zooms out, ↑ raises the height zoom, ↓ lowers it, ← → pan, {resetKey} resets both. Where the height zoom cuts the waveform off at the edge, a red line marks it.",
         "detail.ev.aria": "Waveform envelope of the recording, {d} seconds long. Zoom in for detail.",
         "detail.ev.aria.ev":
             "Waveform envelope of the recording, {d} seconds long, with plosives, sibilance and mouth clicks marked. Zoom in for detail.",
@@ -245,9 +245,9 @@ export default {
         "detail.n.noise":
             "Un rapport signal/bruit supérieur à {hi}\u00a0dB(A) est «\u202fexcellent\u202f», inférieur à {lo}\u00a0dB(A) «\u202fmédiocre\u202f».",
         "detail.n.hum":
-            "50\u00a0Hz ou 60\u00a0Hz (et leurs multiples) sont courants dans les interférences du secteur\u202f; un bruit de machine dans la pièce peut aussi en être la cause.",
+            "{hzLow}\u00a0Hz ou {hzHigh}\u00a0Hz (et leurs multiples) sont courants dans les interférences du secteur\u202f; un bruit de machine dans la pièce peut aussi en être la cause.",
         "detail.n.t20":
-            "Le T20 est ajusté sur le début de la courbe de décroissance, puis extrapolé jusqu’à 60\u00a0dB.",
+            "Le T20 est ajusté sur le début de la courbe de décroissance, puis extrapolé jusqu’à {decay}\u00a0dB.",
         "detail.n.sens":
             "La sensibilité de la détection baisse pour les voix graves\u202f: la mesure peut être trop basse.",
         "detail.n.graded": "Les seuils reposent sur des repères empiriques.",
@@ -259,7 +259,7 @@ export default {
         "detail.ev.vzoom": "Hauteur {z}×",
         "detail.ev.reset": "Réinitialiser",
         "detail.ev.hint":
-            "Ctrl + molette zoome dans le temps, Alt (Option sur Mac) + molette zoome en hauteur, la molette fait défiler. Clavier\u202f: + zoome, - dézoome, ↑ augmente le zoom en hauteur, ↓ le diminue, ← → font défiler, 0 réinitialise les deux. Là où le zoom en hauteur coupe la forme d’onde au bord, une ligne rouge l’indique.",
+            "Ctrl + molette zoome dans le temps, Alt (Option sur Mac) + molette zoome en hauteur, la molette fait défiler. Clavier\u202f: + zoome, - dézoome, ↑ augmente le zoom en hauteur, ↓ le diminue, ← → font défiler, {resetKey} réinitialise les deux. Là où le zoom en hauteur coupe la forme d’onde au bord, une ligne rouge l’indique.",
         "detail.ev.aria":
             "Enveloppe de la forme d’onde de l’enregistrement, durée {d}\u00a0s. Zoomez pour voir le détail.",
         "detail.ev.aria.ev":

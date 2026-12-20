@@ -50,7 +50,7 @@ const DOT_TIPS = {
  */
 export function createMeterCard(o) {
     const { host, bridge, shell } = o;
-    const t = (k, v) => shell.t(k, v);
+    const t = (...args) => shell.t(...args);
     let state = null;
     let pillAction = () => {};
     let signature = "";
@@ -390,7 +390,7 @@ export function createMeterCard(o) {
                 tips.push(t("flow.bw.report.cutoff", { khz: kHz(bw.voiceCutoffHz) }));
             } else if (noiseCutoff) {
                 const vars = { khz: kHz(bw.cutoffHz) };
-                bandwidthWord.textContent = t("flow.bw.pill", vars);
+                bandwidthWord.replaceChildren(...t("flow.bw.pill", vars, "nodes"));
                 tips.push(t("flow.bw.cutoff", vars));
             } else {
                 bandwidthWord.textContent = t("flow.bw.pill.lowcut");
@@ -445,7 +445,10 @@ export function createMeterCard(o) {
         // 小标签
         const dev = next.device || {};
         chipRate.textContent = dev.sampleRate ? rateText(dev.sampleRate) : "";
-        chipBuf.textContent = dev.bufferSize ? t("meter.in.buf", { n: dev.bufferSize }) : "";
+        // 让整句只占一个弹性项，芯片的 gap 不介入词内间距。
+        chipBuf.replaceChildren(
+            el("span", null, dev.bufferSize ? t("meter.in.buf", { n: dev.bufferSize }, "nodes") : ""),
+        );
         chipCh.textContent = t(stereo ? "meter.in.ch.st" : "meter.in.ch.mono");
         // 话筒类型
         const mic = MICS.find(([id]) => id === next.micType) || MICS[0];

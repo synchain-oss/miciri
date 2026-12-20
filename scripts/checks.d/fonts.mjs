@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // 界面字体门禁。web/fonts/ 里的五个 woff2（四个字体族）是 OFL-1.1 的子集，插件离线，页面缺字或字体对不上就是方块或回退，
-// 许可上也有硬要求，这些都靠人眼审 diff 看不出来，所以直接读 woff2 的 name 与 cmap 表核对（零依赖：woff2 的
-// name、cmap、OS/2、fvar 表不做变换，Node 自带的 brotli 就够解出来）。判据：
+// 许可上也有硬要求，这些都靠人眼审 diff 看不出来，所以直接读 woff2 的 name、cmap 与度量表核对（零依赖：woff2 的
+// name、cmap、head、hhea、OS/2、fvar 表不做变换，Node 自带的 brotli 就够解出来）。判据：
 //   1. 五个字体文件都在、都能解析；web/ 下不许有这五个之外的字体文件（没有登记许可与来源）；
 //   2. name 表：族名（有排版族名 16 就看它，否则看 1）与 PostScript 名（6）等于登记值；署名记录 0、13、14 都在；
-//      署名记录（0、7、13、14）以外不得出现上游的保留字体名（Plex 与 Source，OFL-1.1 第 3 条，大小写不敏感）；
+//      署名记录（0、7、13、14）以外不得出现上游的保留字体名（Source，OFL-1.1 第 3 条，大小写不敏感）；
 //   3. nameID 0 的版权行去掉 Copyright、(c)、© 前缀后，与 REUSE.toml 里该文件的登记逐字相同；
-//   4. web/ 下 js、mjs、html、css 去掉注释后的每个非 ASCII 字符，五个字体合起来至少有一个有字形；
+//   4. web/ 下 js、mjs、html、css 去掉注释后的每个非 ASCII 字符，五个字体合起来至少有一个有字形，另按字面核对读数和方向箭头；
 //   5. 每个 @font-face 指向 web/fonts/ 里的登记文件，族名等于登记值，声明的字重区间盖住内嵌的字重；五个字体文件都有声明；
 //      同一族的几个 @font-face 字重区间不得重叠（Miciri Mono 的 400 与 500 是两个静态文件，区间一重叠，500 落到哪个文件就取决于声明顺序）；
-//   6. 单个 woff2 ≤ 1.5 MiB，合计 ≤ 2 MiB：它们编进每个插件二进制，字符集放宽之前先想想这个代价。
-// 期望值（文件名、族名、PostScript 名、保留字体名）与 scripts/fetch_fonts.py 的 OUTPUTS 各存一份，改字体时两边一起改。
+//   6. 单个 woff2 ≤ 1.5 MiB，合计 ≤ 2 MiB：它们编进每个插件二进制，字符集放宽之前先想想这个代价；
+//   7. 三个 Miciri 字体的垂直度量钉在换字体前的旧值（每 1000 单位 上 1025、下 275、行距 0）：hhea 的 ascent、descent、lineGap，
+//      OS/2 的 sTypoAscender、sTypoDescender、sTypoLineGap、usWinAscent、usWinDescent 都等于它（按各自的 UPM 换算），
+//      fsSelection 的 USE_TYPO_METRICS 位（bit 7）已设上。WebKit 默认不认 CSS 的 ascent-override，度量只能写进字体文件；
+//      Noto Sans SC 与 Space Grotesk 保持上游原值，不检查。
+// 期望值（文件名、族名、PostScript 名、保留字体名、垂直度量）与 scripts/fetch_fonts.py 的 OUTPUTS 与 pin_vertical_metrics 各存一份，改字体时两边一起改。
 // 注释剥离与 fetch_fonts.py 是同一套算法，重跑字体后字符覆盖由这里把关。重新生成见 web/fonts/README.md。
 
 import fs from "node:fs";
@@ -19,14 +23,21 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { caseResult } from "../lib/check-kit.mjs";
 
-/** 登记的五个字体文件（四个族，Miciri Mono 有 Regular 与 Medium 两个静态文件）。reserved 是上游的保留字体名，没有就是 null。 */
+/**
+ * 登记的五个字体文件（四个族，Miciri Mono 有 Regular 与 Medium 两个静态文件）。reserved 是上游的保留字体名，没有就是 null；
+ * pinned 为真的字体，垂直度量必须是 PINNED_METRICS（三个 Miciri 字体）。
+ */
 export const FONTS = [
-    { file: "SpaceGrotesk.woff2", family: "Space Grotesk", ps: "SpaceGrotesk-SemiBold", reserved: null },
-    { file: "MiciriSans.woff2", family: "Miciri Sans", ps: "MiciriSans-Regular", reserved: "Plex" },
-    { file: "MiciriMono.woff2", family: "Miciri Mono", ps: "MiciriMono-Regular", reserved: "Plex" },
-    { file: "MiciriMono-Medium.woff2", family: "Miciri Mono", ps: "MiciriMono-Medium", reserved: "Plex" },
-    { file: "NotoSansSC.woff2", family: "Noto Sans SC", ps: "NotoSansSC-Light", reserved: "Source" },
+    { file: "SpaceGrotesk.woff2", family: "Space Grotesk", ps: "SpaceGrotesk-SemiBold", reserved: null, pinned: false },
+    { file: "MiciriSans.woff2", family: "Miciri Sans", ps: "MiciriSans-Regular", reserved: "Source", pinned: true },
+    { file: "MiciriMono.woff2", family: "Miciri Mono", ps: "MiciriMono-Regular", reserved: null, pinned: true },
+    { file: "MiciriMono-Medium.woff2", family: "Miciri Mono", ps: "MiciriMono-Medium", reserved: null, pinned: true },
+    { file: "NotoSansSC.woff2", family: "Noto Sans SC", ps: "NotoSansSC-Light", reserved: "Source", pinned: false },
 ];
+/** 换字体前的行高度量，每 1000 单位：上 1025、下 275、行距 0。与 scripts/fetch_fonts.py 的 PIN_* 同值。 */
+export const PINNED_METRICS = { ascent: 1025, descent: 275, lineGap: 0, per: 1000 };
+/** OS/2 fsSelection 的 USE_TYPO_METRICS 位（bit 7）。 */
+const USE_TYPO_METRICS = 1 << 7;
 export const MAX_FILE = 1536 * 1024;
 export const MAX_TOTAL = 2048 * 1024;
 /** 署名记录：版权、商标、许可证声明与网址。随分发逐字保留，不参与保留字体名复核。 */
@@ -154,12 +165,39 @@ function parseWeight(tables) {
     return [w, w];
 }
 
-/** 读一个 woff2：返回 { names: [{ id, value }], cmap: Set<码位>, weight: [低, 高] }；读不出来就抛错。 */
+/**
+ * 垂直度量：head 的 unitsPerEm，hhea 的 ascender、descender（负值）、lineGap，
+ * OS/2 的 sTypoAscender、sTypoDescender（负值）、sTypoLineGap、usWinAscent、usWinDescent（正值）与 fsSelection 的 bit 7。
+ */
+function parseMetrics(tables) {
+    const { head, hhea, "OS/2": os2 } = tables;
+    if (head.length < 20 || hhea.length < 10 || os2.length < 78) throw new Error("head、hhea 或 OS/2 表过短");
+    return {
+        upm: head.readUInt16BE(18),
+        hhea: { ascent: hhea.readInt16BE(4), descent: hhea.readInt16BE(6), lineGap: hhea.readInt16BE(8) },
+        typo: { ascent: os2.readInt16BE(68), descent: os2.readInt16BE(70), lineGap: os2.readInt16BE(72) },
+        win: { ascent: os2.readUInt16BE(74), descent: os2.readUInt16BE(76) },
+        useTypo: (os2.readUInt16BE(62) & USE_TYPO_METRICS) !== 0,
+    };
+}
+
+/** 读一个 woff2：返回 { names: [{ id, value }], cmap: Set<码位>, weight: [低, 高], metrics }；读不出来就抛错。 */
 export function readFont(buf) {
     const tables = readTables(buf);
-    for (const tag of ["name", "cmap", "OS/2"]) if (!tables[tag]) throw new Error(`缺 ${tag} 表（或被变换，读不了）`);
-    return { names: parseName(tables.name), cmap: parseCmap(tables.cmap), weight: parseWeight(tables) };
+    for (const tag of ["name", "cmap", "OS/2", "head", "hhea"])
+        if (!tables[tag]) throw new Error(`缺 ${tag} 表（或被变换，读不了）`);
+    return {
+        names: parseName(tables.name),
+        cmap: parseCmap(tables.cmap),
+        weight: parseWeight(tables),
+        metrics: parseMetrics(tables),
+    };
 }
+
+// 读数、刻度、版本、单位和占位符。两档等宽字体都必须独立覆盖，方向箭头由正文承载。
+const MONO_CHARS = new Set(
+    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz +−-–—.,:/()%°×≈≤≥±∞·…<>\u00a0\u202f",
+);
 
 // ---- 判据 ------------------------------------------------------------------
 const values = (info, id) => [...new Set(info.names.filter((r) => r.id === id).map((r) => r.value))];
@@ -202,7 +240,41 @@ export function nameProblems(spec, info, reuseLine) {
     return out;
 }
 
-/** 必需字符里五个字体文件都没有字形的（调用方给出每个字符是否有字形）。 */
+/**
+ * 钉死的字体（spec.pinned）的垂直度量：hhea、OS/2 的 typo 与 win 三张表都必须是旧值，USE_TYPO_METRICS 位必须设上。
+ * 度量写在字体文件里而不是 CSS：WebKit（Safari、macOS 的 WKWebView）默认不认 ascent-override 等描述符。
+ * 没有钉死的字体（Noto Sans SC、Space Grotesk）不检查。
+ */
+export function metricsProblems(spec, info) {
+    if (!spec.pinned) return [];
+    const m = info.metrics;
+    if (!m) return [`${spec.file}：读不出垂直度量（head、hhea 或 OS/2 表）`];
+    const out = [];
+    const units = (v) => (v * m.upm) / PINNED_METRICS.per;
+    const { ascent, descent, lineGap } = PINNED_METRICS;
+    for (const [what, got, want] of [
+        ["hhea.ascent", m.hhea.ascent, units(ascent)],
+        ["hhea.descent", m.hhea.descent, -units(descent)],
+        ["hhea.lineGap", m.hhea.lineGap, units(lineGap)],
+        ["OS/2.sTypoAscender", m.typo.ascent, units(ascent)],
+        ["OS/2.sTypoDescender", m.typo.descent, -units(descent)],
+        ["OS/2.sTypoLineGap", m.typo.lineGap, units(lineGap)],
+        ["OS/2.usWinAscent", m.win.ascent, units(ascent)],
+        ["OS/2.usWinDescent", m.win.descent, units(descent)],
+    ]) {
+        if (got !== want)
+            out.push(
+                `${spec.file}：${what} 应为 ${want}（UPM ${m.upm}，换字体前的旧值 ${ascent} / ${descent} / ${lineGap}），实际 ${got}；重跑 scripts/fetch_fonts.py`,
+            );
+    }
+    if (!m.useTypo)
+        out.push(
+            `${spec.file}：OS/2 的 fsSelection 没设 USE_TYPO_METRICS 位（bit 7），各平台可能不读 typo 度量；重跑 scripts/fetch_fonts.py`,
+        );
+    return out;
+}
+
+/** 必需字符里指定字符集没有字形的（调用方给出每个字符是否有字形）。 */
 export function coverageProblems(required, have) {
     const missing = [...required].filter((c) => !have.has(c.codePointAt(0)));
     if (!missing.length) return [];
@@ -211,7 +283,7 @@ export function coverageProblems(required, have) {
         .map((c) => `${c}(U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")})`)
         .join(" ");
     return [
-        `${missing.length} 个界面用到的字符所有界面字体都没有字形，运行期会落到系统字体或方块：${list}。重跑 scripts/fetch_fonts.py`,
+        `${missing.length} 个界面用到的字符缺少字形，运行期会落到系统字体或方块：${list}。重跑 scripts/fetch_fonts.py`,
     ];
 }
 
@@ -416,7 +488,7 @@ function walk(root, dir = "web") {
 }
 
 // ---- 入口 ------------------------------------------------------------------
-export function checkTree(root) {
+export function checkTree(root, parse = readFont) {
     const errors = [];
     const files = fs.existsSync(path.join(root, "web")) ? walk(root) : [];
     errors.push(...strayProblems(files));
@@ -433,12 +505,13 @@ export function checkTree(root) {
         const buf = fs.readFileSync(abs);
         sizes[spec.file] = buf.length;
         try {
-            infos[spec.file] = readFont(buf);
+            infos[spec.file] = parse(buf, spec.file);
         } catch (e) {
             errors.push(`${spec.file}：读不出来：${e.message}`);
             continue;
         }
         errors.push(...nameProblems(spec, infos[spec.file], reuse[`web/fonts/${spec.file}`]));
+        errors.push(...metricsProblems(spec, infos[spec.file]));
     }
     errors.push(...sizeProblems(sizes));
 
@@ -455,6 +528,17 @@ export function checkTree(root) {
             for (const ch of scanChars(f, fs.readFileSync(path.join(root, f), "utf8"))) required.add(ch);
         }
         errors.push(...coverageProblems(required, have));
+        // 正文还要覆盖法语空格、标点与按键提示。中日韩文字、标点和全角形式交给 Noto。
+        const sansChars = new Set("←↑→↓\u00a0\u202f");
+        for (let cp = 32; cp <= 126; cp++) sansChars.add(String.fromCodePoint(cp));
+        for (const c of required)
+            if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff00-\uffef]/u.test(c))
+                sansChars.add(c);
+        for (const { file, family } of FONTS) {
+            const chars = family === "Miciri Mono" ? MONO_CHARS : family === "Miciri Sans" ? sansChars : null;
+            if (!chars) continue;
+            for (const problem of coverageProblems(chars, infos[file].cmap)) errors.push(file + "：" + problem);
+        }
     }
     return errors;
 }
@@ -465,8 +549,9 @@ export function selfTest(ctx) {
 
     // name 表：以仓内真实字体为底，拷贝后改坏一处
     const real = readFont(fs.readFileSync(path.join(root, "web", "fonts", "MiciriSans.woff2")));
-    const sans = FONTS[1];
-    const noto = FONTS[3];
+    const sans = FONTS.find((s) => s.file === "MiciriSans.woff2");
+    const noto = FONTS.find((s) => s.file === "NotoSansSC.woff2");
+    const notoFont = readFont(fs.readFileSync(path.join(root, "web/fonts", noto.file)));
     const mutate = (info, id, value, add = false) => ({
         ...info,
         names: add ? [...info.names, { id, value }] : info.names.map((r) => (r.id === id ? { ...r, value } : r)),
@@ -474,6 +559,8 @@ export function selfTest(ctx) {
     const drop = (info, id) => ({ ...info, names: info.names.filter((r) => r.id !== id) });
     const line = stripCopyright(values(real, 0)[0]);
     const ok = (info = real) => nameProblems(sans, info, line);
+    const reservedOnly = (spec, info) =>
+        nameProblems(spec, info, stripCopyright(values(info, 0)[0])).filter((s) => s.includes("含保留字体名"));
 
     // 坏的 woff2 必须报错而不是静默当成空
     const throws = (buf) => {
@@ -512,7 +599,120 @@ export function selfTest(ctx) {
     const toml = (c) =>
         `version = 1\n\n[[annotations]]\npath = ["web/fonts/MiciriSans.woff2", "x"]\nSPDX-FileCopyrightText = "${c}"\n`;
 
+    // 从入口走同一条检查路径。只破坏单个字面的 cmap，其他字体仍能让并集检查通过。
+    const gaps = [
+        ["MiciriSans.woff2", "\u202f"],
+        ...[..."←↑→↓"].map((c) => ["MiciriSans.woff2", c]),
+        ["MiciriMono.woff2", "°"],
+        ["MiciriMono-Medium.woff2", "\u202f"],
+    ];
+    const broken = checkTree(root, (buf, file) => {
+        const info = readFont(buf);
+        for (const [target, ch] of gaps) if (target === file) info.cmap.delete(ch.codePointAt(0));
+        return info;
+    });
+    // 垂直度量：以仓内真实字体为底，改坏一个字段（hhea、typo、win 各三项或两项，外加 USE_TYPO_METRICS 位）
+    const realFont = (file) => readFont(fs.readFileSync(path.join(root, "web", "fonts", file)));
+    const specOf = (file) => FONTS.find((s) => s.file === file);
+    const monoMedium = realFont("MiciriMono-Medium.woff2");
+    const spaceGrotesk = realFont("SpaceGrotesk.woff2");
+    const patched = (info, group, key, delta) => ({
+        ...info,
+        metrics: { ...info.metrics, [group]: { ...info.metrics[group], [key]: info.metrics[group][key] + delta } },
+    });
+    const scaledMetrics = (info, upm) => {
+        const k = upm / 1000;
+        return {
+            ...info,
+            metrics: {
+                ...info.metrics,
+                upm,
+                hhea: { ascent: 1025 * k, descent: -275 * k, lineGap: 0 },
+                typo: { ascent: 1025 * k, descent: -275 * k, lineGap: 0 },
+                win: { ascent: 1025 * k, descent: 275 * k },
+            },
+        };
+    };
+    const metricFields = [
+        ["hhea", "ascent"],
+        ["hhea", "descent"],
+        ["hhea", "lineGap"],
+        ["typo", "ascent"],
+        ["typo", "descent"],
+        ["typo", "lineGap"],
+        ["win", "ascent"],
+        ["win", "descent"],
+    ];
+    const metricCases = [
+        ...FONTS.filter((s) => s.pinned).map((s) => [
+            `度量：${s.file} 是旧值且设了 USE_TYPO_METRICS`,
+            false,
+            metricsProblems(s, realFont(s.file)),
+        ]),
+        ...metricFields.map(([group, key]) => [
+            `度量：${group}.${key} 差一个单位`,
+            true,
+            metricsProblems(specOf("MiciriMono.woff2"), patched(monoMedium, group, key, 1)),
+        ]),
+        [
+            "度量：USE_TYPO_METRICS 位没设",
+            true,
+            metricsProblems(specOf("MiciriMono-Medium.woff2"), {
+                ...monoMedium,
+                metrics: { ...monoMedium.metrics, useTypo: false },
+            }),
+        ],
+        [
+            "度量：Miciri Sans 回到上游的 1024 / 400",
+            true,
+            metricsProblems(
+                specOf("MiciriSans.woff2"),
+                patched(patched(realFont("MiciriSans.woff2"), "hhea", "ascent", -1), "hhea", "descent", -125),
+            ),
+        ],
+        ["度量：读不出度量表", true, metricsProblems(specOf("MiciriSans.woff2"), { ...real, metrics: undefined })],
+        [
+            "度量：UPM 2000 且按比例换算",
+            false,
+            metricsProblems(specOf("MiciriMono.woff2"), scaledMetrics(monoMedium, 2000)),
+        ],
+        [
+            "度量：UPM 2048 却仍是 1000 的数",
+            true,
+            metricsProblems(specOf("MiciriMono.woff2"), {
+                ...monoMedium,
+                metrics: { ...monoMedium.metrics, upm: 2048 },
+            }),
+        ],
+        [
+            "度量：没钉死的字体不检查（Noto 的上游度量）",
+            false,
+            metricsProblems(noto, patched(notoFont, "hhea", "ascent", 1)),
+        ],
+        [
+            "度量：没钉死的字体不检查（Space Grotesk）",
+            false,
+            metricsProblems(specOf("SpaceGrotesk.woff2"), spaceGrotesk),
+        ],
+        // 从入口走同一条路径：只改 Medium 的 hhea.ascent，错误要带文件名
+        [
+            "度量：入口检查 Medium 的 hhea.ascent 被改",
+            true,
+            checkTree(root, (buf, file) => {
+                const info = readFont(buf);
+                if (file === "MiciriMono-Medium.woff2") info.metrics.hhea.ascent += 1;
+                return info;
+            }).filter((msg) => msg.startsWith("MiciriMono-Medium.woff2：hhea.ascent")),
+        ],
+    ];
     const cases = [
+        ["字符：实际字体逐字面覆盖", false, checkTree(root)],
+        ...metricCases,
+        ...gaps.map(([file, ch]) => [
+            file + " 单独缺 " + ch,
+            true,
+            broken.filter((msg) => msg.startsWith(file + "：") && msg.includes(ch + "(U+")),
+        ]),
         ["仓内的 Miciri Sans 干净", false, ok()],
         [
             "解析：真实 woff2 读出码位与名字",
@@ -525,17 +725,17 @@ export function selfTest(ctx) {
             throws(Buffer.from("not a font at all, just text padding..........................")),
         ],
         ["解析：截断的 woff2", true, throws(whole.subarray(0, 120))],
-        ["族名被改回上游名", true, ok(mutate(real, 1, "IBM Plex Sans"))],
-        ["PostScript 名含保留字体名", true, ok(mutate(real, 6, "IBMPlexSans-Regular"))],
-        ["全名 nameID 4 含保留字体名", true, ok(mutate(real, 4, "Plex Sans Regular"))],
-        ["版本串 nameID 5 残留保留字体名", true, ok(mutate(real, 5, "Plex Version 3.201"))],
-        ["多出一条含保留字体名的排版族名", true, ok(mutate(real, 16, "IBM Plex Sans", true))],
-        ["商标声明 nameID 7 里的 Plex 不算", false, ok(mutate(real, 7, "IBM Plex(r) is a trademark of IBM Corp."))],
+        ["族名被改回上游名", true, ok(mutate(real, 1, "Source Sans 3"))],
+        ["PostScript 名含保留字体名", true, reservedOnly(sans, mutate(real, 6, "SourceSans3-Regular"))],
+        ["全名 nameID 4 含保留字体名", true, reservedOnly(sans, mutate(real, 4, "Source Sans Regular"))],
+        ["版本串 nameID 5 残留保留字体名", true, reservedOnly(sans, mutate(real, 5, "Source Version 3.052"))],
+        ["多出一条含保留字体名的排版族名", true, reservedOnly(sans, mutate(real, 16, "Source Sans 3", true))],
+        ["商标声明 nameID 7 里的 Source 不算", false, ok(mutate(real, 7, "Source is a trademark of Adobe."))],
         ["缺 nameID 13 许可证声明", true, ok(drop(real, 13))],
         ["缺 nameID 0 版权", true, ok(drop(real, 0))],
         ["版权行与 REUSE 登记不一致", true, nameProblems(sans, real, "2001 Nobody")],
         ["REUSE.toml 里没有这个字体", true, nameProblems(sans, real, undefined)],
-        ["Noto 的族名含保留字体名 Source", true, nameProblems(noto, mutate(drop(real, 16), 1, "Source Sans"), line)],
+        ["Noto 的全名含保留字体名 Source", true, reservedOnly(noto, mutate(notoFont, 4, "Source Sans"))],
         [
             "版权行去前缀：(c) 与 Copyright",
             false,
@@ -546,7 +746,7 @@ export function selfTest(ctx) {
         [
             "REUSE 解析：数组路径与转义引号",
             false,
-            reuseCopyrights(toml('2019 IBM \\"x\\"'))["web/fonts/MiciriSans.woff2"] === '2019 IBM "x"' &&
+            reuseCopyrights(toml('2023 Adobe \\"x\\"'))["web/fonts/MiciriSans.woff2"] === '2023 Adobe "x"' &&
             reuseCopyrights(toml("a"))["x"] === "a"
                 ? []
                 : ["解析结果不对"],

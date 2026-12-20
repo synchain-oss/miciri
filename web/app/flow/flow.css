@@ -158,7 +158,7 @@
     border-color: var(--slate-border);
     box-shadow: var(--slate-shadow);
     color: var(--txt-1);
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
 }
 .step[data-st="done"],
@@ -171,9 +171,9 @@
 }
 .step__adv {
     /* 字重不单写：跟所在的步骤走，没到的步是 --fw-ui，当前步是 600 */
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-95);
-    letter-spacing: var(--mono-ls-tag);
+    letter-spacing: var(--label-ls, var(--mono-ls-tag));
     padding: 1px var(--sp-5);
     border-radius: var(--r-tag);
     background: var(--w-24);
@@ -196,7 +196,7 @@
 }
 .pn__title {
     margin: 0;
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
     font-size: var(--fs-260);
     line-height: 1.22;
@@ -268,9 +268,9 @@
 }
 .pn__words {
     margin-top: var(--sp-3);
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-125);
-    letter-spacing: var(--mono-ls-ui);
+    letter-spacing: var(--label-ls, var(--mono-ls-ui));
     color: var(--txt-ui);
 }
 [data-part="prep"] .pn__cta .sc-btn--cta {
@@ -371,6 +371,11 @@
     width: 100%;
     color: var(--txt-ui);
 }
+.bw svg text:not(.bw__label):is(:lang(en), :lang(fr)),
+.rm__seconds:is(:lang(en), :lang(fr)) {
+    font-family: var(--ff-mono);
+    font-weight: 500;
+}
 .bw svg text {
     font-size: var(--fs-105);
     fill: currentColor;
@@ -436,6 +441,7 @@
     stroke-dasharray: 4 3;
 }
 .bw--voice svg .bw__label {
+    font-family: var(--ff-label);
     fill: var(--ink-red);
 }
 .bw__legend {
@@ -576,11 +582,11 @@
     color: var(--txt-1);
 }
 .pn__row .k {
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-100);
     font-weight: var(--fw-ui);
     color: var(--txt-label);
-    letter-spacing: var(--mono-ls-ui);
+    letter-spacing: var(--label-ls, var(--mono-ls-ui));
     flex: none;
 }
 .pn__row .v {
@@ -728,10 +734,11 @@
     min-height: 26px;
 }
 .rm__eb {
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-140);
+    font-weight: var(--eyebrow-weight, inherit);
     letter-spacing: var(--eyebrow-ls);
-    text-transform: uppercase;
+    text-transform: var(--eyebrow-tt);
     color: var(--txt-1);
     white-space: nowrap;
 }
@@ -747,7 +754,7 @@
 }
 .rm__cmd {
     margin: 0;
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
     font-size: var(--fs-remote-cmd);
     line-height: 1.12;
@@ -759,7 +766,7 @@
 }
 .rm__words {
     margin: 0;
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
     font-size: var(--fs-remote-word);
     line-height: 1.2;
@@ -784,7 +791,7 @@
 }
 /* 方向步的提醒：距离和音量与第一个方向一样。比说明重一点，远处也看得见 */
 .rm__keep {
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
     word-break: keep-all;
     overflow-wrap: anywhere;
@@ -814,13 +821,13 @@
     color: var(--txt-1);
 }
 .rm__unit {
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
     font-size: var(--fs-remote-aux);
     color: var(--txt-1);
 }
 .rm__aux {
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
     font-size: var(--fs-remote-aux);
     color: var(--txt-1);
@@ -949,7 +956,11 @@
     color: var(--txt-1);
     letter-spacing: var(--mono-ls-ui);
 }
-.rm__bl span {
+.rm__target {
+    font-family: var(--ff-label);
+    letter-spacing: var(--label-ls, var(--mono-ls-ui));
+}
+.rm__bl > span {
     position: absolute;
     top: 0;
     white-space: nowrap;
@@ -968,7 +979,7 @@
 /* 还差什么才能结束：在底栏左边，和按钮同一行 */
 .rm__need {
     margin: 0 auto 0 0;
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
     font-size: var(--fs-remote-sub);
     line-height: 1.3;
@@ -985,7 +996,7 @@
     min-height: 84px;
     padding: var(--sp-14) var(--sp-24);
     border-radius: var(--r-lg);
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
     font-size: var(--fs-remote-aux);
     color: rgb(var(--wh));
@@ -1017,7 +1028,7 @@
 /* 方向步的次要按钮（回到上一个、重测最后一个）：挨着主按钮，空心，比“取消”大一号 */
 .rm__second {
     min-height: 60px;
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
     font-size: var(--fs-remote-sub);
 }
@@ -1044,6 +1055,9 @@
     justify-content: space-between;
     gap: var(--sp-2) var(--sp-6);
 }
+.rc__num b.rc__na {
+    font-family: var(--ff-heading);
+}
 .rc__na {
     font-size: var(--fs-160);
     color: var(--ink-gray);
@@ -1053,7 +1067,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-6);
-    font-family: var(--ff-grotesk);
+    font-family: var(--ff-heading);
     font-weight: 600;
     font-size: var(--fs-160);
     line-height: 1.2;
@@ -1091,11 +1105,11 @@
 /* 主数字的标签（如“6–12 kHz 比元音”）独占一行，写在数字上面；是带变量的词条，太长时折行，不撑宽卡片 */
 .rc__band {
     flex-basis: 100%;
-    font-family: var(--ff-mono);
+    font-family: var(--ff-label);
     font-size: var(--fs-95);
     font-weight: var(--fw-ui);
     color: var(--txt-label);
-    letter-spacing: var(--mono-ls-ui);
+    letter-spacing: var(--label-ls, var(--mono-ls-ui));
 }
 .rc--multi .rc__num b {
     font-size: var(--fs-200);
@@ -1193,7 +1207,13 @@
     font-weight: 600;
     color: var(--txt-1);
 }
-.recd span {
+/* 英法的整句和里面的 .num（Medium，字重随 --fw-ui）统一走 --fw-ui，不让 600 的整句夹一个 500 的数字；
+   做法与报告里的 .dist__rec b 一致。中文没有 .num 的特殊样式，数字继承整句的 600。 */
+.recd b:is(:lang(en), :lang(fr)) {
+    font-weight: var(--fw-ui);
+}
+/* 只命中说明那一句：用相邻选择器，不碰整句 b 里嵌套的 .num，否则中文的数字会变得比整句小又轻。 */
+.recd b + span {
     font-size: var(--fs-110);
     font-weight: var(--fw-ui);
 }
@@ -1345,6 +1365,9 @@
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
+.bands__mkv .sc-num:is(:lang(en), :lang(fr)) {
+    font-weight: 500;
+}
 .bands__mkv i {
     font-style: normal;
     font-family: var(--ff-mono);
@@ -1493,6 +1516,9 @@
 .pn__notes {
     display: grid;
     gap: var(--sp-4);
+}
+.pn__row .v.sc-num:is(:lang(en), :lang(fr)) {
+    font-weight: 500;
 }
 .pn__row .v.sc-num {
     font-family: var(--ff-mono);

@@ -34,7 +34,7 @@ export default {
         "flow.bw.unknown.level": "声音偏小，无法检测到高频。增益调增后会重新评估。",
         "flow.bw.unknown.other": "无法检测到高频。请完整朗读例句，并且在朗读前后分别短暂停顿。后续测试中会再次评估。",
         "flow.bw.unknown.masked": "高频被环境底噪或设备底噪掩盖，无法判断高频是否完整。底噪降低后会重新评估。",
-        "flow.bw.unknown.rate": "采样率低于 40 kHz，高频信息不足。",
+        "flow.bw.unknown.rate": "采样率低于 {minRate} kHz，高频信息不足。",
         "flow.bw.pill.lacking": "高频缺失",
         "flow.bw.pill.lowcut": "低频缺失",
         "flow.bw.pill.cutoff": "高频异常",
@@ -126,7 +126,7 @@ export default {
         "flow.dg.l.sig": "信号",
         "flow.dg.v.none2s": "约 {sec} 秒没有",
         "flow.dg.v.normal": "正常",
-        "flow.dg.v.zero": "严格全 0",
+        "flow.dg.v.zero": "严格全 {zero}",
         "flow.dg.blocked": "请先排除故障：现在没有输入信号，测出来的数没有意义。",
         "flow.dg.v.low": "信号过低",
         "flow.dg.v.sig": "检测到信号",
@@ -173,8 +173,8 @@ export default {
         "flow.pp.quiet.2": "尽量关闭环境中的噪音源（如风扇、空调）",
         "flow.pp.quiet.3": "避免测量过程中触碰话筒、支架和线缆",
         "flow.pp.room.t": "房混：请用力拍手",
-        "flow.pp.room.l": "在离话筒约 1 米的位置，用力拍手。避免发出其他声音。凑够 {need} 下有效素材即可。",
-        "flow.pp.room.1": "保持离话筒约 1 米，面对话筒的位置",
+        "flow.pp.room.l": "在离话筒约 {metres} 米的位置，用力拍手。避免发出其他声音。凑够 {need} 下有效素材即可。",
+        "flow.pp.room.1": "保持离话筒约 {metres} 米，面对话筒的位置",
         "flow.pp.room.2": "用力拍，让手掌发出清脆的一声",
         "flow.pp.room.3": "等回声完全消失再继续",
         "flow.pp.pos.t": "距离：回到录音的距离",
@@ -214,7 +214,7 @@ export default {
         "flow.rm.quiet.cmd": "保持安静",
         "flow.rm.quiet.sub": "检测底噪与电流声中，请保持安静。",
         "flow.rm.room.cmd": "用力拍手",
-        "flow.rm.room.sub": "请保持离话筒约 1 米的位置，避免发出其他声音。",
+        "flow.rm.room.sub": "请保持离话筒约 {metres} 米的位置，避免发出其他声音。",
         "flow.rm.need": "还差 {n} 下",
         "flow.rm.pos.clap": "回到录音的距离，轻拍 {n} 次",
         "flow.rm.pos.p": "用录音的力度，一字一顿地朗读下方的素材",
@@ -232,9 +232,9 @@ export default {
         "flow.rm.dir.d4": "顺时针转四分之一圈，朝向左侧",
         "flow.rm.dir.words": "一 二 三 四 五",
         "flow.rm.dir.n": "方向 {n} / {total}",
-        "flow.rm.dir.cf.1": "再确认一次，第 1 遍：让{d}朝向你，朗读\u00a0{sec}\u00a0秒",
-        "flow.rm.dir.cf.2": "第 2 遍：转到{d}，朗读\u00a0{sec}\u00a0秒",
-        "flow.rm.dir.cf.2.gen": "第 2 遍：转到更响的那一面朝你，朗读\u00a0{sec}\u00a0秒",
+        "flow.rm.dir.cf.1": "再确认一次，第 {firstTake} 遍：让{d}朝向你，朗读\u00a0{sec}\u00a0秒",
+        "flow.rm.dir.cf.2": "第 {secondTake} 遍：转到{d}，朗读\u00a0{sec}\u00a0秒",
+        "flow.rm.dir.cf.2.gen": "第 {secondTake} 遍：转到更响的那一面朝你，朗读\u00a0{sec}\u00a0秒",
         "flow.rm.dir.cf.n": "再确认 {n} / {total}",
         "flow.rm.dir.sub": "疑似话筒指向摆放错误，二次确认中。",
         "flow.rm.dir.relax": "不用赶，按平常的速度读，读不完也没关系，到时间会自动停。",
@@ -314,14 +314,14 @@ export default {
         "flow.tip.pop-filter-or-back-off": "喷麦较差：加防喷罩，或在推荐距离范围内退后一点再测。",
         "flow.tip.pop-filter": "喷麦明显：加防喷罩，再测一次。",
         "flow.tip.angle-soften-de-ess":
-            "齿音较差：把话筒偏开嘴的正前方 15–30°（朝下巴或嘴角），s 念轻一点。偏得越多，声音越闷。",
+            "齿音较差：把话筒偏开嘴的正前方 {angle}（朝下巴或嘴角），s 念轻一点。偏得越多，声音越闷。",
         "flow.tip.back-off-a-little": "口水音较差：在推荐距离范围内退后一点再测。",
         "flow.tip.back-off-a-little.nodist": "口水音较差：先喝点水，再测一次。",
         "flow.tip.drink-water": "口水音仍然较差：喝点水，调整口腔状态，略微拉远距离再测一次。",
         "flow.tip.s.dr": "D/R 较差：靠近话筒一点",
         "flow.tip.s.pop-filter-or-back-off": "喷麦较差：加防喷罩，或退后一点",
         "flow.tip.s.pop-filter": "喷麦较差：加防喷罩，拉远录音位置，调整录音角度",
-        "flow.tip.s.angle-soften-de-ess": "齿音较差：话筒偏开嘴的正前方 15–30°",
+        "flow.tip.s.angle-soften-de-ess": "齿音较差：话筒偏开嘴的正前方 {angle}",
         "flow.tip.s.back-off-a-little": "口水音较差：退后一点",
         "flow.tip.s.back-off-a-little.nodist": "口水音较差：喝点水，调整一下口腔状态，拉远录音距离",
         "flow.tip.s.drink-water": "口水音依然较差：喝点水，调整一下口腔状态，拉远录音距离",
@@ -351,7 +351,7 @@ export default {
         "flow.cd.flat": "波峰被削平 {n} 处",
         "flow.rs.title": "{name}：测试结果",
         "flow.rs.more": "另有 {n} 条建议，点开报告里标红的卡查看。",
-        "flow.rs.more.one": "另有 1 条建议，点开报告里标红的卡查看。",
+        "flow.rs.more.one": "另有 {oneMore} 条建议，点开报告里标红的卡查看。",
         "flow.btn.next.quiet": "下一步：底噪",
         "flow.btn.next.room": "下一步：房混",
         "flow.btn.next.pos": "下一步：距离",
@@ -420,7 +420,7 @@ export default {
         "flow.dr1.a1": "把话筒转过来，让更响的那一面对着你",
         "flow.dr1.a2": "转完后重测话筒指向",
         "flow.dr2.e":
-            "四个方向差别很小，请检查话筒的指向模式（如可调）：人声一般用心形或超心形，不要开成全指向或 8 字指向。",
+            "四个方向差别很小，请检查话筒的指向模式（如可调）：人声一般用心形或超心形，不要开成全指向或 {figureEight} 字指向。",
         "flow.dr2.a1": "如指向模式已确认或不可调，无需调整。继续后续测试。",
         "flow.cd.dir.best": "响度最高",
         "flow.cd.dir.tie": "与其他方向响度一致，请检查话筒的指向模式",
@@ -466,8 +466,10 @@ export default {
         "flow.rf.a3": "如果设备有降噪或噪声门，关掉后再拍一次",
         "flow.pr.e.unknown": "此处反映不同测量之间位置的相对距离。",
         "flow.pr.e.maybe-too-far": "可能离话筒有点远，仅作提醒。",
-        "flow.pr.e.closer": "和上次比，有更近的迹象：三项读数（D/R、喷麦、齿音）里有 {n} 项指向离话筒更近。",
-        "flow.pr.e.farther": "和上次比，有更远的迹象：三项读数（D/R、喷麦、齿音）里有 {n} 项指向离话筒更远。",
+        "flow.pr.e.closer":
+            "和上次比，有更近的迹象：{threeReadings}项读数（D/R、喷麦、齿音）里有 {n} 项指向离话筒更近。",
+        "flow.pr.e.farther":
+            "和上次比，有更远的迹象：{threeReadings}项读数（D/R、喷麦、齿音）里有 {n} 项指向离话筒更远。",
         "flow.pr.e.no-change": "和上次比，距离没有明显变化。",
         "flow.pr.e.conflicting": "几项读数指向不同的方向，无法判断距离关系。",
         "flow.pr.a.closer": "靠近话筒一点，再测一次距离",
@@ -521,7 +523,8 @@ export default {
             "High frequencies could not be detected. Read the whole example sentence, with a short pause before and after. They will be checked again in a later step.",
         "flow.bw.unknown.masked":
             "High frequencies are masked by ambient or device noise, so it cannot be judged whether they are complete. They will be checked again once the noise floor is lower.",
-        "flow.bw.unknown.rate": "The sample rate is below 40 kHz, so there is not enough high-frequency information.",
+        "flow.bw.unknown.rate":
+            "The sample rate is below {minRate} kHz, so there is not enough high-frequency information.",
         "flow.bw.pill.lacking": "Missing highs",
         "flow.bw.pill.lowcut": "Missing lows",
         "flow.bw.pill.cutoff": "High-end anomaly",
@@ -617,7 +620,7 @@ export default {
         "flow.dg.l.sig": "Signal",
         "flow.dg.v.none2s": "None for about {sec} s",
         "flow.dg.v.normal": "Normal",
-        "flow.dg.v.zero": "Exactly 0",
+        "flow.dg.v.zero": "Exactly {zero}",
         "flow.dg.blocked": "Please fix the problem first: there is no input signal, so the numbers would mean nothing.",
         "flow.dg.v.low": "Signal too low",
         "flow.dg.v.sig": "Signal detected",
@@ -673,8 +676,8 @@ export default {
         "flow.pp.quiet.3": "Do not touch the mic, the stand or the cable during the measurement",
         "flow.pp.room.t": "Room reverb: clap hard",
         "flow.pp.room.l":
-            "Stand about 1 meter from the mic and clap hard. Avoid any other sound. {need} valid claps are enough.",
-        "flow.pp.room.1": "Stay about 1 meter from the mic, facing it",
+            "Stand about {metres} meter from the mic and clap hard. Avoid any other sound. {need} valid claps are enough.",
+        "flow.pp.room.1": "Stay about {metres} meter from the mic, facing it",
         "flow.pp.room.2": "Clap hard so the palms make one sharp sound",
         "flow.pp.room.3": "Wait until the echo has completely faded before continuing",
         "flow.pp.pos.t": "Distance: your recording distance",
@@ -717,7 +720,7 @@ export default {
         "flow.rm.quiet.cmd": "Stay silent",
         "flow.rm.quiet.sub": "Measuring the noise floor and hum. Please stay quiet.",
         "flow.rm.room.cmd": "Clap hard",
-        "flow.rm.room.sub": "Stay about 1 meter from the mic and avoid any other sound.",
+        "flow.rm.room.sub": "Stay about {metres} meter from the mic and avoid any other sound.",
         "flow.rm.need": "{n} more to go",
         "flow.rm.pos.clap": "Go back to your recording distance and clap softly {n} times",
         "flow.rm.pos.p": "Read the material below at your recording volume, one word at a time",
@@ -735,9 +738,9 @@ export default {
         "flow.rm.dir.d4": "Another quarter turn clockwise: it now faces left",
         "flow.rm.dir.words": "one two three four five",
         "flow.rm.dir.n": "Direction {n} of {total}",
-        "flow.rm.dir.cf.1": "Take 1: “{d}” facing you. Read for {sec}\u00a0s",
-        "flow.rm.dir.cf.2": "Take 2: turn to “{d}”. Read for {sec}\u00a0s",
-        "flow.rm.dir.cf.2.gen": "Take 2: turn so the louder side faces you. Read for {sec}\u00a0s",
+        "flow.rm.dir.cf.1": "Take {firstTake}: “{d}” facing you. Read for {sec}\u00a0s",
+        "flow.rm.dir.cf.2": "Take {secondTake}: turn to “{d}”. Read for {sec}\u00a0s",
+        "flow.rm.dir.cf.2.gen": "Take {secondTake}: turn so the louder side faces you. Read for {sec}\u00a0s",
         "flow.rm.dir.cf.n": "Check {n} of {total}",
         "flow.rm.dir.sub": "The mic direction may be wrong; confirming a second time.",
         "flow.rm.dir.relax": "No need to rush: read at your pace, even if you do not finish. It stops on its own.",
@@ -825,7 +828,7 @@ export default {
             "Plosives are poor: add a pop filter, or step back a little within the suggested distance and test again.",
         "flow.tip.pop-filter": "Plosives are pronounced: add a pop filter and test again.",
         "flow.tip.angle-soften-de-ess":
-            "Sibilance is poor: aim the mic 15–30° off the mouth (toward the chin or the corner of the mouth) and say the s softer. The further off-axis, the duller the sound.",
+            "Sibilance is poor: aim the mic {angle} off the mouth (toward the chin or the corner of the mouth) and say the s softer. The further off-axis, the duller the sound.",
         "flow.tip.back-off-a-little":
             "Mouth clicks are poor: step back a little within the suggested distance and test again.",
         "flow.tip.back-off-a-little.nodist": "Mouth clicks are poor: drink some water first, then test again.",
@@ -835,7 +838,7 @@ export default {
         "flow.tip.s.pop-filter-or-back-off": "Plosives are poor: add a pop filter or step back",
         "flow.tip.s.pop-filter":
             "Plosives are poor: add a pop filter, move farther from the mic, adjust the recording angle",
-        "flow.tip.s.angle-soften-de-ess": "Sibilance is poor: aim the mic 15–30° off the mouth",
+        "flow.tip.s.angle-soften-de-ess": "Sibilance is poor: aim the mic {angle} off the mouth",
         "flow.tip.s.back-off-a-little": "Mouth clicks are poor: step back a little",
         "flow.tip.s.back-off-a-little.nodist":
             "Mouth clicks are poor: drink some water, adjust your mouth condition, and move a little farther away",
@@ -867,7 +870,7 @@ export default {
         "flow.cd.flat": "{n} flattened peaks",
         "flow.rs.title": "{name}: test result",
         "flow.rs.more": "{n} more suggestions: click the red cards in the report.",
-        "flow.rs.more.one": "1 more suggestion: click the red cards in the report.",
+        "flow.rs.more.one": "{oneMore} more suggestion: click the red cards in the report.",
         "flow.btn.next.quiet": "Next: Noise floor",
         "flow.btn.next.room": "Next: Room reverb",
         "flow.btn.next.pos": "Next: Distance",
@@ -947,7 +950,7 @@ export default {
         "flow.dr1.a1": "Turn the mic so the louder side faces you",
         "flow.dr1.a2": "Re-test the mic direction afterwards",
         "flow.dr2.e":
-            "The four directions differ very little. Check the mic’s pickup pattern (if adjustable): for voice, cardioid or supercardioid is usual, not omni or figure-8.",
+            "The four directions differ very little. Check the mic’s pickup pattern (if adjustable): for voice, cardioid or supercardioid is usual, not omni or figure-{figureEight}.",
         "flow.dr2.a1":
             "If the pickup pattern is confirmed or cannot be changed, no adjustment is needed. Continue with the remaining tests.",
         "flow.cd.dir.best": "Loudest",
@@ -996,9 +999,9 @@ export default {
         "flow.pr.e.unknown": "This area shows the relative distance between positions across different measurements.",
         "flow.pr.e.maybe-too-far": "You may be a bit far from the mic. Just a reminder.",
         "flow.pr.e.closer":
-            "Compared with last time there are signs you are closer: {n} of the three readings (D/R, plosives, sibilance) point to being closer to the mic.",
+            "Compared with last time there are signs you are closer: {n} of the {threeReadings} readings (D/R, plosives, sibilance) point to being closer to the mic.",
         "flow.pr.e.farther":
-            "Compared with last time there are signs you are farther: {n} of the three readings (D/R, plosives, sibilance) point to being farther from the mic.",
+            "Compared with last time there are signs you are farther: {n} of the {threeReadings} readings (D/R, plosives, sibilance) point to being farther from the mic.",
         "flow.pr.e.no-change": "Compared with last time, the distance has not changed noticeably.",
         "flow.pr.e.conflicting":
             "The readings point in different directions, so the change in distance cannot be judged.",
@@ -1058,7 +1061,7 @@ export default {
         "flow.bw.unknown.masked":
             "Les hautes fréquences sont masquées par le bruit ambiant ou le bruit de l’appareil\u202f: impossible de juger si elles sont complètes. Elles seront vérifiées à nouveau une fois le bruit de fond réduit.",
         "flow.bw.unknown.rate":
-            "La fréquence d’échantillonnage est inférieure à 40\u00a0kHz\u202f: les informations dans les hautes fréquences sont insuffisantes.",
+            "La fréquence d’échantillonnage est inférieure à {minRate}\u00a0kHz\u202f: les informations dans les hautes fréquences sont insuffisantes.",
         "flow.bw.pill.lacking": "Aigus manquants",
         "flow.bw.pill.lowcut": "Graves manquants",
         "flow.bw.pill.cutoff": "Aigus anormaux",
@@ -1154,7 +1157,7 @@ export default {
         "flow.dg.l.sig": "Signal",
         "flow.dg.v.none2s": "Aucun depuis environ {sec}\u00a0s",
         "flow.dg.v.normal": "Normal",
-        "flow.dg.v.zero": "Exactement 0",
+        "flow.dg.v.zero": "Exactement {zero}",
         "flow.dg.blocked":
             "Réglez d’abord le problème\u202f: il n’y a aucun signal en entrée, les mesures n’auraient aucun sens.",
         "flow.dg.v.low": "Signal trop faible",
@@ -1211,8 +1214,8 @@ export default {
         "flow.pp.quiet.3": "Ne touchez ni au micro, ni au pied, ni au câble pendant la mesure",
         "flow.pp.room.t": "Réverbération\u202f: frappez fort dans les mains",
         "flow.pp.room.l":
-            "Placez-vous à environ 1\u00a0m du micro et frappez fort dans les mains. Évitez tout autre bruit. {need} claquements valides suffisent.",
-        "flow.pp.room.1": "Restez à environ 1\u00a0m du micro, face à lui",
+            "Placez-vous à environ {metres}\u00a0m du micro et frappez fort dans les mains. Évitez tout autre bruit. {need} claquements valides suffisent.",
+        "flow.pp.room.1": "Restez à environ {metres}\u00a0m du micro, face à lui",
         "flow.pp.room.2": "Applaudissez fort pour obtenir un claquement net",
         "flow.pp.room.3": "Attendez que l’écho ait complètement disparu avant de continuer",
         "flow.pp.pos.t": "Distance\u202f: retour à l’enregistrement",
@@ -1258,7 +1261,7 @@ export default {
         "flow.rm.quiet.cmd": "Ne faites aucun bruit",
         "flow.rm.quiet.sub": "Mesure du bruit de fond et du ronflement. Restez silencieux.",
         "flow.rm.room.cmd": "Frappez fort dans les mains",
-        "flow.rm.room.sub": "Restez à environ 1\u00a0m du micro et évitez tout autre bruit.",
+        "flow.rm.room.sub": "Restez à environ {metres}\u00a0m du micro et évitez tout autre bruit.",
         "flow.rm.need": "Encore {n}",
         "flow.rm.pos.clap": "Revenez à votre distance d’enregistrement, puis applaudissez doucement {n} fois",
         "flow.rm.pos.p": "Lisez le texte ci-dessous aussi fort que pour l’enregistrement, un mot à la fois",
@@ -1276,9 +1279,9 @@ export default {
         "flow.rm.dir.d4": "Encore un quart de tour horaire\u202f: orienté vers la gauche",
         "flow.rm.dir.words": "un deux trois quatre cinq",
         "flow.rm.dir.n": "Orientation {n} sur {total}",
-        "flow.rm.dir.cf.1": "Prise 1\u202f: «\u202f{d}\u202f» vers vous. Lisez {sec}\u00a0s",
-        "flow.rm.dir.cf.2": "Prise 2\u202f: «\u202f{d}\u202f» vers vous. Lisez {sec}\u00a0s",
-        "flow.rm.dir.cf.2.gen": "Prise 2\u202f: côté fort vers vous. Lisez {sec}\u00a0s",
+        "flow.rm.dir.cf.1": "Prise {firstTake}\u202f: «\u202f{d}\u202f» vers vous. Lisez {sec}\u00a0s",
+        "flow.rm.dir.cf.2": "Prise {secondTake}\u202f: «\u202f{d}\u202f» vers vous. Lisez {sec}\u00a0s",
+        "flow.rm.dir.cf.2.gen": "Prise {secondTake}\u202f: côté fort vers vous. Lisez {sec}\u00a0s",
         "flow.rm.dir.cf.n": "Vérification {n} sur {total}",
         "flow.rm.dir.sub": "L’orientation du micro est peut-être incorrecte\u202f: seconde vérification en cours.",
         "flow.rm.dir.relax": "Pas de précipitation\u202f: lisez à votre rythme, même sans finir. Arrêt automatique.",
@@ -1366,7 +1369,7 @@ export default {
             "Plosives médiocres\u202f: ajoutez un filtre anti-pop, ou reculez un peu dans la plage de distance suggérée, puis refaites le test.",
         "flow.tip.pop-filter": "Plosives marquées\u202f: ajoutez un filtre anti-pop et refaites le test.",
         "flow.tip.angle-soften-de-ess":
-            "Sibilantes médiocres\u202f: orientez le micro à 15–30° de l’axe de la bouche (vers le menton ou le coin de la bouche) et prononcez les s plus doucement. Plus l’angle est grand, plus le son est sourd.",
+            "Sibilantes médiocres\u202f: orientez le micro à {angle} de l’axe de la bouche (vers le menton ou le coin de la bouche) et prononcez les s plus doucement. Plus l’angle est grand, plus le son est sourd.",
         "flow.tip.back-off-a-little":
             "Bruits buccaux médiocres\u202f: reculez un peu dans la plage de distance suggérée, puis refaites le test.",
         "flow.tip.back-off-a-little.nodist":
@@ -1378,7 +1381,7 @@ export default {
         "flow.tip.s.pop-filter":
             "Plosives médiocres\u202f: ajoutez un filtre anti-pop, éloignez-vous du micro, changez l’angle d’enregistrement",
         "flow.tip.s.angle-soften-de-ess":
-            "Sibilantes médiocres\u202f: orientez le micro à 15–30° de l’axe de la bouche",
+            "Sibilantes médiocres\u202f: orientez le micro à {angle} de l’axe de la bouche",
         "flow.tip.s.back-off-a-little": "Bruits buccaux médiocres\u202f: reculez un peu",
         "flow.tip.s.back-off-a-little.nodist":
             "Bruits buccaux médiocres\u202f: buvez de l’eau, ajustez l’état de votre bouche et éloignez-vous un peu",
@@ -1409,7 +1412,7 @@ export default {
         "flow.cd.clip": "Écrêté {n} fois",
         "flow.cd.flat": "{n} crêtes aplaties",
         "flow.rs.more": "{n}\u00a0autres conseils\u202f: cliquez sur les cartes rouges du rapport.",
-        "flow.rs.more.one": "Un autre conseil\u202f: cliquez sur les cartes rouges du rapport.",
+        "flow.rs.more.one": "{oneMore} autre conseil\u202f: cliquez sur les cartes rouges du rapport.",
         "flow.rs.title": "{name}\u202f: résultat du test",
         "flow.btn.next.quiet": "Suivant\u202f: Bruit de fond",
         "flow.btn.next.room": "Suivant\u202f: Réverbération",
@@ -1495,7 +1498,7 @@ export default {
         "flow.dr1.a1": "Tournez le micro pour que le côté le plus fort soit face à vous",
         "flow.dr1.a2": "Ensuite, retestez l’orientation du micro",
         "flow.dr2.e":
-            "Les quatre orientations diffèrent très peu. Vérifiez le diagramme de directivité du micro (s’il est réglable)\u202f: pour la voix, on utilise en général cardioïde ou supercardioïde, pas omnidirectionnel ni en huit.",
+            "Les quatre orientations diffèrent très peu. Vérifiez le diagramme de directivité du micro (s’il est réglable)\u202f: pour la voix, on utilise en général cardioïde ou supercardioïde, pas omnidirectionnel ni en {figureEight}.",
         "flow.dr2.a1":
             "Si le diagramme de directivité est confirmé ou non réglable, aucun ajustement n’est nécessaire. Passez aux tests suivants.",
         "flow.cd.dir.best": "Le plus fort",
@@ -1547,9 +1550,9 @@ export default {
         "flow.pr.e.unknown": "Cette zone montre la distance relative entre les positions de différentes mesures.",
         "flow.pr.e.maybe-too-far": "Vous êtes peut-être un peu loin du micro. Simple rappel.",
         "flow.pr.e.closer":
-            "Depuis la dernière fois, il y a des signes de rapprochement\u202f: {n} sur 3 (D/R, plosives, sibilantes).",
+            "Depuis la dernière fois, il y a des signes de rapprochement\u202f: {n} sur {threeReadings} (D/R, plosives, sibilantes).",
         "flow.pr.e.farther":
-            "Depuis la dernière fois, il y a des signes d’éloignement\u202f: {n} sur 3 (D/R, plosives, sibilantes).",
+            "Depuis la dernière fois, il y a des signes d’éloignement\u202f: {n} sur {threeReadings} (D/R, plosives, sibilantes).",
         "flow.pr.e.no-change": "Par rapport à la dernière fois, la distance n’a pas changé de façon notable.",
         "flow.pr.e.conflicting":
             "Les mesures indiquent des directions différentes\u202f: impossible de juger de l’évolution de la distance.",
