@@ -37,6 +37,16 @@ function Invoke-Native([string]$Exe, [string[]]$Arguments) {
     & $Exe @Arguments
     if ($LASTEXITCODE) { throw "$Exe 失败（退出码 $LASTEXITCODE）" }
 }
+# pluginval 验一个插件，返回它的退出码。它在 Windows 上是图形子系统程序：直接用 & 调用时 PowerShell 既不等它结束、
+# 也不设 $LASTEXITCODE，失败也会当成通过。输出接进管道才会等它退出并拿到退出码；拿不到退出码就抛错。
+# -Quiet 不打印它的输出，只给下面的反例用，免得日志里出现预期之内的 FAILED。
+function Get-PluginvalExitCode([string]$Bundle, [switch]$Quiet) {
+    $pv = $env:MICIRI_PLUGINVAL ? $env:MICIRI_PLUGINVAL : 'pluginval'
+    $global:LASTEXITCODE = $null
+    & $pv --strictness-level "$Strictness" --timeout-ms 60000 --skip-gui-tests $Bundle 2>&1 | ForEach-Object { if (-not $Quiet) { Write-Host "$_" } }
+    if ($null -eq $global:LASTEXITCODE) { throw "$pv 没有给出退出码，不能当作通过" }
+    $global:LASTEXITCODE
+}
 
 if (-not (Test-Path -LiteralPath 'CMakeLists.txt')) { Skip '没有 CMakeLists.txt，没有东西可构建' }
 
@@ -97,11 +107,15 @@ function Get-Bundles([string]$Filter) {
 }
 if ($Validate) {
     if ($CoreOnly) { Skip '-CoreOnly 没有插件可验证' }
-    $pv = $env:MICIRI_PLUGINVAL ? $env:MICIRI_PLUGINVAL : 'pluginval'
     $bundles = Get-Bundles '*.vst3'
     if (-not $bundles.Count) { Skip '构建目录里没有 .vst3，没有插件可验证' }
+    # 反例：不存在的 .vst3 必须判红，否则这道门禁拿不到真实结果，后面的通过也不可信
+    $missing = Join-Path ([IO.Path]::GetTempPath()) "miciri-missing-$([guid]::NewGuid()).vst3"
+    if ((Get-PluginvalExitCode $missing -Quiet) -eq 0) { throw 'pluginval 反例失败：验一个不存在的 .vst3 也以 0 退出，门禁不可信' }
+    Write-Host 'pluginval 反例通过：不存在的 .vst3 判红'
     foreach ($b in $bundles) {
-        Invoke-Native $pv @('--strictness-level', "$Strictness", '--timeout-ms', '60000', '--skip-gui-tests', $b.FullName)
+        $code = Get-PluginvalExitCode $b.FullName
+        if ($code -ne 0) { throw "pluginval（strictness $Strictness）没有通过 $($b.Name)（退出码 $code）" }
     }
 }
 if ($Stage) {
