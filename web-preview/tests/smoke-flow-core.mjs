@@ -1062,6 +1062,24 @@ run.eq(
         }
     }
 }
+// 轻微：hum 和 buzz 都用轻微的词、说明和做法；不轻微时各说各的；啸叫没有轻微这一档
+for (const [kind, slight, word, expl, acts] of [
+    ["hum", false, "flow.w.hum", "flow.qr.hum.e", ["flow.qr.hum.a1", "flow.qr.hum.a2"]],
+    ["hum", true, "flow.w.hum.weak", "flow.qr.humweak.e", ["flow.qr.humweak.a1"]],
+    ["buzz", false, "flow.w.buzz", "flow.qr.buzz.e", ["flow.qr.buzz.a1", "flow.qr.buzz.a2"]],
+    ["buzz", true, "flow.w.hum.weak", "flow.qr.humweak.e", ["flow.qr.humweak.a1"]],
+    ["whistle", true, "flow.w.whine", "flow.qr.whine.e", ["flow.qr.whine.a1", "flow.qr.whine.a2"]],
+]) {
+    const m = R("quiet", ["quiet"], (s) => {
+        s.results.hum = { ...s.results.hum, kind, slight, fundamentalHz: 60, overFloorDb: 14.5, energySharePct: 5 };
+    });
+    const card = m.cards.find((c) => c.id === "hum");
+    run.eq(
+        [card.word, m.expl.key, m.acts.map((a) => a.key)],
+        [word, expl, acts],
+        `电流声 ${kind}${slight ? "（轻微）" : ""}：卡上的词、说明和做法`,
+    );
+}
 const roomOk = R("room", ["room"]);
 run.eq(roomOk.viz.kind, "bands", "房间：区间条");
 run.eq(roomOk.bars.length, BANDS.t20BandsHz.length, "房间：每个频段一根小条，频段来自 bands");

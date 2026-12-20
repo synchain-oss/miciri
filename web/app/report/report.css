@@ -67,31 +67,92 @@
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     /* 第二行的喷麦、齿音、口水音卡要多放参考行和提示标记，第一行的卡内容少；
-       但指向卡在第一行，没测过时要在数字下面放一个按钮（法语三行），所以第一行不能太矮 */
-    grid-template-rows: minmax(0, 0.93fr) minmax(0, 1.07fr);
+       但指向卡在第一行，没测过时要在数字下面放一个按钮（法语三行），所以第一行不能太矮。
+       比例是 0.93 : 1.07，写成 93fr 与 107fr：两个系数加起来不到 1 时，一行被内容撑到下限后，另一行只拿剩下的 0.93 倍，
+       网格底下会空出一截 */
+    grid-template-rows: minmax(min-content, 93fr) minmax(min-content, 107fr);
     gap: var(--sp-10);
     flex: 1;
     min-height: 0;
 }
-/* 低频提示和增益警告会占用额外空间。卡片先保住内容高度，整页放不下时一起滚动。 */
-.rp:is([data-low-cut="1"], [data-fix-warn="1"]) {
+/* 结果卡的内容不裁、不藏：整页放不下时（页顶多了一行提示、法语的长说明、方向卡两次读数一样）行高不低于行里最高的内容，
+   超出的部分落在整页的滚动区里，整页一起滚动。行高的下限不含卡尾的留白占位（见下面的 ::after），
+   所以放得下时和没有这条下限完全一样。 */
+.rp {
     overflow-y: auto;
 }
+/* 低频提示和增益警告会占用额外空间，顶部一行也跟着长高。 */
 .rp:is([data-low-cut="1"], [data-fix-warn="1"]) .rp__top {
     height: auto;
     min-height: 180px;
     grid-template-rows: minmax(min-content, 1fr);
 }
 .rp:is([data-low-cut="1"], [data-fix-warn="1"]) .rp__grid {
-    grid-template-rows: minmax(min-content, 0.93fr) minmax(min-content, 1.07fr);
     min-height: min-content;
 }
-.rp:is([data-low-cut="1"], [data-fix-warn="1"]) :is(.rc, .chg) {
+.rp:is([data-low-cut="1"], [data-fix-warn="1"]) .chg {
     padding-block-end: var(--sp-6);
 }
+.rp:is([data-low-cut="1"], [data-fix-warn="1"]) .rp__grid .rc {
+    --rc-pb: var(--sp-6);
+    --rc-pb-min: var(--sp-6);
+}
 /* 有增益警告时保留卡顶的留白，避免重测图标压住卡名。 */
-.rp[data-low-cut="1"]:not([data-fix-warn="1"]) :is(.rc, .chg) {
+.rp[data-low-cut="1"]:not([data-fix-warn="1"]) .chg {
     padding-block-start: var(--sp-6);
+}
+.rp[data-low-cut="1"]:not([data-fix-warn="1"]) .rp__grid .rc {
+    --rc-pt: var(--sp-6);
+}
+/* 结果卡的底部留白按需让出。卡高是固定的（两行按比例分剩下的高度），法语的说明、计数、“上次 → 现在”各占两三行，
+   最满的卡内容会比卡还高。卡底的留白原来是写死 10px 的 padding；这里改成卡尾一个可缩的占位（最多 10px，最低缩到 0）：
+   内容放得下时和以前一样，放不下时先从这块留白里让，字号、文字都不动。卡顶的留白不让：右上角的重测图标要靠它
+   和下面的状态词、读数隔开。占位的基准是 0（只在有空余时长到上限），所以它不计入卡的最小内容高度。
+   占位是 flex 子项，卡的 gap 也会落在它和上一行之间，用负外边距抵掉（同 .fix::before 的做法）。 */
+.rp__grid .rc {
+    --rc-gap: var(--sp-4);
+    --rc-pt: var(--sp-10);
+    --rc-pb: var(--sp-10);
+    --rc-pb-min: 0px;
+    gap: var(--rc-gap);
+    padding-block: var(--rc-pt) 0;
+}
+.rp__grid .rc::after {
+    content: "";
+    flex: 1 1 0;
+    min-height: var(--rc-pb-min);
+    max-height: var(--rc-pb);
+    margin-top: calc(-1 * var(--rc-gap));
+}
+/* 法语的说明、计数、“上次 → 现在”各占两三行，底部留白让完还不够，所以法语卡再收四处：左右内边距 10px（多出的宽度让
+   说明少折一行）、卡内行距 1px、说明的行高 1.25、可信度行不再另加 4px 的上内边距（它贴卡底，上面的 4px 只在卡塞满时才起作用，
+   那时它和上一行已经隔了行距）。字号和文字不动。卡名与状态词之间仍是 4px（状态词补 3px 的上外边距），
+   状态词的位置和其他语言一样，仍在重测图标下面。 */
+.rp__grid .rc:lang(fr) {
+    --rc-gap: 1px;
+    padding-inline: var(--sp-10);
+}
+.rp__grid .rc:lang(fr) .rc__conf {
+    padding-top: 0;
+}
+.rp__grid .rc:lang(fr) .rc__word {
+    margin-top: var(--sp-3);
+}
+.rp__grid .rc:lang(fr) .rc__note {
+    line-height: 1.25;
+}
+/* 状态词：圆点跟着第一行字。词放不下（法语、英文的“话筒可能指向错误”）折成两行时，原来整个词掉到第二行，
+   圆点自己占一行，白白多出一行高。单行时圆点与字的相对位置和原来一样（居中）。中文不用这条：中文的词是汉字，
+   跟着圆点挤进第一行会把最后一个字单独折到第二行，原来圆点独占一行、词在下面完整一行，高度也放得下。 */
+.rp__grid .rc:not(:lang(zh)) .rc__word {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+}
+.rp__grid .rc:not(:lang(zh)) .rc__word .sc-dot {
+    margin-top: calc((1.2em - var(--sp-6)) / 2);
+}
+.rp__grid .rc:not(:lang(zh)) .rc__word > span {
+    min-width: 0;
 }
 /* 耳机麦没有方向卡：8 张卡，“做了改动？”格补满第二行 */
 .rp__grid[data-n="8"] .chg {
@@ -207,9 +268,20 @@
     display: flex;
     flex-direction: column;
     gap: var(--sp-5);
-    padding: var(--sp-10);
+    padding: var(--sp-10) var(--sp-10) 0;
     border-radius: var(--r-lg);
     min-width: 0;
+}
+/* 底部留白同结果卡：卡尾的可缩占位（最多 10px），塞满时先让出它，行高的下限不含它 */
+.chg::after {
+    content: "";
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: var(--sp-10);
+    margin-top: calc(-1 * var(--sp-5));
+}
+.rp:is([data-low-cut="1"], [data-fix-warn="1"]) .chg::after {
+    max-height: 0;
 }
 .chg .sc-btn,
 .rc-slot__go {
@@ -291,6 +363,11 @@
     color: var(--txt-ui);
     font-variant-numeric: tabular-nums;
     letter-spacing: var(--label-ls, var(--mono-ls-ui));
+}
+/* 法语一行放不下时在“→”处断成两行，数字跟着自己的“Avant”“Maintenant”，不把现在的数字孤零零留在第二行。
+   只给法语：中文是汉字，平衡折行会把“现在”拆成“现”“在”；英文原来的折法没有问题。 */
+.rc:lang(fr) .rc__prev {
+    text-wrap: balance;
 }
 .rc__stale {
     font-family: var(--ff-label);

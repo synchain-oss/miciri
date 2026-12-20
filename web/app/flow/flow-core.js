@@ -312,12 +312,10 @@ const HUM_WORD = { hum: "flow.w.hum", buzz: "flow.w.buzz", whistle: "flow.w.whin
 export const gainWord = (g) =>
     g.digitalClip ? "flow.w.clipped" : g.maybeFlatTop ? "flow.w.clip.maybe" : GAIN_WORD[g.band] || "flow.w.untested";
 export const noiseWord = (n) => NOISE_WORD[n.band] || "flow.w.untested";
+/** 原生给 hum 和 buzz 都会标轻微（见 RESULT.md）：只高出门槛一点，或电平很低。两种都用轻微的词和说明；啸叫没有轻微。 */
+const humIsSlight = (h) => h.slight && (h.kind === "hum" || h.kind === "buzz");
 export const humWord = (h) =>
-    h.kind === "none"
-        ? "flow.w.none"
-        : h.slight && h.kind === "hum"
-          ? "flow.w.hum.weak"
-          : HUM_WORD[h.kind] || "flow.w.none";
+    h.kind === "none" ? "flow.w.none" : humIsSlight(h) ? "flow.w.hum.weak" : HUM_WORD[h.kind] || "flow.w.none";
 export const reverbWord = (r) => (r.gated ? "flow.w.unk" : REVERB_WORD[r.band] || "flow.w.untested");
 /**
  * D/R、喷麦、齿音、口水音分三档：severity 的 light、moderate、heavy 就是“优秀、一般、较差”，颜色用原生给的 tone。
@@ -1504,7 +1502,7 @@ export function resultModel(state, id) {
         if (dev) {
             expl = act("flow.qr.dev.e");
             acts = [act("flow.qr.dev.a1")];
-        } else if (hm.kind === "hum" && hm.slight) {
+        } else if (humIsSlight(hm)) {
             expl = act("flow.qr.humweak.e", hv);
             acts = [act("flow.qr.humweak.a1")];
         } else if (hm.kind === "hum") {

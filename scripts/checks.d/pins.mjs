@@ -166,23 +166,56 @@ export function checkAxePins(read) {
 }
 
 /**
+ * 去掉每行的 # 注释，保留其余原样。注释从行首或空白之后、且不在引号里的 # 开始（`$#`、`${#a}` 的 # 前面不是空白，不算）。
+ * 引号逐行判断，不处理跨行的字符串：单引号里什么都不转义（YAML 与 PowerShell 的 '' 连写正好开合一次，结果不变）；
+ * 引号外与双引号里，转义字符转义下一个字符：bash 是反斜杠，PowerShell 是反引号（它的反斜杠只是路径里的字符，
+ * "C:\out\" 在最后的引号处就结束了）。esc 由调用方按文件的语言给。
+ * 不是完整的解析器：到行尾还没闭合的引号，多半是撇号（YAML 里的 Don't），就把它当普通字符，从它后面接着扫；
+ * 这样后面的真注释照样去掉，后面成对引号里的 # 也不会把真代码吞掉。
+ */
+function stripComments(text, esc) {
+    return text
+        .replace(/\r\n/g, "\n")
+        .split("\n")
+        .map((line) => {
+            let open = -1; // 开引号的位置；不在引号里是 -1
+            for (let i = 0; ; i++) {
+                if (i >= line.length) {
+                    if (open < 0) return line;
+                    i = open;
+                    open = -1;
+                    continue;
+                }
+                const c = line[i];
+                if (c === esc && line[open] !== "'") i++;
+                else if (open >= 0) {
+                    if (c === line[open]) open = -1;
+                } else if (c === '"' || c === "'") open = i;
+                else if (c === "#" && (i === 0 || /\s/.test(line[i - 1]))) return line.slice(0, i);
+            }
+        })
+        .join("\n");
+}
+
+/**
  * CI 的 pluginval 档位只有一处真源：两个调用方传的值都必须来自档位文件，不能各自写死一个数。
  *   mac.sh    level() 的函数体读档位文件；每个 --strictness-level 的实参是 $(level)，或是只由 $(level) 赋值的变量。
  *   build.yml 调 build.ps1 -Validate 的命令都带 -Strictness，实参是只由读档位文件的语句赋值的变量；
  *             也不许直接写带数字的 --strictness-level。
- * 先去掉 # 注释（YAML、bash、PowerShell 都是 #）：注释里提到档位文件不算读了它。
+ * 先去掉 # 注释（YAML、bash、PowerShell 都是 #，见 stripComments；mac.sh 是 bash，build.yml 里的命令是 PowerShell）：
+ * 注释里提到档位文件不算读了它，引号里的 # 不是注释，它后面的代码照常核对。
  * PowerShell 的参数名不分大小写、可用冒号连接，pluginval 的选项可用等号连接，这几种写法都认。
  */
 function checkStrictness(read) {
     const errors = [];
-    const codeOf = (file) => {
+    const codeOf = (file, esc) => {
         const text = read(file);
         if (text === null) errors.push(`缺 ${file}`);
-        return text === null ? null : text.replace(/\r\n/g, "\n").replace(/(^|\s)#.*$/gm, "$1");
+        return text === null ? null : stripComments(text, esc);
     };
     const unquote = (s) => s.replace(/^["']|["']$/g, "");
 
-    const sh = codeOf(MAC_SCRIPT);
+    const sh = codeOf(MAC_SCRIPT, "\\");
     if (sh !== null) {
         const body = /^level\(\)\s*\{\n([\s\S]*?)^\}/m.exec(sh)?.[1] ?? "";
         // 要有真正的重定向：报错文字里提到文件名不算读了它
@@ -201,7 +234,7 @@ function checkStrictness(read) {
         }
     }
 
-    const yml = codeOf(BUILD_WORKFLOW);
+    const yml = codeOf(BUILD_WORKFLOW, "`");
     if (yml !== null) {
         if (!yml.includes(STRICTNESS_PIN))
             errors.push(`${BUILD_WORKFLOW} 没有读 ${STRICTNESS_PIN}：CI 的 pluginval 档位只许来自这个文件`);
@@ -599,6 +632,101 @@ export default {
             ["mac.sh 的变量后来又被写死", true, mac("lv=$(level)", "lv=$(level)\nlv=5")],
             ["mac.sh 的 level() 只打印文件名", true, mac("cat <", "echo 5; echo >&2")],
             ["mac.sh 只在注释里提到档位文件", true, mac("cat <", "echo 5 #")],
+            // 引号里的 # 不是注释。一个方向：它后面写死的档位不能被当成注释漏掉
+            ...[
+                ["双引号", 'echo "step # 1"; "$PV" --strictness-level 5 "$b"'],
+                ["单引号", 'echo \'step # 1\'; "$PV" --strictness-level 5 "$b"'],
+                ["带撇号的双引号", 'echo "it\'s # 1"; "$PV" --strictness-level 5 "$b"'],
+                ["带反斜杠转义引号的双引号", 'echo "say \\" # 1"; "$PV" --strictness-level 5 "$b"'],
+            ].map(([label, line]) => [
+                `mac.sh ${label}字符串里的 # 之后写死档位`,
+                true,
+                mac("lv=$(level)\n", `lv=$(level)\n${line}\n`),
+            ]),
+            ...[
+                ["双引号", 'run: echo "a # b" && pluginval --strictness-level 5 x.vst3'],
+                ["带连写撇号的单引号", "run: echo 'it''s # b' && pluginval --strictness-level 5 x.vst3"],
+                ["带反引号转义引号的双引号", 'run: Write-Host "say `" # b"; pluginval --strictness-level 5 x'],
+            ].map(([label, line]) => [
+                `build.yml ${label}字符串里的 # 之后写死 --strictness-level`,
+                true,
+                with_({ [BUILD_WORKFLOW]: `${BUILD_GOOD}        ${line}\n` }),
+            ]),
+            [
+                "build.yml 引号里的 # 之后给 -Strictness 写死数字",
+                true,
+                yml("-Strictness $s", "-Label 'a # b' -Strictness 5"),
+            ],
+            // 另一个方向：引号里的 # 不能把它后面合规的代码吞掉
+            [
+                "mac.sh 引号里的 # 在合规的 --strictness-level 之前",
+                false,
+                mac('"$PV" --strictness-level', '"$PV" --label "ci # 1" --strictness-level'),
+            ],
+            [
+                "build.yml 引号里的 # 在合规的 -Strictness 之前",
+                false,
+                yml("-Validate -Strictness $s", '-Validate -Label "a # b" -Strictness $s'),
+            ],
+            [
+                "build.yml 引号里的 # 在读档位文件的语句之前",
+                false,
+                yml("$s = (Get-Content", 'Write-Host "step # 1"; $s = (Get-Content'),
+            ],
+            // 真注释照旧是注释：注释里的数字、引号、撇号都不算
+            [
+                "mac.sh 行尾注释里的 --strictness-level 5 与撇号不算",
+                false,
+                mac('--skip-gui-tests "$b"', '--skip-gui-tests "$b" # --strictness-level 5 "don\'t"'),
+            ],
+            ["mac.sh 引号后面的真注释里才提到档位文件", true, mac("cat <", 'echo "5 # x" # cat <')],
+            // 引号以外的转义与撇号不能被当成引号：否则后面的真注释被当成代码，写死的档位混得过去，合规的代码又被误报
+            ["mac.sh 引号外的 \\' 之后的真注释里才提到档位文件", true, mac("cat <", "s=5; echo it\\'s fixed >&2 # <")],
+            [
+                'mac.sh 引号外的 \\" 之后的引号里有 #，其后写死档位',
+                true,
+                mac("lv=$(level)\n", 'lv=$(level)\necho \\" "a # b"; "$PV" --strictness-level 5 "$b"\n'),
+            ],
+            [
+                "mac.sh 引号外的 \\' 之后的真注释里的档位不算",
+                false,
+                mac('--skip-gui-tests "$b"', '--skip-gui-tests "$b"\necho it\\\'s done # was --strictness-level 5'),
+            ],
+            [
+                "build.yml 里 PowerShell 的路径以反斜杠结尾，之后的真注释里才提到档位文件",
+                true,
+                yml(
+                    "$s = (Get-Content .pluginval-strictness -Raw).Trim()",
+                    '$s = 5; $out = "C:\\out\\" # .pluginval-strictness',
+                ),
+            ],
+            [
+                "build.yml 里 PowerShell 的路径以反斜杠结尾，之后的引号里有 #，其后写死档位",
+                true,
+                with_({
+                    [BUILD_WORKFLOW]: `${BUILD_GOOD}        run: $o = "C:\\out\\"; Write-Host "a # b"; pluginval --strictness-level 5 x\n`,
+                }),
+            ],
+            [
+                "build.yml 里普通文字的撇号之后的真注释里写档位不算",
+                false,
+                with_({
+                    [BUILD_WORKFLOW]: `${BUILD_GOOD}      - name: Don't open the GUI # was --strictness-level 5\n`,
+                }),
+            ],
+            // 没配对的撇号只当普通字符：后面成对引号里的 # 照样不是注释，再后面写死的档位要抓到
+            [
+                "build.yml 没配对的撇号之后的引号里有 #，其后写死档位",
+                true,
+                with_({
+                    [BUILD_WORKFLOW]: `${BUILD_GOOD}        run: Write-Host don't "a # b"; pluginval --strictness-level 5 x\n`,
+                }),
+            ],
+            [
+                "mac.sh 没配对的撇号之后的引号里有 #，其后写死档位",
+                true,
+                mac("lv=$(level)\n", 'lv=$(level)\necho don\'t "a # b"; "$PV" --strictness-level 5 "$b"\n'),
+            ],
             ["mac.sh 没传 --strictness-level", true, mac('--strictness-level "$lv" ', "")],
             ["缺 scripts/ci/mac.sh", true, with_({ [MAC_SCRIPT]: null })],
             ["Catch2 GIT_TAG 写的是 tag 名", true, with_({ [CATCH2_FILE]: catch2Source("GIT_TAG v3.5.4") })],
