@@ -367,6 +367,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   spacing, and the "Avant … → Maintenant …" line breaks at the arrow. If the page is still too short (a notice line at the top,
   or a long note on a card that was retested), the cards grow to fit their content and the report scrolls, so no line is cut.
   No wording or text size changed.
+- A weak buzz was shown as a full "Buzz" warning, although the check had marked it as slight. It now gets the same mild word and
+  advice as a slight hum. What is detected, and when it counts as slight, did not change.
 
 ### Known limits
 
