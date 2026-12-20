@@ -5,6 +5,8 @@
 // （.clang-format 头注释、requirements-tools.txt 与 .clang-format-version 对拍）。
 // 构建用的钉版文件（JUCE、pluginval）与工具钉版一样是必需的，缺一个就判红。mac 的 pluginval 包 sha256 也在这里：
 // 它登记的是 .pluginval-version 所指那个 tag 的包，两者对不上就判红。
+// CI 的 pluginval 档位钉在 .pluginval-strictness（1 到 10 的整数）：build.yml（经 build.ps1 -Strictness）与 scripts/ci/mac.sh
+// 都必须读它，传给 pluginval 的值要能追到这个文件，不许写死数字（见 checkStrictness）；本机 gates 用 build.ps1 的默认档位，不受它约束。
 // 新增钉版依赖（例如 Catch2、pocketfft）的那一张卡，同一个 PR 在这里加它的判据。
 // axe 无障碍冒烟的 npm 工具链（playwright、axe-core）钉在 web-preview/tests/axe/ 的 package.json 与 package-lock.json：
 // 版本必须是确切版本、锁文件里每个包都带 sha512 完整性哈希并来自 npm 官方源，build.yml 里只许 `npm ci --ignore-scripts`。
@@ -20,6 +22,8 @@ const COMMIT = /^[0-9a-f]{40}$/;
 const AXE_DIR = "web-preview/tests/axe";
 const AXE_PACKAGES = ["axe-core", "playwright"];
 const BUILD_WORKFLOW = ".github/workflows/build.yml";
+const MAC_SCRIPT = "scripts/ci/mac.sh";
+const STRICTNESS_PIN = ".pluginval-strictness";
 const INTEGRITY = /^sha512-[A-Za-z0-9+/]+={0,2}$/;
 const NPM_REGISTRY = "https://registry.npmjs.org/";
 
@@ -32,6 +36,8 @@ export const PINS = {
     ".juce-commit": /^[0-9a-f]{40}$/,
     ".juce-version": SEMVER,
     ".pluginval-version": /^v?\d+\.\d+\.\d+$/,
+    // CI 的 pluginval 档位（见 STRICTNESS_PIN 的判据）
+    ".pluginval-strictness": /^(?:[1-9]|10)$/,
     "scripts/ci/mac/pluginval-macos.sha256": /^v\d+\.\d+\.\d+ [0-9a-f]{64}$/,
     // Windows 安装包用的 Inno Setup：版本与官方安装程序的 sha256，build.yml 下载后按它核哈希（见 INNO_PIN）
     "packaging/win/innosetup.sha256": /^\d+\.\d+\.\d+ [0-9a-f]{64}$/,
@@ -159,6 +165,66 @@ export function checkAxePins(read) {
     return errors;
 }
 
+/**
+ * CI 的 pluginval 档位只有一处真源：两个调用方传的值都必须来自档位文件，不能各自写死一个数。
+ *   mac.sh    level() 的函数体读档位文件；每个 --strictness-level 的实参是 $(level)，或是只由 $(level) 赋值的变量。
+ *   build.yml 调 build.ps1 -Validate 的命令都带 -Strictness，实参是只由读档位文件的语句赋值的变量；
+ *             也不许直接写带数字的 --strictness-level。
+ * 先去掉 # 注释（YAML、bash、PowerShell 都是 #）：注释里提到档位文件不算读了它。
+ * PowerShell 的参数名不分大小写、可用冒号连接，pluginval 的选项可用等号连接，这几种写法都认。
+ */
+function checkStrictness(read) {
+    const errors = [];
+    const codeOf = (file) => {
+        const text = read(file);
+        if (text === null) errors.push(`缺 ${file}`);
+        return text === null ? null : text.replace(/\r\n/g, "\n").replace(/(^|\s)#.*$/gm, "$1");
+    };
+    const unquote = (s) => s.replace(/^["']|["']$/g, "");
+
+    const sh = codeOf(MAC_SCRIPT);
+    if (sh !== null) {
+        const body = /^level\(\)\s*\{\n([\s\S]*?)^\}/m.exec(sh)?.[1] ?? "";
+        // 要有真正的重定向：报错文字里提到文件名不算读了它
+        if (!/<\s*"?\.pluginval-strictness\b/.test(body))
+            errors.push(`${MAC_SCRIPT} 的 level() 没有读 ${STRICTNESS_PIN}`);
+        const args = [...sh.matchAll(/--strictness-level(?:=|\s+)("[^"]*"|\S+)/gi)].map((m) => unquote(m[1]));
+        if (args.length === 0) errors.push(`${MAC_SCRIPT} 没有给 pluginval 传 --strictness-level`);
+        for (const arg of args) {
+            if (arg === "$(level)") continue;
+            const name = /^\$\{?([A-Za-z_]\w*)\}?$/.exec(arg)?.[1];
+            const sets = name ? [...sh.matchAll(new RegExp(`\\b${name}=(\\S*)`, "g"))].map((m) => m[1]) : [];
+            if (sets.length === 0 || !sets.every((v) => /^"?\$\(level\)"?;?$/.test(v)))
+                errors.push(
+                    `${MAC_SCRIPT} 的 --strictness-level ${arg} 不是只来自 $(level)，档位只许读 ${STRICTNESS_PIN}`,
+                );
+        }
+    }
+
+    const yml = codeOf(BUILD_WORKFLOW);
+    if (yml !== null) {
+        if (!yml.includes(STRICTNESS_PIN))
+            errors.push(`${BUILD_WORKFLOW} 没有读 ${STRICTNESS_PIN}：CI 的 pluginval 档位只许来自这个文件`);
+        if (/--strictness-level['"]?[\s,=:]+['"]?\d/i.test(yml))
+            errors.push(`${BUILD_WORKFLOW} 里写死了 pluginval 的 --strictness-level，改读 ${STRICTNESS_PIN}`);
+        // 反引号续行先接成一行；参数名可以缩写，-Validate 的缩写也认，-Strictness 必须写全名
+        for (const line of yml.replace(/`\n\s*/g, " ").split("\n")) {
+            if (!/build\.ps1\b.*\s-va[a-z]*\b/i.test(line)) continue;
+            const raw = /\s-Strictness(?::\s*|\s+)("[^"]*"|'[^']*'|\S+)/i.exec(line)?.[1];
+            if (raw === undefined) {
+                // 不带时 build.ps1 会悄悄退回本机的默认档位
+                errors.push(`${BUILD_WORKFLOW} 里调 build.ps1 -Validate 没带 -Strictness：${line.trim()}`);
+                continue;
+            }
+            const name = /^\$([A-Za-z_]\w*)$/.exec(unquote(raw))?.[1];
+            const sets = name ? [...yml.matchAll(new RegExp(`\\$${name}\\s*=(.*)$`, "gim"))].map((m) => m[1]) : [];
+            if (sets.length === 0 || !sets.every((v) => v.includes(STRICTNESS_PIN)))
+                errors.push(`${BUILD_WORKFLOW} 的 -Strictness ${raw} 不是只来自 ${STRICTNESS_PIN}`);
+        }
+    }
+    return errors;
+}
+
 /** read(rel) 返回文件文本或 null；sha256Of(rel) 返回文件原始字节的 sha256（小写十六进制）或 null，不给就不核文件哈希。 */
 export function checkPins(read, sha256Of = null) {
     const errors = [];
@@ -183,6 +249,7 @@ export function checkPins(read, sha256Of = null) {
             `scripts/ci/mac/pluginval-macos.sha256 登记的是 ${macPluginval[1]}，与 .pluginval-version 的 ${value[".pluginval-version"] || "（没有）"} 不一致`,
         );
     }
+    errors.push(...checkStrictness(read));
     // 翻译文件的钉版：版本与 Inno Setup 钉版同一个，哈希就是提交进来的那个文件
     const islPin = /^(\S+) ([0-9a-f]{64})$/.exec(value[ISL_PIN] || "");
     const innoVersion = /^(\S+) [0-9a-f]{64}$/.exec(value[INNO_PIN] || "")?.[1];
@@ -246,6 +313,11 @@ const BUILD_GOOD = [
     "      # npm install 只出现在注释里，不算数",
     "      - name: Install",
     '        run: (cd "$D" && npm ci --ignore-scripts --no-audit --no-fund)',
+    "      # 档位只取 .pluginval-strictness",
+    "      - name: pluginval",
+    "        run: |",
+    "          $s = (Get-Content .pluginval-strictness -Raw).Trim()",
+    "          pwsh -NoProfile -File scripts/build.ps1 -NoBuild -Validate -Strictness $s",
     "      - name: Install Inno Setup",
     "        run: Get-Content packaging/win/innosetup.sha256",
     "      - name: Web smoke",
@@ -258,6 +330,8 @@ const GOOD = {
     [`${AXE_DIR}/package.json`]: axePkgJson(),
     [`${AXE_DIR}/package-lock.json`]: axeLockJson(),
     [BUILD_WORKFLOW]: BUILD_GOOD,
+    [MAC_SCRIPT]:
+        'level() {\n  cat < .pluginval-strictness\n}\nlv=$(level)\n"$PV" --strictness-level "$lv" --skip-gui-tests "$b"\n',
     [CATCH2_FILE]: catch2Source(`GIT_TAG ${CATCH2_SHA}`),
     ".gitleaks-version": "8.30.1\n",
     ".clang-format-version": "18.1.8\n",
@@ -267,6 +341,7 @@ const GOOD = {
     ".juce-commit": `${"d6181bde".repeat(5)}\n`,
     ".juce-version": "8.0.8\n",
     ".pluginval-version": "v1.0.4\n",
+    [STRICTNESS_PIN]: "10\n",
     "scripts/ci/mac/pluginval-macos.sha256": `v1.0.4 ${"3c".repeat(32)}\n`,
     [INNO_PIN]: `6.7.4 ${"a5".repeat(32)}\n`,
     [ISL_PIN]: `6.7.4 ${"b6".repeat(32)}\n`,
@@ -400,6 +475,13 @@ export default {
         const hashed = (entry) => `${entry} \\\n    --hash=sha256:${H}\n`;
         const req = (cf, reuse) => ({ "requirements-tools.txt": `${hashed(`clang-format==${cf}`)}${hashed(reuse)}` });
         const raw = (text) => ({ "requirements-tools.txt": text });
+        // 档位用例：把一个调用方的正例改一处；替换串用函数给出，其中的 $ 才不会被解释。原文里找不到就抛错，免得用例空转
+        const patched = (file, from, to) => {
+            if (!GOOD[file].includes(from)) throw new Error(`${file} 的正例里没有 ${from}`);
+            return with_({ [file]: GOOD[file].replace(from, () => to) });
+        };
+        const yml = (from, to) => patched(BUILD_WORKFLOW, from, to);
+        const mac = (from, to) => patched(MAC_SCRIPT, from, to);
         const cases = [
             ["齐全且一致", false, with_({})],
             ["版本号带 v 前缀", true, with_({ ".gitleaks-version": "v8.30.1\n" })],
@@ -463,6 +545,62 @@ export default {
                 true,
                 with_({ "scripts/ci/mac/pluginval-macos.sha256": `v1.0.4 ${"3c".repeat(31)}\n` }),
             ],
+            ["pluginval 档位 5 也合法", false, with_({ [STRICTNESS_PIN]: "5\n" })],
+            ["pluginval 档位是 11", true, with_({ [STRICTNESS_PIN]: "11\n" })],
+            ["pluginval 档位是 0", true, with_({ [STRICTNESS_PIN]: "0\n" })],
+            ["pluginval 档位不是整数", true, with_({ [STRICTNESS_PIN]: "high\n" })],
+            [
+                "build.yml 没读 pluginval 档位文件",
+                true,
+                with_({ [BUILD_WORKFLOW]: BUILD_GOOD.replaceAll(".pluginval-strictness", "strictness.txt") }),
+            ],
+            [
+                "build.yml 写死了 pluginval 档位",
+                true,
+                with_({ [BUILD_WORKFLOW]: `${BUILD_GOOD}        run: pluginval --strictness-level 5 x.vst3\n` }),
+            ],
+            ["mac.sh 写死了 pluginval 档位", true, with_({ [MAC_SCRIPT]: GOOD[MAC_SCRIPT].replace('"$lv"', "10") })],
+            [
+                "build.yml 只在注释里提到档位文件",
+                true,
+                with_({
+                    [BUILD_WORKFLOW]: BUILD_GOOD.replace(
+                        "$s = (Get-Content .pluginval-strictness -Raw).Trim()",
+                        "$s = 10 # 原来读 .pluginval-strictness",
+                    ),
+                }),
+            ],
+            [
+                "build.yml 给 -Strictness 写死数字",
+                true,
+                with_({ [BUILD_WORKFLOW]: BUILD_GOOD.replace("-Strictness $s", "-Strictness 5") }),
+            ],
+            [
+                "build.yml 调 -Validate 不带 -Strictness",
+                true,
+                with_({ [BUILD_WORKFLOW]: BUILD_GOOD.replace(" -Strictness $s", "") }),
+            ],
+            ["build.yml 用冒号连接 -Strictness", false, yml("-Strictness $s", "-Strictness:$s")],
+            ["build.yml 用冒号写死数字", true, yml("-Strictness $s", "-Strictness:5")],
+            ["build.yml 用小写参数名", false, yml("-Validate -Strictness $s", "-validate -strictness $s")],
+            ["build.yml 用小写参数名写死数字", true, yml("-Validate -Strictness $s", "-validate -strictness 5")],
+            ["build.yml 用小写 -validate 不带 -Strictness", true, yml("-Validate -Strictness $s", "-validate")],
+            ["build.yml 续行后的 -Validate 不带 -Strictness", true, yml("-Validate -Strictness $s", "`\n  -Validate")],
+            ["build.yml 的档位变量后来又被写死", true, yml("pwsh -NoProfile", "$s = 5\n          pwsh -NoProfile")],
+            [
+                "build.yml 用等号写死 --strictness-level",
+                true,
+                yml("run: |", "run: pv --strictness-level=5 x\n        run: |"),
+            ],
+            ["mac.sh 直接内联 $(level)", false, mac('"$lv"', '"$(level)"')],
+            ["mac.sh 用等号连接", false, mac('level "$lv"', 'level="$lv"')],
+            ["mac.sh 用等号写死数字", true, mac('level "$lv"', "level=5")],
+            ["mac.sh 的变量写死数字，level() 还在", true, mac("lv=$(level)", "lv=5")],
+            ["mac.sh 的变量后来又被写死", true, mac("lv=$(level)", "lv=$(level)\nlv=5")],
+            ["mac.sh 的 level() 只打印文件名", true, mac("cat <", "echo 5; echo >&2")],
+            ["mac.sh 只在注释里提到档位文件", true, mac("cat <", "echo 5 #")],
+            ["mac.sh 没传 --strictness-level", true, mac('--strictness-level "$lv" ', "")],
+            ["缺 scripts/ci/mac.sh", true, with_({ [MAC_SCRIPT]: null })],
             ["Catch2 GIT_TAG 写的是 tag 名", true, with_({ [CATCH2_FILE]: catch2Source("GIT_TAG v3.5.4") })],
             [
                 "Catch2 GIT_TAG 是 7 位短哈希",
@@ -513,6 +651,7 @@ export default {
                 ".juce-commit",
                 ".juce-version",
                 ".pluginval-version",
+                STRICTNESS_PIN,
                 "scripts/ci/mac/pluginval-macos.sha256",
                 INNO_PIN,
                 ISL_PIN,
