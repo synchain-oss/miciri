@@ -13,20 +13,45 @@ export const phraseEntry = (ctx) => button(ctx.t, "entry", "phrase.title", () =>
  * inert 是命令在路上：只挂 aria-disabled、点了不发命令，样子不变。命令往返只有几十毫秒，
  * 用原生禁用的话每次点评估项开关，这些按钮都会变淡又恢复，看上去闪一下；评估项开关本身也是这样处理的。
  */
-function button(t, part, key, click, { primary, disabled, inert = false, pressed, describedby } = {}) {
-    return el("button", {
-        type: "button",
-        class: primary ? "sc-btn sc-btn--cta sc-btn--lg" : "sc-btn",
-        text: t(key),
-        disabled,
-        aria: { pressed, describedby, disabled: inert && !disabled ? "true" : undefined },
-        data: { part: `phrase-${part}`, glow: "1" },
-        on: {
-            click: () => {
-                if (!inert) click();
+function button(t, part, key, click, { cap, icon, disabled, inert = false, describedby } = {}) {
+    return el(
+        "button",
+        {
+            type: "button",
+            class:
+                part === "start"
+                    ? "sc-btn sc-btn--cta sc-btn--lg phr-go"
+                    : part === "loop"
+                      ? "sc-btn phr-loop"
+                      : "sc-btn",
+            disabled,
+            // 两行主按钮只读第一行作名称，遍数说明和禁用原因一起作描述。
+            aria: {
+                labelledby: cap ? "phrase-start-label" : null,
+                describedby: cap ? ["phrase-start-cap", describedby].filter(Boolean).join(" ") : describedby,
+                disabled: inert && !disabled ? "true" : undefined,
+            },
+            data: { part: `phrase-${part}`, glow: "1" },
+            on: {
+                click: () => {
+                    if (!inert) click();
+                },
             },
         },
-    });
+        icon,
+        cap
+            ? el(
+                  "span",
+                  { class: "phr-go__txt" },
+                  el("span", { id: "phrase-start-label", class: "phr-go__label", text: t(key) }),
+                  el("span", { id: "phrase-start-cap", class: "phr-go__cap", text: t(cap) }),
+              )
+            : t(key),
+    );
+}
+
+function actionIcon(d) {
+    return svg("svg", { viewBox: "0 0 16 16", aria: { hidden: "true" } }, svg("path", { d }));
 }
 
 // 小锁：最后一项亮着却点不灭时，代替指示灯告诉用户“这一项锁住了”，不只靠鼠标形状
@@ -319,9 +344,8 @@ export function renderPhrase(state, ctx) {
     const inert = ui.pending;
     const retryReference = failure && !phrase.hasReference;
     const buildKey = retryReference ? "phrase.retry" : "phrase.build";
-    const checkKey = ui.loop ? "phrase.loop-start" : "phrase.read-once";
-    const captureReference = building;
-    const startCommand = captureReference ? "startPhraseRef" : "startPhraseCheck";
+    const checkKey = result ? "phrase.check-again" : "phrase.read-once";
+    const startCommand = building ? "startPhraseRef" : "startPhraseCheck";
 
     return el(
         "section",
@@ -335,26 +359,61 @@ export function renderPhrase(state, ctx) {
         el("p", { class: "phr__intro", text: t(building ? "phrase.build-help" : "phrase.check-help") }),
         el("p", { class: "phr__intro", text: t("phrase.language-note") }),
         el("p", { class: "phr__sentence", data: { part: "phrase-sentence" }, text: t("phrase.sentence") }),
+        // 静态说明随整页重建，挂 status 会反复播报。动态结果由外壳的常驻公告区播报。
+        !building && !running && !failure && !result
+            ? el(
+                  "p",
+                  { class: "phr-status", data: { part: "phrase-ready" } },
+                  actionIcon("M2 8l4 4 8-8"),
+                  t("phrase.ready"),
+              )
+            : null,
         el(
             "div",
             { class: "phr__controls" },
             !running
-                ? button(t, "start", captureReference ? buildKey : checkKey, () => act(startCommand), {
-                      primary: true,
+                ? button(t, "start", building ? buildKey : checkKey, () => act(startCommand), {
+                      cap: building ? "phrase.build.cap" : "phrase.check.cap",
                       disabled: blocked,
                       inert,
                       describedby: ui.why ? "phrase-why" : null,
                   })
                 : null,
             !building
-                ? button(t, "loop", "phrase.loop", ui.toggleLoop, {
-                      pressed: ui.loop,
-                      disabled: running || ui.confirm,
+                ? button(t, "loop", "phrase.loop", () => act("startPhraseCheck", { continuous: true }), {
+                      icon: actionIcon("M3 2v3h3M3 5a5.5 5.5 0 0 1 10 1M13 14v-3h-3m3 0a5.5 5.5 0 0 1-10-1"),
+                      disabled: running || blocked,
+                      describedby: !running && ui.why ? "phrase-why" : null,
                       inert,
                   })
                 : null,
             ui.rebuild && !running
                 ? button(t, "cancel-rebuild", "common.cancel", () => ui.prepareRebuild(false), { inert })
+                : null,
+            !building
+                ? el(
+                      "div",
+                      { class: "phr__manage" },
+                      ui.confirm
+                          ? el("span", { id: "phrase-delete-prompt", text: t("phrase.delete-prompt") })
+                          : button(t, "rebuild", "phrase.rebuild", () => ui.prepareRebuild(true), {
+                                disabled: running,
+                                inert,
+                            }),
+                      ui.confirm
+                          ? button(t, "confirm-delete", "phrase.delete", () => act("deletePhraseRef"), {
+                                describedby: "phrase-delete-prompt",
+                                disabled: running,
+                                inert,
+                            })
+                          : button(t, "delete", "phrase.delete", () => ui.confirmDelete(true), {
+                                disabled: running,
+                                inert,
+                            }),
+                      ui.confirm
+                          ? button(t, "cancel-delete", "common.cancel", () => ui.confirmDelete(false), { inert })
+                          : null,
+                  )
                 : null,
         ),
         !running && ui.why ? el("p", { id: "phrase-why", text: t(ui.why) }) : null,
@@ -363,34 +422,6 @@ export function renderPhrase(state, ctx) {
             : null,
         checkControls(t, checks, act, running || ui.recording, inert),
         failure ? el("p", { class: "phr__notice", role: "status", text: t(`phrase.error.${failure}`) }) : null,
-        !building && !running && !failure && !result
-            ? el("p", { class: "phr__notice", role: "status", data: { part: "phrase-ready" }, text: t("phrase.ready") })
-            : null,
         !building && result ? comparisonCard(t, result, checks, ui.detailsOpen) : null,
-        !building
-            ? el(
-                  "div",
-                  { class: "phr__manage" },
-                  ui.confirm
-                      ? el("span", { id: "phrase-delete-prompt", text: t("phrase.delete-prompt") })
-                      : button(t, "rebuild", "phrase.rebuild", () => ui.prepareRebuild(true), {
-                            disabled: running,
-                            inert,
-                        }),
-                  ui.confirm
-                      ? button(t, "confirm-delete", "phrase.delete", () => act("deletePhraseRef"), {
-                            describedby: "phrase-delete-prompt",
-                            disabled: running,
-                            inert,
-                        })
-                      : button(t, "delete", "phrase.delete", () => ui.confirmDelete(true), {
-                            disabled: running,
-                            inert,
-                        }),
-                  ui.confirm
-                      ? button(t, "cancel-delete", "common.cancel", () => ui.confirmDelete(false), { inert })
-                      : null,
-              )
-            : null,
     );
 }

@@ -605,7 +605,12 @@ function prepPage(state, id, ctx) {
         // 左边这一页的步骤已经占满了高度
         p.notes.map((key) => el("p", { class: "pn__sub", data: { part: "prep-note", note: key }, text: t(key) })),
     );
-    return el("div", { class: "panel sc-glass", data: { part: "prep", step: id } }, col, viz);
+    return el(
+        "div",
+        { class: "panel sc-glass", data: { part: "prep", step: id, blocked: why ? "1" : null } },
+        col,
+        viz,
+    );
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

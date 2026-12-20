@@ -35,7 +35,7 @@ export function frenchTypographyProblems(text) {
     return out;
 }
 
-const KEY_RESIDUE = /\b(?:common|shell|about|flow|meter|report|detail|guide)\.[a-z][A-Za-z0-9.-]*/;
+const KEY_RESIDUE = /\b(?:common|shell|about|flow|meter|report|detail|guide|phrase)\.[a-z][A-Za-z0-9.-]*/;
 const UNIT_PLAIN_SPACE = /\d (?:dBTP|dBFS|dB|kHz|Hz|cm|ms|s|m|%)(?![\p{L}\d])/u;
 
 /**

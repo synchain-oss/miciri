@@ -37,7 +37,7 @@ const checkKeys = [
     "phrase.legend.level-only",
 ];
 // 远近标尺端头不再标“近”“远”（方向由结果卡顶上的提示和标尺颜色说），两个词条已删
-const retiredKeys = ["phrase.chart.closer", "phrase.chart.farther"];
+const retiredKeys = ["phrase.loop-start", "phrase.rm.cmd", "phrase.chart.closer", "phrase.chart.farther"];
 for (const [lang, words] of Object.entries(phraseWords)) {
     run.eq(
         checkKeys.filter((key) => !words[key]),
@@ -47,7 +47,7 @@ for (const [lang, words] of Object.entries(phraseWords)) {
     run.eq(
         retiredKeys.filter((key) => key in words),
         [],
-        `${lang}：远近标尺端头的“近”“远”词条已删`,
+        `${lang}：旧循环入口、通用口令与标尺端头词条已删`,
     );
 }
 
@@ -93,6 +93,15 @@ if (routesOk && !process.argv.includes("--routes-only")) {
         const q = (selector) => `${doc}?.querySelector(${JSON.stringify(selector)})`;
         const part = (name) => q(sel(name));
         const click = (name) => page.eval(`${part(name)}.click()`);
+        // 直接读浏览器算出的名称和描述，避免只核对可见文字而漏掉两行粘在一起的读屏名称。
+        const startAccessibility = async () => {
+            const { result } = await page.send("Runtime.evaluate", { expression: part("phrase-start") });
+            const { nodes } = await page.send("Accessibility.getPartialAXTree", {
+                objectId: result.objectId,
+                fetchRelatives: false,
+            });
+            return [nodes[0].name?.value, nodes[0].description?.value];
+        };
         // 可用 = 没有原生禁用，也没挂 aria-disabled（命令在路上时按钮只挂 aria-disabled、点了不发命令）
         const button = (name) =>
             page.eval(
@@ -153,7 +162,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                     run.eq(await rmVisible(), true, `${label}：运行时显示大字画面`);
                     run.eq(
                         await page.eval(`${rmPart("cmd")}.textContent`),
-                        words["phrase.rm.cmd"],
+                        words[ref ? "phrase.rm.cmd.ref" : "phrase.rm.cmd.check"],
                         `${label}：大字标题`,
                     );
                     run.eq(await page.eval(`${rmPart("words")}.textContent`), sentence, `${label}：大字例句`);
@@ -182,7 +191,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                     run.eq(
                         await page.eval(`!!${rmPart("stop")}`),
                         phrase.mode === "compare",
-                        `${label}：仅对照时显示停止对照按钮`,
+                        `${label}：仅对照时显示停止检查按钮`,
                     );
                     run.eq(await page.eval(`!!${part("phrase-countdown")}`), false, `${label}：无安静倒计时`);
                     run.eq(await pageLayoutProblems(page, doc, win), [], `${label}：大字画面不裁字、不压字`);
@@ -204,6 +213,32 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                     `${label}：页面不再出现增益提示与底噪超容差`,
                 );
                 run.eq(await button("phrase-start"), true, `${label}：开始`);
+                if (scene === "noRef" || scene === "refReady" || results.phrase) {
+                    const name =
+                        words[ref ? "phrase.build" : results.phrase ? "phrase.check-again" : "phrase.read-once"];
+                    const cap = words[ref ? "phrase.build.cap" : "phrase.check.cap"];
+                    run.eq(
+                        await page.eval(
+                            `[${q(".phr-go__label")}.textContent, ${q(".phr-go__cap")}.textContent, ${part("phrase-loop")}?.textContent ?? null]`,
+                        ),
+                        [name, cap, ref ? null : words["phrase.loop"]],
+                        label + "：主按钮、遍数说明与连续检查",
+                    );
+                    run.eq(await startAccessibility(), [name, cap], label + "：主按钮只用标签作名称，遍数说明作描述");
+                }
+                if (scene === "refReady") {
+                    run.check(
+                        await page.eval(`${part("phrase-ready")}.matches("p:not([role]):not([aria-live])")`),
+                        label + "：就绪提示是普通段落，重绘时不重复播报",
+                    );
+                    run.eq(
+                        await page.eval(
+                            `[${q(".phr-status:has(svg) + .phr__controls")}?.previousElementSibling.textContent, !!${q(".phr__controls > .phr__manage:last-child")}]`,
+                        ),
+                        [words["phrase.ready"], true],
+                        label + "：状态在按钮上方，管理按钮排在行末",
+                    );
+                }
                 run.eq(await button("phrase-delete"), ref ? null : true, `${label}：删除`);
                 run.eq(
                     await page.eval(`${part("phrase-result")}?.dataset.take ?? null`),
@@ -432,7 +467,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
             await click("phrase-check-rate");
             await page.waitFor(`${part("phrase-preset-speech")}.getAttribute("aria-pressed") === "true"`);
 
-            // 改评估项或切说话与唱歌时，命令在路上的那一会儿：上方的“请朗读”“循环朗读”和底部的重建、删除
+            // 改评估项或切说话与唱歌时，命令在路上的那一会儿：同一行的单次检查、连续检查、重建和删除
             // 不挂原生 disabled，样子（不透明度、底色、字色、指针）和在途前一样，不会变淡再恢复（看上去闪一下）；
             // 只挂 aria-disabled，点了不发命令、不改状态。回执到了照常可用。
             const steady = ["phrase-start", "phrase-loop", "phrase-rebuild", "phrase-delete"];
@@ -451,7 +486,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
             run.eq(
                 before.map(([name, disabled]) => [name, disabled]),
                 steady.map((name) => [name, false]),
-                lang + "：在途前请朗读、循环朗读、重建与删除都可用",
+                lang + "：在途前单次检查、连续检查、重建与删除都可用",
             );
             const startsBefore = await page.eval(startCalls);
             for (const trigger of ["phrase-check-rate", "phrase-preset-singing"]) {
@@ -476,7 +511,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 run.eq(
                     [await page.eval(startCalls), await page.eval(`${mock}.calls.length`)],
                     [startsBefore, callsHeld],
-                    `${lang}：${what}的命令在路上时点请朗读不发开始命令，也不连发别的命令`,
+                    `${lang}：${what}的命令在路上时点单次检查不发开始命令，也不连发别的命令`,
                 );
                 run.eq(
                     [
@@ -484,8 +519,8 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                         await page.eval(`!!${part("phrase-cancel-rebuild")}`),
                         await page.eval(`!!${part("phrase-confirm-delete")}`),
                     ],
-                    ["false", false, false],
-                    `${lang}：${what}的命令在路上时点循环朗读、重建、删除不改状态`,
+                    [null, false, false],
+                    `${lang}：${what}的命令在路上时点连续检查、重建、删除不改状态`,
                 );
                 await page.eval(`${mock}.releaseCall("setPhraseChecks")`);
                 await page.waitFor(`${toggles}.every(b => !b.hasAttribute("aria-disabled"))`);
@@ -497,12 +532,10 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 );
             }
             run.eq(await pressed("phrase-preset-singing"), "true", lang + "：挂起的切换回执到了照常生效");
-            await click("phrase-loop");
-            run.eq(await pressed("phrase-loop"), "true", lang + "：回执到了循环朗读能按下");
-            await click("phrase-loop");
+            run.eq(await pressed("phrase-loop"), null, lang + "：连续检查没有开关状态");
             await click("phrase-start");
             await page.waitFor(`!!${q('#remote .rm[data-step="phrase"][data-struct="phrase:compare"]')}`);
-            run.eq(await page.eval(startCalls), startsBefore + 1, lang + "：回执到了点请朗读发出开始命令");
+            run.eq(await page.eval(startCalls), startsBefore + 1, lang + "：回执到了点单次检查发出开始命令");
             await page.eval(`${rmPart("cancel")}.click()`);
             await page.waitFor(`${q("#shell")}.getAttribute("data-remote") === "0" && !!${part("phrase-page")}`);
 
@@ -518,13 +551,12 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                     `${lang}：失败原因 ${reason}`,
                 );
                 run.eq(
-                    await page.eval(`${part("phrase-start")}?.textContent`),
+                    await page.eval(`${q(".phr-go__label")}?.textContent`),
                     words["phrase.read-once"],
                     `${lang}：失败后保留对照入口`,
                 );
             }
             await click("phrase-loop");
-            await click("phrase-start");
             await page.waitFor(`!!${rmPart("stop")}`);
             run.eq(
                 await page.eval(`${mock}.setPhraseChecks(["high"])`),
@@ -847,9 +879,16 @@ if (routesOk && !process.argv.includes("--routes-only")) {
             run.eq(await button("phrase-start"), false, `${lang}：没有信号时不能开始`);
             run.check(
                 await page.eval(
-                    `!!${q("#phrase-why")}?.textContent && ${part("phrase-start")}.getAttribute("aria-describedby") === "phrase-why"`,
+                    `!!${q("#phrase-why")}?.textContent && ${part("phrase-start")}.getAttribute("aria-describedby") === "phrase-start-cap phrase-why"`,
                 ),
-                `${lang}：开始按钮说明禁用原因`,
+                `${lang}：开始按钮同时说明遍数和禁用原因`,
+            );
+            await show(lang, "refReady");
+            await page.eval(`${mock}.mutate(s => { s.connect.signalState = "no-callback"; })`);
+            run.eq(
+                await Promise.all(["phrase-start", "phrase-loop"].map(button)),
+                [false, false],
+                lang + "：无信号时两种检查都不能启动",
             );
             await show(lang, "noRef");
             await page.eval(`${part("phrase-start")}.click(); ${part("phrase-back")}.click()`);
@@ -902,51 +941,69 @@ if (routesOk && !process.argv.includes("--routes-only")) {
             run.eq(await page.eval("window.seenGreenSuccess"), false, `${lang}：建参考结束不出现流程成功屏`);
 
             // 单次对照：大字画面出现、遍数与提示正确、结束后回到录音页显示结果卡且不闪第 2 遍
-            await click("phrase-start");
-            await page.waitFor(`!!${q('#remote .rm[data-step="phrase"][data-struct="phrase:compare"]')}`);
-            run.eq(await page.eval(`${rmPart("aux")}.textContent`), fmtRound(1), `${lang}：单次对照第 1 遍大字遍数`);
-            run.eq(
-                await page.eval(`${rmPart("keep")}.textContent`),
-                words["phrase.rm.check-hint"],
-                `${lang}：对照大字提示`,
-            );
-            run.eq(await page.eval(`!!${rmPart("stop")}`), true, `${lang}：单次对照大字画面有停止对照按钮`);
-            await page.eval(`(() => {
-                const round2 = ${JSON.stringify(fmtRound(2))};
-                window.phraseNextRound = false;
-                new MutationObserver(() => {
-                    if (${rmPart("aux")}?.textContent === round2) window.phraseNextRound = true;
-                }).observe(${q("#remote")}, { subtree: true, childList: true, characterData: true });
-            })()`);
-            await page.eval(`${mock}.sim.advance(Infinity)`);
-            await page.waitFor(
-                `${mock}.calls.some(c => c.name === "stopPhraseLoop") && ${q("#shell")}.getAttribute("data-remote") === "0" && !!${part("phrase-result")}`,
-            );
-            run.eq(
-                await page.eval(`${part("phrase-result")}.dataset.take`),
-                "1",
-                `${lang}：读一遍后自动停止并回结果卡`,
-            );
-            run.eq(await page.eval("window.phraseNextRound"), false, `${lang}：单遍结束不闪下一遍`);
-            run.eq(await page.eval("window.seenGreenSuccess"), false, `${lang}：单次对照结束不出现流程成功屏`);
+            const stopCalls = `${mock}.calls.filter(c => c.name === "stopPhraseLoop").length`;
+            for (const manual of [true, false]) {
+                const label = lang + (manual ? " 点完成" : " 自动结束");
+                const stopsBefore = await page.eval(stopCalls);
+                await click("phrase-start");
+                await page.waitFor(`!!${q('#remote .rm[data-step="phrase"][data-struct="phrase:compare"]')}`);
+                run.eq(
+                    await page.eval(`${rmPart("aux")}.textContent`),
+                    fmtRound(1),
+                    `${label}：单次对照第 1 遍大字遍数`,
+                );
+                run.eq(
+                    await page.eval(`${rmPart("keep")}.textContent`),
+                    words["phrase.rm.check-hint"],
+                    `${label}：对照大字提示`,
+                );
+                run.eq(await page.eval(`!!${rmPart("stop")}`), true, `${label}：单次对照大字画面有停止检查按钮`);
+                // 同时检查遍数节点新增的文字，即使同一轮更新里大字屏已被撤掉，也能抓到闪过的下一遍。
+                await page.eval(`(() => {
+                    const round2 = ${JSON.stringify(fmtRound(2))};
+                    const aux = ${rmPart("aux")};
+                    window.phraseNextRound = false;
+                    const observer = new MutationObserver(records => {
+                        if (${rmPart("aux")}?.textContent === round2 ||
+                            records.some(r => r.target === aux && [...r.addedNodes].some(n => n.textContent === round2)))
+                            window.phraseNextRound = true;
+                        if (!aux.isConnected) observer.disconnect();
+                    });
+                    observer.observe(${q("#remote")}, { subtree: true, childList: true, characterData: true });
+                })()`);
+                if (manual) {
+                    await page.eval(`${mock}.sim.advance(2)`);
+                    await page.waitFor(`${rmPart("end")}?.getAttribute("aria-disabled") === "false"`);
+                    await page.eval(`${rmPart("end")}.click()`);
+                } else await page.eval(`${mock}.sim.advance(Infinity)`);
+                await page.waitFor(
+                    `${stopCalls} === ${stopsBefore + 1} && ${q("#shell")}.dataset.remote === "0" &&
+                        !!${part("phrase-result")} && ${part("phrase-start")}?.getAttribute("aria-disabled") === null`,
+                );
+                run.eq(
+                    await page.eval(`${part("phrase-result")}.dataset.take`),
+                    "1",
+                    `${label}：读一遍后自动停止并回结果卡`,
+                );
+                run.eq(await page.eval("window.phraseNextRound"), false, `${label}：单遍结束不闪下一遍`);
+                run.eq(await page.eval("window.seenGreenSuccess"), false, `${label}：单次对照结束不出现流程成功屏`);
+            }
 
             // 新一轮单次对照：旧循环结果不会提前结束新一轮；取消回到录音页保留旧结果
             await click("phrase-start");
             await page.waitFor(`!!${q('#remote .rm[data-step="phrase"][data-struct="phrase:compare"]')}`);
             await page.eval(`${mock}.sim.advance(1)`);
-            run.eq(
-                await page.eval(`${mock}.calls.filter(c => c.name === "stopPhraseLoop").length`),
-                1,
-                `${lang}：旧循环的第 1 遍不会结束新一轮`,
-            );
+            run.eq(await page.eval(stopCalls), 2, `${lang}：旧循环的第 1 遍不会结束新一轮`);
             await page.eval(`${rmPart("cancel")}.click()`);
             await page.waitFor(`${q("#shell")}.getAttribute("data-remote") === "0" && !!${part("phrase-result")}`);
             run.eq(await page.eval(`${part("phrase-result")}.dataset.take`), "1", `${lang}：对照中途取消保留旧结果`);
 
-            // 循环对照：大字画面持续显示遍数、播报容器更新、停止对照后回录音页看最新结果
+            // 循环对照：大字画面持续显示遍数、播报容器更新、停止检查后回录音页看最新结果
+            const beforeLoop = await page.eval(startCalls);
             await click("phrase-loop");
-            await click("phrase-start");
             await page.waitFor(`!!${q('#remote .rm[data-step="phrase"][data-struct="phrase:compare"]')}`);
+            run.eq(await page.eval(startCalls), beforeLoop + 1, lang + "：单击连续检查直接发出一次开始命令");
+            run.eq(await page.eval(`${rmPart("stop")}.textContent`), words["phrase.stop"], lang + "：停止检查文案");
             await page.eval(`window.phraseLiveBefore = ${part("phrase-live")}`);
             await page.eval(`${mock}.sim.advance(Infinity); ${mock}.sim.advance(Infinity)`);
             await page.waitFor(`${rmPart("aux")}?.textContent === ${JSON.stringify(fmtRound(3))}`);
@@ -961,6 +1018,17 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 `${q("#shell")}.getAttribute("data-remote") === "0" && ${part("phrase-result")}?.dataset.take === "2"`,
             );
             run.eq(await page.eval("window.seenGreenSuccess"), false, `${lang}：停止循环不出现流程成功屏`);
+            // 连续检查只影响本次采集，回到主按钮仍应一遍即停。
+            await page.waitFor(`!${part("phrase-start")}.hasAttribute("aria-disabled")`);
+            await click("phrase-start");
+            await page.waitFor(`!!${rmPart("stop")}`);
+            await page.eval(`${mock}.sim.advance(Infinity)`);
+            await page.waitFor(`${q("#shell")}.dataset.remote === "0" && !!${part("phrase-result")}`);
+            run.eq(
+                await page.eval(`${part("phrase-result")}.dataset.take`),
+                "1",
+                lang + "：连续检查停止后再检查一次只收一遍",
+            );
             await page.eval(
                 `${mock}.mutate(s => { s.results.phrase.stale = true; s.results.phrase.highDeltaDb = null; })`,
             );

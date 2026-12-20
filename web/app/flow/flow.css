@@ -273,11 +273,63 @@
     letter-spacing: var(--mono-ls-ui);
     color: var(--txt-ui);
 }
+[data-part="prep"] .pn__cta .sc-btn--cta {
+    min-width: 176px;
+    min-height: 46px;
+    padding: var(--sp-10) var(--sp-24);
+    gap: var(--sp-10);
+    font-size: var(--fs-160);
+    letter-spacing: 0.04em;
+    color: rgb(var(--wh));
+    background: var(--acc-cta-strong-grad);
+    border-color: rgba(var(--wh), 0.7);
+    box-shadow: var(--acc-cta-ring);
+    animation: ctaBreath var(--pulse-dur) ease-in-out infinite;
+}
+@keyframes ctaBreath {
+    0%,
+    100% {
+        box-shadow: var(--acc-cta-ring);
+    }
+    50% {
+        box-shadow:
+            0 0 0 7px rgba(var(--wh), 0.26),
+            0 12px 32px rgba(var(--acc-link-on-glass-rgb), 0.6);
+    }
+}
+[data-part="prep"] .pn__cta .sc-btn--cta[disabled] {
+    animation: none;
+    /* 灰度不会压暗白色光环，禁用时连同亮描边一起撤掉。 */
+    box-shadow: none;
+    border-color: transparent;
+    filter: grayscale(1);
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-part="prep"] .pn__cta .sc-btn--cta {
+        animation: none;
+    }
+}
+[data-part="prep"] .pn__cta .sc-btn--cta::before {
+    content: "";
+    flex: none;
+    border-style: solid;
+    border-width: 6px 0 6px 10px;
+    border-color: transparent transparent transparent currentColor;
+}
 .pn__cta {
     margin-top: auto;
     display: flex;
     align-items: center;
     gap: var(--sp-12);
+}
+/* 方向页无信号时有三个按钮，法文会多折一行，挤掉下方的原因。
+   右栏只有一项测量，借些宽度给左栏，再收紧段间距，保留开始按钮的大小。 */
+[data-part="prep"][data-step="direction"][data-blocked="1"] {
+    --viz-w: 210px;
+}
+[data-part="prep"][data-step="direction"][data-blocked="1"] .pn__col,
+[data-part="prep"][data-step="direction"] .pn__cta--wrap {
+    gap: var(--sp-6);
 }
 .pn__viz {
     width: var(--viz-w, 300px);
@@ -597,6 +649,76 @@
 }
 .rm:is([data-rtone="green"], [data-rtone="red"]) {
     background: linear-gradient(var(--rm-tint), var(--rm-tint)), var(--remote-lights-white), var(--page-gradient);
+}
+/* 重做提示也可能在等开始，只有普通等待屏需要压暗。 */
+.rm[data-rtone="violet"][data-struct$=":wait"] {
+    --txt-1: var(--txt-dark-1); /* 例句、补充说明和底栏提示都跟随正文换色。 */
+    background:
+        linear-gradient(rgba(var(--void), 0.88), rgba(var(--void), 0.88)), var(--remote-lights), var(--page-gradient);
+    border-color: rgba(var(--wh), 0.18);
+}
+.rm[data-rtone="violet"][data-struct$=":wait"] .rm__go {
+    --go-glow: var(--acc-cta-rgb);
+    color: var(--acc-ink);
+    background: var(--acc-cta-light-grad);
+    border-color: rgba(var(--wh), 0.92);
+    box-shadow:
+        0 0 0 4px rgba(var(--go-glow), 0.2),
+        0 10px 26px rgba(var(--go-glow), 0.36);
+    animation: rmGoPulse var(--pulse-dur) ease-in-out infinite;
+}
+/* 次要按钮的焦点框也落在深底上。 */
+.rm[data-rtone="violet"][data-struct$=":wait"] :focus-visible {
+    outline-color: var(--focus-on-dark);
+}
+/* 深底上的配件 */
+.rm[data-rtone="violet"][data-struct$=":wait"] .rm__dot[data-on="1"] {
+    color: var(--dark-solid);
+}
+.rm[data-rtone="violet"][data-struct$=":wait"] .rm__bar {
+    background: rgba(var(--wh), 0.1);
+    border-color: rgba(var(--wh), 0.4);
+}
+.rm[data-rtone="violet"][data-struct$=":wait"] .rm__liq {
+    background: rgba(var(--wh), 0.78);
+}
+.rm[data-rtone="violet"][data-struct$=":wait"] .rm__pk {
+    box-shadow: 0 0 0 1.5px rgb(var(--void));
+}
+.rm[data-rtone="violet"][data-struct$=":wait"] .rm__zone {
+    background: rgba(var(--remote-green), 0.34);
+    border-inline-color: rgb(var(--remote-green));
+}
+.rm[data-rtone="violet"][data-struct$=":wait"] .slot {
+    --txt-1: var(--remote-slot-ink); /* 有判定的槽位底是浅色，里面的字仍用深色 */
+    border-color: rgba(var(--wh), 0.5);
+}
+.rm[data-rtone="violet"][data-struct$=":wait"] .slot[data-s="wait"] {
+    --txt-1: var(--txt-dark-1);
+    border-color: rgba(var(--wh), 0.45);
+}
+.rm[data-rtone="violet"][data-struct$=":wait"] .rm__cancel {
+    color: var(--txt-dark-1);
+    background: rgba(var(--wh), 0.08);
+    border-color: rgba(var(--wh), 0.36);
+}
+@keyframes rmGoPulse {
+    0%,
+    100% {
+        box-shadow:
+            0 0 0 4px rgba(var(--go-glow), 0.2),
+            0 10px 26px rgba(var(--go-glow), 0.36);
+    }
+    50% {
+        box-shadow:
+            0 0 0 10px rgba(var(--go-glow), 0.12),
+            0 14px 40px rgba(var(--go-glow), 0.6);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .rm[data-rtone="violet"][data-struct$=":wait"] .rm__go {
+        animation: none;
+    }
 }
 .rm__top {
     display: flex;

@@ -218,7 +218,6 @@ function start(shell) {
 
     // ---- 动作 ----
     const pages = () => [...visibleSteps(state), REPORT];
-    let phraseLoop = false;
     let phrasePending = false;
     let phraseConfirm = false;
     let phraseRebuild = false;
@@ -250,7 +249,8 @@ function start(shell) {
         if (phrasePending) return;
         const start = name === "startPhraseRef" || name === "startPhraseCheck";
         if (start && (phraseBlocked() || phraseRunning())) return;
-        if (name === "startPhraseCheck") singleTakeFrom = phraseLoop ? null : (state.phrase?.loopSeq ?? 0);
+        // 桥端总是循环采集。连续检查只在本次启动时跳过首遍自动停止，启动参数不传给桥。
+        if (name === "startPhraseCheck") singleTakeFrom = args[0]?.continuous ? null : (state.phrase?.loopSeq ?? 0);
         if (name === "cancelStep") singleTakeFrom = null;
         if (name === "stopPhraseLoop") {
             singleTakeFrom = null;
@@ -262,7 +262,6 @@ function start(shell) {
         if (r?.ok) {
             if (name === "deletePhraseRef") {
                 phraseConfirm = false;
-                phraseLoop = false;
                 phraseFocus = "phrase-start";
             }
             if (name === "startPhraseRef") phraseRebuild = false;
@@ -277,17 +276,25 @@ function start(shell) {
             const cleanup = r?.ok && start ? (name === "startPhraseRef" ? "cancelStep" : "stopPhraseLoop") : null;
             go(id, animate, cleanup);
         }
-        renderAll();
         stopAfterSingleTake();
+        renderAll();
+    }
+
+    function singleTakeComplete() {
+        const phrase = state.phrase;
+        return (
+            singleTakeFrom !== null &&
+            phrase?.mode === "compare" &&
+            phrase.takeIndex > 0 &&
+            phrase.loopSeq !== singleTakeFrom
+        );
     }
 
     // 桥始终开启循环。单遍模式等本次循环产生第一个结果，再停下并保留结果。
     function stopAfterSingleTake() {
         if (singleTakeFrom === null || phrasePending) return;
-        const phrase = state.phrase;
-        if (phrase.status === "invalid") singleTakeFrom = null;
-        if (phrase.mode === "compare" && phrase.takeIndex > 0 && phrase.loopSeq !== singleTakeFrom)
-            void phraseCommand("stopPhraseLoop");
+        if (state.phrase?.status === "invalid") singleTakeFrom = null;
+        if (singleTakeComplete()) void phraseCommand("stopPhraseLoop");
     }
 
     function go(id, animate = true, cleanup = null) {
@@ -392,7 +399,6 @@ function start(shell) {
             renderPhrase(s, {
                 ...ctx,
                 phraseUi: {
-                    loop: phraseLoop,
                     pending: phrasePending,
                     recording: STEP_IDS.some((id) => stepRunning(id)),
                     confirm: phraseConfirm,
@@ -403,10 +409,6 @@ function start(shell) {
                     reportHint: reportHasFixes(s),
                     detailsOpen: !!shell.regions.main.querySelector("[data-part='phrase-details'][open]"),
                     command: phraseCommand,
-                    toggleLoop() {
-                        phraseLoop = !phraseLoop;
-                        renderAll();
-                    },
                     confirmDelete(on) {
                         phraseConfirm = on;
                         phraseFocus = on ? "phrase-cancel-delete" : "phrase-delete";
@@ -582,7 +584,6 @@ function start(shell) {
             view === PHRASE
                 ? [
                       state.phrase,
-                      phraseLoop,
                       phrasePending,
                       phraseConfirm,
                       phraseRebuild,
@@ -615,7 +616,13 @@ function start(shell) {
                 ? `${t("phrase.round", { n: phraseRes.takeIndex })} · ${phraseHeading}`
                 : "";
         }
-        const model = remoteModel(state, { justFinished: finished, toResult, connectStarting, phraseStopping });
+        const model = remoteModel(state, {
+            justFinished: finished,
+            toResult,
+            connectStarting,
+            // “完成”的回执可能晚于首遍结果。此时还不能发停止命令，但大字屏已经不能再画下一遍。
+            phraseStopping: phraseStopping || singleTakeComplete(),
+        });
         shell.root.setAttribute("data-remote", model ? "1" : "0");
         remote.render(model, state.bands);
         if (model) {
@@ -660,7 +667,6 @@ function start(shell) {
         if (!restored) {
             restored = true;
             restoreFromNav(s);
-            phraseLoop = s.phrase?.mode === "compare";
         }
         // 连接步快照追上后交回快照驱动（正在跑、已跑完一轮或作废都清过渡态）
         if (

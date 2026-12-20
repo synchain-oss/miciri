@@ -122,7 +122,15 @@
      ========================================================================= */
     --acc: 181, 172, 201; /* 默认强调色:CTA 描边/聚焦/滚动条/曲线/勾选 */
     --acc-strong: rgba(181, 172, 201, 0.95); /* 曲线、勾选实心态 */
-    --acc-cta: #b9aedc; /* 主按钮底 */
+    --acc-cta-rgb: 185, 174, 220;
+    --acc-cta: rgb(var(--acc-cta-rgb)); /* 主按钮底 */
+    --acc-cta-strong-grad: linear-gradient(
+        135deg,
+        var(--acc-link-on-glass) 0%,
+        color-mix(in srgb, rgb(var(--dist-far)) 86%, var(--txt-1)) 100%
+    );
+    --acc-cta-ring: 0 0 0 3px rgba(var(--wh), 0.4), 0 8px 20px rgba(var(--acc-link-on-glass-rgb), 0.36);
+    --acc-cta-light-grad: linear-gradient(135deg, #d6cdf0 0%, var(--acc-cta) 100%);
     --acc-cta-shadow: rgba(150, 130, 200, 0.35); /* 主按钮小号投影 */
     --acc-cta-shadow-lg: rgba(150, 130, 200, 0.4); /* 模态主按钮投影 */
     /* --acc-ink：CTA 上的文字色，只有文字角色，不当作任何填充底色用。 */
