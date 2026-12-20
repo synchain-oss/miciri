@@ -362,6 +362,10 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 - Retesting noise or hum from a card's detail while the gain result was stale always gave a noise reading to measure again,
   because a stale gain result no longer carries your speaking level. The gain step now runs first in that case, and also when
   there is no gain result, and the button says so.
+- Report: after a retest, a result card in French (for example Plosives) could be taller than its slot, so its bottom line
+  ("Fiable") was cut off by the card edge. Cards now give up their bottom padding first, French cards use slightly tighter
+  spacing, and the "Avant … → Maintenant …" line breaks at the arrow. No wording or text size changed, and every card fits at
+  every window scale in Chinese, English and French.
 
 ### Known limits
 

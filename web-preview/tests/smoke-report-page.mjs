@@ -26,6 +26,8 @@
 //   ⑮ 工程里存的上次结果：页顶一行写测于何时（中英法文、不是今年带年份、法语的最长写法），只占一行，最挤的场景加上它卡片仍不溢出；
 //      “我动过了”不让它消失，做完新的一步就没了。重开工程时“处理器”读回了结果和存的页面：存的是报告，开窗首屏就是报告、
 //      页顶那一行在；存的是别的页（或没存，回接通页）就落在那一页。
+//   ⑯ 结果卡的内容不越过卡的内缘：九张卡都带“上次 → 现在”，常见读数、最宽的读数、最长的原因、方向与齿音最长的说明，
+//      中英法三种语言、七档窗口缩放（0.5 到 2）下，卡里每个元素的下沿与右沿都不越过卡的内缘（法语重测后曾被切掉最后一行）。
 // 没有浏览器时整套跳过（退出码 2），不是通过。
 //
 // 用法：node web-preview/tests/smoke-report-page.mjs [仓库根]
@@ -384,6 +386,8 @@ try {
         for (const [scene, key, count] of [
             ["lowConfidence", "report.fx.low.h", 2],
             ["voicePoor", "report.fx.voice.low.h", 4],
+            // 卡内容压缩后上面两个场景都放得下了；九张卡都写“再测一次”加最长的原因，仍比整页高，靠它盯住整页滚动
+            ["retestedWhy", null, 0],
         ]) {
             await show(scene, lang);
             await page.eval(
@@ -391,7 +395,7 @@ try {
             );
             const label = `${lang} ${scene} 加增益警告`;
             await page.waitFor(`!!${q(warn)}`, { label });
-            run.eq(await text(".fix__head"), STRINGS[lang][key].replace("{n}", count), `${label}：顶部卡标题`);
+            if (key) run.eq(await text(".fix__head"), STRINGS[lang][key].replace("{n}", count), `${label}：顶部卡标题`);
             if (scene === "lowConfidence") {
                 const steps = ["gain", "quiet", "room"]
                     .map((id) => STRINGS[lang][`report.sn.${id}`])
@@ -412,7 +416,7 @@ try {
             );
         }
     }
-    run.check(tallReportNeedsScroll, "六个带增益警告的灰卡和人声较差场景中，至少一个需要整页滚动");
+    run.check(tallReportNeedsScroll, "九个带增益警告的灰卡、人声较差和再测一次场景中，至少一个需要整页滚动");
 
     // ---- ④ 方向提示、耳机麦 ----
     await load("", "veryBoomy");
@@ -2342,6 +2346,72 @@ try {
     await reopenProject("", "connect", "重开工程，没存页面（回接通页）");
     await wait(300);
     run.eq(await viewNow(), "connect", "没存页面：首屏是接通页，结果读回来了也不挑报告");
+
+    // ---- ⑯ 结果卡的内容不越过卡的内缘：三种语言、七档缩放、最长的写法 ----
+    // 卡是固定高的（整页减去顶上一行，两行卡按 0.93 : 1.07 分），卡内不滚动，越过内缘的部分会被卡边切掉。
+    // 法语的说明、计数、“上次 → 现在”各占两三行，重测过一次的卡就比卡高，底下的“可信”被切掉一半。
+    // 每张卡里所有元素的下沿、右沿都不能越过卡的内缘（边框里面）。场景见 report-fixtures.js：九张卡都带“上次 → 现在”，
+    // retestedAll 是常见读数，retestedWide 是最宽的读数加最长的说明，retestedWhy 是九张卡都写“再测一次”加最长的原因，
+    // retestedDir 是方向卡的词、说明都最长，retestedSibNarrow 是齿音退回单频段电平的最长说明。
+    // 缩放按档位开窗（设计盒不变，只是 CSS zoom），字在不同倍率下折行的位置不一样，所以每档都量：
+    // 常见与最宽的读数、最长的原因在默认档量全套，其余六档量最挤的三个场景。
+    const SPILL_ALL = ["retestedAll", "retestedWide", "retestedWhy", "retestedDir", "retestedSibNarrow"];
+    const SPILL_TIGHT = ["retestedWide", "retestedDir", "retestedSibNarrow"];
+    const SPILL_MATRIX = [
+        ...SPILL_ALL.map((scene) => [1, scene]),
+        ...[0.5, 0.65, 0.8, 1.25, 1.5, 2].flatMap((f) => SPILL_TIGHT.map((scene) => [f, scene])),
+    ];
+    const SPILL_TOLERANCE_PX = 1;
+    // 每张卡越过内缘多少设计像素；返回 "卡 下 多少 右 多少" 的列表（只列越过的那一边），没有越过的卡不列
+    const cardSpill = () =>
+        page.eval(`(() => {
+            const out = [];
+            for (const c of ${qa(".rp .rc")}) {
+                const r = c.getBoundingClientRect();
+                const z = r.height / c.offsetHeight || 1; // 外壳的 CSS zoom：矩形是放大后的，边框与差值要换回设计像素
+                const cs = ${FD}.defaultView.getComputedStyle(c);
+                const bottom = r.bottom - parseFloat(cs.borderBottomWidth) * z;
+                const right = r.right - parseFloat(cs.borderRightWidth) * z;
+                let dy = -Infinity;
+                let dx = -Infinity;
+                for (const n of c.querySelectorAll("*")) {
+                    const b = n.getBoundingClientRect();
+                    if (!b.width && !b.height) continue;
+                    dy = Math.max(dy, (b.bottom - bottom) / z);
+                    dx = Math.max(dx, (b.right - right) / z);
+                }
+                const over = [];
+                if (dy > ${SPILL_TOLERANCE_PX}) over.push("下 " + dy.toFixed(1));
+                if (dx > ${SPILL_TOLERANCE_PX}) over.push("右 " + dx.toFixed(1));
+                if (over.length) out.push(c.dataset.card + " " + over.join(" "));
+            }
+            return out;
+        })()`);
+    const spills = [];
+    let spillLoads = 0;
+    for (const lang of ["zh", "en", "fr"]) {
+        for (const [f, scene] of SPILL_MATRIX) {
+            await load(`?lang=${lang}&scale=${f}`, scene);
+            await page.eval(`${FD}.fonts.ready.then(() => 1)`);
+            spillLoads++;
+            if (f === 1) {
+                // 场景要真带着那几行：九张卡各一行“上次 → 现在”（再测一次的卡没有），再测一次的卡可信度行是琥珀的
+                const prev = await page.eval(`${qa(".rp .rc .rc__prev")}.length`);
+                const amber = await page.eval(`${qa('.rp .rc .rc__conf[data-ok="0"]')}.length`);
+                run.eq(
+                    [prev, amber],
+                    scene === "retestedWhy" ? [0, 9] : [9, 0],
+                    `${lang} ${scene}：九张卡${scene === "retestedWhy" ? "都写再测一次" : "都带上次与现在"}`,
+                );
+            }
+            for (const s of await cardSpill()) spills.push(`${lang} ×${f} ${scene}：${s}`);
+        }
+    }
+    run.eq(
+        spills,
+        [],
+        `结果卡的内容都在卡的内缘里（${spillLoads} 次装载，每张卡的下沿与右沿，容差 ${SPILL_TOLERANCE_PX}px）`,
+    );
 } finally {
     await browser.close();
     server.close();

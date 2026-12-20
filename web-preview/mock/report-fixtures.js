@@ -69,6 +69,35 @@ export function restoredFrom(snap, at = new Date(new Date().getFullYear(), 10, 3
     return out;
 }
 
+/** 重测会换掉读数、让卡上写“上次 → 现在”的九个区段。 */
+const RETESTED_SECTIONS = [
+    "gain",
+    "noise",
+    "hum",
+    "reverb",
+    "directRatio",
+    "plosive",
+    "sibilance",
+    "click",
+    "direction",
+];
+
+/**
+ * 九张卡都测过两次：方向也做完，各步 runs 为 2；now 改现在的读数，before 改上次的读数（上次放进 previous，每个区段一份）。
+ * 卡上“上次 → 现在”只在两次都有结论、读数文字取得出时才写，所以这里每张卡的两次都给有结论的读数。
+ */
+function retested(snap, now = {}, before = {}) {
+    const s = structuredClone(snap);
+    s.steps.direction.status = "done";
+    s.results.direction = resultsFor("direction").direction;
+    for (const [name, patch] of Object.entries(now))
+        s.results[name] = withResult(name, { ...s.results[name], ...patch });
+    s.previous = Object.fromEntries(
+        RETESTED_SECTIONS.map((name) => [name, withResult(name, { ...s.results[name], ...(before[name] || {}) })]),
+    );
+    return withEvidence(s, 2);
+}
+
 const green = (s) => {
     let o = withSection(s, "noise", {
         noiseDbfs: -62,
@@ -244,6 +273,110 @@ export const SCENES = {
         s.previous = { gain: structuredClone(s.results.gain) };
         return s;
     },
+    /** 九张卡都重测过：每张卡写“上次 → 现在”。读数是常见的两位数。 */
+    retestedAll: () =>
+        retested(
+            SCENES.ready(),
+            {},
+            {
+                gain: { truePeakDbfsL: -12.3, truePeakDbfsR: -12.3 },
+                noise: { snrDb: 38.2 },
+                hum: { overFloorDb: 6.1 },
+                reverb: { tMidSec: 0.45 },
+                directRatio: { drDb: 18.5 },
+                plosive: { worstRatioDb: 17.3 },
+                sibilance: { highOverVowelDb: -5.7 },
+                click: { perMinute: 64 },
+            },
+        ),
+    /**
+     * 九张卡都重测过，读数取最宽的写法：负的两位整数加一位小数、三位的每分钟个数、两位的字数计数、
+     * 带“较差线”的计数与电流声的长说明、D/R 只有下界、增益削波的说明、方向别的方向更响。
+     */
+    retestedWide: () =>
+        retested(
+            SCENES.ready(),
+            {
+                gain: { truePeakDbfsL: -18.8, truePeakDbfsR: -18.8, digitalClip: true, digitalClipRunsL: 12 },
+                noise: { snrDb: 58.8 },
+                hum: { overFloorDb: 12.8, kind: "hum" },
+                reverb: { tMidSec: 0.88 },
+                directRatio: { drDb: 18.8, lowerBoundOnly: true },
+                plosive: { worstRatioDb: 18.8, events: 27, eventsOverHeavy: 12, severity: "heavy" },
+                sibilance: { highOverVowelDb: -18.8 },
+                click: { perMinute: 128, analysedSeconds: 70 },
+                direction: { levelDb: [-3, 0, -9, -4], kind: "other", bestOtherAdvantageDb: 3 },
+            },
+            {
+                gain: { truePeakDbfsL: -26.9, truePeakDbfsR: -26.9 },
+                noise: { snrDb: 41.9 },
+                hum: { overFloorDb: 12.8, kind: "hum" },
+                reverb: { tMidSec: 1.25 },
+                directRatio: { drDb: 18.5, lowerBoundOnly: true },
+                plosive: { worstRatioDb: 18.1 },
+                sibilance: { highOverVowelDb: -15.7 },
+                click: { perMinute: 164 },
+                direction: { levelDb: [-3, 0, -9, -4], kind: "other", bestOtherAdvantageDb: 3.1 },
+            },
+        ),
+    /**
+     * 九张卡都要再测：可信度写“再测一次”加原因，卡上没有“上次 → 现在”。原因取各卡里最长的那一句
+     * （房间是尾音被底噪盖住，其余是设备预处理），没有对应原因的方向卡写设备预处理。
+     */
+    retestedWhy: () => {
+        const s = SCENES.retestedAll();
+        const retest = (name, why) => {
+            s.results[name] = { ...s.results[name], reliability: "retest", retestReason: why, tone: "none" };
+        };
+        for (const name of RETESTED_SECTIONS) retest(name, name === "reverb" ? "low-pnr" : "device-processing");
+        return s;
+    },
+    /** 方向两次都是“话筒可能指向错误”：词、读数、最长的方向说明和“上次 → 现在”都在一张卡里。 */
+    retestedDir: () =>
+        retested(
+            SCENES.ready(),
+            {
+                direction: {
+                    kind: "maybe-reversed",
+                    levelDb: [-9, -8, -2.8, -10],
+                    repeatIndex: 1,
+                    confirmedAdvantageDb: 5,
+                    tone: "red",
+                },
+            },
+            {
+                direction: {
+                    kind: "maybe-reversed",
+                    levelDb: [-9, -7.5, -2.8, -10],
+                    repeatIndex: 1,
+                    confirmedAdvantageDb: 5,
+                    tone: "red",
+                },
+            },
+        ),
+    /** 有效带宽不够，齿音两次都退回 3-6 kHz 的电平：带频段标签、最长的齿音说明和“上次 → 现在”。 */
+    retestedSibNarrow: () =>
+        retested(
+            SCENES.ready(),
+            {
+                sibilance: {
+                    highBandDisabled: true,
+                    effectiveBandwidthHz: 8000,
+                    midHighDb: -18.8,
+                    graded: false,
+                    tone: "none",
+                },
+            },
+            {
+                sibilance: {
+                    highBandDisabled: true,
+                    effectiveBandwidthHz: 8000,
+                    midHighDb: -15.7,
+                    graded: false,
+                    tone: "none",
+                },
+            },
+        ),
     /** 都好：可以开始录音。 */
     ready: () => ({ ...green(measured()), advice: advice("good", "none", "card-button") }),
     /** 有效带宽不够：齿音没法和元音比，卡上退回 3-6 kHz 的电平，说明写原因（最长的齿音说明），不分档。 */
