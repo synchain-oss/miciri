@@ -2,7 +2,7 @@
 //
 // 界面字体门禁。web/fonts/ 里的五个 woff2（四个字体族）是 OFL-1.1 的子集，插件离线，页面缺字或字体对不上就是方块或回退，
 // 许可上也有硬要求，这些都靠人眼审 diff 看不出来，所以直接读 woff2 的 name、cmap 与度量表核对（零依赖：woff2 的
-// name、cmap、head、hhea、OS/2、fvar 表不做变换，Node 自带的 brotli 就够解出来）。判据：
+// name、cmap、head、hhea、OS/2、fvar、MVAR 表不做变换，Node 自带的 brotli 就够解出来）。判据：
 //   1. 五个字体文件都在、都能解析；web/ 下不许有这五个之外的字体文件（没有登记许可与来源）；
 //   2. name 表：族名（有排版族名 16 就看它，否则看 1）与 PostScript 名（6）等于登记值；署名记录 0、13、14 都在；
 //      署名记录（0、7、13、14）以外不得出现上游的保留字体名（Source，OFL-1.1 第 3 条，大小写不敏感）；
@@ -13,7 +13,8 @@
 //   6. 单个 woff2 ≤ 1.5 MiB，合计 ≤ 2 MiB：它们编进每个插件二进制，字符集放宽之前先想想这个代价；
 //   7. 三个 Miciri 字体的垂直度量钉在换字体前的旧值（每 1000 单位 上 1025、下 275、行距 0）：hhea 的 ascent、descent、lineGap，
 //      OS/2 的 sTypoAscender、sTypoDescender、sTypoLineGap、usWinAscent、usWinDescent 都等于它（按各自的 UPM 换算），
-//      fsSelection 的 USE_TYPO_METRICS 位（bit 7）已设上。WebKit 默认不认 CSS 的 ascent-override，度量只能写进字体文件；
+//      OS/2 版本至少为 4，fsSelection 的 USE_TYPO_METRICS 位（bit 7）已设上，MVAR 不得让这些度量随轴变化。
+//      WebKit 默认不认 CSS 的 ascent-override，度量只能写进字体文件；
 //      Noto Sans SC 与 Space Grotesk 保持上游原值，不检查。
 // 期望值（文件名、族名、PostScript 名、保留字体名、垂直度量）与 scripts/fetch_fonts.py 的 OUTPUTS 与 pin_vertical_metrics 各存一份，改字体时两边一起改。
 // 注释剥离与 fetch_fonts.py 是同一套算法，重跑字体后字符覆盖由这里把关。重新生成见 web/fonts/README.md。
@@ -38,13 +39,14 @@ export const FONTS = [
 export const PINNED_METRICS = { ascent: 1025, descent: 275, lineGap: 0, per: 1000 };
 /** OS/2 fsSelection 的 USE_TYPO_METRICS 位（bit 7）。 */
 const USE_TYPO_METRICS = 1 << 7;
+const MVAR_VERTICAL_TAGS = new Set(["hasc", "hdsc", "hlgp", "hcla", "hcld"]);
 export const MAX_FILE = 1536 * 1024;
 export const MAX_TOTAL = 2048 * 1024;
 /** 署名记录：版权、商标、许可证声明与网址。随分发逐字保留，不参与保留字体名复核。 */
 const ATTRIBUTION = [0, 7, 13, 14];
 const FONT_EXT = /\.(?:woff2?|ttf|otf|eot)$/i;
 
-// ---- WOFF2 解析：只取 name、cmap、OS/2、fvar -----------------------------------
+// ---- WOFF2 解析：名字、字符覆盖、字重与垂直度量 -----------------------------------
 // WOFF2 表目录的已知标签，下标就是目录项低 6 位（63 表示后面跟 4 字节的自定义标签）。
 const KNOWN_TAGS =
     "cmap head hhea hmtx maxp name OS/2 post cvt_ fpgm glyf loca prep CFF_ VORG EBDT EBLC gasp hdmx kern LTSH PCLT VDMX vhea vmtx BASE GDEF GPOS GSUB EBSC JSTF MATH CBDT CBLC COLR CPAL SVG_ sbix acnt avar bdat bloc bsln cvar fdsc feat fmtx fvar gvar hsty just lcar mort morx opbd prop trak Zapf Silf Glat Gloc Feat Sill"
@@ -165,6 +167,21 @@ function parseWeight(tables) {
     return [w, w];
 }
 
+/** MVAR 的每条记录以四字节标签开头，后面是两个索引，记录长度可扩展。 */
+function parseMvarTags(t) {
+    if (t === undefined) return [];
+    if (!t || t.length < 12) throw new Error("MVAR 表头读不出来");
+    const size = t.readUInt16BE(6);
+    const count = t.readUInt16BE(8);
+    if (size < 8 || 12 + count * size > t.length) throw new Error("MVAR 记录过短或被截断");
+    const tags = [];
+    for (let i = 0; i < count; i++) {
+        const offset = 12 + i * size;
+        tags.push(t.toString("latin1", offset, offset + 4));
+    }
+    return tags;
+}
+
 /**
  * 垂直度量：head 的 unitsPerEm，hhea 的 ascender、descender（负值）、lineGap，
  * OS/2 的 sTypoAscender、sTypoDescender（负值）、sTypoLineGap、usWinAscent、usWinDescent（正值）与 fsSelection 的 bit 7。
@@ -174,6 +191,8 @@ function parseMetrics(tables) {
     if (head.length < 20 || hhea.length < 10 || os2.length < 78) throw new Error("head、hhea 或 OS/2 表过短");
     return {
         upm: head.readUInt16BE(18),
+        os2Version: os2.readUInt16BE(0),
+        mvarTags: parseMvarTags(tables.MVAR),
         hhea: { ascent: hhea.readInt16BE(4), descent: hhea.readInt16BE(6), lineGap: hhea.readInt16BE(8) },
         typo: { ascent: os2.readInt16BE(68), descent: os2.readInt16BE(70), lineGap: os2.readInt16BE(72) },
         win: { ascent: os2.readUInt16BE(74), descent: os2.readUInt16BE(76) },
@@ -267,10 +286,13 @@ export function metricsProblems(spec, info) {
                 `${spec.file}：${what} 应为 ${want}（UPM ${m.upm}，换字体前的旧值 ${ascent} / ${descent} / ${lineGap}），实际 ${got}；重跑 scripts/fetch_fonts.py`,
             );
     }
+    if (m.os2Version < 4) out.push(`${spec.file}：OS/2 版本 ${m.os2Version}，USE_TYPO_METRICS 位从版本 4 起才有定义`);
     if (!m.useTypo)
         out.push(
             `${spec.file}：OS/2 的 fsSelection 没设 USE_TYPO_METRICS 位（bit 7），各平台可能不读 typo 度量；重跑 scripts/fetch_fonts.py`,
         );
+    const tags = m.mvarTags.filter((tag) => MVAR_VERTICAL_TAGS.has(tag));
+    if (tags.length) out.push(`${spec.file}：MVAR 里还有随轴变化的垂直度量 ${tags.join("、")}`);
     return out;
 }
 
@@ -548,7 +570,8 @@ export function selfTest(ctx) {
     const t = (label, bad, problems) => ({ label, bad, passed: bad ? problems.length > 0 : problems.length === 0 });
 
     // name 表：以仓内真实字体为底，拷贝后改坏一处
-    const real = readFont(fs.readFileSync(path.join(root, "web", "fonts", "MiciriSans.woff2")));
+    const sansBuf = fs.readFileSync(path.join(root, "web", "fonts", "MiciriSans.woff2"));
+    const real = readFont(sansBuf);
     const sans = FONTS.find((s) => s.file === "MiciriSans.woff2");
     const noto = FONTS.find((s) => s.file === "NotoSansSC.woff2");
     const notoFont = readFont(fs.readFileSync(path.join(root, "web/fonts", noto.file)));
@@ -643,6 +666,21 @@ export function selfTest(ctx) {
         ["win", "ascent"],
         ["win", "descent"],
     ];
+    const tables = readTables(sansBuf);
+    const oldOs2 = Buffer.from(tables["OS/2"]);
+    oldOs2.writeUInt16BE(3, 0); // 保留已设的 bit 7 与全部八个度量字段
+    const checkTables = (over) => metricsProblems(sans, { metrics: parseMetrics({ ...tables, ...over }) });
+    // 只构造表头与两条记录，第二条用扩展步长定位，防止只查首条或写死 8 字节。
+    const mvar = (secondTag) => {
+        const size = 12;
+        const buf = Buffer.alloc(12 + 2 * size);
+        buf.writeUInt16BE(1, 0);
+        buf.writeUInt16BE(size, 6);
+        buf.writeUInt16BE(2, 8);
+        buf.write("cpht", 12);
+        buf.write(secondTag, 12 + size);
+        return buf;
+    };
     const metricCases = [
         ...FONTS.filter((s) => s.pinned).map((s) => [
             `度量：${s.file} 是旧值且设了 USE_TYPO_METRICS`,
@@ -662,6 +700,9 @@ export function selfTest(ctx) {
                 metrics: { ...monoMedium.metrics, useTypo: false },
             }),
         ],
+        ["度量：OS/2 版本 3 即使设了 bit 7 也无效", true, checkTables({ "OS/2": oldOs2 })],
+        ["度量：MVAR 含 hasc", true, checkTables({ MVAR: mvar("hasc") })],
+        ["度量：MVAR 只有 cpht 与 xhgt", false, checkTables({ MVAR: mvar("xhgt") })],
         [
             "度量：Miciri Sans 回到上游的 1024 / 400",
             true,

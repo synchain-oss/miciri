@@ -391,7 +391,7 @@ def drop_dangling_name_refs(font):
 PIN_ASCENT, PIN_DESCENT, PIN_LINE_GAP, PIN_PER = 1025, 275, 0, 1000
 USE_TYPO_METRICS = 1 << 7
 # MVAR 里这些标签会让垂直度量随字重轴变化，钉死之后不允许再有
-MVAR_VERTICAL_TAGS = ("hasc", "hdsc", "hlgp", "asc ", "dsc ", "lgp ", "hcla", "hcld")
+MVAR_VERTICAL_TAGS = ("hasc", "hdsc", "hlgp", "hcla", "hcld")
 # 核对字形用的字重轴取点：可变字体收窄后的两端与中点
 CHECK_WEIGHTS = (400, 500, 600)
 
