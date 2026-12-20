@@ -793,6 +793,18 @@ try {
         return n;
     })()`);
     run.eq(overlaps, 0, "三个圆点电平很接近：标签互相错开，不压住");
+    // 圆点落在目标区里：和“目标电平 −12..−6”同高，也不压住那两行字（负号最靠左，最容易被压）
+    await call(`mutate((s) => { s.results.plosive.loudestDbfs = -9.6; })`);
+    await page.waitFor(`${q('.lt-mk__lb[data-k="plosive"]')}?.textContent.includes("9.6")`, {
+        label: "喷麦峰值落在目标区里",
+    });
+    const onTarget = await page.eval(`(() => {
+        const dot = ${q('.lt-mk[data-k="plosive"]')}.getBoundingClientRect();
+        const label = ${q(".lt-zonelbl > span")}.getBoundingClientRect();
+        return { sameHeight: dot.bottom > label.top && dot.top < label.bottom, gap: label.left - dot.right };
+    })()`);
+    run.check(onTarget.sameHeight, "喷麦圆点和目标电平的字同高（不同高就测不到压字）");
+    run.check(onTarget.gap >= 1, `圆点不压住目标电平的字，间距 ${onTarget.gap.toFixed(1)}px`);
     // 过期：三个圆点都是位置步那一次的绝对电平。调增益前都不过期；报告页“我调了增益”走桥之后三个都变虚线灰，
     // 悬停与读屏都写“已过期”，喷麦、口水音的卡片不跟着过期；重测位置步后恢复
     const dotStates = () =>

@@ -319,9 +319,10 @@
     height: var(--lt-h);
     margin-top: 20px;
 }
+/* 和结果标记的标签（.lt-mk__lb）左对齐，给管边的圆点让出位置：圆点落在目标区里时不压住读数的负号 */
 .lt-zonelbl > span {
     position: absolute;
-    left: 0;
+    left: 6px;
     bottom: calc(4px + var(--zmid) * (var(--lt-h) - 8px));
     transform: translateY(50%);
     font-family: var(--ff-label);
@@ -334,7 +335,7 @@
 .lt-zonelbl > span::before {
     content: "";
     position: absolute;
-    left: -8px;
+    left: -14px;
     top: 50%;
     width: 5px;
     height: 1.6px;
