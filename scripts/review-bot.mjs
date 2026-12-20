@@ -15,6 +15,8 @@
 //            且三个数与正文【红旗】【重要】【建议】三节的条数一致。不一致、缺尾注或尾注互相矛盾时，
 //            去掉所有尾注行照发（注明结论不可用）并判红；形似凭据的内容一律不发。贴出之后打印一行
 //            `miciri-review-posted id=<n> sha256=<hex>`（同时追加到 GITHUB_STEP_SUMMARY），下一轮核对这条总结没被改过。
+//            总结能用、但尾注 red 或 important 大于 0 时，照发之后这一步失败（blockingVerdict）：claude-pr-review 这个 check
+//            的状态与尾注一致，GitHub 上看得见、也能被设成 required，不再只有 pr-merge 读尾注。
 //   node scripts/review-bot.mjs prepare --pr <n> --repo <owner/name> --base <sha40> --head <sha40>
 //                               [--bot claude] [--out .miciri-review]
 //   node scripts/review-bot.mjs config --pr <n> --repo <owner/name> --output <文件> [--model <id>] [--dispatch-base <分支>]
@@ -537,6 +539,17 @@ function modelCmd({ pr, repo, output }) {
     return 0;
 }
 
+/**
+ * 尾注对合并的意义：red 或 important 大于 0 返回原因（这一步因此失败，check 判红），都是 0 返回 null。
+ * 只认完整的尾注行；不是尾注的一律当作有问题，不当作干净。
+ */
+export function blockingVerdict(footerLine) {
+    const m = FOOTER.exec((footerLine || "").trim());
+    if (!m) return "最后一行不是机读尾注";
+    const [red, important] = [Number(m[1]), Number(m[2])];
+    return red > 0 || important > 0 ? `尾注 red=${red} important=${important}` : null;
+}
+
 function post({ pr, repo, head, exec, bot, runUrl }) {
     const summary = exec && fs.existsSync(exec) ? extractResult(fs.readFileSync(exec, "utf8")) : null;
     if (!summary) {
@@ -568,7 +581,13 @@ function post({ pr, repo, head, exec, bot, runUrl }) {
         console.error(`审查总结${c.reason}：已去掉尾注照发，并注明结论不可用`);
         return 1;
     }
-    console.log(`已发审查总结：${c.body.split("\n").at(-1)}`);
+    const footer = c.body.split("\n").at(-1);
+    const blocking = blockingVerdict(footer);
+    if (blocking) {
+        console.error(`已发审查总结，${blocking}：check 判红，处理完这些意见、下一轮审查干净后转绿`);
+        return 1;
+    }
+    console.log(`已发审查总结：${footer}`);
     return 0;
 }
 
@@ -718,6 +737,12 @@ export function selfTest() {
     const built = comment(`${S([], [], ["x", "y"])}\n${F(0, 0, 2)}\n后记`);
     t("评论最后一行就是尾注", false, !(built.ok && FOOTER.test(built.body.split("\n").at(-1))));
     t("评论带 head 标记", false, headMark(built.body)?.sha !== head);
+    t("尾注全 0：check 不判红", false, blockingVerdict(built.body.split("\n").at(-1)) !== null);
+    t("尾注 red=1：check 判红", true, blockingVerdict(F(1, 0, 0)) !== null);
+    t("尾注 important=2：check 判红", true, blockingVerdict(F(0, 2, 3)) !== null);
+    t("只有 suggest：check 不判红", false, blockingVerdict(F(0, 0, 5)) !== null);
+    t("末行不是尾注：当作有问题", true, blockingVerdict("（已移除机读尾注）") !== null);
+    t("尾注模板里的 N 不算干净", true, blockingVerdict(FOOTER_TEMPLATE) !== null);
     const long = comment(`${"字".repeat(70000)}\n${S([], [], [])}\n${F(0, 0, 0)}`);
     t("截断不把代理对从中间切开", false, sliceChars("ab😀cd", 3) !== "ab");
     t("截断正好落在字符边界时照常", false, sliceChars("ab😀cd", 4) !== "ab😀");
