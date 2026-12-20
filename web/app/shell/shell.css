@@ -360,7 +360,5 @@ body {
     color: rgb(var(--wh));
     background: var(--acc-cta-strong-grad);
     border-color: rgba(var(--wh), 0.7);
-    box-shadow:
-        0 0 0 3px rgba(var(--wh), 0.4),
-        0 8px 20px rgba(var(--acc-link-on-glass-rgb), 0.36);
+    box-shadow: var(--acc-cta-ring);
 }
