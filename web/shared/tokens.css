@@ -585,9 +585,11 @@
     --eyebrow-tt: none;
     --label-ls: normal;
 }
-/* 英法的读数用等宽 Medium；字重跟 --fw-ui 走：浅玻璃面是 500，深色面（.dk）里 --fw-ui 是 400，读数和旁边的字一样轻。 */
+/* 英法的读数用等宽 Medium；字重跟 --fw-ui 走：浅玻璃面是 500，深色面（.dk）里 --fw-ui 是 400，读数和旁边的字一样轻。
+   数字和单位之间不换行，单位不单独掉到下一行。 */
 .num:is(:lang(en), :lang(fr)) {
     font-family: var(--ff-mono);
     font-weight: var(--fw-ui);
     font-variant-numeric: tabular-nums lining-nums;
+    white-space: nowrap;
 }
