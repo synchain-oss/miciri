@@ -1192,7 +1192,8 @@ void Session::noSignalStop(StepId id, core::NoSignalResult&& ns)
     steps_[index(id)] = before_;
     current_.reset();
     live_ = Live{};
-    previous_.noSignal = std::move(results_.noSignal);
+    if (results_.noSignal) // 和 complete() 里的 take() 一样：没有当前诊断时不清掉已有的“上次”
+        previous_.noSignal = std::move(results_.noSignal);
     results_.noSignal = std::move(ns);
     stale_[index(Section::NoSignal)] = false;
     bump();
