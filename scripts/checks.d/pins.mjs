@@ -186,7 +186,8 @@ function checkStrictness(read) {
     if (sh !== null) {
         const body = /^level\(\)\s*\{\n([\s\S]*?)^\}/m.exec(sh)?.[1] ?? "";
         // 要有真正的重定向：报错文字里提到文件名不算读了它
-        if (!/<\s*"?\.pluginval-strictness\b/.test(body)) errors.push(`${MAC_SCRIPT} 的 level() 没有读 ${STRICTNESS_PIN}`);
+        if (!/<\s*"?\.pluginval-strictness\b/.test(body))
+            errors.push(`${MAC_SCRIPT} 的 level() 没有读 ${STRICTNESS_PIN}`);
         const args = [...sh.matchAll(/--strictness-level(?:=|\s+)("[^"]*"|\S+)/gi)].map((m) => unquote(m[1]));
         if (args.length === 0) errors.push(`${MAC_SCRIPT} 没有给 pluginval 传 --strictness-level`);
         for (const arg of args) {
