@@ -763,7 +763,7 @@ function start(shell) {
     let seenSent = false;
     const guide = createGuide({
         shell,
-        isBusy: () => modalOpen() || remote.shown,
+        isBusy: () => modalOpen() || remote.shown || shell.langPickOpen(),
         onClose: () => {
             if (state && !state.guideSeen && !seenSent) {
                 seenSent = true;
@@ -786,17 +786,29 @@ function start(shell) {
     const guideWanted = (s) =>
         !!s &&
         !s.guideSeen &&
+        !shell.langPickOpen() &&
         !connectStarting &&
         s.phrase?.status !== "running" &&
         !Object.entries(s.steps || {}).some(([, x]) => x && x.status === "running");
-    shell.onState((s) => {
+    const autoGuide = (s) => {
         if (guideAuto || !guideWanted(s)) return;
         window.requestAnimationFrame(() => {
             if (!guideAuto && guideWanted(state) && guide.open()) guideAuto = true;
         });
-    });
+    };
+    shell.onState(autoGuide);
+    // 第一次打开先选语言：选语言页开着时指南不开（否则指南是用户可能看不懂的语言写的），
+    // 选完外壳派发 miciri:lang-picked，这时再按同样的条件开，用的就是刚选的语言
+    shell.root.addEventListener("miciri:lang-picked", () => autoGuide(state));
     // 报告是整页：从报告回前面的步骤只走步骤条，滚轮和翻页键不翻回去
-    const idle = () => state && !remote.shown && !modalOpen() && !guide.isOpen() && view !== REPORT && view !== PHRASE;
+    const idle = () =>
+        state &&
+        !remote.shown &&
+        !modalOpen() &&
+        !guide.isOpen() &&
+        !shell.langPickOpen() &&
+        view !== REPORT &&
+        view !== PHRASE;
     const step = (dir) => {
         const ids = pages();
         const j = ids.indexOf(view) + dir;

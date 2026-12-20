@@ -21,6 +21,9 @@ inline constexpr int kProcessLockBackoffWriteWaitMs = 50;
 inline constexpr int kProcessLockBackoffReadWaitMs = 0;
 
 // 语言：langGlobal 没存过或值不认识时返回空串；chooseLangGlobal 把语言值和“用户显式选过”一次写完。
+// langChosenGlobal 为假时页面在开窗后先显示选语言页（快照的 langChosen）。
+// 写不进设置文件时，这次选择仍在本进程里记着：之后 langChosenGlobal 为真、langGlobal 返回刚选的语言，
+// 所以同一个宿主进程里不会再问、重开窗口也不退回系统语言；重开宿主后以文件为准，可能再问一次。
 bool langChosenGlobal();
 juce::String langGlobal();
 void chooseLangGlobal(const juce::String& lang);
@@ -33,5 +36,6 @@ int uiScalePercent();
 void setUiScalePercent(int percent);
 
 // 测试用：把存储挪到指定目录，不碰用户真实的设置文件。传空 File 恢复默认。
+// 每次调用都清掉本进程里记着的语言选择，用例之间互不影响。
 void setStorageDirForTests(const juce::File& dir);
 } // namespace miciri::uidefaults

@@ -131,10 +131,29 @@ private:
     bool held_ = false;
     std::unique_ptr<juce::PropertiesFile> file_;
 };
+
+// 本进程里记着的“用户显式选过语言”。设置文件写不进去（目录只读、磁盘满）时靠它兜底：否则每次开窗都读到“没选过”，
+// 选语言页会一遍遍地弹，重开窗口语言也退回系统语言。只在本进程有效，不跨进程；重开宿主后仍以文件为准。
+// chosen 一旦为真就不回头：读文件偶尔失败也不会让已经选过的人再被问一次。
+// unsavedLang 只在最近一次写入失败时非空：写成功了就以文件为准，别的宿主进程后来改的语言照常生效。
+// 与本文件其余的静态量一样，只在消息线程上读写。
+struct SessionChoice
+{
+    bool chosen = false;
+    juce::String unsavedLang;
+};
+
+SessionChoice& sessionChoice()
+{
+    static SessionChoice choice;
+    return choice;
+}
 } // namespace
 
 bool langChosenGlobal()
 {
+    if (sessionChoice().chosen)
+        return true;
     const StoreSession session(Access::read);
     const auto* f = session.file();
     return f != nullptr && f->getBoolValue(kKeyLangChosen, false);
@@ -142,6 +161,8 @@ bool langChosenGlobal()
 
 juce::String langGlobal()
 {
+    if (sessionChoice().unsavedLang.isNotEmpty())
+        return sessionChoice().unsavedLang;
     const StoreSession session(Access::read);
     const auto* f = session.file();
     if (f == nullptr)
@@ -154,13 +175,19 @@ void chooseLangGlobal(const juce::String& lang)
 {
     if (!bridge::isSupportedLang(lang))
         return;
-    const StoreSession session(Access::write);
-    auto* f = session.file();
-    if (f == nullptr)
-        return;
-    f->setValue(kKeyLang, lang);
-    f->setValue(kKeyLangChosen, true);
-    f->saveIfNeeded();
+    bool saved = false;
+    {
+        const StoreSession session(Access::write);
+        if (auto* f = session.file())
+        {
+            f->setValue(kKeyLang, lang);
+            f->setValue(kKeyLangChosen, true);
+            saved = f->saveIfNeeded();
+        }
+    }
+    auto& choice = sessionChoice();
+    choice.chosen = true;
+    choice.unsavedLang = saved ? juce::String() : lang;
 }
 
 bool guideSeenGlobal()
@@ -205,5 +232,6 @@ void setUiScalePercent(int percent)
 void setStorageDirForTests(const juce::File& dir)
 {
     testDirRef() = dir;
+    sessionChoice() = {}; // 换了存储就当作换了一个进程：上一个用例选过的语言不带过来
 }
 } // namespace miciri::uidefaults

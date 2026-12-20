@@ -128,7 +128,7 @@ export function fields(keys, values, what) {
 }
 
 /**
- * @param {{lang?: string, uiScale?: number, layout?: "mono"|"stereo"}} [o]
+ * @param {{lang?: string, uiScale?: number, guideSeen?: boolean, langChosen?: boolean, layout?: "mono"|"stereo"}} [o]
  * @returns 一份「刚打开插件、什么都没测」的快照
  */
 export function buildSnapshot(o = {}) {
@@ -210,6 +210,8 @@ export function buildSnapshot(o = {}) {
             phrase: idlePhrase(),
             quietBandwidth: null,
             speechBandwidth: null,
+            // 缺省为真（已经选过语言），这样别的冒烟不被选语言页挡住；false 用来演第一次打开
+            langChosen: o.langChosen !== false,
         },
         "snapshot",
     );

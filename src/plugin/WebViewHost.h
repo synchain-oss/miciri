@@ -43,6 +43,8 @@ public:
 
     float uiScale() const { return scale_.scale(); }
     const juce::String& lang() const { return lang_; }
+    // 用户显式选过界面语言（开窗时读一次设置，之后 setLang 被接受就为真）；为假时页面先显示选语言页。
+    bool langChosen() const { return langChosen_; }
     bool scaleLocked() const { return scale_.locked(); }
     void setScaleLocked(bool locked);
     bool bridgeReady() const { return bridgeReady_; }
@@ -142,6 +144,7 @@ private:
     ResourceProvider provider_;
     bridge::UiScaleModel scale_;
     juce::String lang_;
+    bool langChosen_ = false;
 
     std::atomic<bool> bridgeReady_{false};
     juce::uint32 startMs_ = 0;

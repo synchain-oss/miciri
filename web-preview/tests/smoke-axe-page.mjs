@@ -12,7 +12,7 @@
 // 场景快照自带 lang，套上去会把界面盖回中文，所以套快照时要同时写 lang，否则“法语”一遍审的是中文页。
 // 审默认页、连接页带高频结果；远距离模式里还不能结束、可以结束、待开始；方向步的回到上一个、四个方向都念完；
 // 默认页上打开着的应用内指南、报告页、报告页上开着的悬停说明、报告页上打开着的详情窗（过期的卡）、打开着带证据画布的详情窗、
-// 页顶有“工程里存的上次结果”那一行的报告页。
+// 页顶有“工程里存的上次结果”那一行的报告页、参考句的几个场景，以及第一次打开时的选语言页。
 //
 // 用法：node web-preview/tests/smoke-axe-page.mjs [仓库根]
 
@@ -251,6 +251,12 @@ try {
             await phraseFrame.evaluate(axeSource);
             await audit(`参考句 ${scene}`, phraseFrame);
         }
+        // 第一次打开时的选语言页：盖住整个外壳的对话框，背景 inert；三句标题与三枚按钮各带自己的 lang 属性
+        await page.goto(`${server.url}/web-preview/index.html?lang=${lang}&langPick=1`);
+        const pickFrame = page.frame({ url: /\/web\/app\/shell\/index\.html$/ });
+        await pickFrame.waitForSelector('[data-part="lang-pick"]', { state: "visible" });
+        await pickFrame.evaluate(axeSource);
+        await audit("选语言页", pickFrame);
         await page.close();
     }
 } finally {

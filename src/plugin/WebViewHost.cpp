@@ -117,7 +117,8 @@ private:
 
 WebViewHost::WebViewHost(juce::AudioProcessor& processor, Config config)
     : juce::AudioProcessorEditor(&processor), config_(std::move(config)), provider_(config_.resourceSource),
-      scale_(bridge::scaleFromStoredPercent(uidefaults::uiScalePercent())), lang_(initialLang())
+      scale_(bridge::scaleFromStoredPercent(uidefaults::uiScalePercent())), lang_(initialLang()),
+      langChosen_(uidefaults::langChosenGlobal())
 {
     setOpaque(true);
 
@@ -277,6 +278,7 @@ juce::var WebViewHost::buildSnapshot()
     obj->setProperty("apiVersion", bridge::kApiVersion);
     obj->setProperty("lang", lang_);
     obj->setProperty("uiScale", bridge::scaleForJson(scale_.scale()));
+    obj->setProperty("langChosen", langChosen_);
     return juce::var(obj);
 }
 
@@ -575,6 +577,8 @@ void WebViewHost::handleBridgeCall(const juce::String& name, const juce::Array<j
         bool accepted = false;
         complete(bridge::respondSetLang(args, [this, &accepted](const juce::String& code) {
             lang_ = code;
+            // 写不写得进设置文件都算选过：这个窗口不再显示选语言页（存储一侧另在本进程里记着，重开窗口也不再问）
+            langChosen_ = true;
             uidefaults::chooseLangGlobal(code); // 语言值和“用户显式选过”一次写完
             accepted = true;
         }));
