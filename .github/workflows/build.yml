@@ -17,11 +17,14 @@
 #   编辑器（GUI）的 pluginval 只在 mac 上跑、只记录不拦合并（continue-on-error）：WebView 编辑器在无头的托管 runner 上
 #   可能崩溃，先积累结果再决定它能不能当门禁；Windows 不跑。
 # pluginval 档位：CI 用 .pluginval-strictness（现为 10，状态恢复、参数模糊、线程安全、process 中分配等测试只在 5 级以上跑），
-#   本机 gates 的 G8 用 build.ps1 的默认 5 求快。已知失败用 pluginval 的 --disabled-tests 逐项豁免并注明原因与 issue，不降档。
+#   本机 gates 的 G8 用 build.ps1 的默认 5 求快。build.ps1 每次先用一个不存在的 .vst3 做反例，它不判红就整步失败。
+#   已知失败用 pluginval 的 --disabled-tests 逐项豁免并注明原因与 issue，不降档。
 # ctest：两个构建 job 都写 JUnit（build.ps1 -JUnit），scripts/ci/ctest-summary.ps1 把失败用例写进 step summary 与注释，
 #   JUnit 作为 Miciri-ctest-junit-* 产物上传。
 # 缓存：tag 触发的发布构建（github.ref_type == tag）一律不读缓存。tag 的运行能读到默认分支作用域的缓存，
 #   发布产物不能依赖任何一次别的运行写下的东西；JUCE 走浅克隆，build.ps1 再核 .juce-commit。
+#   JUCE 缓存的恢复与写回分开：写回只在 dev、prod、feature/* 上的 dispatch 里做，而且构建的就是该分支的 tip（ref 输入为空或等于它），
+#   并且紧接在克隆之后。PR 不写；在受保护分支上 dispatch 别的提交也不写，那份代码改不到之后的运行会读到的 JUCE 目录。
 # 两个 job 都上传安装包和手动安装用的 zip（Miciri-packages-*，每个平台一个，里面各两个文件），release.yml 在 build 通过后取回它们建草稿 Release；打包脚本是 scripts/package.ps1。
 # core-sanitizers（ubuntu、clang-18）：asan_ubsan 与 tsan 两个配置各自配置、构建、跑全部 ctest；不需要 JUCE。
 # web-smoke：先按 web-preview/tests/axe/ 的锁文件装钉版 playwright、axe-core 与 chromium，再跑 web-preview/tests/run-all.mjs（页面冒烟与 axe 无障碍检查在里面；axe 缺包即失败），run-all 不存在时打印注记并通过。
@@ -89,16 +92,24 @@ jobs:
       - name: Restore JUCE
         id: juce-cache
         if: github.ref_type != 'tag'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.JUCE_DIR }}
-          key: juce-${{ runner.os }}-${{ hashFiles('.juce-commit') }}
+          key: juce-${{ runner.os }}-${{ hashFiles('.juce-commit', '.juce-version') }}
 
       - name: Clone JUCE (pinned tag)
         if: steps.juce-cache.outputs.cache-hit != 'true'
         run: |
           $tag = (Get-Content .juce-version -Raw).Trim()
           git clone --quiet --depth 1 --branch $tag https://github.com/juce-framework/JUCE.git $env:JUCE_DIR
+
+      # 紧接克隆、在跑任何仓内代码之前写回，而且只在受保护分支上写（见文件头）
+      - name: Save JUCE
+        if: steps.juce-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.ref_type != 'tag' && (inputs.ref == '' || inputs.ref == github.sha) && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/prod' || startsWith(github.ref, 'refs/heads/feature/'))
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.JUCE_DIR }}
+          key: ${{ steps.juce-cache.outputs.cache-primary-key }}
 
       - name: Script self-tests
         run: pwsh -NoProfile -File scripts/ci/ctest-summary.ps1 -SelfTest
@@ -233,14 +244,22 @@ jobs:
       - name: Restore JUCE
         id: juce-cache
         if: github.ref_type != 'tag'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.JUCE_DIR }}
-          key: juce-${{ runner.os }}-${{ hashFiles('.juce-commit') }}
+          key: juce-${{ runner.os }}-${{ hashFiles('.juce-commit', '.juce-version') }}
 
       - name: Clone JUCE (pinned tag)
         if: steps.juce-cache.outputs.cache-hit != 'true'
         run: git clone --quiet --depth 1 --branch "$(tr -d '[:space:]' < .juce-version)" https://github.com/juce-framework/JUCE.git "$JUCE_DIR"
+
+      # 紧接克隆、在跑任何仓内代码之前写回，而且只在受保护分支上写（见文件头）
+      - name: Save JUCE
+        if: steps.juce-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.ref_type != 'tag' && (inputs.ref == '' || inputs.ref == github.sha) && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/prod' || startsWith(github.ref, 'refs/heads/feature/'))
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.JUCE_DIR }}
+          key: ${{ steps.juce-cache.outputs.cache-primary-key }}
 
       - name: Ensure Ninja
         run: command -v ninja >/dev/null 2>&1 || brew install ninja
