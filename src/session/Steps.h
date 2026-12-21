@@ -227,8 +227,15 @@ private:
     std::size_t noticeLeft_ = 0;
     long restarts_ = 0; // 这一步已经重来的次数
     bool done_ = false;
-    core::ZeroWatch zeros_; // 重来时也保留听到过的信号
-    bool closedOne_ = false;
+    // 无信号观察：阶段重来或重收一段时，丢掉的样本里有信号就随进度一起退回（见 rewindWatch）
+    struct ZeroState
+    {
+        core::ZeroWatch zeros;
+        bool closedOne = false; // 保留的样本里至少有一段已收完；丢掉的段不算
+    };
+    ZeroState watch_;
+    ZeroState watchAtPhaseStart_; // phaseStart_ 处的观察状态
+    void rewindWatch(const ZeroState& at);
     bool waiting_ = false;
     bool reached_ = false; // 这一段已收够最低量
     std::size_t guardFrames_ = 0; // 点击保护的帧数（Auto 为 0）
@@ -239,6 +246,7 @@ private:
     {
         std::size_t consumed = 0;
         EnvelopeRecorder::Mark envelope;
+        ZeroState watch;
     };
     std::vector<SegmentMark> marks_; // 每一段开始收时的位置，按段号；回到上一段、重测时退回
     bool held_ = false; // 收完一个阶段的最后一段，等 accept() 或 redo()

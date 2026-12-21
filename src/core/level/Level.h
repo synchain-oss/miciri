@@ -29,6 +29,7 @@ class ZeroWatch
 public:
     void push(const double* samples, std::size_t frames) noexcept;
     std::optional<NoSignalResult> verdict(double fs, const NoSignalContext& ctx) const;
+    bool heard() const noexcept { return heard_; } // 到目前为止出现过信号（和第一个样本不同的值）
 
 private:
     std::size_t frames_ = 0;

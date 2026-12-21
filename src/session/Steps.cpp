@@ -224,7 +224,7 @@ void StepScript::markSegment()
 {
     if (marks_.size() <= segment_)
         marks_.resize(segment_ + 1);
-    marks_[segment_] = {consumed_, envelope_.here()};
+    marks_[segment_] = {consumed_, envelope_.here(), watch_};
 }
 
 // 第一段的起点没有记：它从这一步的开头收，就是默认的零位置
@@ -237,9 +237,12 @@ void StepScript::retake(std::size_t index, core::TakeAgain again)
     const Segment& seg = plan_[segment_];
     dropSegment(seg);
     const SegmentMark m = index < marks_.size() ? marks_[index] : SegmentMark{};
-    // 进度和证据包络一起退。记下的位置不会比现在晚；万一晚了，两样都不动，进度和证据波形的时长仍然对得上
+    // 进度、证据包络和无信号观察一起退。万一记下的位置比现在晚，三者都不动
     if (envelope_.rewindTo(m.envelope))
+    {
         consumed_ = m.consumed;
+        rewindWatch(m.watch);
+    }
     inSegment_ = 0;
     segmentForwarded_ = 0;
     reached_ = false;
@@ -280,16 +283,16 @@ void StepScript::delay(const Segment& seg, const double* left, const double* rig
 
 std::optional<core::NoSignalResult> StepScript::noSignal() const
 {
-    if (!closedOne_ && !done())
+    if (!watch_.closedOne && !done())
         return std::nullopt;
-    return zeros_.verdict(ctx_.sampleRate, {ctx_.signalSeenBefore});
+    return watch_.zeros.verdict(ctx_.sampleRate, {ctx_.signalSeenBefore});
 }
 
 void StepScript::forward(const Segment& seg, const double* left, const double* right, std::size_t frames)
 {
     if (frames == 0)
         return;
-    zeros_.push(pick(left, right), frames); // 和读数一样只看分析的那一路
+    watch_.zeros.push(pick(left, right), frames); // 和读数一样只看分析的那一路
     if (recordEvidence_)
         envelope_.push(pick(left, right), frames);
     take(seg, left, right, frames);
@@ -305,7 +308,7 @@ void StepScript::closeSegment(const Segment& seg, bool keep, bool early)
     delayL_.clear();
     delayR_.clear();
     delayHead_ = 0;
-    closedOne_ = true;
+    watch_.closedOne = true;
     segmentClosed(seg, !keep);
     const bool phaseEnds = early || segment_ + 1 == plan_.size() || plan_[segment_ + 1].phase != seg.phase;
     if (phaseEnds && !early && manual() && holdsAtEnd(seg.phase))
@@ -340,6 +343,7 @@ void StepScript::advance(const Segment& seg, bool phaseEnds, bool early)
     {
         envelope_.mark(); // 新阶段从这里开始：这一阶段重来时证据波形与进度退回这里
         phaseStart_ = consumed_;
+        watchAtPhaseStart_ = watch_;
     }
     // 循环只保留当前遍的计划。已完成的段不再返回，也不收集证据包络。
     if (plan_[segment_].rounds == 0)
@@ -351,6 +355,15 @@ void StepScript::advance(const Segment& seg, bool phaseEnds, bool early)
     markSegment();
     segmentBegins(plan_[segment_]);
     waiting_ = waitsBeforeSegment(plan_[segment_]);
+}
+
+// 退回时丢掉的样本里有信号，无信号观察就退回 at：被丢掉的响声不能挡住之后全静音的一遍。
+// 丢掉的也全是静音（到现在为止没听到过信号）就照样算进去，丢掉的段也算收完：输入一直是静音时马上停测，
+// 不必先重来几遍。这时不会误停，因为到现在为止分析看过的样本全是静音。
+void StepScript::rewindWatch(const ZeroState& at)
+{
+    if (watch_.zeros.heard())
+        watch_ = at;
 }
 
 // 回到这一阶段的第一遍，进度与证据波形也退回去。Auto：先倒数 notice_s
@@ -366,6 +379,7 @@ void StepScript::restartPhase(FlowNotice notice)
     segmentForwarded_ = 0;
     reached_ = false;
     consumed_ = phaseStart_;
+    rewindWatch(watchAtPhaseStart_);
     envelope_.rewind();
     live_.notice = notice;
     if (manual())

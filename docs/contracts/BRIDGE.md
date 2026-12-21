@@ -83,7 +83,8 @@ status: frozen
   `callbackAgeSec` 由编辑器的消息线程定时器按墙钟读心跳得出，其余都来自采样计数。`signalState`、`allZero`、`noiseDbfs`
   来自 `startStep("connect")` 的观察窗（`no_signal.low_flat_window_s` 秒），也会由其他测量步的全零停测更新。
   测量步至少收完一段，且从开始到此时送去分析的那一路（立体声轨是 `analysedChannel`）始终严格全 0 或同一个非零常数（直流）、
-  时长达到 `no_signal.strict_zero_window_s` 秒，就停测。倒数、待开始和点击保护丢掉的样本不算。接通观察和测量步都把电平落在
+  时长达到 `no_signal.strict_zero_window_s` 秒，就停测。倒数、待开始和点击保护丢掉的样本不算；阶段重来、回到上一段
+  或重测时丢掉的样本里有信号，这些样本和丢掉的段都不算（丢掉的也全是静音时照样算进去）。接通观察和测量步都把电平落在
   −300 dB 下限的样本（幅度不超过 1e-15）当作 0。之前接通时听到过信号是 `all-zero-after-signal`，否则是 `all-zero-from-start`。
   `noiseDbfs` 是帧电平的 P10，`allZero` 表示严格全 0 达到上述时长且没有正常信号。还没有诊断时 `signalState` 是 `waiting`、`noiseDbfs` 是 `null`。
 - `steps`：键是 `ENUM_STEP_ID`，值有 `SNAPSHOT_STEP` 的字段；`status` 取 `ENUM_STEP_STATUS`，`invalidReason` 取 `ENUM_RETEST_REASON`。
