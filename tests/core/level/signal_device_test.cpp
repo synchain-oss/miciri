@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // 无信号诊断与设备处理：各个状态的最小例子，零段长度的边界，首尾零段与 16 bit 量化零的误报防护。
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <limits>
 #include <map>
 
+#include "config/Thresholds.h"
 #include "core/level/Synth.h"
 #include "level/Level.h"
 
@@ -27,6 +30,79 @@ std::vector<double> concat(std::vector<double> a, const std::vector<double>& b)
     return a;
 }
 } // namespace
+
+TEST_CASE("ZeroWatch: all-zero analysed audio gives the same verdict as analyseNoSignal")
+{
+    const auto clean = zeros(thr::no_signal::strict_zero_window_s);
+    auto x = clean;
+    x[0] = -0.0;
+    x[1] = std::numeric_limits<double>::quiet_NaN();
+    x[2] = std::numeric_limits<double>::infinity();
+    x[3] = 1e-20; // 电平落在 -300 dB 下限之下，按 0 算
+    x[4] = -1e-15;
+    core::ZeroWatch watch;
+    for (std::size_t i = 0; i < x.size() - 1; i += 517)
+        watch.push(x.data() + i, std::min<std::size_t>(517, x.size() - 1 - i));
+    CHECK_FALSE(watch.verdict(kFs, {}));
+    watch.push(&x.back(), 1);
+    for (bool seen : {false, true})
+    {
+        const auto expected = core::analyseNoSignal(x, kFs, {seen});
+        CHECK(expected.verdict.state == core::analyseNoSignal(clean, kFs, {seen}).verdict.state);
+        const auto ns = watch.verdict(kFs, {seen});
+        REQUIRE(ns);
+        CHECK(ns->measures.zeroSeconds == expected.measures.zeroSeconds);
+        CHECK(ns->measures.maxFrameDbfs == expected.measures.maxFrameDbfs);
+        CHECK(ns->measures.p10FrameDbfs == expected.measures.p10FrameDbfs);
+        CHECK(ns->measures.riseDb == expected.measures.riseDb);
+        CHECK(ns->verdict.state == expected.verdict.state);
+        CHECK(ns->confidence.level == expected.confidence.level);
+        CHECK(ns->confidence.reason == expected.confidence.reason);
+        CHECK(ns->evidence.marks.empty());
+    }
+
+    // 刚高过下限的一个样本就算有信号
+    core::ZeroWatch heard;
+    const double sample = 2e-15;
+    heard.push(&sample, 1);
+    heard.push(clean.data(), clean.size());
+    CHECK_FALSE(heard.verdict(kFs, {}));
+}
+
+TEST_CASE("ZeroWatch: a constant DC input is no signal, as in analyseNoSignal")
+{
+    for (double c : {0.01, -0.5, 1e-20})
+    {
+        CAPTURE(c);
+        const std::vector<double> x(static_cast<std::size_t>(kFs * thr::no_signal::strict_zero_window_s), c);
+        core::ZeroWatch watch;
+        for (std::size_t i = 0; i < x.size(); i += 333)
+            watch.push(x.data() + i, std::min<std::size_t>(333, x.size() - i));
+        const auto expected = core::analyseNoSignal(x, kFs, {true});
+        const auto ns = watch.verdict(kFs, {true});
+        REQUIRE(ns);
+        CHECK(ns->verdict.state == core::SignalState::AllZeroAfterSignal);
+        CHECK(ns->verdict.state == expected.verdict.state);
+        CHECK(ns->measures.zeroSeconds == expected.measures.zeroSeconds);
+        CHECK(ns->measures.maxFrameDbfs == Catch::Approx(expected.measures.maxFrameDbfs));
+        CHECK(ns->measures.p10FrameDbfs == Catch::Approx(expected.measures.p10FrameDbfs));
+        CHECK(ns->measures.riseDb == Catch::Approx(expected.measures.riseDb).margin(1e-9));
+    }
+    // 直流上出现一个不同的值就不算
+    std::vector<double> x(static_cast<std::size_t>(kFs * thr::no_signal::strict_zero_window_s), 0.01);
+    x[x.size() / 2] = 0.02;
+    core::ZeroWatch watch;
+    watch.push(x.data(), x.size());
+    CHECK_FALSE(watch.verdict(kFs, {}));
+}
+
+TEST_CASE("no-signal: samples under the dB floor count as zero")
+{
+    auto x = whiteNoise(static_cast<std::size_t>(1.5 * kFs), 1e-17, 3);
+    const auto r = core::analyseNoSignal(x, kFs);
+    CHECK(r.verdict.state == core::SignalState::AllZeroFromStart);
+    CHECK(r.measures.zeroSeconds == Catch::Approx(1.5));
+}
 
 TEST_CASE("no-signal: strictly all zero")
 {

@@ -1082,6 +1082,50 @@ try {
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没有信号：别的步骤的开始照常锁住");
     run.check(await exists("#pp-why"), "没有信号：写着不能开始的原因");
 
+    // 报告里重测增益时信号没了
+    await loadPage();
+    await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
+    await call(`sim.complete(["connect", "direction", "gain", "quiet", "room", "position"])`);
+    await goStep("report");
+    const levelCard = '.rp .rc[data-card="level"]';
+    const oldGain = (await call("requestInitialState()")).steps.gain;
+    run.check((await text(levelCard)).includes("−8.4"), "重测前增益卡有原来的真峰值");
+    await call(`sim.setInput("all-zero-after-signal")`);
+    await click('[data-part="card-retest"][data-card="level"]');
+    await page.waitFor(`${M}.sim.runningStep() === "gain"`, { label: "从报告开始重测增益" });
+    await call("sim.advance(8)");
+    const zero2 = `${q('[data-part="connect"]')}?.dataset.mode === "zero2"`;
+    await page.waitFor(zero2, { label: "增益重测遇到全零：连接页显示信号已结束传输" });
+    run.eq(await stackStep(), "connect", "重测断信号回到连接页");
+    run.eq(await text(".dg__title h2"), "信号已结束传输", "显示断信号的诊断标题");
+    run.eq(await pillTone(), "red", "重测断信号后药丸变红");
+    run.eq(await text('[data-part="signal-pill"] span'), "无信号", "药丸写无信号");
+    const keptGain = (await call("requestInitialState()")).steps.gain;
+    run.eq([keptGain.status, keptGain.runs], ["done", oldGain.runs], "增益仍是做完的，次数没增加");
+    await goStep("report");
+    run.check((await text(levelCard)).includes("−8.4"), "增益卡保留原来的真峰值");
+    run.check(!/−300|291 dB/.test(await text(".rp")), "报告没有全零的峰值或加增益的建议");
+    run.eq(await text(".fix__head"), "没有收到音频：先检查话筒和输入", "顶部卡优先提示无信号");
+    await goStep("connect");
+    await call(`sim.setInput("ok")`);
+    await click(".pn__cta .sc-btn:not(.sc-btn--cta)");
+    await page.waitFor(`${M}.sim.runningStep() === "connect"`, { label: "断信号后重新检测" });
+    await call("sim.advance(6)");
+    await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "ok"`, { label: "信号恢复" });
+    const recovered = await call("requestInitialState()");
+    run.check(!recovered.connect.allZero && !recovered.fixes.includes("no-signal"), "恢复后清除全零与无信号建议");
+
+    // 正常流程从安静准备页开始也一样
+    await loadPage();
+    await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
+    await goStep("quiet");
+    await call(`sim.setInput("all-zero-after-signal")`);
+    await click(prepStart);
+    await page.waitFor(`${M}.sim.runningStep() === "quiet"`, { label: "从准备页开始测安静" });
+    await call("sim.advance(8)");
+    await page.waitFor(zero2, { label: "安静步遇到全零：回到连接页显示信号已结束传输" });
+    run.eq(await stackStep(), "connect", "安静步断信号回到连接页");
+
     // ---- ⑦ 英文 ----
     await loadPage("?lang=en");
     run.eq(await page.eval(`${FD}.documentElement.lang`), "en", "英文开窗");

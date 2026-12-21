@@ -663,7 +663,7 @@ try {
         page.eval(
             `${q(EV)}.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true }))`,
         );
-    const axis = () => page.eval(`[...${qa(".dt__ax span")}].map((s) => s.textContent).join("|")`);
+    const axis = () => page.eval(`[...${qa(".dt__ax > span")}].map((s) => s.textContent).join("|")`);
     const zoom = () => text('[data-part="evidence-zoom"]');
     const vzoom = () => text('[data-part="evidence-vzoom"]');
     const keyWith = (k, mods) =>
@@ -1407,6 +1407,64 @@ try {
             await load(`?lang=${lang}&scale=1`, scene);
             await page.eval(`${FD}.fonts.ready.then(() => 1)`);
             run.eq(await fitReport(["icon"]), [], `${lang} ${scene}：报告卡片和整段带宽提示都可见`);
+        }
+    }
+
+    // 英法读数里数字与单位之间的空格：等宽字里的空格和数字一样宽，看着像两个空格。核对推荐距离胶囊（.sc-num）、
+    // 范围和句中的 .num：空格是原来的那个字符、单独用正文字体画，数字与单位仍是等宽，整段读数在同一行，文字不变。
+    for (const lang of ["en", "fr"]) {
+        await load(`?lang=${lang}`, "maybeTooFar");
+        await page.eval(`${FD}.fonts.ready.then(() => 1)`);
+        const T = STRINGS[lang];
+        const space = lang === "fr" ? "\u00a0" : " ";
+        const got = await page.eval(`(() => {
+            const d = ${FD}, w = d.defaultView, range = d.createRange();
+            const fam = (n) => w.getComputedStyle(n).fontFamily.split(",")[0].replace(/["']/g, "").trim();
+            const read = (r) => {
+                if (!r) return null;
+                const gaps = [...r.querySelectorAll(".num__gap")];
+                const walker = d.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+                const others = [], mids = [];
+                for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+                    if (!n.parentElement.closest(".num__gap")) others.push(fam(n.parentElement));
+                    range.selectNodeContents(n);
+                    for (const b of range.getClientRects()) if (b.width > 0) mids.push((b.top + b.bottom) / 2);
+                }
+                const size = parseFloat(w.getComputedStyle(r).fontSize);
+                return {
+                    text: r.textContent,
+                    gaps: gaps.map((g) => [g.textContent, fam(g)]),
+                    mono: others.every((f) => f === "Miciri Mono"),
+                    oneLine: mids.length > 0 && Math.max(...mids) - Math.min(...mids) < size / 2,
+                };
+            };
+            const inSentence = [...d.querySelectorAll('[data-part="report-page"] .num')].find((n) => n.querySelector(".num__gap"));
+            return {
+                cm: read(d.querySelector('[data-part="rec-dist"] b.sc-num')),
+                range: read(d.querySelector('[data-part="rec-dist"] .dist__rng')),
+                sentence: read(inSentence),
+                sentenceSpace: inSentence ? inSentence.querySelector(".num__gap").textContent : null,
+            };
+        })()`);
+        const want = (text, gap) => ({ text, gaps: [[gap, "Miciri Sans"]], mono: true, oneLine: true });
+        run.eq(
+            got.cm,
+            want(T["report.dist.cm"].replace("{a}", "15"), space),
+            `${lang}：推荐距离 15 cm 的空格用正文字体`,
+        );
+        run.eq(
+            got.range,
+            want(T["report.dist.range"].replace("{min}", "10").replace("{max}", "30"), space),
+            `${lang}：推荐范围 10–30 cm 的空格用正文字体`,
+        );
+        run.check(got.sentence !== null, `${lang}：报告页句中有带单位的 .num 读数`);
+        if (got.sentence) {
+            run.check([" ", "\u00a0", "\u202f"].includes(got.sentenceSpace), `${lang}：句中读数的空格是原来的空格字符`);
+            run.eq(
+                got.sentence,
+                want(got.sentence.text, got.sentenceSpace),
+                `${lang}：句中读数 ${got.sentence.text} 的空格用正文字体`,
+            );
         }
     }
 

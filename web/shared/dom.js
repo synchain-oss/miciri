@@ -60,12 +60,39 @@ export function fmtNodes(text, vals, mode, defaults) {
         }
         const unit = UNIT.exec(parts[i + 1])?.[0] ?? "";
         parts[i + 1] = parts[i + 1].slice(unit.length);
-        parts[i] = mode === "svg" ? svg("tspan", { class: "num" }, reading + unit) : num(reading + unit);
+        parts[i] =
+            mode === "svg" ? svg("tspan", { class: "num" }, unitGap(reading + unit, "svg")) : num(reading + unit);
     }
     return parts.filter((p) => p !== "");
 }
 
-export const num = (value) => el("span", { class: "num" }, value);
+// 数字（或占位的 —）与紧跟的单位之间的那一个空格。后面必须是字母、%、°、× 或 /min 这类单位：
+// 法语五位数里的分组空格后面是数字，留在数字里；“1 / 5”这类分隔也不算。
+// 前一个字符用捕获组而不用后行断言：macOS 上较旧的系统 WebKit（Safari 16.4 之前）不认后行断言，整个模块会解析失败。
+const UNIT_GAP = /([\d∞—])([ \u00a0\u202f])(?=\p{L}|[%°×]|\/\p{L})/gu;
+
+/**
+ * 把读数文字拆成文字段与包着单位前空格的 .num__gap 节点（mode 为 "svg" 时建 tspan）。
+ * 为什么：英法的读数用等宽字（.num、.sc-num 等），空格落在等宽字里会画成和数字一样宽的整格，看着像两个空格；
+ * tokens.css 让 .num__gap 在英法下改用正文字体画。空格字符原样保留（普通空格、U+00A0 或 U+202F），
+ * 所以 textContent、复制出的文字和无障碍名称都不变；数字与单位仍在同一个等宽、不换行的元素里。
+ * 结果可以直接作为 el()/svg() 的子节点或 text 属性。
+ */
+export function unitGap(text, mode) {
+    const s = String(text);
+    const out = [];
+    let last = 0;
+    for (const m of s.matchAll(UNIT_GAP)) {
+        const at = m.index + m[1].length;
+        if (at > last) out.push(s.slice(last, at));
+        out.push(mode === "svg" ? svg("tspan", { class: "num__gap" }, m[2]) : el("span", { class: "num__gap" }, m[2]));
+        last = at + m[2].length;
+    }
+    if (last < s.length || !out.length) out.push(s.slice(last));
+    return out;
+}
+
+export const num = (value) => el("span", { class: "num" }, unitGap(value));
 
 /** 把一组属性写到节点上：class、style（对象）、data（对象）、aria（对象）、on（事件表）、text 和普通属性。 */
 function applyAttrs(node, attrs) {

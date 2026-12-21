@@ -932,6 +932,7 @@ void Session::run(Worker& w)
         const double audio = static_cast<double>(tap_.framesArrived()) / w.sampleRate;
         return audio > secondsSince(w.armedAt, now) * thr::session::realtime_ratio_max;
     };
+    const bool measurement = w.phraseMode == core::PhraseMode::None && w.id != StepId::Connect;
     std::optional<RetestReason> fail;
     while (!fail)
     {
@@ -947,6 +948,13 @@ void Session::run(Worker& w)
             fail = RetestReason::LayoutChanged;
         if (fail)
             break;
+        if (measurement && w.script->noSignal())
+        {
+            // 多段的步骤收完第一段就可能到这里，还没轮到下面的速度检查；离线渲染照样作废，优先于全零诊断
+            if (fasterThanRealtime(Clock::now()))
+                fail = RetestReason::OfflineRender;
+            break;
+        }
         // 用户的意图：在喂下一块之前执行。回到上一段、重测与完成先于开始（先回去再开始）；结束、完成可能让这一步收完
         const bool back = w.back.exchange(false, std::memory_order_acq_rel);
         const bool redo = w.redo.exchange(false, std::memory_order_acq_rel);
@@ -1042,6 +1050,15 @@ void Session::run(Worker& w)
     {
         invalidate(w.id, *fail);
         return;
+    }
+    // 最后一段可能直接结束循环，作废和取消都优先于全零诊断。
+    if (measurement)
+    {
+        if (auto ns = w.script->noSignal())
+        {
+            noSignalStop(w.id, std::move(*ns));
+            return;
+        }
     }
     StepOutput out = w.script->finish();
     out.evidence = std::make_shared<EvidencePack>(w.script->evidence(out.results));
@@ -1165,6 +1182,21 @@ void Session::completePhrase(core::PhraseMode mode, StepOutput&& out)
     lock.unlock();
     if (changed)
         edited();
+}
+
+void Session::noSignalStop(StepId id, core::NoSignalResult&& ns)
+{
+    const std::lock_guard<std::mutex> lock(state_);
+    if (current_ != id)
+        return;
+    steps_[index(id)] = before_;
+    current_.reset();
+    live_ = Live{};
+    if (results_.noSignal) // 和 complete() 里的 take() 一样：没有当前诊断时不清掉已有的“上次”
+        previous_.noSignal = std::move(results_.noSignal);
+    results_.noSignal = std::move(ns);
+    stale_[index(Section::NoSignal)] = false;
+    bump();
 }
 
 void Session::invalidate(StepId id, RetestReason why)

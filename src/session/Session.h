@@ -285,6 +285,7 @@ private:
     void publishLive(const StepScript& script);
     void publishPhraseResult(const Worker& w, IntermediatePhraseResult&& mid);
     void invalidate(core::StepId id, core::RetestReason why);
+    void noSignalStop(core::StepId id, core::NoSignalResult&& ns);
     void invalidatePhrase(core::RetestReason why);
     void complete(core::StepId id, StepOutput&& out);
     void completePhrase(core::PhraseMode mode, StepOutput&& out);

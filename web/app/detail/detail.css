@@ -271,16 +271,16 @@
     font-variant-numeric: tabular-nums;
     color: var(--txt-dark-3);
 }
-.dt__ax span {
+.dt__ax > span {
     position: absolute;
     top: 0;
     transform: translateX(-50%);
     white-space: nowrap;
 }
-.dt__ax span:first-child {
+.dt__ax > span:first-child {
     transform: none;
 }
-.dt__ax span:last-child {
+.dt__ax > span:last-child {
     transform: translateX(-100%);
 }
 .dt__hint {

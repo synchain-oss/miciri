@@ -250,6 +250,25 @@ TEST_CASE("evidence changes only when a step completes: rev and runs climb, void
     CHECK(s.evidence(StepId::Gain) == nullptr);
 }
 
+TEST_CASE("a measurement step fed digital silence stops without a result and reports no signal")
+{
+    gAnalyses = 0;
+    session::Session s(countAnalysis);
+    const double fs = 16000.0;
+    s.prepare(fs, 2);
+    REQUIRE(s.startStep(StepId::Gain) == session::Session::Start::Ok);
+    pump(s.tap(), std::vector<double>(static_cast<std::size_t>((thr::session::gain_s + 1.0) * fs)), 2, fs, 1.3);
+    REQUIRE(waitFor([&] { return !s.running(); }));
+    const auto v = s.view();
+    CHECK(stepOf(s, StepId::Gain).status == StepStatus::Idle);
+    CHECK_FALSE(v.results.gain);
+    CHECK(v.runs[static_cast<std::size_t>(StepId::Gain)] == 0);
+    REQUIRE(v.results.noSignal);
+    CHECK(v.results.noSignal->verdict.state == core::SignalState::AllZeroFromStart);
+    CHECK_FALSE(s.tap().armed());
+    CHECK(gAnalyses == 0);
+}
+
 TEST_CASE("audio arriving much faster than real time voids the step without analysing it")
 {
     gAnalyses = 0;

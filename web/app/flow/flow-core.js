@@ -284,6 +284,13 @@ export function runEnd(state, id, o = {}) {
     return status === "done" ? "done" : "stopped";
 }
 
+// end 是 runEnd 给出的非成功结局。全零停测也算 cancelled。没做完就停下（全零停测或作废）时接通诊断是红色的，
+// 去连接页看诊断；只有界面主动取消才跳过红色诊断。
+export function stoppedView(state, id, { end, cancelSent, retesting }) {
+    if (!cancelSent && connectModel(state).redBlock) return "connect";
+    return end === "cancelled" && retesting ? REPORT : id;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // 档位词（词条键）
 

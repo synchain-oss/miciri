@@ -21,6 +21,22 @@ struct NoSignalContext
 // samples 是用户被要求说话之后的观察窗，单声道。“没有回调”由墙钟判断，不在这里。
 NoSignalResult analyseNoSignal(const std::vector<double>& samples, double sampleRate, const NoSignalContext& ctx = {});
 
+// 测量步用：逐块喂分析的那一路，从头到尾都是同一个值（全零或直流，样本按 dsp::audibleOrZero 处理）且够
+// no_signal.strict_zero_window_s 秒时给出和 analyseNoSignal 同一套的全零诊断。低电平但有起伏的不算断信号。
+// 不分配内存，可以逐块调用。
+class ZeroWatch
+{
+public:
+    void push(const double* samples, std::size_t frames) noexcept;
+    std::optional<NoSignalResult> verdict(double fs, const NoSignalContext& ctx) const;
+    bool heard() const noexcept { return heard_; } // 到目前为止出现过信号（和第一个样本不同的值）
+
+private:
+    std::size_t frames_ = 0;
+    double first_ = 0.0;
+    bool heard_ = false; // 出现过和第一个样本不同的值
+};
+
 // ---- 增益 ----
 struct GainContext
 {

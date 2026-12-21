@@ -80,10 +80,16 @@ status: frozen
   （`session.realtime_ratio_max` 倍以上）时也为真，并保持到下一次开始测试。
 - `connect`（`SNAPSHOT_CONNECT`）：接通与诊断面板所需。`signalState` 取 `ENUM_SIGNAL_STATE`；`channelStatusL/R` 取
   `ENUM_CHANNEL_STATUS`；`channelPrompt` 取 `ENUM_CHANNEL_PROMPT`，是声道检查结果加宿主能力换算出的界面提示；
-  `callbackAgeSec` 由编辑器的消息线程定时器按墙钟读心跳得出，其余都来自采样计数。接通的诊断来自 `startStep("connect")`
-  的观察窗（`no_signal.low_flat_window_s` 秒）：`noiseDbfs` 是观察窗内帧电平的 P10，`allZero` 表示观察窗里严格全 0 达到
-  `no_signal.strict_zero_window_s` 秒且没有正常信号；没做过接通时 `signalState` 是 `waiting`、`noiseDbfs` 是 `null`。
+  `callbackAgeSec` 由编辑器的消息线程定时器按墙钟读心跳得出，其余都来自采样计数。`signalState`、`allZero`、`noiseDbfs`
+  来自 `startStep("connect")` 的观察窗（`no_signal.low_flat_window_s` 秒），也会由其他测量步的全零停测更新。
+  测量步至少收完一段，且从开始到此时送去分析的那一路（立体声轨是 `analysedChannel`）始终严格全 0 或同一个非零常数（直流）、
+  时长达到 `no_signal.strict_zero_window_s` 秒，就停测。倒数、待开始和点击保护丢掉的样本不算；阶段重来、回到上一段
+  或重测时丢掉的样本里有信号，这些样本和丢掉的段都不算（丢掉的也全是静音时照样算进去）。接通观察和测量步都把电平落在
+  −300 dB 下限的样本（幅度不超过 1e-15）当作 0。之前接通时听到过信号是 `all-zero-after-signal`，否则是 `all-zero-from-start`。
+  `noiseDbfs` 是帧电平的 P10，`allZero` 表示严格全 0 达到上述时长且没有正常信号。还没有诊断时 `signalState` 是 `waiting`、`noiseDbfs` 是 `null`。
 - `steps`：键是 `ENUM_STEP_ID`，值有 `SNAPSHOT_STEP` 的字段；`status` 取 `ENUM_STEP_STATUS`，`invalidReason` 取 `ENUM_RETEST_REASON`。
+  全零停测按取消处理，恢复这一步开始前的状态，不写新的 `invalidReason`。这一步的结果、上次结果、证据、`runs` 和 `doneAtMs` 不变，
+  只有 `results.noSignal` 更新，原诊断移到 `previous.noSignal`。
   作废的原因里，`offline-render`（宿主在离线渲染，或音频明显快于实时）与 `layout-changed`（测试中声道数变了）是追加的；
   `overflow`、`callback-gap`、`rate-changed` 同样只出现在作废上。`too-quiet`（声音太小）是追加的，只出现在指向结果的 `retestReason` 上：指向排在增益前面，它先看录音电平合不合用，削波是 `clipped`，太小是 `too-quiet`（见 `docs/contract-changes/20261130-direction-first.md`）；流程里步骤的先后只在页面的步骤表里，不是契约，`ENUM_STEP_ID` 与 `ENUM_NAV_PAGE` 的顺序不变。做完的一步只要它产出的某一项过期，`status` 就是 `stale`。
 - `results`：键是 `RESULT_SECTIONS`，没做过的步骤没有这个键。每个区段的字段 = 该结果的专有字段（`RESULT_<区段>`）
@@ -249,7 +255,7 @@ status: frozen
 报告详情里画的波形与事件标记。界面看到 `steps.<id>.evidenceRev` 变了再调 `getEvidence(stepId)` 取一次，不要每帧取。
 
 - `steps.<id>.runs`：这一步做完过几次，0 表示没做过；作废、取消的不算。`steps.<id>.evidenceRev`：这一步的证据更新过几次，没有证据为 0。
-  两者都在这一步做完时加 1。作废（`invalid`）、取消、过期（用户说动过了、换了房间、采样率或声道数变了）都不动证据，
+  两者都在这一步做完时加 1，全零停测时都不加。作废（`invalid`）、取消、过期（用户说动过了、换了房间、采样率或声道数变了）都不动证据，
   它和这一步留着的旧结果是同一次测试。两者都跟着结果存进插件 state（`STATE.md`）。宿主给状态时 `runs` 换成存的值；
   每份读回来的证据的 `rev` 取存的值与这一步此前用过的最大值加 1 中较大的，所以一个插件实例里同一步的两份不同证据
   不会有相同的 `rev`，界面按（步骤，`rev`）缓存不会拿到旧图；读回来的状态里没有某一步的证据时，它的 `evidenceRev` 是 0（没有证据），

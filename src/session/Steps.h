@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "direction/Direction.h"
+#include "level/Level.h"
 #include "phrase/Phrase.h"
 #include "result/Results.h"
 #include "room/Room.h"
@@ -117,6 +118,7 @@ public:
     // 按到达顺序喂样本；right 在单声道时为空。done() 之后再喂的样本被忽略
     void feed(const double* left, const double* right, std::size_t frames);
     bool done() const { return done_; }
+    std::optional<core::NoSignalResult> noSignal() const;
     // 用户的意图，只在 Manual 下有效：开始在等开始的那一段；结束正在进行、已收够最低量的那一段。做不到时返回
     // false、什么都不改
     bool begin();
@@ -225,6 +227,15 @@ private:
     std::size_t noticeLeft_ = 0;
     long restarts_ = 0; // 这一步已经重来的次数
     bool done_ = false;
+    // 无信号观察：阶段重来或重收一段时，丢掉的样本里有信号就随进度一起退回（见 rewindWatch）
+    struct ZeroState
+    {
+        core::ZeroWatch zeros;
+        bool closedOne = false; // 保留的样本里至少有一段已收完；丢掉的段不算
+    };
+    ZeroState watch_;
+    ZeroState watchAtPhaseStart_; // phaseStart_ 处的观察状态
+    void rewindWatch(const ZeroState& at);
     bool waiting_ = false;
     bool reached_ = false; // 这一段已收够最低量
     std::size_t guardFrames_ = 0; // 点击保护的帧数（Auto 为 0）
@@ -235,6 +246,7 @@ private:
     {
         std::size_t consumed = 0;
         EnvelopeRecorder::Mark envelope;
+        ZeroState watch;
     };
     std::vector<SegmentMark> marks_; // 每一段开始收时的位置，按段号；回到上一段、重测时退回
     bool held_ = false; // 收完一个阶段的最后一段，等 accept() 或 redo()

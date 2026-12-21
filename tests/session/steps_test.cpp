@@ -94,6 +94,164 @@ std::vector<std::string> withCommon(const std::array<std::string_view, N>& t)
 }
 } // namespace
 
+TEST_CASE("a measurement step fed digital silence reports no signal once a segment closes")
+{
+    const double fs = 16000.0;
+    using session::PhaseControl;
+    for (auto control : {PhaseControl::Auto, PhaseControl::Manual})
+    {
+        auto ctx = mono(fs);
+        ctx.control = control;
+        const bool manual = control == PhaseControl::Manual;
+        for (auto id : {StepId::Gain, StepId::Quiet, StepId::Room, StepId::Position, StepId::Direction})
+        {
+            if (!manual && (id == StepId::Direction || id == StepId::Position))
+                continue;
+            CAPTURE(id, manual);
+            auto s = session::makeScript(id, ctx, nullptr);
+            if (id == StepId::Direction)
+            {
+                feedAll(*s, voice(fs, 2.0, 0.1, 1));
+                REQUIRE(s->begin());
+            }
+            if (manual)
+                feedAll(*s, whiteNoise(silence(fs, thr::session::click_guard_s).size(), 0.1, 3));
+            auto x = silence(fs, s->live().phaseDurationSec);
+            x.pop_back();
+            feedAll(*s, x);
+            CHECK_FALSE(s->noSignal());
+            s->feed(x.data(), nullptr, 1);
+            // Manual 的位置步轻拍太少会重来；丢掉的这一遍也全是静音，照样算进去，不必等重来几遍才停
+            REQUIRE(s->noSignal());
+            CHECK(s->noSignal()->measures.zeroSeconds == Catch::Approx(static_cast<double>(x.size() + 1) / fs));
+        }
+    }
+    auto quiet = session::makeScript(StepId::Quiet, mono(fs), nullptr);
+    feedAll(*quiet, whiteNoise(static_cast<std::size_t>(fs * thr::session::quiet_s), 1e-4, 4));
+    REQUIRE(quiet->done());
+    CHECK_FALSE(quiet->noSignal());
+
+    auto ctx = mono(fs);
+    ctx.control = PhaseControl::Manual;
+    auto direction = session::makeScript(StepId::Direction, ctx, nullptr);
+    feedAll(*direction, silence(fs, thr::session::direction_take_s));
+    CHECK_FALSE(direction->noSignal());
+    REQUIRE(direction->begin());
+    feedAll(*direction, voice(fs, thr::session::direction_take_s + thr::session::click_guard_s, 0.1, 5));
+    REQUIRE(direction->live().waiting);
+    CHECK_FALSE(direction->noSignal());
+}
+
+TEST_CASE("going back to the first direction discards its signal before a silent retake")
+{
+    const double fs = 16000.0;
+    auto ctx = mono(fs);
+    ctx.control = session::PhaseControl::Manual;
+    auto s = session::makeScript(StepId::Direction, ctx, nullptr);
+    const double take = thr::session::direction_take_s + thr::session::click_guard_s;
+    REQUIRE(s->begin());
+    feedAll(*s, voice(fs, take, 0.1, 5));
+    REQUIRE(s->back());
+    CHECK_FALSE(s->noSignal());
+    REQUIRE(s->begin());
+    feedAll(*s, silence(fs, take));
+    REQUIRE(s->live().waiting);
+    const auto ns = s->noSignal();
+    REQUIRE(ns);
+    CHECK(ns->verdict.state == core::SignalState::AllZeroFromStart);
+    CHECK(ns->measures.zeroSeconds == Catch::Approx(thr::session::direction_take_s));
+}
+
+TEST_CASE("a pause at the start of a retake does not count as a closed silent segment")
+{
+    // 丢掉的那一段也不算收完：重收的开头停顿超过全零窗口，但这一段还没收完，不停测
+    const double fs = 16000.0;
+    auto ctx = mono(fs);
+    ctx.control = session::PhaseControl::Manual;
+    auto s = session::makeScript(StepId::Direction, ctx, nullptr);
+    const double take = thr::session::direction_take_s + thr::session::click_guard_s;
+    REQUIRE(s->begin());
+    feedAll(*s, voice(fs, take, 0.1, 5));
+    REQUIRE(s->back());
+    REQUIRE(s->begin());
+    feedAll(*s, silence(fs, thr::session::click_guard_s + 1.5 * thr::no_signal::strict_zero_window_s));
+    REQUIRE_FALSE(s->live().waiting);
+    CHECK_FALSE(s->noSignal());
+    feedAll(*s, voice(fs, take, 0.1, 6));
+    REQUIRE(s->live().waiting);
+    CHECK_FALSE(s->noSignal());
+}
+
+TEST_CASE("a kept first direction with signal prevents a no-signal verdict on a later silent direction")
+{
+    const double fs = 16000.0;
+    auto ctx = mono(fs);
+    ctx.control = session::PhaseControl::Manual;
+    auto s = session::makeScript(StepId::Direction, ctx, nullptr);
+    const double take = thr::session::direction_take_s + thr::session::click_guard_s;
+    REQUIRE(s->begin());
+    feedAll(*s, voice(fs, take, 0.1, 5));
+    REQUIRE(s->begin());
+    feedAll(*s, silence(fs, take));
+    REQUIRE(s->live().waiting);
+    CHECK_FALSE(s->noSignal());
+
+    REQUIRE(s->back());
+    REQUIRE(s->begin());
+    feedAll(*s, silence(fs, take));
+    REQUIRE(s->live().waiting);
+    CHECK_FALSE(s->noSignal());
+}
+
+TEST_CASE("a stereo measurement step watches only the analysed channel for no signal")
+{
+    const double fs = 16000.0;
+    for (auto id : {StepId::Gain, StepId::Quiet})
+    {
+        for (auto channel : {core::AnalysedChannel::Left, core::AnalysedChannel::Right})
+        {
+            for (bool analysedSilent : {true, false})
+            {
+                CAPTURE(id, channel == core::AnalysedChannel::Right, analysedSilent);
+                auto ctx = mono(fs);
+                ctx.stereo = true;
+                ctx.channel = channel;
+                auto s = session::makeScript(id, ctx, nullptr);
+                const auto n = silence(fs, s->live().phaseDurationSec).size();
+                const auto zero = std::vector<double>(n, 0.0);
+                const auto noise = whiteNoise(n, 1e-3, 7);
+                const bool rightSilent = (channel == core::AnalysedChannel::Right) == analysedSilent;
+                const auto& l = rightSilent ? noise : zero;
+                const auto& r = rightSilent ? zero : noise;
+                for (std::size_t i = 0; i < n && !s->done(); i += 517)
+                    s->feed(l.data() + i, r.data() + i, std::min<std::size_t>(517, n - i));
+                REQUIRE(s->done());
+                CHECK(static_cast<bool>(s->noSignal()) == analysedSilent);
+            }
+        }
+    }
+}
+
+TEST_CASE("gain fed a DC offset or samples under the dB floor reports no signal")
+{
+    const double fs = 16000.0;
+    for (double level : {0.01, 1e-20, -1.0})
+    {
+        CAPTURE(level);
+        auto s = session::makeScript(StepId::Gain, mono(fs), nullptr);
+        auto x = silence(fs, s->live().phaseDurationSec);
+        if (level > 0)
+            std::fill(x.begin(), x.end(), level);
+        else
+            x = whiteNoise(x.size(), 1e-17, 9); // 有起伏，但都在下限之下
+        feedAll(*s, x);
+        REQUIRE(s->done());
+        const auto ns = s->noSignal();
+        REQUIRE(ns);
+        CHECK(ns->verdict.state == core::SignalState::AllZeroFromStart);
+    }
+}
+
 TEST_CASE("planned step lengths come from the thresholds")
 {
     using namespace thr::session;
@@ -367,10 +525,12 @@ TEST_CASE("room step: a real clap that is too soft still shows amber with a spee
     CHECK(s->live().claps[1] == core::ClapState::TooSoft);
 }
 
-TEST_CASE("room step voids a gated set and restarts after the countdown")
+TEST_CASE("room step voids a gated set and reports no signal on a silent take after the countdown")
 {
     const double fs = 48000.0;
-    auto s = session::makeScript(StepId::Room, mono(fs), nullptr);
+    auto ctx = mono(fs);
+    ctx.signalSeenBefore = true;
+    auto s = session::makeScript(StepId::Room, ctx, nullptr);
     ClapTrain c;
     c.fs = fs;
     c.claps = static_cast<int>(thr::session::room_claps_max);
@@ -392,6 +552,13 @@ TEST_CASE("room step voids a gated set and restarts after the countdown")
     feedAll(*s, silence(fs, thr::session::notice_s));
     CHECK(s->live().notice == FlowNotice::None);
     CHECK(s->live().claps.empty());
+    CHECK_FALSE(s->noSignal());
+    feedAll(*s, silence(fs, thr::session::room_max_s));
+    REQUIRE(s->done());
+    const auto ns = s->noSignal();
+    REQUIRE(ns);
+    CHECK(ns->verdict.state == core::SignalState::AllZeroAfterSignal);
+    CHECK(ns->measures.zeroSeconds == Catch::Approx(thr::session::room_max_s));
 }
 
 TEST_CASE("direction step adds the confirming pair when another direction is clearly louder")

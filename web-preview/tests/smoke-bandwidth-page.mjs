@@ -89,9 +89,11 @@ try {
     const checkNote = async (host, { plain = [], bars = [], titles = null }, label) => {
         const got = await page.eval(`(() => {
             const box = (n) => n.getBoundingClientRect();
-            // 读屏读得到的文字：跳过 aria-hidden 的子树，每个文字节点一段；句中包着数字的 .num 和两边的字连成一段
+            // 读屏读得到的文字：跳过 aria-hidden 的子树，每个文字节点一段；句中包着数字的 .num 和两边的字连成一段。
+            // .num 里数字与单位之间的空格单独包在 .num__gap 里，读屏照样读到这个空格
             const spoken = (n) => {
-                if (n.nodeType === 3) return n.textContent.trim() ? [n.textContent] : [];
+                if (n.nodeType === 3)
+                    return n.textContent.trim() || n.parentElement?.matches(".num__gap") ? [n.textContent] : [];
                 if (n.getAttribute?.("aria-hidden") === "true") return [];
                 const parts = [...n.childNodes].flatMap(spoken);
                 return n.querySelector?.(":scope > .num") ? [parts.join("")] : parts;

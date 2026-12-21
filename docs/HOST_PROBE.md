@@ -177,7 +177,7 @@
 | `script` | ✓ | ✓ | `state`（`none` 没给脚本、`ok`、`error`）、`error`（只在 `error` 时有）、`actions`（脚本里的动作数）、`remaining`（还没执行完的） |
 | `errors`、`lastError` | ✓ | ✓ | 探针自己出错（异常被吞下、不影响插件）的次数与最近一次的说明，没出过错时 `lastError` 为 `null` |
 | `pendingWrites` | ✓ | ✓ | 写失败、排队等下一拍重写的文件数。排满 256 份时丢掉最早的一份，记进 `errors` 与 `lastError` |
-| `seq`、`step`、`outcome` | ✓ | | 序号、步骤名、结局：`done` 做完，`invalid` 作废（原因看快照里这一步的 `invalidReason`），`cancelled` 取消 |
+| `seq`、`step`、`outcome` | ✓ | | 序号、步骤名、结局：`done` 做完，`invalid` 作废（原因看快照里这一步的 `invalidReason`），`cancelled` 取消。全零停测恢复到 `idle`、`done` 或 `stale` 时也记为 `cancelled`，此时 `snapshot.connect.signalState` 是 `all-zero-from-start` 或 `all-zero-after-signal` |
 | `reason`、`stepFiles` | | ✓ | `release` 或 `destroy`；本实例写过几个 step 文件 |
 | `snapshot` | ✓ | ✓ | 此刻的快照，见下 |
 | `evidence` | ✓ | | 这一步的证据，形状同桥 `getEvidence` 的回执（`{ok: true, evidence}` 或 `{ok: false, reason: "no-evidence"}`），但包络只有 `hopSec` 与 `cells`（格数），没有逐格的 `min`、`max`。作废、取消时是这一步上一次做完的那份（`evidence.rev` 不变），从没做完过就是 `no-evidence` |

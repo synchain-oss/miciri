@@ -21,6 +21,12 @@ inline double finiteOrZero(double x)
 {
     return std::isfinite(x) ? x : 0.0;
 }
+// 无信号诊断用：先按上面处理，功率不超过 kPowerFloor（幅度不超过 1e-15，电平落在 -300 dB 下限）的样本也当作 0
+inline double audibleOrZero(double x)
+{
+    x = finiteOrZero(x);
+    return x * x > kPowerFloor ? x : 0.0;
+}
 
 double powerToDb(double power); // 10 log10，下限 -300
 double amplitudeToDb(double amplitude); // 20 log10，下限 -300

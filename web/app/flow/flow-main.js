@@ -31,6 +31,7 @@ import {
     restoreNav,
     runEnd,
     STEP_IDS,
+    stoppedView,
     visibleSteps,
 } from "./flow-core.js";
 import { bandwidthNoteText, renderStack, renderSteps } from "./flow-ui.js";
@@ -706,8 +707,9 @@ function start(shell) {
         } else if (prevRunning) {
             // 刚结束：做完了先显示成功屏，然后落在这一步的结果页；报告发起的重测在这里停住（held），页上的继续按钮
             // 去队列的下一步的准备页或回报告，不自己往下走，用户看得到刚重测的这一项的结果。
-            // 取消的不显示成功屏、重测队列到此为止，报告发起的回报告；作废的落在这一步的页面，那里写着原因
+            // 没做完就结束重测队列，去连接页看无信号诊断或按取消、作废处理
             const id = prevRunning;
+            const cancelledByUser = cancelSent;
             const end = runEnd(s, id, { runsAtStart, cancelSent });
             cancelSent = false;
             view = id;
@@ -727,7 +729,7 @@ function start(shell) {
                     renderAll();
                 }, SUCCESS_MS);
             } else {
-                if (end === "cancelled" && retesting) view = REPORT;
+                view = stoppedView(s, id, { end, cancelSent: cancelledByUser, retesting });
                 dropRetest();
             }
         }
