@@ -503,6 +503,8 @@ export const SENTENCE_KEYS = [
     "flow.rs.more.one",
 ];
 export const SENTENCE_SUFFIX = /\.(e|b|l|sub|body)$/;
+// 维护者定稿时不写句号的说明行：键名带 .sub，但不按后缀当整句查；三种语言的句末仍要一致（第 4 层）
+export const SENTENCE_SUFFIX_EXEMPT = ["shell.langpick.sub"];
 export const PHRASE_KEYS =
     /^flow\.step\.|^flow\.btn\.|\.t0?$|\.cmd$|\.h$|^meter\.sig\.(?!.*aria)|^common\.(cancel|close|scale\.(title|overflow|keep))$|^flow\.rm\.(start|end|cancel)$|^flow\.rs\.nobands$|^report\.fx\.[\w.-]+\.a\d$/;
 // 药丸的三个句点“...”不是句号：句点前面还是句点就不算
@@ -526,13 +528,14 @@ export function periodProblems(
     phraseKeys = PHRASE_KEYS,
     sentenceSuffix = SENTENCE_SUFFIX,
     exampleKeys = EXAMPLE_KEYS,
+    suffixExempt = SENTENCE_SUFFIX_EXEMPT,
 ) {
     const out = [];
     const LANGS = ["zh", "en", "fr"];
     for (const lang of LANGS) {
         for (const [k, v] of Object.entries(dict[lang] || {})) {
             if (sentenceKeys.includes(k) && !SENT_END[lang].test(v)) out.push(`${lang} ${k}：整句，句末要有句号`);
-            else if (sentenceSuffix.test(k) && !SENT_END[lang].test(v))
+            else if (sentenceSuffix.test(k) && !suffixExempt.includes(k) && !SENT_END[lang].test(v))
                 out.push(`${lang} ${k}：.e .b .l .sub .body 是整段的话，句末要有句号`);
             if (phraseKeys.test(k) && PLAIN_PERIOD[lang].test(v))
                 out.push(`${lang} ${k}：按钮、标题、药丸、指令不写句号`);
@@ -1295,6 +1298,16 @@ run.check(
 run.check(
     pp("拍不出来也可以点结束。", "You can press Finish.", "Cliquez sur Terminer.", "x.one.sub", []).length === 0,
     "正例：.sub 键三种语言都有句号",
+);
+run.check(
+    pp("选择后，右上角可随时切换", "You can change it", "Vous pourrez la changer", "shell.langpick.sub", []).length ===
+        0,
+    "正例：选语言页的说明行定稿不写句号，三种语言都不写",
+);
+run.check(
+    pp("选择后，右上角可随时切换", "You can change it.", "Vous pourrez la changer", "shell.langpick.sub", []).length >
+        0,
+    "反例：选语言页的说明行只有英文写了句号仍应当被查出",
 );
 for (const suf of ["e", "b", "l", "body"])
     run.check(

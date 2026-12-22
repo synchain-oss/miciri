@@ -279,18 +279,18 @@ run.eq(
     run.eq(
         flow.remoteModel(pos, { justFinished: "position", toResult: true }).sub,
         { key: "flow.rm.result" },
-        "从报告重测位置：成功屏写“下一步：看这一项的结果”，不写方向，也不写回报告（先停在这一步的结果页）",
+        "从报告重测位置：成功屏写“下一步：查看这一项的结果”，不写方向，也不写回报告（先停在这一步的结果页）",
     );
     run.eq(
         flow.remoteModel(done(snap(), ["gain"]), { justFinished: "gain", toResult: true }).sub,
         { key: "flow.rm.result" },
-        "从报告重测增益加安静：每一步的成功屏都先说去看这一项的结果，不直接说队列的下一步",
+        "从报告重测增益加安静：每一步的成功屏都先说去查看这一项的结果，不直接说队列的下一步",
     );
     const strings = (await at("web/app/flow/flow-strings.js")).default;
     run.eq(
         [strings.zh["flow.rm.result"], strings.en["flow.rm.result"]],
-        ["下一步：看这一项的结果", "Next: the result of this step"],
-        "“看这一项的结果”的词条",
+        ["下一步：查看这一项的结果", "Next: the result of this step"],
+        "“查看这一项的结果”的词条",
     );
     run.eq(
         [
@@ -684,27 +684,27 @@ run.check(
     run.check(!auto.back && !auto.finish && !auto.redo && auto.count === 2, "自动推进：没有回到上一个和停住");
     // 自动推进没有待开始：念的这一页仍写怎么转
     const autoSecond = dir({ need: "none", needLeft: 0, phaseElapsedSec: 1, directionIndex: 1 });
-    // “不用赶”只在四个方向的等开始屏写在底栏左边：开始以后底栏左边要写还差几秒，中间一栏也不加
+    // “不用担心倒计时”只在四个方向的等开始屏写在底栏左边：开始以后底栏左边要写还差几秒，中间一栏也不加
     const relax = { key: "flow.rm.dir.relax" };
     run.eq(
         [first.need, second.need, back.need, redo.need],
         [relax, relax, relax, relax],
-        "四个方向的等开始屏（含回到上一个、重测最后一个）：底栏左边写不用赶",
+        "四个方向的等开始屏（含回到上一个、重测最后一个）：底栏左边写不用担心倒计时",
     );
     run.check(
         [first, second, back, redo, rec, auto, autoSecond, held].every((m) => m.sub?.key !== "flow.rm.dir.relax"),
-        "中间一栏从不写不用赶",
+        "中间一栏从不写不用担心倒计时",
     );
     run.eq(
         [rec.need.key, rec.need.vars.n, auto.need?.key, autoSecond.need?.key, held.need?.key],
         ["flow.rm.need.voice", 2, undefined, undefined, undefined],
-        "正在录（含自动推进、收完停住）：底栏不写不用赶，手动分段仍写还差几秒",
+        "正在录（含自动推进、收完停住）：底栏不写不用担心倒计时，手动分段仍写还差几秒",
     );
     for (const waiting of [true, false]) {
         const confirm = dir({ phase: "confirm", rounds: 2, waiting });
         run.check(
             confirm.sub.key === "flow.rm.dir.sub" && confirm.need?.key !== "flow.rm.dir.relax",
-            `确认那一对（${waiting ? "等开始" : "正在录"}）：只保留确认说明，不写不用赶`,
+            `确认那一对（${waiting ? "等开始" : "正在录"}）：只保留确认说明，不写不用担心倒计时`,
         );
     }
     run.eq(autoSecond.cmd.key, "flow.rm.dir.cmd", "自动推进：念的时候仍写转动的说法");
@@ -891,7 +891,7 @@ run.eq(
     ["noise", "hum"],
     "安静：底噪与电流声两张卡",
 );
-// 增益偏小时底噪的结果可能会变：底噪结果页写一句，并给出“重测增益和底噪”（走增益的准备页，不是报告发起的重测）
+// 增益偏低时底噪的结果可能会变：底噪结果页写一句，并给出“重测增益和底噪”（走增益的准备页，不是报告发起的重测）
 {
     const lowGain = (band, extra = {}) =>
         R("quiet", ["gain", "quiet"], (s) => {
@@ -901,7 +901,7 @@ run.eq(
     run.eq(
         [flow.gainIsLow(null), flow.gainIsLow({ band: "good" }), flow.gainIsLow({ band: "loud" })],
         [false, false, false],
-        "增益合适、偏响或没有结果：不算偏小",
+        "增益合适、偏响或没有结果：不算偏低",
     );
     run.eq(
         [
@@ -910,24 +910,24 @@ run.eq(
             flow.gainIsLow({ band: "quiet", stale: true }),
         ],
         [true, true, false],
-        "增益偏小或太小算偏小；这一项已经过期（重测过别的、结果不再算数）不算",
+        "增益偏低或过低都算偏低；这一项已经过期（重测过别的、结果不再算数）不算",
     );
-    run.eq(R("quiet", ["gain", "quiet"]).lowGain, null, "增益合适：底噪结果页没有偏小的说明");
+    run.eq(R("quiet", ["gain", "quiet"]).lowGain, null, "增益合适：底噪结果页没有偏低的说明");
     for (const band of ["quiet", "too-quiet"]) {
         const m = lowGain(band);
         const normal = R("quiet", ["gain", "quiet"]);
         run.eq(
             [m.cards[0].word, m.cards[0].tone, m.cards[0].nums, m.acts, m.ctas[0]],
             ["flow.w.doubt", "gray", normal.cards[0].nums, normal.acts, normal.ctas[0]],
-            "增益偏小：底噪卡灰色存疑，保留读数、建议和主按钮",
+            "增益偏低：底噪卡灰色存疑，保留读数、建议和主按钮",
         );
         run.eq(
             [m.cards[0].doubt, normal.cards[0].doubt],
             [true, undefined],
             `增益${band}：底噪卡带存疑标记（卡底的可信度据此写“存疑”），增益合适时没有`,
         );
-        run.eq(m.lowGain && m.lowGain.key, "flow.qr.lowgain", `增益${band}：底噪结果页写“这次增益偏小……”`);
-        // 没有电流声时结果页那句结论带底噪的档位：增益偏小时和卡一样写“存疑”
+        run.eq(m.lowGain && m.lowGain.key, "flow.qr.lowgain", `增益${band}：底噪结果页写“这次增益偏低……”`);
+        // 没有电流声时结果页那句结论带底噪的档位：增益偏低时和卡一样写“存疑”
         const noHum = R("quiet", ["gain", "quiet"], (s) => {
             s.results.gain = { ...s.results.gain, band };
             s.results.hum = { ...s.results.hum, kind: "none", slight: false };
@@ -951,7 +951,7 @@ run.eq(
     run.eq(
         lowGain("quiet", { stale: true }).lowGain,
         null,
-        "增益结果已过期：底噪页不再提示增益偏小（要重测的是增益本身）",
+        "增益结果已过期：底噪页不再提示增益偏低（要重测的是增益本身）",
     );
     run.eq(lowGain("quiet", { stale: true }).cards[0].doubt, undefined, "增益结果已过期：底噪卡不带存疑标记");
     run.eq(
@@ -966,8 +966,8 @@ run.eq(
     const strings = (await at("web/app/flow/flow-strings.js")).default;
     run.eq(
         strings.zh["flow.qr.lowgain"],
-        "这次增益偏小。增益调好以后，底噪的结果可能会变，请调好增益后重测增益和底噪。",
-        "增益偏小的说明（中文）",
+        "这次增益偏低。增益调好以后，底噪的结果可能会变，请调好增益后重测增益和底噪。",
+        "增益偏低的说明（中文）",
     );
     run.eq(
         ["zh", "en", "fr"].map((lang) => [strings[lang]["flow.w.doubt"], strings[lang]["flow.cf.doubt"]]),
@@ -1019,7 +1019,7 @@ run.eq(
     run.eq(
         flow.holdCtas(lowCtas, flow.REPORT).map((c) => c.key),
         ["flow.btn.retest.back", "flow.btn.retest.gainQuiet", "flow.btn.retest.here"],
-        "增益偏小的底噪页停着时：继续按钮第一，其余按钮跟在后面",
+        "增益偏低的底噪页停着时：继续按钮第一，其余按钮跟在后面",
     );
     run.eq(flow.holdCtas(quietPage.ctas, "room").length, quietPage.ctas.length, "按钮个数不变（继续按钮顶替“下一步”）");
     run.check(
@@ -1027,7 +1027,7 @@ run.eq(
         "没有改动传进来的按钮数组",
     );
 }
-// 增益的大字页：大字例子加一行小字；方向的大字页：不用赶、到时间会自己停
+// 增益的大字页：大字例子加一行小字；方向的大字页：不用担心倒计时、读不完也没关系
 {
     const g = flow.remoteModel(running("gain", { phaseDurationSec: 8, phaseElapsedSec: 3 }));
     run.eq(

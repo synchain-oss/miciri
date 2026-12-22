@@ -15,7 +15,7 @@
 //   ⑨ 证据画布：按 evidenceRev 取数、图例、Ctrl+滚轮横向缩放、Alt+滚轮与 ↑ ↓ 纵向放大（读数、截断红线、复位）、键盘、快照更新后缩放与焦点不丢、没有证据时整块不渲染；
 //   ⑩ getEvidence 回 no-evidence、回 null、抛错：详情窗照常，没有画布与空框，页面不报错，恢复后能画出来；
 //   ⑬ 单项重测：有结果的卡右上角有重测图标（名字写重测哪一步、为哪张卡，在卡内、不压住卡名，各场景 zh 与 en 都量），
-//      点了开始产出它的整步、做完停在这一步的结果页（成功屏写“下一步：看这一项的结果”，主按钮写“继续重测：{下一项}”或“回到报告”，
+//      点了开始产出它的整步、做完停在这一步的结果页（成功屏写“下一步：查看这一项的结果”，主按钮写“继续重测：{下一项}”或“回到报告”，
 //      点了才走）；底噪在增益过期时先测增益（名字写“重测增益和底噪”）；方向先开准备页，做完同样停在结果页；
 //      详情里有结果的卡都有重测按钮；取消（报告发起的、队列里的、准备页开始的）不显示成功屏，报告发起的回报告；
 //      取消的桥调用抛错时这一步还在跑，之后正常做完仍算完成；不能测时去接通页。
@@ -302,7 +302,7 @@ try {
         "换了房间：标题写换了房间",
     );
     await click('[data-part="change-later"]');
-    // 增益偏小时，底噪卡加一句说明，顶部卡按警告、建议和按钮所需的高度排布。
+    // 增益偏低时，底噪卡加一句说明，顶部卡按警告、建议和按钮所需的高度排布。
     let tallReportNeedsScroll = false;
     for (const [query, lang] of [
         ["", "zh"],
@@ -318,7 +318,7 @@ try {
             "224px",
             `${lang}：无警告时顶部一行高 224px`,
         );
-        // 底噪卡底部的可信度：增益偏小时写“存疑”（灰色），增益合适时仍写“可信”（绿色）
+        // 底噪卡底部的可信度：增益偏低时写“存疑”（灰色），增益合适时仍写“可信”（绿色）
         const conf = '.rc[data-card="noise"] .rc__conf';
         const confOf = async () => [await text(conf), await page.eval(`${q(`${conf} .sc-dot`)}.dataset.tone`)];
         run.eq(
@@ -329,7 +329,7 @@ try {
         await page.eval(
             `${M}.mutate((s) => { s.results.gain = { ...s.results.gain, band: "quiet", tone: "amber" }; })`,
         );
-        await page.waitFor(`!!${q('.rc[data-card="noise"] .rc__note')}`, { label: `${lang}：底噪卡带增益偏小的说明` });
+        await page.waitFor(`!!${q('.rc[data-card="noise"] .rc__note')}`, { label: `${lang}：底噪卡带增益偏低的说明` });
         run.eq(
             [
                 await exists(`.fix__head + [data-part="fix-warn"] + .fix__row`),
@@ -339,7 +339,7 @@ try {
                 await text(`${warn} .sc-banner__text`),
             ],
             [true, "note", FLOW_STRINGS[lang]["flow.qr.warning"], "red", STRINGS[lang]["report.fx.lowgain"]],
-            `${lang}：增益偏小时，标题和建议之间有红色警告横幅`,
+            `${lang}：增益偏低时，标题和建议之间有红色警告横幅`,
         );
         run.eq(await exists(`${warn}.sc-banner--red`), true, `${lang}：顶部警告带红色横幅类名`);
         run.eq(await exists(`${warn} svg.sc-banner__icon`), true, `${lang}：顶部警告带 SVG 图标`);
@@ -354,11 +354,11 @@ try {
         run.eq(
             await confOf(),
             [{ zh: "存疑", en: "Uncertain", fr: "Incertain" }[lang], "gray"],
-            `${lang}：增益偏小时底噪卡底部写存疑、灰色`,
+            `${lang}：增益偏低时底噪卡底部写存疑、灰色`,
         );
         await page.eval(`${FD}.fonts.ready.then(() => 1)`);
-        run.eq(await fitReport(["main"]), [], `${lang}：增益偏小时卡片内容完整，末行可见`);
-        run.eq(await nextProblems(lang), [], `${lang}：增益偏小时录音入口留在右下角`);
+        run.eq(await fitReport(["main"]), [], `${lang}：增益偏低时卡片内容完整，末行可见`);
+        run.eq(await nextProblems(lang), [], `${lang}：增益偏低时录音入口留在右下角`);
 
         for (const [key, roomOverride] of [
             ["report.fx.room1.h", ""],
@@ -1559,7 +1559,7 @@ try {
     await page.waitFor(`!${q('[data-part="card-retest"][data-card="room"]')}`, { label: "房间没测：没有重测图标" });
     run.eq((await icons()).length, 7, "没测过的卡没有重测图标");
 
-    // 点图标：开始产出这一项的整步，做完停在这一步的结果页，点“回到报告”才回；成功屏写“下一步：看这一项的结果”
+    // 点图标：开始产出这一项的整步，做完停在这一步的结果页，点“回到报告”才回；成功屏写“下一步：查看这一项的结果”
     await load("", "ready");
     await page.eval(withDirMutate);
     await watchSuccess();
@@ -1570,8 +1570,8 @@ try {
     await heldAt("gain", "做完停在增益的结果页");
     run.eq(
         await successes(),
-        ["下一步：看这一项的结果"],
-        "成功屏写“下一步：看这一项的结果”（不是步骤条上的下一步“底噪”，也不是直接回报告）",
+        ["下一步：查看这一项的结果"],
+        "成功屏写“下一步：查看这一项的结果”（不是步骤条上的下一步“底噪”，也不是直接回报告）",
     );
     run.eq(
         [
@@ -1609,8 +1609,8 @@ try {
     await heldAt("gain", "增益做完停在增益的结果页");
     run.eq(
         [await successes(), await continueText(), await measured()],
-        [["下一步：看这一项的结果"], "继续重测：底噪", ["gain"]],
-        "增益做完：成功屏写去看这一项的结果，结果页的继续按钮写队列的下一项（底噪）",
+        [["下一步：查看这一项的结果"], "继续重测：底噪", ["gain"]],
+        "增益做完：成功屏写去查看这一项的结果，结果页的继续按钮写队列的下一项（底噪）",
     );
     await click('[data-retest="continue"]');
     await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "quiet"`, {
@@ -1632,10 +1632,10 @@ try {
     run.eq(
         [await successes(), await measured()],
         [
-            ["下一步：看这一项的结果", "下一步：看这一项的结果"],
+            ["下一步：查看这一项的结果", "下一步：查看这一项的结果"],
             ["gain", "quiet"],
         ],
-        "每一步做完的成功屏都写去看这一项的结果，两步都做了，最后回到报告",
+        "每一步做完的成功屏都写去查看这一项的结果，两步都做了，最后回到报告",
     );
 
     // 取消：报告发起的重测取消后不显示成功屏，队列到此为止，回报告
@@ -1684,7 +1684,11 @@ try {
     run.eq(await page.eval(`${M}.sim.runningStep()`), "gain", "取消的桥调用抛错：增益步仍在跑");
     run.eq(await finishRun(), null, "增益步走完");
     await heldAt("gain", "取消抛错之后正常做完：停在增益的结果页");
-    run.eq(await successes(), ["下一步：看这一项的结果"], "取消的桥调用抛错之后正常做完：仍显示成功屏（不被当成取消）");
+    run.eq(
+        await successes(),
+        ["下一步：查看这一项的结果"],
+        "取消的桥调用抛错之后正常做完：仍显示成功屏（不被当成取消）",
+    );
     await click('[data-retest="continue"]');
     await backOnReport("取消抛错之后点“回到报告”回到报告");
 
@@ -1745,8 +1749,8 @@ try {
         await heldAt("direction", `${via}：方向做完停在方向的结果页`);
         run.eq(
             [await successes(), await continueText()],
-            [["下一步：看这一项的结果"], "回到报告"],
-            `${via}：从报告重测方向，成功屏写去看这一项的结果，结果页的继续按钮写“回到报告”`,
+            [["下一步：查看这一项的结果"], "回到报告"],
+            `${via}：从报告重测方向，成功屏写去查看这一项的结果，结果页的继续按钮写“回到报告”`,
         );
         await click('[data-retest="continue"]');
         await backOnReport(`${via}：点“回到报告”回到报告`);
@@ -1990,7 +1994,7 @@ try {
         );
     for (const lang of ["zh", "en"]) {
         const en = lang === "en";
-        const result = en ? "Next: the result of this step" : "下一步：看这一项的结果";
+        const result = en ? "Next: the result of this step" : "下一步：查看这一项的结果";
         const toReport = en ? "Back to the report" : "回到报告";
         const query = en ? "?lang=en" : "";
 
@@ -2114,8 +2118,8 @@ try {
     await heldAt("quiet", "重开后安静做完停在安静的结果页");
     run.eq(
         [await successes(), await continueText()],
-        [["下一步：看这一项的结果"], "回到报告"],
-        "队列走完：成功屏写去看这一项的结果，安静的结果页上继续按钮写“回到报告”",
+        [["下一步：查看这一项的结果"], "回到报告"],
+        "队列走完：成功屏写去查看这一项的结果，安静的结果页上继续按钮写“回到报告”",
     );
     await click('[data-retest="continue"]');
     await backOnReport("点“回到报告”回到报告");
@@ -2162,7 +2166,7 @@ try {
     await heldAt("direction", "重开后方向做完停在方向的结果页");
     run.eq(
         [await successes(), await continueText()],
-        [["下一步：看这一项的结果"], "回到报告"],
+        [["下一步：查看这一项的结果"], "回到报告"],
         "重开后从方向准备页开始的一轮做完：停在方向的结果页，继续按钮写“回到报告”",
     );
     await click('[data-retest="continue"]');
@@ -2256,8 +2260,8 @@ try {
         await heldAt("gain", `点重测后${label}、重开：做完停在增益的结果页`);
         run.eq(
             [await successes(), await continueText()],
-            [["下一步：看这一项的结果"], "回到报告"],
-            `点重测后${label}、重开：成功屏写去看这一项的结果，继续按钮写“回到报告”`,
+            [["下一步：查看这一项的结果"], "回到报告"],
+            `点重测后${label}、重开：成功屏写去查看这一项的结果，继续按钮写“回到报告”`,
         );
         await click('[data-retest="continue"]');
         await backOnReport(`点重测后${label}、重开：点“回到报告”回到报告`);

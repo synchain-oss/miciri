@@ -102,9 +102,10 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Changed
 
+- Wording after the maintainer's final review of the strings. In Chinese, low gain is now always written 偏低 instead of 偏小. The language page, Connect, the report and the Record page also have small wording changes; English and French follow where the meaning changed.
 - English and French labels and headings use Source Sans 3. Readings and their units use DM Mono. Small headings keep their original case.
 - Connect now asks you to turn on input monitoring for the track in your host. Connect and the Gain preparation page explain why you should stay in your usual recording position and keep the mic, stand and gain knob steady once the gain is set.
-- Before each of the four mic directions starts, the large display reminds you there is no need to rush. It is fine to leave words unread when recording stops automatically.
+- Before each of the four mic directions starts, the large display tells you not to worry about the countdown: read at a normal pace, and it is fine not to finish.
 - The Gain recording screen shows "Wahahahahahahaha!" in large type and suggests singing or reading your own material. The example appears only during recording.
 - When gain is low, the Noise floor result and report cards show "Uncertain" in gray alongside the measured value, and the confidence line at the bottom of the card reads "Uncertain" too. A red warning on the result page explains why the reading may change and points to "Re-test gain and noise floor". The report keeps the same conclusion and priorities, adds a red warning to the top card, and no longer says gain and noise floor are in range.
 - The preparation page now highlights Start. The large display darkens while waiting for Start and brightens when recording begins. On the Record page, larger buttons explain how many times to read the example. Continuous check starts with one click. Both Start animations respect reduced motion.
