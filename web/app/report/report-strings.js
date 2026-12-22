@@ -31,7 +31,6 @@ export default {
         "report.restored.range":
             "这些是工程里存的上次结果，测于 {from} 至 {to}。如果调整过增益、位置或房间，点击下面对应的按钮重测。",
         "report.restored.undated": "这些是工程里存的上次结果。如果调整过增益、位置或房间，点击下面对应的按钮重测。",
-        "report.cd.noise.note": "数值越大，底噪越小",
         "report.cd.noise.low": "增益偏低，底噪的测试结果不准；调好增益后请重测增益和底噪",
         "report.cp.head": "Miciri：",
         "report.cp.level": "增益 {v} dBTP",
@@ -180,7 +179,6 @@ export default {
             "Last results saved in this project, measured {from} – {to}. Gain, position or room changed? Retest with the matching button below.",
         "report.restored.undated":
             "Last results saved in this project. Gain, position or room changed? Retest with the matching button below.",
-        "report.cd.noise.note": "Higher number, quieter floor",
         "report.cd.noise.low": "Inaccurate at low gain; adjust, then re-test gain and noise floor",
         "report.cp.head": "Miciri: ",
         "report.cp.level": "gain {v} dBTP",
@@ -335,7 +333,6 @@ export default {
             "Derniers résultats du projet, mesurés du {from} au {to}. Gain, position ou pièce modifiés\u202f? Relancez le bon test ci-dessous.",
         "report.restored.undated":
             "Derniers résultats du projet. Gain, position ou pièce modifiés\u202f? Relancez le bon test ci-dessous.",
-        "report.cd.noise.note": "Plus le nombre est grand, plus le bruit de fond est faible",
         "report.cd.noise.low": "Gain bas, mesure inexacte\u202f; réglez, puis retestez gain et bruit de fond",
         "report.cp.head": "Miciri\u202f: ",
         "report.cp.level": "gain {v}\u00a0dBTP",

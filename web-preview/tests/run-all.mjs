@@ -29,7 +29,7 @@ const scripts = fs
     .filter((f) => !only || f.includes(only))
     .sort();
 
-// 只用来拦住卡死的脚本。最长的报告页单独跑要四分多钟，机器忙时更久，时限要留出余量
+// 只用来拦住卡死的脚本。慢的页面冒烟单独跑就要几分钟，机器忙时更久，时限要留出余量
 const TIMEOUT_MS = 600000;
 
 const count = { pass: 0, skip: 0, fail: 0 };
