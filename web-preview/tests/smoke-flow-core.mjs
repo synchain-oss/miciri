@@ -1027,7 +1027,7 @@ run.eq(
         "没有改动传进来的按钮数组",
     );
 }
-// 增益的大字页：大字例子加一行小字；方向的大字页：不用担心倒计时、读不完也没关系
+// 增益的大字页：大字例子加一行小字；方向开始前的等开始屏（底栏左边）：不用担心倒计时、读不完也没关系
 {
     const g = flow.remoteModel(running("gain", { phaseDurationSec: 8, phaseElapsedSec: 3 }));
     run.eq(
