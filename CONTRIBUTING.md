@@ -37,6 +37,9 @@ responsible for what you submit, and the DCO is yours to give.
   feat, fix, docs, test, refactor, perf, ci, build, chore, style, revert, harden, release, merge.
 - Fork pull requests run only the checks that need no secrets. The AI review runs when a maintainer comments `/review`.
 - Security problems: do not open a public issue; see [SECURITY.md](SECURITY.md).
+- Labels: you do not need to set any. The issue forms add the first ones and a maintainer sets the rest, for issues and
+  pull requests alike. The vocabulary is [.github/labels.json](.github/labels.json); what each label means is in the
+  [organization label standard](https://github.com/synchain-oss/ci-workflows/blob/main/labels/README.md).
 
 ## 4. Building and checking
 

@@ -4,8 +4,8 @@
 name: 缺陷报告 · Bug report
 description: 出错、崩溃、结论明显不对，或行为与说明不符 · Something is broken or a result looks wrong
 labels:
-  - bug
-  - needs-triage
+  - type/bug
+  - status/needs-triage
 body:
   - type: markdown
     attributes:
