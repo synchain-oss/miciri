@@ -1898,6 +1898,18 @@ run.eq(meter.markList(snap()), [], "没有结果时没有标记");
     obs.begin("connect");
     obs.advance(6);
     run.eq(c.connect.signalState, "ok", "模拟·接通：给了输入，一轮结束时写进快照");
+    // “最该改”里的无信号和插件一样：waiting、ok 之外都算（Advice.cpp 的 signalProblem），固定排第一，恢复后拿掉
+    for (const state of api.ENUM_SIGNAL_STATE) {
+        const problem = state !== "waiting" && state !== "ok";
+        for (const old of [["room"], ["no-signal", "room"], ["room", "no-signal"]]) {
+            const f = snap({ fixes: [...old] });
+            const sim = createFlowSim(f, { push: () => {} });
+            sim.setInput(state);
+            sim.begin("connect");
+            sim.advance(6);
+            run.eq(f.fixes, problem ? ["no-signal", "room"] : ["room"], `模拟·接通 ${state}：原有 ${old.join("、")}`);
+        }
+    }
 }
 
 // ---- ⑥ 反例：检查要能变红 ----

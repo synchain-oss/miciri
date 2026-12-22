@@ -234,7 +234,9 @@ export function createFlowSim(snap, io, o = {}) {
         if (id === "connect" && input) {
             snap.connect.signalState = input;
             snap.connect.allZero = allZero;
-            if (input === "ok") snap.fixes = snap.fixes.filter((item) => item !== "no-signal");
+            // 和插件一样（Advice.cpp 的 signalProblem）：waiting、ok 之外都算无信号，固定排第一；否则拿掉
+            const rest = snap.fixes.filter((item) => item !== "no-signal");
+            snap.fixes = input === "ok" || input === "waiting" ? rest : ["no-signal", ...rest];
             const heard = input === "ok" ? "signal" : "silent";
             snap.connect.channelStatusL = heard;
             snap.connect.channelStatusR = snap.device.layout === "stereo" ? heard : "unknown";
