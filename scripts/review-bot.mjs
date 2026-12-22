@@ -629,7 +629,7 @@ const S = (red, important, suggest, extra = "") =>
         extra,
     ].join("\n");
 const disposition = (role) => `<!-- miciri-agent v1 role=${role} kind=disposition round=1 head=abc1234 -->`;
-const PIN = "5eb090f3c3afd701a0672cd32981197ca27688f6";
+const PIN = "bbf0250c9672175517039bce8e01e0ec1dfc7b23";
 const DENY = "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Read(./.git/**),Read(//proc/**)";
 export const FIXTURE = [
     "jobs:",
@@ -640,7 +640,7 @@ export const FIXTURE = [
     "      - name: Pick",
     "        id: pick",
     "        run: node scripts/review-bot.mjs model --pr 1 --repo o/r --output out",
-    `      - uses: anthropics/claude-code-action@${PIN} # v1.0.253`,
+    `      - uses: anthropics/claude-code-action@${PIN} # v1.0.298`,
     "        id: review",
     "        with:",
     "          prompt: |",
@@ -937,7 +937,7 @@ export function selfTest() {
     t("缺 --model", true, swap("args", `--model ${MODEL_EXPR}\n`, ""));
     t("disallowedTools 少了 Bash", true, swap("args", `"${DENY}"`, `"${DENY.replace("Bash,", "")}"`));
     t("Bash(...) 放行规则", true, swap("args", "Read(//proc/**)", "Read(//proc/**),Bash(git:*)"));
-    const second = `      - uses: anthropics/claude-code-action@${PIN} # v1.0.253\n      - name: Post`;
+    const second = `      - uses: anthropics/claude-code-action@${PIN} # v1.0.298\n      - name: Post`;
     t(
         "两个 claude-code-action 步骤",
         true,
