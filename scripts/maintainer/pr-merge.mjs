@@ -4,7 +4,7 @@
 // 合并前检查：只读，不合并、不评论、不改任何 GitHub 状态。六条判据，全过才 ready：
 //   1. bot-footer      当前 head 上有 claude-pr-review 的总结（github-actions[bot] 发的，首行 head 标记的 sha 等于 PR head），
 //                      它的末行机读尾注是 red=0 important=0
-//   2. pr-agent        pr-agent-claude 在当前 head 上已完成且成功（check run 名含 pr-agent；skipped 不算）
+//   2. pr-agent        pr-agent-claude 在当前 head 上已完成且成功（只认审查 job 本身，即名字以「/ pr-agent」结尾的 check run；skipped 不算）
 //   3. threads-resolved  所有 review thread 都已 resolved（线程多到要翻页时按未通过算）
 //   4. required-checks .github/required-checks.json 里这个 base 要求的 check 在当前 head 上都是 success
 //                      （同名取最近一次；缺、进行中、失败、跳过都不算）
@@ -150,10 +150,10 @@ export function evaluate({
         else add("bot-footer", true, `red=0 important=0 suggest=${m[3]}（评论 ${current.id}）`);
     }
 
-    // 2. pr-agent
+    // 2. pr-agent：同一个 workflow 里还有 route 等 job，名字也含 pr-agent、平时就是 skipped，不能算进来
     const runs = latestRuns(checkRuns);
     const agent = [...runs.values()]
-        .filter((r) => /pr-agent/i.test(r.name))
+        .filter((r) => /\/ pr-agent$/.test(r.name))
         .sort((a, b) => (a.started_at < b.started_at ? 1 : -1))[0];
     const agentBad = runVerdict(agent);
     add("pr-agent", !agentBad, agentBad ? `pr-agent 检查：${agentBad}` : `${agent.name} 已完成且成功`);
@@ -509,6 +509,9 @@ export function fetchAll(repo, number, { gatesArg } = {}) {
 export function selfTest() {
     const HEAD = "a".repeat(40);
     const OLD = "b".repeat(40);
+    const AGENT = "pr-agent-claude / pr-agent";
+    const ROUTE = "pr-agent-claude / route";
+    const LATER = "2026-01-01T00:01:01Z";
     const summary = (sha, footer = "<!-- miciri-review v1 red=0 important=0 suggest=2 -->", login = BOT_AUTHOR) => ({
         id: 1,
         user: { login, type: login.endsWith("[bot]") ? "Bot" : "User" },
@@ -565,9 +568,7 @@ export function selfTest() {
         reviewComments: [],
         reviews: [],
         threads: { nodes: [{ isResolved: true, comments: { nodes: [{ databaseId: 7 }] } }], truncated: false },
-        checkRuns: ["branch-gate", "clang-format", "docs-truth", "compliance"]
-            .map((n) => run(n))
-            .concat(run("pr-agent-claude / pr-agent")),
+        checkRuns: ["branch-gate", "clang-format", "docs-truth", "compliance"].map((n) => run(n)).concat(run(AGENT)),
         required: {
             "feature-lines": { contexts: ["branch-gate", "clang-format", "docs-truth", "compliance"] },
             dev: { contexts: ["branch-gate"] },
@@ -641,6 +642,35 @@ export function selfTest() {
         bad(
             "pr-agent 被跳过不算",
             mut((x) => (x.checkRuns = x.checkRuns.map((r) => (/pr-agent/.test(r.name) ? run(r.name, "skipped") : r)))),
+            "pr-agent",
+        ),
+        good(
+            "同一个 workflow 的 route 被跳过、开始得更晚，不影响",
+            mut((x) => x.checkRuns.push(run(ROUTE, "skipped", "completed", LATER, 2))),
+        ),
+        bad(
+            "审查 job 被跳过，route 更晚且成功也不算",
+            mut((x) => {
+                x.checkRuns = x.checkRuns.map((r) => (r.name === AGENT ? run(AGENT, "skipped") : r));
+                x.checkRuns.push(run(ROUTE, "success", "completed", LATER, 2));
+            }),
+            "pr-agent",
+        ),
+        bad(
+            "只有 route，没有审查 job",
+            mut((x) => (x.checkRuns = x.checkRuns.map((r) => (r.name === AGENT ? run(ROUTE) : r)))),
+            "pr-agent",
+        ),
+        good(
+            "审查 job 先被跳过（draft），后来那次成功",
+            mut((x) => {
+                x.checkRuns = x.checkRuns.map((r) => (r.name === AGENT ? run(AGENT, "skipped") : r));
+                x.checkRuns.push(run(AGENT, "success", "completed", LATER, 2));
+            }),
+        ),
+        bad(
+            "审查 job 先成功，后来那次被跳过",
+            mut((x) => x.checkRuns.push(run(AGENT, "skipped", "completed", LATER, 2))),
             "pr-agent",
         ),
         bad(
