@@ -77,7 +77,8 @@ if (-not $ResultDir) { $ResultDir = Join-Path $Root 'build-host-probe/host-resul
 New-Item -ItemType Directory -Force -Path $ResultDir | Out-Null
 
 # 4. 插件真实写入的目录的列表（名字、大小、修改时间）。插件用 JUCE 的已知文件夹接口取这两个目录，
-#    不读 APPDATA、LOCALAPPDATA 环境变量，所以改环境变量挡不住它，只能前后对比、如实报告。不删任何东西。
+#    不读 APPDATA、LOCALAPPDATA 环境变量；本机实测它们跟着 USERPROFILE 走，落在下面第 5 步的临时用户目录里。
+#    真实目录仍前后各列一次、如实报告，防止哪台机器上不是这样。不删任何东西。
 function Get-DirListing([string]$Dir) {
     $map = @{}
     if (Test-Path -LiteralPath $Dir) {
@@ -101,6 +102,11 @@ New-Item -ItemType Directory -Path $scratch | Out-Null
 $saved = @{ USERPROFILE = $env:USERPROFILE; WEBVIEW2_USER_DATA_FOLDER = $env:WEBVIEW2_USER_DATA_FOLDER }
 $env:USERPROFILE = Join-Path $scratch 'profile'; New-Item -ItemType Directory -Path $env:USERPROFILE | Out-Null
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $scratch 'webview2'; New-Item -ItemType Directory -Path $env:WEBVIEW2_USER_DATA_FOLDER | Out-Null
+# 预先写好“已选中文、看过引导”的界面设置，开窗直接进流程页：不写的话每次都停在首次打开的选语言页，选完还有引导盖住页面，截图拍不到真实页面。
+# 键名与 src/plugin/UiDefaultsStore.cpp 一致；只写在上面新建的临时用户目录里，不碰用户自己的设置。
+$uiDefaults = Join-Path $env:USERPROFILE 'AppData/Roaming/Synchain/Miciri'; New-Item -ItemType Directory -Path $uiDefaults | Out-Null
+Set-Content -LiteralPath (Join-Path $uiDefaults 'ui-defaults.settings') -Encoding utf8NoBOM -Value @(
+    '<?xml version="1.0" encoding="UTF-8"?>', '', '<PROPERTIES>', '  <VALUE name="guide_seen" val="1"/>', '  <VALUE name="lang" val="zh"/>', '  <VALUE name="lang_chosen" val="1"/>', '</PROPERTIES>')
 
 $runArgs = @('-NoProfile', '-File', (Join-Path $HarnessDir 'run.ps1'), '-Config', (Join-Path $Root 'reaper-harness.json'),
     '-CfgDir', $CfgDir, '-PluginDir', $PluginDir, '-ResultDir', $ResultDir, '-BuildLabel', $label, '-Repeat', $Repeat)
