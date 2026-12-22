@@ -14,7 +14,7 @@ import { readText } from "./lib/files.mjs";
 import { FONT_SAMPLES, fontProblems } from "./lib/fonts.mjs";
 import { readFont } from "../../scripts/checks.d/fonts.mjs";
 
-import { el, fmtNodes, makeT } from "../../web/shared/dom.js";
+import { el, fmtNodes, makeT, unitGap } from "../../web/shared/dom.js";
 import { format, installDicts } from "../../web/shared/i18n.js";
 import shell from "../../web/app/shell/shell-strings.js";
 import flow from "../../web/app/flow/flow-strings.js";
@@ -167,6 +167,24 @@ try {
         "显示词条读取不可枚举的自有属性",
     );
     run.eq(rendered("{x}", Object.create({ x: 1 })), "{x}", "忽略原型链里的同名属性");
+    // 单位前的空格、小数点和小数逗号各自包在 .num__gap 里；连着的两个点、分组空格、句末的点不包，文字不变
+    const gaps = (text) => {
+        const kids = unitGap(text);
+        run.eq(kids.map((k) => (typeof k === "string" ? k : k.textContent)).join(""), text, "拆分后文字不变 " + text);
+        return kids.filter((k) => typeof k !== "string").map((k) => k.textContent);
+    };
+    for (const [text, want] of [
+        ["9,0\u202fdB", [",", "\u202f"]],
+        ["7.5 kHz", [".", " "]],
+        ["+12.5", ["."]],
+        ["1.2.3", [".", "."]],
+        ["−12..−6 dBTP", [" "]],
+        ["16\u202f000", []],
+        ["1 / 5", []],
+        ["18.", []],
+        ["—", []],
+    ])
+        run.eq(gaps(text), want, "读数里改用正文字体的字符 " + text);
     const seven = el("span", null, "7");
     for (const text of ["{x}/{x}", "{x}/{y}"]) {
         const nodes = fmtNodes(text, { x: seven, y: seven }, "nodes");

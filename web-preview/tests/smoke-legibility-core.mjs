@@ -119,14 +119,14 @@ const label = {
 };
 const zh = { ...label, lang: "zh", text: "输入", family: "Miciri Mono", tracking: 0.22, transform: "uppercase" };
 // 读数的数字与单位是 .num 里各自的文字节点，中间的空格在 .num__gap 里（见下面单位前空格的正反例）。
-const reading = { lang: "en", number: true, text: "−6.0", family: "Miciri Mono" };
+const reading = { lang: "en", number: true, text: "−6", family: "Miciri Mono" };
 run.eq(
     fontRoleProblems([
         zh,
         label,
         reading,
         { ...reading, text: "dBFS" },
-        { ...reading, lang: "fr", text: "1,5" },
+        { ...reading, lang: "fr", text: "15" },
         { ...reading, lang: "fr", text: "demi-tons" },
     ]),
     [],
@@ -212,12 +212,19 @@ run.eq(
         { lang: "fr", family: "Miciri Mono", text: "16\u202f000" },
         { lang: "zh", family: "Miciri Mono", text: "48 kHz" },
         { lang: "en", family: "Miciri Mono", text: "−18..−6" },
+        { ...gapEn, text: "." },
+        { ...gapEn, lang: "fr", text: "," },
+        { lang: "zh", family: "Miciri Mono", number: true, text: "9.0" },
+        { lang: "fr", family: "Miciri Mono", text: "−9,6" },
     ]),
     [],
-    "正例：单位前的空格是正文字体、法语分组空格留在数字里、中文不管",
+    "正例：单位前的空格和小数点是正文字体、法语分组空格留在数字里、中文和单独的等宽数字不管",
 );
 for (const bad of [
     { ...gapEn, family: "Miciri Mono" },
+    { ...gapEn, lang: "fr", text: ",", family: "Miciri Mono" },
+    { lang: "en", family: "Miciri Mono", number: true, text: "9.0" },
+    { lang: "fr", family: "Miciri Mono", number: true, text: "7,5" },
     { ...gapEn, lang: "fr", text: "\u00a0", family: "Miciri Mono" },
     { lang: "en", family: "Miciri Mono", text: "48 kHz" },
     { lang: "fr", family: "Miciri Mono", text: "15\u00a0cm" },
@@ -304,13 +311,13 @@ for (const lang of ["en", "fr", "zh"]) {
     await collect([gapIn(chip("inline"))], [], lang + "：普通行内读数里的单位前空格不报");
     await collect(
         [gapIn(chip("inline-flex"))],
-        [`读数里单位前的空格成了弹性项，父元素是 flex/grid：${JSON.stringify(sp)}`],
+        [`读数里单位前的空格或小数点成了弹性项，父元素是 flex/grid：${JSON.stringify(sp)}`],
         lang + "：单位前空格直接放进 flex 芯片要报",
     );
     if (lang !== "zh")
         await collect(
             [gapIn(chip("inline"), "Miciri Mono")],
-            [`读数里单位前的空格没用正文字体（Miciri Mono）：${JSON.stringify(sp)}`],
+            [`读数里单位前的空格或小数点没用正文字体（Miciri Mono）：${JSON.stringify(sp)}`],
             lang + "：单位前空格用了等宽字要报",
         );
 }
