@@ -58,6 +58,17 @@
 - 合并判据只解析 bot 的机读尾注 `<!-- miciri-review v1 red=N important=N suggest=N -->`，不数正文里的字样。尾注 red 或 important 大于 0 时，`claude-pr-review` 照发总结之后判红，check 的状态与尾注一致。
 - `node scripts/maintainer/pr-merge.mjs check --pr <n> [--gates <文件或目录>]`（只读，在已 fetch 到当前 `feature/v1` 的主 clone 上运行）核对六项：当前 head 上的 bot 尾注 `red=0 important=0`、`pr-agent-claude` 在当前 head 上已完成且成功、所有 thread 已 resolved、required checks 全绿、当前 head 的本地 gates 结果（档位不低于按改动重算的最低档、无 FAIL、基线与当前 `feature/v1` 对得上）、改到 CMake / mac / `scripts/ci/` / `scripts/build.ps1` / 打包 / `build.yml` / `release.yml` 时当前 head 最近一次手动构建成功（改了 `build.yml` 的要在 PR 分支上触发）；后两项只对进 `feature/*` 的 PR 要求；并把全部评论及处置状态列成 JSON。它不替代逐条阅读。
 
+### 标签
+
+词表的唯一真源是 `.github/labels.json`，各标签的判据见[组织标签标准](https://github.com/synchain-oss/ci-workflows/blob/main/labels/README.md)。不要在 GitHub 上新建词表外的标签；同步到 GitHub 只用组织标准里的脚本，按维护者批准过的计划执行。
+
+- agent 开 issue 时必须打恰好一个 `type/` 和一个 `prio/`，不打 `status/needs-triage`（它只用于还没分拣的外来 issue）。评审里留到以后做的意见另加 `source/review`。
+- PR 同样恰好一个 `type/` 加一个 `prio/`，有关联 issue 时沿用它的。
+- `prio/P0`、`flag/release-blocker`、`type/security` 影响大，agent 只向维护者建议，不自己打；维护者已在关联 issue 上打过的可以沿用。建议其中任何一个时，都加 `status/needs-decision` 并在正文写明；建议 P0 时先不打 `prio/`（这是上面「恰好一个」的唯一例外），建议 `type/security` 时先打最接近的其他 `type/`。漏洞先走私有漏洞报告，不开公开 issue。
+- `flag/frozen-contract` 的范围以第 5 节的契约为准；标签说明是各仓共用的，只举了例子。
+- 打 `status/in-progress` 时留的评论写明对应的分支或 PR，不写主机名或设备名（「公开仓卫生」优先于标签说明里的「哪台电脑」）。
+- 发版前先确认 `.github/labels.json` 里的标签 GitHub 上都有（标签不存在时查询结果也是空的），再查未关闭的 issue 与 PR 里的 `flag/release-blocker` 与 `prio/P0`：一次只查一个标签，issue 与 PR 各查一遍，任一有结果就暂停。未关闭的 `status/needs-decision` 也逐条看过，里面可能有还没定的 P0 或发版阻塞建议。
+
 ## 3. 本地 gates 与静态检查
 
 - 子 PR 的 CI 不编译，本地 `pwsh scripts/gates.ps1` 是唯一编译门。三档：Quick（预检、格式、合规与隐私、提交、文档真源）、Standard（再加构建、ctest、pluginval、DSP golden、分配计数器）、Full（再加页面冒烟与打包）。最低档按 `git diff origin/feature/v1...HEAD` 自动算（规则在 `scripts/lib/tier-rules.json`），卡片声明的档只能往上抬，指定的档更低即 FAIL。
