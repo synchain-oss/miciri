@@ -65,8 +65,8 @@
 - agent 开 issue 时必须打恰好一个 `type/` 和一个 `prio/`，不打 `status/needs-triage`（它只用于还没分拣的外来 issue）。评审里留到以后做的意见另加 `source/review`。
 - PR 同样恰好一个 `type/` 加一个 `prio/`，有关联 issue 时沿用它的。
 - `prio/P0`、`flag/release-blocker`、`type/security` 影响大，agent 只向维护者建议，不自己打；维护者已在关联 issue 上打过的可以沿用。建议其中任何一个时，都加 `status/needs-decision` 并在正文写明；建议 P0 时先不打 `prio/`（这是上面「恰好一个」的唯一例外），建议 `type/security` 时先打最接近的其他 `type/`。漏洞先走私有漏洞报告，不开公开 issue。
-- `flag/frozen-contract` 的范围以第 5 节的契约为准；标签说明是各仓共用的，只举了例子。
-- 打 `status/in-progress` 时留的评论写明对应的分支或 PR，不写主机名或设备名（「公开仓卫生」优先于标签说明里的「哪台电脑」）。
+- `flag/frozen-contract` 的范围以第 5 节的契约为准。
+- 打 `status/in-progress` 时留的评论写明对应的分支或 PR，不写主机名或设备名（见「公开仓卫生」）。
 - 发版前先确认 `.github/labels.json` 里的标签 GitHub 上都有（标签不存在时查询结果也是空的），再查未关闭的 issue 与 PR 里的 `flag/release-blocker` 与 `prio/P0`：一次只查一个标签，issue 与 PR 各查一遍，任一有结果就暂停。未关闭的 `status/needs-decision` 也逐条看过，里面可能有还没定的 P0 或发版阻塞建议。
 
 ## 3. 本地 gates 与静态检查
