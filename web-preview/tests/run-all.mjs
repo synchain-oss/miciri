@@ -29,16 +29,20 @@ const scripts = fs
     .filter((f) => !only || f.includes(only))
     .sort();
 
+// 只用来拦住卡死的脚本。最长的报告页单独跑要四分多钟，机器忙时更久，时限要留出余量
+const TIMEOUT_MS = 600000;
+
 const count = { pass: 0, skip: 0, fail: 0 };
 const inner = []; // 套内跳过的项：[脚本, 行]
 for (const f of scripts) {
     const t0 = Date.now();
-    const r = spawnSync(process.execPath, [path.join(here, f), root], { encoding: "utf8", timeout: 300000 });
+    const r = spawnSync(process.execPath, [path.join(here, f), root], { encoding: "utf8", timeout: TIMEOUT_MS });
     const out = `${r.stdout || ""}${r.stderr || ""}`.trimEnd();
     const status = r.status === 0 ? "通过" : r.status === 2 ? "跳过" : "失败";
     count[r.status === 0 ? "pass" : r.status === 2 ? "skip" : "fail"]++;
     const last = out.split("\n").pop();
     console.log(`[${status}] ${f}  ${((Date.now() - t0) / 1000).toFixed(1)}s  ${status === "失败" ? "" : last}`);
+    if (r.error?.code === "ETIMEDOUT") console.log(`    超过 ${TIMEOUT_MS / 1000} 秒的时限，脚本被终止，没有跑完`);
     if (status === "失败") console.log(out.replace(/^/gm, "    "));
     for (const line of out.split("\n"))
         if (/^\s+\[跳过项\] /.test(line)) inner.push(`${f}：${line.trim().replace("[跳过项] ", "")}`);

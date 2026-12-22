@@ -985,7 +985,7 @@
     line-height: 1.3;
     color: var(--txt-1);
     text-align: left;
-    /* 待开始的底栏可能要折成两行（不用赶的提醒）：均分两行，中文只在标点处换行，不拆词也不留孤字 */
+    /* 待开始的底栏可能要折成两行（不用担心倒计时的提醒）：均分两行，中文只在标点处换行，不拆词也不留孤字 */
     text-wrap: balance;
     word-break: keep-all;
     overflow-wrap: anywhere;

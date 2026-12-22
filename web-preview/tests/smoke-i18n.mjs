@@ -195,6 +195,7 @@ export const TERM_RULES = {
         { name: "字表（应写测试素材、爆破音素材、齿音素材）", re: /字表/ },
         { name: "本底（应写背景噪声）", re: /本底/ },
         { name: "电流声那几行不写“标准”（应写背景噪声）", re: /标准/, keys: HUM_KEYS },
+        { name: "电流声那几行不评价底噪好坏（会和卡上的档位矛盾）", re: /底噪(?:不错|一般)/, keys: HUM_KEYS },
         { name: "证据波形（应写样本波形）", re: /证据/ },
         { name: "最重的一下（应写最显著的样本）", re: /最重/ },
         { name: "计权（应写加权）", re: /计权/ },
@@ -244,7 +245,6 @@ export const TERM_RULES = {
             name: "电流声那几行写 background noise，不写 noise floor",
             re: /\bnoise floor\b/i,
             keys: HUM_KEYS,
-            strip: /The noise floor is (?:fair|good)\./g,
         },
         {
             name: "档位词：最高档叫 Excellent，Good 只给增益",
@@ -298,6 +298,7 @@ export const TERM_RULES = {
         { name: "avancé（指向这一步是 facultatif）", re: /\bavancée?\b/i },
         { name: "liste de mots（应写 texte de test 或 mots）", re: /\blistes? de mots\b/i },
         { name: "电流声那几行写 bruit ambiant", re: /au-dessus du bruit de fond/i, keys: HUM_KEYS },
+        { name: "电流声那几行不评价底噪好坏", re: /bruit de fond est (?:bon|moyen)/i, keys: HUM_KEYS },
         {
             name: "档位词：最高档叫 Excellent，Bien 只给增益",
             re: /^Bien$/,
@@ -503,6 +504,8 @@ export const SENTENCE_KEYS = [
     "flow.rs.more.one",
 ];
 export const SENTENCE_SUFFIX = /\.(e|b|l|sub|body)$/;
+// 维护者定稿时不写句号的说明行：键名带 .sub，但不按后缀当整句查；三种语言的句末仍要一致（第 4 层）
+export const SENTENCE_SUFFIX_EXEMPT = ["shell.langpick.sub"];
 export const PHRASE_KEYS =
     /^flow\.step\.|^flow\.btn\.|\.t0?$|\.cmd$|\.h$|^meter\.sig\.(?!.*aria)|^common\.(cancel|close|scale\.(title|overflow|keep))$|^flow\.rm\.(start|end|cancel)$|^flow\.rs\.nobands$|^report\.fx\.[\w.-]+\.a\d$/;
 // 药丸的三个句点“...”不是句号：句点前面还是句点就不算
@@ -526,13 +529,14 @@ export function periodProblems(
     phraseKeys = PHRASE_KEYS,
     sentenceSuffix = SENTENCE_SUFFIX,
     exampleKeys = EXAMPLE_KEYS,
+    suffixExempt = SENTENCE_SUFFIX_EXEMPT,
 ) {
     const out = [];
     const LANGS = ["zh", "en", "fr"];
     for (const lang of LANGS) {
         for (const [k, v] of Object.entries(dict[lang] || {})) {
             if (sentenceKeys.includes(k) && !SENT_END[lang].test(v)) out.push(`${lang} ${k}：整句，句末要有句号`);
-            else if (sentenceSuffix.test(k) && !SENT_END[lang].test(v))
+            else if (sentenceSuffix.test(k) && !suffixExempt.includes(k) && !SENT_END[lang].test(v))
                 out.push(`${lang} ${k}：.e .b .l .sub .body 是整段的话，句末要有句号`);
             if (phraseKeys.test(k) && PLAIN_PERIOD[lang].test(v))
                 out.push(`${lang} ${k}：按钮、标题、药丸、指令不写句号`);
@@ -596,6 +600,18 @@ for (const f of DOC_UI_FILES_EN)
 
 const allDict = { zh: {}, en: {}, fr: {} };
 for (const d of parts) for (const l of Object.keys(allDict)) Object.assign(allDict[l], d[l]);
+for (const l of ["zh", "en", "fr"])
+    for (const k of SENTENCE_SUFFIX_EXEMPT)
+        run.check(allDict[l][k] && !SENT_END[l].test(allDict[l][k]), `${l} ${k}：维护者定稿不写句号`);
+// 底噪的读数要用增益步量到的说话电平：增益偏低时只重测底噪，结果仍不准，三处提示都要写两步
+const RETEST_BOTH = {
+    zh: /重测增益和底噪/,
+    en: /re-test (?:the )?gain and (?:the )?noise floor/i,
+    fr: /retestez (?:le )?gain et (?:le )?bruit de fond/i,
+};
+for (const [l, re] of Object.entries(RETEST_BOTH))
+    for (const k of ["flow.qr.lowgain", "report.cd.noise.low", "report.fx.lowgain"])
+        run.check(re.test(allDict[l][k]), `${l} ${k}：增益偏低时请用户重测增益和底噪两步`);
 for (const q of DOC_UI_QUOTES)
     run.eq(
         docQuoteProblems(readText(ROOT, q[0]), allDict, q),
@@ -898,6 +914,7 @@ run.check(tpz("朗读爆破音素材").length === 0, "正例：朗读与素材�
 run.check(tpz("念爆破音字表").length > 0, "反例：字表应当被查出");
 run.check(tpz("高出本底 {v} dB", "flow.qr.hum.e").length > 0, "反例：本底应当被查出");
 run.check(tpz("{f} Hz 高于标准", "flow.cd.hum.note").length > 0, "反例：电流声那几行写“标准”应当被查出");
+run.check(tpz("底噪不错。有一点 {f} Hz 的声音", "flow.qr.humweak.e").length > 0, "反例：电流声说明评价底噪应当被查出");
 run.check(tpz("高出背景噪声", "detail.col.floor").length === 0, "正例：背景噪声不报");
 run.check(tpz("信噪比高于标准", "detail.n.noise").length === 0, "正例：别处的“标准”不报");
 run.check(tpz("证据波形").length > 0, "反例：证据波形应当被查出");
@@ -945,8 +962,8 @@ run.check(
     "反例：en 电流声那几行写 noise floor 应当被查出",
 );
 run.check(
-    tpe("The noise floor is fair. {v} dB above the background noise", "flow.qr.hum.e").length === 0,
-    "正例：en 电流声句里的“The noise floor is fair.”（说底噪）与 background noise 不报",
+    tpe("{v} dB above the background noise", "flow.qr.hum.e").length === 0,
+    "正例：en 电流声句里的 background noise 不报",
 );
 run.check(tpe("Good", "flow.w.v.good").length > 0, "反例：en 的最高档写 Good 应当被查出");
 run.check(tpe("Good", "flow.w.fit").length === 0, "正例：en 的增益 Good 不报");
@@ -1295,6 +1312,16 @@ run.check(
 run.check(
     pp("拍不出来也可以点结束。", "You can press Finish.", "Cliquez sur Terminer.", "x.one.sub", []).length === 0,
     "正例：.sub 键三种语言都有句号",
+);
+run.check(
+    pp("选择后，右上角可随时切换", "You can change it", "Vous pourrez la changer", "shell.langpick.sub", []).length ===
+        0,
+    "正例：选语言页的说明行定稿不写句号，三种语言都不写",
+);
+run.check(
+    pp("选择后，右上角可随时切换", "You can change it.", "Vous pourrez la changer", "shell.langpick.sub", []).length >
+        0,
+    "反例：选语言页的说明行只有英文写了句号仍应当被查出",
 );
 for (const suf of ["e", "b", "l", "body"])
     run.check(

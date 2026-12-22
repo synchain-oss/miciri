@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import net from "node:net";
 import { mock } from "node:test";
 import { runInNewContext } from "node:vm";
 import {
@@ -9,7 +10,8 @@ import {
     GOTO_MAX_RETRIES,
     Page,
 } from "./lib/browser.mjs";
-import { createRun } from "./lib/harness.mjs";
+import { createRun, repoRoot } from "./lib/harness.mjs";
+import { isUnsafePort, startStaticServer } from "./lib/static-server.mjs";
 
 const run = createRun("browser-goto");
 const url = "http://127.0.0.1:8080/web-preview/index.html";
@@ -238,6 +240,24 @@ function fakePage(navigate, initialFrame = blank) {
     reads = 0;
     await page.openPreview(url, { allowBootError: true });
     run.eq(reads, 1, "允许启动错误时，读到 bootError 即可结束等待");
+}
+
+// 系统分到浏览器禁用的端口时，静态服务器要换一个
+{
+    run.eq([5060, 6667, 8080, 50123].map(isUnsafePort), [true, true, false, false], "认得出浏览器禁用的端口");
+    const real = net.Server.prototype.address;
+    let asked = 0;
+    const listen = mock.method(net.Server.prototype, "listen");
+    const address = mock.method(net.Server.prototype, "address", function () {
+        return asked++ === 0 ? { port: 5060 } : real.call(this);
+    });
+    const server = await startStaticServer(repoRoot());
+    address.mock.restore();
+    run.eq(listen.mock.callCount(), 2, "第一次分到 5060：重新监听一次");
+    listen.mock.restore();
+    run.check(!isUnsafePort(Number(new URL(server.url).port)), "最后用的端口浏览器能打开");
+    run.eq((await fetch(`${server.url}/web-preview/index.html`)).status, 200, "换端口后照常提供页面");
+    await server.close();
 }
 
 run.finish();

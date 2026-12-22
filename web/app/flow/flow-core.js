@@ -419,8 +419,8 @@ export function peekSegments(state, id) {
                 r.click && { key: "flow.sum.mouth", vars: { n: String(Math.round(r.click.perMinute)) } },
             ].filter(Boolean);
         }
-        if (id === "direction" && r.direction)
-            return [{ key: "flow.sum.kv", vars: { k: { word: "flow.card.dir" }, w: { word: dirWord(r.direction) } } }];
+        // 卡上已有步骤名“指向”，这里只写结论
+        if (id === "direction" && r.direction) return [{ key: dirWord(r.direction) }];
     }
     return [{ key: "flow.w.untested" }];
 }
@@ -824,7 +824,7 @@ export function remoteModel(state, o = {}) {
         m.count = null;
         m.sub2 = { key: "flow.rm.wait" };
         m.go = true;
-        // 五个字读不完会着急：开始之前就说清楚，每个方向到时间都自己停（读够了也可以提前点“结束”），读多少都行。
+        // 五个字读不完会着急：开始之前就说清楚，不用担心倒计时，读多少都行（到时间自己停，读够了也可以提前点“结束”）。
         // 写在底栏左边空着的地方：中间一栏已经排满（法语的指令两行、提醒两行），再加一行会压到顶上的步骤名；
         // 开始以后底栏左边要写“还差几秒才能结束”，不再有这句
         if (running === "direction" && live.phase !== "confirm") m.need = { key: "flow.rm.dir.relax" };
@@ -1115,7 +1115,7 @@ export function louderOther(d) {
     return i < 0 ? null : dirNameOf(i);
 }
 
-/** 增益这一步的结果是偏小或太小（band 为 quiet 或 too-quiet），且没有过期。 */
+/** 增益这一步的结果是偏低或过低（band 为 quiet 或 too-quiet），且没有过期。 */
 export const gainIsLow = (g) => !!g && !g.stale && (g.band === "quiet" || g.band === "too-quiet");
 
 /**
@@ -1524,7 +1524,7 @@ export function resultModel(state, id) {
         }
         const lowGain = gainIsLow(r.gain);
         if (!expl) {
-            // 增益偏小时卡上写“存疑”，这句跟卡一致，不再写原生给的档位
+            // 增益偏低时卡上写“存疑”，这句跟卡一致，不再写原生给的档位
             expl = act("flow.qr.none.e", { w: { word: lowGain && !nz.stale ? "flow.w.doubt" : noiseWord(nz) } });
             acts = nz.band === "bad" ? [act("flow.qr.bad.a1")] : [];
         }

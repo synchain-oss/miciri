@@ -13,7 +13,7 @@
 // 距离与位置步四项（D/R、喷麦、齿音、口水音）都不进 fixes：距离只有第一次的弱提示和重测后的前后对比，放在距离卡上；
 // 四项分三档、档界是经验值，所以不占“最该改”。但结论不能和它们矛盾：第 5 条里四项有较差（原生给红）的卡时，
 // 顶部卡改成琥珀的“现在的结论”：位置有几项较差，动作是那几张卡的提示，主按钮重测位置。
-// 当前增益偏小、底噪存疑时，顶部的结论只确认房混，并用横幅提醒重测增益和底噪。
+// 当前增益偏低、底噪存疑时，顶部的结论只确认房混，并用横幅提醒重测增益和底噪。
 // 结果是工程里存的上次结果时（快照的 restored），页顶多一行说明测于何时（restoredModel）。
 
 import { kHz } from "../../shared/numfmt.js";
@@ -335,6 +335,7 @@ function fixFor(item, state, p) {
             head: act("report.fx.nosig.h"),
             acts: [act("report.fx.nosig.a1")],
             cta: { key: "report.fx.nosig.cta", kind: "go", to: "connect" },
+            noNext: true, // 收不到声音时录不了，不给“下一步：录音”
         };
     if (item === "digital-clip") {
         const usb = state.micType === "usb";
@@ -483,7 +484,7 @@ export function fixModel(state) {
     if (fixed) return out(withDirection(fixFor(head0, state, p), p), false);
     const rt = retestSteps(state);
     if (rt.length) {
-        // 底噪结果依赖增益测得的说话电平，增益偏小时先重测这两步。
+        // 底噪结果依赖增益测得的说话电平，增益偏低时先重测这两步。
         const cta = retestCta(doubt ? ["gain", "quiet", ...rt] : rt);
         const reasons = [
             ...(rt.includes("quiet") ? [act("report.fx.low.a1")] : []),
@@ -608,7 +609,7 @@ const RETEST_KEY = {
  * 一张卡的重测：重测产出这一项的整步（位置步只能整步测，四段一起；口水音要三段说话拼起来算）。
  * 没测过的卡没有（详情里是“去测”，走准备页，照常的流程）。返回 {key, step, steps, prep}：
  *   steps 是要依次做的步骤；底噪的信噪比要用增益步留下的说话电平，增益没有结果或已过期（过期时原生已清掉旧的说话电平）
- *   时只重测安静必然得到“再测”，所以先带上增益，key 也随之写两步；底噪那张卡在增益偏小时也一样（卡上写着
+ *   时只重测安静必然得到“再测”，所以先带上增益，key 也随之写两步；底噪那张卡在增益偏低时也一样（卡上写着
  *   “请调好增益后重测增益和底噪”，旁边的按钮就是它），电流声卡不受增益影响，仍只重测安静；
  *   prep 为真时先开准备页（方向要用户先摆好话筒），其余直接开始。
  */

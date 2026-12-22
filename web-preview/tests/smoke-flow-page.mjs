@@ -156,8 +156,8 @@ try {
     );
     run.eq(
         await text('[data-note="flow.cn.monitor"]'),
-        "请在宿主中打开这条轨道的监听按钮（输入监听）。",
-        "首次连接页：点“开始”之前先提醒打开宿主里这条轨道的监听按钮",
+        "请在宿主中打开这条轨道的监听开关（输入监听）。",
+        "首次连接页：点“开始”之前先提醒打开宿主里这条轨道的监听开关",
     );
     const stay =
         "增益调好以后，话筒、支架和增益旋钮在测试过程中尽量保持一致；并且一直留在平时录音的位置。我们测试的正是这个位置是否合理。";
@@ -537,11 +537,11 @@ try {
     const sayOne = async (running, label) => {
         await click('[data-part="start"]');
         await struct(running, `${label} 开始`);
-        // 正在录时不写不用赶：底栏左边要写还差几秒，中间只有确认那一对的说明
+        // 正在录时不写不用担心倒计时：底栏左边要写还差几秒，中间只有确认那一对的说明
         run.eq(
-            [(await text(".rm")).includes("不用赶"), await text('[data-part="sub"]')],
+            [(await text(".rm")).includes("不用担心倒计时"), await text('[data-part="sub"]')],
             [false, running.startsWith("direction:confirm") ? "疑似话筒指向摆放错误，二次确认中。" : null],
-            `${label}：录音时没有不用赶，中间栏只在确认时有说明`,
+            `${label}：录音时没有不用担心倒计时，中间栏只在确认时有说明`,
         );
         await call(`sim.advance(2.5)`);
         await page.waitFor(`${q('[data-part="end"]')}?.getAttribute("aria-disabled") === "false"`, {
@@ -565,8 +565,8 @@ try {
         run.eq(await exists('[data-part="back"]'), d > 1, `方向 ${d}：${d > 1 ? "有" : "没有"}“回到上一个”`);
         run.eq(
             await text('[data-part="need"]'),
-            "不用赶，按平常的速度读，读不完也没关系，到时间会自动停。",
-            `方向 ${d}：待开始时底栏写不用赶、读不完也没关系、到时间会自动停`,
+            "不用担心倒计时，按正常的速度读，读不完也没关系。",
+            `方向 ${d}：待开始时底栏写不用担心倒计时、读不完也没关系`,
         );
         if (d === 2) {
             await motion("no-preference");
@@ -639,7 +639,11 @@ try {
         cf1.includes("第 1 遍") && cf1.includes("正面朝向你") && cf1.includes("朗读\u00a03\u00a0秒"),
         "确认第 1 遍：写明第几遍、哪一面朝你，数和单位不拆开",
     );
-    run.eq((await text(".rm")).includes("不用赶"), false, "确认那一对的等开始屏不写不用赶（它不是读五个字）");
+    run.eq(
+        (await text(".rm")).includes("不用担心倒计时"),
+        false,
+        "确认那一对的等开始屏不写不用担心倒计时（它不是读五个字）",
+    );
     run.eq(await exists('[data-part="back"]'), false, "确认的第 1 遍不回到四个方向");
     await sayOne("direction:confirm", "确认第 1 遍");
     await struct("direction:confirm:wait", "确认第 2 遍等开始");
@@ -696,7 +700,7 @@ try {
     run.eq(await page.eval(`${FD}.querySelectorAll(".rc").length`), 2, "安静：两张结果卡");
     await checkLegibility(run, page, FD, "安静结果页");
     const noiseNums = await text('[data-card="noise"] .rc__nums');
-    // 卡底部的可信度：增益合适写“可信”（绿），增益偏小写“存疑”（灰），和卡顶的结论一致
+    // 卡底部的可信度：增益合适写“可信”（绿），增益偏低写“存疑”（灰），和卡顶的结论一致
     const noiseConf = async () => [
         await text('[data-card="noise"] .rc__conf'),
         await page.eval(`${q('[data-card="noise"] .rc__conf .sc-dot')}.dataset.tone`),
@@ -704,7 +708,7 @@ try {
     run.eq(await noiseConf(), ["可信", "green"], "增益合适：底噪卡底部写可信、绿色");
     await call(`mutate((s) => { s.results.gain.band = "quiet"; })`);
     const warning = '[data-part="low-gain"]';
-    await page.waitFor(`!!${q(warning)}`, { label: "增益偏小显示警告" });
+    await page.waitFor(`!!${q(warning)}`, { label: "增益偏低显示警告" });
     run.check(
         await exists(
             `${warning}.sc-banner.sc-banner--red[data-tone="red"][role="note"][aria-label="警告"] svg.sc-banner__icon`,
@@ -716,7 +720,7 @@ try {
         ["存疑", noiseNums],
         "底噪卡灰色存疑，读数不变",
     );
-    run.eq(await noiseConf(), ["存疑", "gray"], "增益偏小：底噪卡底部写存疑、灰色");
+    run.eq(await noiseConf(), ["存疑", "gray"], "增益偏低：底噪卡底部写存疑、灰色");
     run.check((await text(".res .pn__cta")).includes("重测增益和底噪"), "警告配有重测增益和底噪按钮");
     await call(`mutate((s) => { s.results.gain.band = "good"; })`);
     await page.waitFor(`!${q(warning)}`, { label: "增益正常后没有警告" });
@@ -890,7 +894,7 @@ try {
     await click('[data-part="cancel"]');
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "自动推进：取消" });
 
-    // 等开始屏底栏左边的“不用赶”在三种语言下最长（法语折两行）：不能溢出、不压步骤名；
+    // 等开始屏底栏左边的“不用担心倒计时”在三种语言下最长（法语折两行）：不能溢出、不压步骤名；
     // 开始以后（以及自动推进的方向录音）不写它，底栏左边换回还差几秒。
     for (const lang of ["zh", "en", "fr"]) {
         const relax = FLOW_STRINGS[lang]["flow.rm.dir.relax"];
@@ -904,8 +908,12 @@ try {
                 if (!auto) {
                     await struct("direction:direction:wait", label);
                     await page.eval(`${FD}.fonts.ready.then(() => 1)`);
-                    run.eq(await text('[data-part="need"]'), relax, `${label} 等开始：底栏左边写不用赶`);
-                    run.eq(await pageLayoutProblems(page, FD, winBox), [], `${label} 等开始：不用赶不溢出、不压步骤名`);
+                    run.eq(await text('[data-part="need"]'), relax, `${label} 等开始：底栏左边写不用担心倒计时`);
+                    run.eq(
+                        await pageLayoutProblems(page, FD, winBox),
+                        [],
+                        `${label} 等开始：不用担心倒计时不溢出、不压步骤名`,
+                    );
                     await click('[data-part="start"]');
                 }
                 await struct("direction:direction", label);
@@ -914,7 +922,7 @@ try {
                 run.eq(
                     [(await text(".rm")).includes(relax), await exists('[data-part="sub"]')],
                     [false, false],
-                    `${label}：录音时不写不用赶，中间栏没有提示`,
+                    `${label}：录音时不写不用担心倒计时，中间栏没有提示`,
                 );
                 run.eq(await pageLayoutProblems(page, FD, winBox), [], `${label}：录音时不溢出、不压步骤名`);
                 if (auto) await call(`sim.advance(3)`);
@@ -1106,6 +1114,7 @@ try {
     run.check((await text(levelCard)).includes("−8.4"), "增益卡保留原来的真峰值");
     run.check(!/−300|291 dB/.test(await text(".rp")), "报告没有全零的峰值或加增益的建议");
     run.eq(await text(".fix__head"), "没有收到音频：先检查话筒和输入", "顶部卡优先提示无信号");
+    run.eq(await page.eval(`!!${q('[data-part="report-phrase"]')}`), false, "收不到声音时不给“下一步：录音”");
     await goStep("connect");
     await call(`sim.setInput("ok")`);
     await click(".pn__cta .sc-btn:not(.sc-btn--cta)");

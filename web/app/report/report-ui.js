@@ -107,11 +107,14 @@ function fixCard(m, state, ctx) {
                 m.sec ? ghostBtn(ctx, m.sec.key, () => runCta(m.sec, state, ctx), "dir") : null,
             ),
             // “下一步：录音”不跟主按钮叠成一摞：主按钮留在原位，它放在内容区的右下角，与左边最后一条建议同一水平（卡里有空余时落到卡底）
-            el(
-                "div",
-                { class: "fix__next" },
-                ghostBtn(ctx, "flow.btn.next.phrase", () => ctx.go("phrase"), "arrow-r", null, "report-phrase"),
-            ),
+            // 收不到声音时（noNext）没有这个按钮：得先回连接页
+            m.noNext
+                ? null
+                : el(
+                      "div",
+                      { class: "fix__next" },
+                      ghostBtn(ctx, "flow.btn.next.phrase", () => ctx.go("phrase"), "arrow-r", null, "report-phrase"),
+                  ),
         ),
     );
 }

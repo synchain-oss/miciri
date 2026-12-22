@@ -104,7 +104,7 @@ export default {
         "flow.cn.title.first": "连接：朗读例句",
         "flow.cn.lead.first": "点“开始”后朗读屏幕上的例句，读之前和读完都停一下。",
         "flow.cn.phones": "请戴上耳机或调低音箱音量。",
-        "flow.cn.monitor": "请在宿主中打开这条轨道的监听按钮（输入监听）。",
+        "flow.cn.monitor": "请在宿主中打开这条轨道的监听开关（输入监听）。",
         "flow.pp.stay":
             "增益调好以后，话筒、支架和增益旋钮在测试过程中尽量保持一致；并且一直留在平时录音的位置。我们测试的正是这个位置是否合理。",
         "flow.cn.mic.hint": "请在左下角选择话筒类型。",
@@ -237,7 +237,7 @@ export default {
         "flow.rm.dir.cf.2.gen": "第 {secondTake} 遍：转到更响的那一面朝你，朗读\u00a0{sec}\u00a0秒",
         "flow.rm.dir.cf.n": "再确认 {n} / {total}",
         "flow.rm.dir.sub": "疑似话筒指向摆放错误，二次确认中。",
-        "flow.rm.dir.relax": "不用赶，按平常的速度读，读不完也没关系，到时间会自动停。",
+        "flow.rm.dir.relax": "不用担心倒计时，按正常的速度读，读不完也没关系。",
         "flow.rm.dir.keep": "保持话筒的距离和朗读的音量的一致性",
         "flow.rm.dir.keep.first": "记住现在与话筒的距离和朗读的音量，后面几个方向都保持一致",
         "flow.rm.dir.at": "{d}朝向你，朗读\u00a0{sec}\u00a0秒",
@@ -251,7 +251,7 @@ export default {
         "flow.rm.btn.finish": "完成",
         "flow.rm.ok": "好，这一步完成了！",
         "flow.rm.next": "下一步：{name}",
-        "flow.rm.result": "下一步：看这一项的结果",
+        "flow.rm.result": "下一步：查看这一项的结果",
         "flow.rm.redo": "检测到意外噪音，请重试",
         "flow.rm.redo.gen": "这一步需要重做",
         "flow.rm.restart": "{n} 秒后自动重新开始。",
@@ -383,9 +383,9 @@ export default {
         "flow.gr.retest": "调完后重测增益",
         "flow.gr.retest.here": "调完后重新测试",
         "flow.qr.hum.e":
-            "底噪一般。有明显的 {f} Hz 声音，高出背景噪声 {v} dB，和市电谐波一致（占噪声能量约 {p}%）。像是电流声，可能来自电源线或适配器。",
+            "有明显的 {f} Hz 声音，高出背景噪声 {v} dB，和市电谐波一致（占噪声能量约 {p}%）。像是电流声，可能来自电源线或适配器。",
         "flow.qr.humweak.e":
-            "底噪不错。有一点 {f} Hz 的声音，和市电谐波一致，只高出背景噪声 {v} dB（占噪声能量约 {p}%），不用急着处理。",
+            "有一点 {f} Hz 的声音，和市电谐波一致，只高出背景噪声 {v} dB（占噪声能量约 {p}%），不用急着处理。",
         "flow.qr.humweak.a1": "可以尝试拉远话筒线与电源线的距离",
         "flow.qr.hum.a1": "请尝试拉远话筒线与电源线的距离",
         "flow.qr.hum.a2": "换一个插座，或离适配器远一点",
@@ -441,7 +441,6 @@ export default {
         "flow.sum.sib": "齿音相比元音 {n} dB",
         "flow.sum.sib.lv": "齿音电平 {n} dBFS",
         "flow.sum.mouth": "口水音 {n} 次/分钟",
-        "flow.sum.kv": "{k}{w}",
         "flow.sum.fail": "测试失败，需要重测",
         "flow.stk.next": "下一步：{name} · 约 {n} 秒",
         "flow.stk.report": "看结果和建议",
@@ -476,7 +475,7 @@ export default {
         "flow.qr.none.e": "底噪：{w}。没有检出电流声。",
         "flow.qr.bad.a1": "关掉风扇、空调，或者离噪声源远一点，再测一次",
         "flow.qr.warning": "警告",
-        "flow.qr.lowgain": "这次增益偏小。增益调好以后，底噪的结果可能会变，请调好增益后重测增益和底噪。",
+        "flow.qr.lowgain": "这次增益偏低。增益调好以后，底噪的结果可能会变，请调好增益后重测增益和底噪。",
         "flow.dr.best.e": "转到别的方向没有更响更亮，话筒当前指向正确。",
         "flow.dr.unsure.e": "这次测量结果无法分析，可以重测一次。",
         "flow.dr.clip.e": "这次录音里出现了削波。削波会让指向判断失真，所以无法得出结论。",
@@ -598,7 +597,7 @@ export default {
         "flow.cn.lead.first":
             "Press Start, then read the example sentence on screen with a short pause before and after.",
         "flow.cn.phones": "Please wear headphones or turn down the speaker volume.",
-        "flow.cn.monitor": "Please turn on the monitor button (input monitoring) for this track in your host.",
+        "flow.cn.monitor": "Please turn on input monitoring for this track in your host.",
         "flow.pp.stay":
             "Once the gain is set, keep the mic, the stand and the gain knob as they are for the rest of the tests, and stay in your usual recording position the whole time. What we are testing is whether this position works well.",
         "flow.cn.mic.hint": "Please choose the mic type at the bottom left.",
@@ -743,7 +742,7 @@ export default {
         "flow.rm.dir.cf.2.gen": "Take {secondTake}: turn so the louder side faces you. Read for {sec}\u00a0s",
         "flow.rm.dir.cf.n": "Check {n} of {total}",
         "flow.rm.dir.sub": "The mic direction may be wrong; confirming a second time.",
-        "flow.rm.dir.relax": "No need to rush: read at your pace, even if you do not finish. It stops on its own.",
+        "flow.rm.dir.relax": "Do not worry about the countdown: read at a normal pace, even if you do not finish.",
         "flow.rm.dir.keep": "Keep the same distance from the mic and the same reading volume",
         "flow.rm.dir.keep.first":
             "Remember the current distance from the mic and your reading volume, and keep both the same for every direction",
@@ -906,9 +905,9 @@ export default {
         "flow.gr.retest": "Re-test the gain after adjusting",
         "flow.gr.retest.here": "Re-test after adjusting",
         "flow.qr.hum.e":
-            "The noise floor is fair. There is a clear {f} Hz sound, {v} dB above the background noise, that matches mains harmonics ({p}% of the noise energy). It looks like hum, possibly from a power cable or adapter.",
+            "There is a clear {f} Hz sound, {v} dB above the background noise, that matches mains harmonics ({p}% of the noise energy). It looks like hum, possibly from a power cable or adapter.",
         "flow.qr.humweak.e":
-            "The noise floor is good. There is a little {f} Hz sound that matches mains harmonics, only {v} dB above the background noise ({p}% of the noise energy). No rush to fix it.",
+            "There is a little {f} Hz sound that matches mains harmonics, only {v} dB above the background noise ({p}% of the noise energy). No rush to fix it.",
         "flow.qr.humweak.a1": "You can try moving the mic cable farther from power cables",
         "flow.qr.hum.a1": "Try moving the mic cable farther from power cables",
         "flow.qr.hum.a2": "Try another outlet, or move away from the adapter",
@@ -972,7 +971,6 @@ export default {
         "flow.sum.sib": "Sibilance vs vowel {n} dB",
         "flow.sum.sib.lv": "Sibilance level {n} dBFS",
         "flow.sum.mouth": "Mouth clicks {n}/min",
-        "flow.sum.kv": "{k}: {w}",
         "flow.sum.fail": "Test failed, needs a retest",
         "flow.stk.next": "Next: {name} · about {n} s",
         "flow.stk.report": "See the results and suggestions",
@@ -1135,7 +1133,7 @@ export default {
         "flow.cn.lead.first":
             "Cliquez sur «\u202fDémarrer\u202f», puis lisez la phrase d’exemple à l’écran avec une courte pause avant et après.",
         "flow.cn.phones": "Mettez un casque ou baissez le volume des enceintes.",
-        "flow.cn.monitor": "Activez le bouton d’écoute de contrôle (monitoring d’entrée) de cette piste dans l’hôte.",
+        "flow.cn.monitor": "Activez l’écoute de contrôle (monitoring d’entrée) de cette piste dans l’hôte.",
         "flow.pp.stay":
             "Une fois le gain réglé, gardez autant que possible le micro, le pied et le bouton de gain tels quels pendant les tests, et restez tout du long à votre position d’enregistrement habituelle. C’est justement cette position que nous testons.",
         "flow.cn.mic.hint": "Choisissez le type de micro en bas à gauche.",
@@ -1284,7 +1282,7 @@ export default {
         "flow.rm.dir.cf.2.gen": "Prise {secondTake}\u202f: côté fort vers vous. Lisez {sec}\u00a0s",
         "flow.rm.dir.cf.n": "Vérification {n} sur {total}",
         "flow.rm.dir.sub": "L’orientation du micro est peut-être incorrecte\u202f: seconde vérification en cours.",
-        "flow.rm.dir.relax": "Pas de précipitation\u202f: lisez à votre rythme, même sans finir. Arrêt automatique.",
+        "flow.rm.dir.relax": "Ne vous souciez pas du décompte\u202f: lisez à un rythme normal, même sans finir.",
         "flow.rm.dir.keep": "Gardez la même distance au micro et le même volume de lecture",
         "flow.rm.dir.keep.first":
             "Retenez la distance au micro et le volume de lecture actuels, et gardez-les pour chaque orientation",
@@ -1451,9 +1449,9 @@ export default {
         "flow.gr.retest": "Retestez le gain après réglage",
         "flow.gr.retest.here": "Retestez après réglage",
         "flow.qr.hum.e":
-            "Le bruit de fond est moyen. Un son net à {f}\u00a0Hz, {v}\u00a0dB au-dessus du bruit ambiant, correspond aux harmoniques du secteur ({p}\u00a0% de l’énergie du bruit). Cela ressemble à un ronflement, peut-être dû à un câble d’alimentation ou à un adaptateur.",
+            "Un son net à {f}\u00a0Hz, {v}\u00a0dB au-dessus du bruit ambiant, correspond aux harmoniques du secteur ({p}\u00a0% de l’énergie du bruit). Cela ressemble à un ronflement, peut-être dû à un câble d’alimentation ou à un adaptateur.",
         "flow.qr.humweak.e":
-            "Le bruit de fond est bon. Un léger son à {f}\u00a0Hz correspond aux harmoniques du secteur, seulement {v}\u00a0dB au-dessus du bruit ambiant ({p}\u00a0% de l’énergie du bruit). Pas d’urgence.",
+            "Un léger son à {f}\u00a0Hz correspond aux harmoniques du secteur, seulement {v}\u00a0dB au-dessus du bruit ambiant ({p}\u00a0% de l’énergie du bruit). Pas d’urgence.",
         "flow.qr.humweak.a1": "Vous pouvez essayer d’éloigner le câble du micro des câbles d’alimentation",
         "flow.qr.hum.a1": "Essayez d’éloigner le câble du micro des câbles d’alimentation",
         "flow.qr.hum.a2": "Essayez une autre prise, ou éloignez-vous de l’adaptateur",
@@ -1521,7 +1519,6 @@ export default {
         "flow.sum.sib": "Sibilantes/voyelle {n}\u00a0dB",
         "flow.sum.sib.lv": "Niveau des sibilantes {n}\u00a0dBFS",
         "flow.sum.mouth": "Bruits buccaux {n}/min",
-        "flow.sum.kv": "{k}\u202f: {w}",
         "flow.sum.fail": "Test échoué, à refaire",
         "flow.stk.next": "Suivant\u202f: {name} · environ {n}\u00a0s",
         "flow.stk.report": "Voir les résultats et les conseils",

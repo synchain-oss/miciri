@@ -142,7 +142,7 @@ const stepsOf = (m) => m.cta.steps;
     run.eq(
         [quiet.tone, quiet.head, stepsOf(quiet)],
         ["gray", { key: "report.fx.low.h", vars: { n: 2 } }, ["gain", "quiet", "room"]],
-        "两项读数不确定且增益偏小：项数仍是两项，按钮依次重测增益、底噪和房混",
+        "两项读数不确定且增益偏低：项数仍是两项，按钮依次重测增益、底噪和房混",
     );
     run.eq(
         quiet.acts,
@@ -196,6 +196,9 @@ const stepsOf = (m) => m.cta.steps;
     run.eq(headKey(clipStale), "report.fx.clip.h", "数字削波固定在前：有过期结果也照 fixes 来");
     const nosig = { ...SCENES.ready(), fixes: ["no-signal"] };
     run.eq([core.fixModel(nosig).cta.kind, core.fixModel(nosig).cta.to], ["go", "connect"], "没信号：主按钮回接通页");
+    run.eq(core.fixModel(nosig).noNext, true, "没信号：不给“下一步：录音”");
+    run.check(!core.fixModel(clipStale).noNext, "数字削波：照常有“下一步：录音”");
+    run.check(!core.fixModel(SCENES.ready()).noNext, "可以录音时：照常有“下一步：录音”");
     const hum = { ...SCENES.veryBoomy(), fixes: ["hum"] };
     run.eq(
         [core.fixModel(hum).head.key, stepsOf(core.fixModel(hum))],
@@ -863,9 +866,9 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         [
             "zh",
             "Miciri：增益 −8.4 dBTP，底噪（信噪比）47.6 dB(A)，房混 T20 0.38 s，D/R +14.2 dB。可以开始录音了。" +
-                "这次增益偏小，底噪结果存疑。调好增益后请重测增益和底噪。",
-            "Miciri：增益 −8.4 dBTP，D/R +13.8 dB。这次增益偏小，底噪结果存疑。调好增益后请重测增益和底噪。",
-            "Miciri：这次增益偏小，底噪结果存疑。调好增益后请重测增益和底噪。",
+                "这次增益偏低，底噪结果存疑。调好增益后请重测增益和底噪。",
+            "Miciri：增益 −8.4 dBTP，D/R +13.8 dB。这次增益偏低，底噪结果存疑。调好增益后请重测增益和底噪。",
+            "Miciri：这次增益偏低，底噪结果存疑。调好增益后请重测增益和底噪。",
             "Miciri：优先调整项：没有收到音频：先检查话筒和输入。",
             "Miciri：",
         ],
@@ -1084,7 +1087,7 @@ run.eq(
     delete noBands.bands;
     run.eq(core.fixModel(noBands).acts.length, 1, "缺 bands：不写数字");
 }
-// ---- 调整格的确认框：这次动作让哪几步过期；增益偏小时底噪卡的说明 ----
+// ---- 调整格的确认框：这次动作让哪几步过期；增益偏低时底噪卡的说明 ----
 {
     const ready = SCENES.ready();
     run.eq(
@@ -1115,14 +1118,14 @@ run.eq(
         core.changeSteps("gain", ready),
         "已经标了过期的结果仍在列表里：列表只看有没有结果，不看过期标记",
     );
-    // 增益偏小：底噪卡带一句说明，重测按钮写“重测增益和底噪”，把增益也带上
+    // 增益偏低：底噪卡带一句说明，重测按钮写“重测增益和底噪”，把增益也带上
     const low = withSection(measured(), "gain", { band: "quiet", tone: "amber" });
     const noiseCard = (st) => core.cardOf("noise", st);
     const original = noiseCard(measured());
     run.eq(
         noiseCard(low),
         { ...original, word: "flow.w.doubt", tone: "gray", doubt: true, note: { key: "report.cd.noise.low" } },
-        "增益偏小：底噪卡灰色存疑，带存疑标记（卡底的可信度也写存疑），保留数字",
+        "增益偏低：底噪卡灰色存疑，带存疑标记（卡底的可信度也写存疑），保留数字",
     );
     run.eq(original.doubt, undefined, "增益合适：底噪卡没有存疑标记，卡底仍写可信");
     run.eq(core.cardOf("noise", low, { ...low.results }), original, "上次的卡仍显示原生结论，不带存疑标记");
@@ -1137,24 +1140,24 @@ run.eq(
     run.eq(
         [noiseCard(low).note && noiseCard(low).note.key, noiseCard(ready).note, core.cardOf("hum", low).note],
         ["report.cd.noise.low", null, core.cardOf("hum", measured()).note],
-        "增益偏小：只有底噪卡带这句（卡片高度固定，用短一些的说法），电流声卡照旧（不带增益的话），增益合适时底噪卡也没有",
+        "增益偏低：只有底噪卡带这句（卡片高度固定，用短一些的说法），电流声卡照旧（不带增益的话），增益合适时底噪卡也没有",
     );
     run.eq(
         [core.cardRetest("noise", low).steps, core.cardRetest("noise", low).key],
         [["gain", "quiet"], "flow.btn.retest.gainQuiet"],
-        "增益偏小：底噪卡的重测先测增益再测底噪",
+        "增益偏低：底噪卡的重测先测增益再测底噪",
     );
     run.eq(
         [core.cardRetest("hum", low).steps, core.cardRetest("hum", low).key],
         [["quiet"], "flow.btn.retest.quiet"],
-        "增益偏小：电流声卡的重测不动（电流声与增益无关）",
+        "增益偏低：电流声卡的重测不动（电流声与增益无关）",
     );
     const lowStale = staled(low, "gain");
     run.eq(noiseCard(withSection(low, "gain", { stale: true })), original, "增益过期时不写存疑");
-    run.eq(noiseCard(lowStale).note, null, "增益已过期：底噪卡不再写“增益偏小”（过期的卡写已过期）");
+    run.eq(noiseCard(lowStale).note, null, "增益已过期：底噪卡不再写“增益偏低”（过期的卡写已过期）");
     const tooQuiet = withSection(measured(), "gain", { band: "too-quiet", tone: "red" });
-    run.eq(noiseCard(tooQuiet).word, "flow.w.doubt", "增益太小也显示存疑");
-    run.eq(noiseCard(tooQuiet).note && noiseCard(tooQuiet).note.key, "report.cd.noise.low", "增益太小：同样带说明");
+    run.eq(noiseCard(tooQuiet).word, "flow.w.doubt", "增益过低也显示存疑");
+    run.eq(noiseCard(tooQuiet).note && noiseCard(tooQuiet).note.key, "report.cd.noise.low", "增益过低：同样带说明");
 }
 {
     const quiet = (s) => withSection(s, "gain", { band: "quiet", tone: "amber" });
@@ -1165,7 +1168,7 @@ run.eq(
     run.eq(
         [m.tone, m.head.key, m.warn?.key, m.acts[0].key],
         ["green", "report.fx.ok.h", warnKey, "report.fx.ok.a1.low"],
-        "四步测完、增益偏小：保留绿色结论，警告底噪存疑，建议只提房混和距离",
+        "四步测完、增益偏低：保留绿色结论，警告底噪存疑，建议只提房混和距离",
     );
     const normal = core.fixModel(ready);
     run.eq([normal.warn, normal.acts[0].key], [null, "report.fx.ok.a1"], "增益正常：沿用原来的建议，无警告");
@@ -1183,7 +1186,7 @@ run.eq(
             [null, true, "direction", null],
             `${item} 已在说输入或增益：无警告，方向建议和次按钮仍在顶部卡`,
         );
-        if (item === "noise") run.eq(fix.head.key, "report.fx.noisequiet.h", "底噪的增益偏小分支仍提示调高输入音量");
+        if (item === "noise") run.eq(fix.head.key, "report.fx.noisequiet.h", "底噪的增益偏低分支仍提示调高输入音量");
     }
     const roomState = quiet(SCENES.room1Dir());
     const room = core.fixModel(roomState);
