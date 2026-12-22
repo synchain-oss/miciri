@@ -37,7 +37,7 @@ import { workflowLines } from "./checks.d/workflows.mjs";
 
 /** 评审模型分级：常规 PR 用 Sonnet；只有改到判据与决策核心路径的 PR 用 Opus。 */
 export const MODEL_DEFAULT = "claude-sonnet-5-5";
-export const MODEL_DEEP = "claude-opus-5-5";
+export const MODEL_DEEP = "claude-opus-5-6";
 export const DEEP_PATHS = /^(?:src\/core\/(?:voice|room|direction|decide)\/|src\/session\/)/;
 /** claude-review.yml 的 claude_args 里 --model 的取值：由 model 子命令的输出代入。 */
 export const MODEL_EXPR = "${{ steps.pick.outputs.model }}";
@@ -629,7 +629,7 @@ const S = (red, important, suggest, extra = "") =>
         extra,
     ].join("\n");
 const disposition = (role) => `<!-- miciri-agent v1 role=${role} kind=disposition round=1 head=abc1234 -->`;
-const PIN = "1d6de8cb0c237e7c15e9e1bdf973826ebae490cc";
+const PIN = "5eb090f3c3afd701a0672cd32981197ca27688f6";
 const DENY = "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Read(./.git/**),Read(//proc/**)";
 export const FIXTURE = [
     "jobs:",
@@ -640,7 +640,7 @@ export const FIXTURE = [
     "      - name: Pick",
     "        id: pick",
     "        run: node scripts/review-bot.mjs model --pr 1 --repo o/r --output out",
-    `      - uses: anthropics/claude-code-action@${PIN} # v1.0.248`,
+    `      - uses: anthropics/claude-code-action@${PIN} # v1.0.253`,
     "        id: review",
     "        with:",
     "          prompt: |",
@@ -937,7 +937,7 @@ export function selfTest() {
     t("缺 --model", true, swap("args", `--model ${MODEL_EXPR}\n`, ""));
     t("disallowedTools 少了 Bash", true, swap("args", `"${DENY}"`, `"${DENY.replace("Bash,", "")}"`));
     t("Bash(...) 放行规则", true, swap("args", "Read(//proc/**)", "Read(//proc/**),Bash(git:*)"));
-    const second = `      - uses: anthropics/claude-code-action@${PIN} # v1.0.248\n      - name: Post`;
+    const second = `      - uses: anthropics/claude-code-action@${PIN} # v1.0.253\n      - name: Post`;
     t(
         "两个 claude-code-action 步骤",
         true,

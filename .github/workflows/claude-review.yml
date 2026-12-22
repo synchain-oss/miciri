@@ -81,7 +81,7 @@ jobs:
       # 这一步自己的超时比 job 短：超时按这一步失败处理，不会把整个 job 的时间吃光。
       # 35 分钟 = 两次 15 分钟的 API 请求加余量；调 API_TIMEOUT_MS 时一起改。
       # classify_inline_comments 关掉：行内评论即时发出，不在会话结束后再调一次模型做分类。
-      - uses: anthropics/claude-code-action@1d6de8cb0c237e7c15e9e1bdf973826ebae490cc # v1.0.248
+      - uses: anthropics/claude-code-action@5eb090f3c3afd701a0672cd32981197ca27688f6 # v1.0.253
         id: review
         timeout-minutes: 35
         with:

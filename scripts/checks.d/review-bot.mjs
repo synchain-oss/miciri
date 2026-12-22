@@ -386,7 +386,7 @@ export default {
             [
                 "claude-review 换了模型",
                 true,
-                swap("claude", "--model ${{ steps.pick.outputs.model }}", "--model claude-opus-5-5"),
+                swap("claude", "--model ${{ steps.pick.outputs.model }}", "--model claude-opus-5-6"),
             ],
             ["claude-review 按 paths 过滤", true, swap("claude", "    types:", '    paths: ["src/**"]\n    types:')],
             ["claude-review 放行 fork PR", true, swap("claude", `      ${SAME_REPO[1]} &&\n`, "")],
