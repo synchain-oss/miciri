@@ -383,9 +383,9 @@ export default {
         "flow.gr.retest": "调完后重测增益",
         "flow.gr.retest.here": "调完后重新测试",
         "flow.qr.hum.e":
-            "底噪一般。有明显的 {f} Hz 声音，高出背景噪声 {v} dB，和市电谐波一致（占噪声能量约 {p}%）。像是电流声，可能来自电源线或适配器。",
+            "有明显的 {f} Hz 声音，高出背景噪声 {v} dB，和市电谐波一致（占噪声能量约 {p}%）。像是电流声，可能来自电源线或适配器。",
         "flow.qr.humweak.e":
-            "底噪不错。有一点 {f} Hz 的声音，和市电谐波一致，只高出背景噪声 {v} dB（占噪声能量约 {p}%），不用急着处理。",
+            "有一点 {f} Hz 的声音，和市电谐波一致，只高出背景噪声 {v} dB（占噪声能量约 {p}%），不用急着处理。",
         "flow.qr.humweak.a1": "可以尝试拉远话筒线与电源线的距离",
         "flow.qr.hum.a1": "请尝试拉远话筒线与电源线的距离",
         "flow.qr.hum.a2": "换一个插座，或离适配器远一点",
@@ -441,7 +441,6 @@ export default {
         "flow.sum.sib": "齿音相比元音 {n} dB",
         "flow.sum.sib.lv": "齿音电平 {n} dBFS",
         "flow.sum.mouth": "口水音 {n} 次/分钟",
-        "flow.sum.kv": "{k}{w}",
         "flow.sum.fail": "测试失败，需要重测",
         "flow.stk.next": "下一步：{name} · 约 {n} 秒",
         "flow.stk.report": "看结果和建议",
@@ -906,9 +905,9 @@ export default {
         "flow.gr.retest": "Re-test the gain after adjusting",
         "flow.gr.retest.here": "Re-test after adjusting",
         "flow.qr.hum.e":
-            "The noise floor is fair. There is a clear {f} Hz sound, {v} dB above the background noise, that matches mains harmonics ({p}% of the noise energy). It looks like hum, possibly from a power cable or adapter.",
+            "There is a clear {f} Hz sound, {v} dB above the background noise, that matches mains harmonics ({p}% of the noise energy). It looks like hum, possibly from a power cable or adapter.",
         "flow.qr.humweak.e":
-            "The noise floor is good. There is a little {f} Hz sound that matches mains harmonics, only {v} dB above the background noise ({p}% of the noise energy). No rush to fix it.",
+            "There is a little {f} Hz sound that matches mains harmonics, only {v} dB above the background noise ({p}% of the noise energy). No rush to fix it.",
         "flow.qr.humweak.a1": "You can try moving the mic cable farther from power cables",
         "flow.qr.hum.a1": "Try moving the mic cable farther from power cables",
         "flow.qr.hum.a2": "Try another outlet, or move away from the adapter",
@@ -972,7 +971,6 @@ export default {
         "flow.sum.sib": "Sibilance vs vowel {n} dB",
         "flow.sum.sib.lv": "Sibilance level {n} dBFS",
         "flow.sum.mouth": "Mouth clicks {n}/min",
-        "flow.sum.kv": "{k}: {w}",
         "flow.sum.fail": "Test failed, needs a retest",
         "flow.stk.next": "Next: {name} · about {n} s",
         "flow.stk.report": "See the results and suggestions",
@@ -1451,9 +1449,9 @@ export default {
         "flow.gr.retest": "Retestez le gain après réglage",
         "flow.gr.retest.here": "Retestez après réglage",
         "flow.qr.hum.e":
-            "Le bruit de fond est moyen. Un son net à {f}\u00a0Hz, {v}\u00a0dB au-dessus du bruit ambiant, correspond aux harmoniques du secteur ({p}\u00a0% de l’énergie du bruit). Cela ressemble à un ronflement, peut-être dû à un câble d’alimentation ou à un adaptateur.",
+            "Un son net à {f}\u00a0Hz, {v}\u00a0dB au-dessus du bruit ambiant, correspond aux harmoniques du secteur ({p}\u00a0% de l’énergie du bruit). Cela ressemble à un ronflement, peut-être dû à un câble d’alimentation ou à un adaptateur.",
         "flow.qr.humweak.e":
-            "Le bruit de fond est bon. Un léger son à {f}\u00a0Hz correspond aux harmoniques du secteur, seulement {v}\u00a0dB au-dessus du bruit ambiant ({p}\u00a0% de l’énergie du bruit). Pas d’urgence.",
+            "Un léger son à {f}\u00a0Hz correspond aux harmoniques du secteur, seulement {v}\u00a0dB au-dessus du bruit ambiant ({p}\u00a0% de l’énergie du bruit). Pas d’urgence.",
         "flow.qr.humweak.a1": "Vous pouvez essayer d’éloigner le câble du micro des câbles d’alimentation",
         "flow.qr.hum.a1": "Essayez d’éloigner le câble du micro des câbles d’alimentation",
         "flow.qr.hum.a2": "Essayez une autre prise, ou éloignez-vous de l’adaptateur",
@@ -1521,7 +1519,6 @@ export default {
         "flow.sum.sib": "Sibilantes/voyelle {n}\u00a0dB",
         "flow.sum.sib.lv": "Niveau des sibilantes {n}\u00a0dBFS",
         "flow.sum.mouth": "Bruits buccaux {n}/min",
-        "flow.sum.kv": "{k}\u202f: {w}",
         "flow.sum.fail": "Test échoué, à refaire",
         "flow.stk.next": "Suivant\u202f: {name} · environ {n}\u00a0s",
         "flow.stk.report": "Voir les résultats et les conseils",

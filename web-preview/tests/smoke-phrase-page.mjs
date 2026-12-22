@@ -1086,7 +1086,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
             await click("phrase-back");
             await page.waitFor(`!!${part("report-page")}`);
             run.eq(await page.eval(`!!${part("phrase-entry")}`), false, `${lang}：删除参考后不显示“参考句对照”入口`);
-            run.check(await page.eval(`!!${part("report-phrase")}`), `${lang}：报告顶部始终显示“下一步：录音”`);
+            run.check(await page.eval(`!!${part("report-phrase")}`), `${lang}：有信号时，报告顶部显示“下一步：录音”`);
             await page.eval(`import("/web-preview/mock/report-fixtures.js").then(({ SCENES }) =>
                 ${mock}.mutate(s => Object.assign(s, SCENES.veryBoomy(), { lang: s.lang, phrase: s.phrase })))`);
             await page.waitFor(`!!${part("report-phrase")}`);

@@ -196,6 +196,9 @@ const stepsOf = (m) => m.cta.steps;
     run.eq(headKey(clipStale), "report.fx.clip.h", "数字削波固定在前：有过期结果也照 fixes 来");
     const nosig = { ...SCENES.ready(), fixes: ["no-signal"] };
     run.eq([core.fixModel(nosig).cta.kind, core.fixModel(nosig).cta.to], ["go", "connect"], "没信号：主按钮回接通页");
+    run.eq(core.fixModel(nosig).noNext, true, "没信号：不给“下一步：录音”");
+    run.check(!core.fixModel(clipStale).noNext, "数字削波：照常有“下一步：录音”");
+    run.check(!core.fixModel(SCENES.ready()).noNext, "可以录音时：照常有“下一步：录音”");
     const hum = { ...SCENES.veryBoomy(), fixes: ["hum"] };
     run.eq(
         [core.fixModel(hum).head.key, stepsOf(core.fixModel(hum))],

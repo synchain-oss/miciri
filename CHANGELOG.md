@@ -103,6 +103,8 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 ### Changed
 
 - Wording after the maintainer's final review of the strings. In Chinese, low gain is now always written 偏低 instead of 偏小. The language page, Connect, the report and the Record page also have small wording changes; English and French follow where the meaning changed.
+- When no audio is arriving, the report no longer shows the Next: Record button, because you need to go back to the Connect page first.
+- The folded Direction card shows only the result, such as Aimed correctly, without repeating the step name. The two mains-hum explanations no longer start by calling the noise floor good or fair, which could contradict the rating.
 - English and French labels and headings use Source Sans 3. Readings and their units use DM Mono. Small headings keep their original case.
 - Connect now asks you to turn on input monitoring for the track in your host. Connect and the Gain preparation page explain why you should stay in your usual recording position and keep the mic, stand and gain knob steady once the gain is set.
 - Before each of the four mic directions starts, the large display tells you not to worry about the countdown: read at a normal pace, and it is fine not to finish.

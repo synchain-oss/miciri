@@ -6,7 +6,7 @@ export default {
         "phrase.back": "返回报告",
         "phrase.report-hint": "建议先按报告调整后再建立参考。",
         "phrase.sentence": "她拍拍手，悄悄说：四十只兔子跑上山坡。",
-        "phrase.build-help": "请朗读两遍例句。两遍尽量保持一致：同样的距离、朝向、音量和读法，不要动增益旋钮。",
+        "phrase.build-help": "请朗读两次例句。两遍尽量保持一致：同样的距离、朝向、音量和读法，不要动增益旋钮。",
         "phrase.check-help": "用建参考时的方式朗读完整例句：同样的距离、朝向、音量和读法，不要动增益旋钮。",
         "phrase.rm.cmd.check": "检查中：请读一遍例句",
         "phrase.rm.cmd.ref": "参考录制：朗读例句",

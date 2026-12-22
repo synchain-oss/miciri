@@ -335,6 +335,7 @@ function fixFor(item, state, p) {
             head: act("report.fx.nosig.h"),
             acts: [act("report.fx.nosig.a1")],
             cta: { key: "report.fx.nosig.cta", kind: "go", to: "connect" },
+            noNext: true, // 收不到声音时录不了，不给“下一步：录音”
         };
     if (item === "digital-clip") {
         const usb = state.micType === "usb";

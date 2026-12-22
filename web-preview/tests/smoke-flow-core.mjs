@@ -1147,8 +1147,8 @@ for (const [reason, why, kind] of [
         const st = done(snap(), ["direction"]);
         st.results.direction = { ...st.results.direction, reliability: "retest", retestReason: reason, tone: "none" };
         run.eq(
-            flow.peekSegments(st, "direction")[0].vars.w.word,
-            "flow.w.unk",
+            flow.peekSegments(st, "direction"),
+            [{ key: "flow.w.unk" }],
             `指向 ${reason}：摘要卡写“无法判断”，不写“不确定”`,
         );
     }

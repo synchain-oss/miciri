@@ -244,7 +244,6 @@ export const TERM_RULES = {
             name: "电流声那几行写 background noise，不写 noise floor",
             re: /\bnoise floor\b/i,
             keys: HUM_KEYS,
-            strip: /The noise floor is (?:fair|good)\./g,
         },
         {
             name: "档位词：最高档叫 Excellent，Good 只给增益",
@@ -948,8 +947,8 @@ run.check(
     "反例：en 电流声那几行写 noise floor 应当被查出",
 );
 run.check(
-    tpe("The noise floor is fair. {v} dB above the background noise", "flow.qr.hum.e").length === 0,
-    "正例：en 电流声句里的“The noise floor is fair.”（说底噪）与 background noise 不报",
+    tpe("{v} dB above the background noise", "flow.qr.hum.e").length === 0,
+    "正例：en 电流声句里的 background noise 不报",
 );
 run.check(tpe("Good", "flow.w.v.good").length > 0, "反例：en 的最高档写 Good 应当被查出");
 run.check(tpe("Good", "flow.w.fit").length === 0, "正例：en 的增益 Good 不报");

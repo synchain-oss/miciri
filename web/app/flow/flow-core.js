@@ -419,8 +419,8 @@ export function peekSegments(state, id) {
                 r.click && { key: "flow.sum.mouth", vars: { n: String(Math.round(r.click.perMinute)) } },
             ].filter(Boolean);
         }
-        if (id === "direction" && r.direction)
-            return [{ key: "flow.sum.kv", vars: { k: { word: "flow.card.dir" }, w: { word: dirWord(r.direction) } } }];
+        // 卡上已有步骤名“指向”，这里只写结论
+        if (id === "direction" && r.direction) return [{ key: dirWord(r.direction) }];
     }
     return [{ key: "flow.w.untested" }];
 }

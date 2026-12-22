@@ -1114,6 +1114,7 @@ try {
     run.check((await text(levelCard)).includes("−8.4"), "增益卡保留原来的真峰值");
     run.check(!/−300|291 dB/.test(await text(".rp")), "报告没有全零的峰值或加增益的建议");
     run.eq(await text(".fix__head"), "没有收到音频：先检查话筒和输入", "顶部卡优先提示无信号");
+    run.eq(await page.eval(`!!${q('[data-part="report-phrase"]')}`), false, "收不到声音时不给“下一步：录音”");
     await goStep("connect");
     await call(`sim.setInput("ok")`);
     await click(".pn__cta .sc-btn:not(.sc-btn--cta)");
