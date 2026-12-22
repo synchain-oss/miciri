@@ -8,6 +8,8 @@
 //   3. threads-resolved  所有 review thread 都已 resolved（线程多到要翻页时按未通过算）
 //   4. required-checks .github/required-checks.json 里这个 base 要求的 check 在当前 head 上都是 success
 //                      （同名取最近一次；缺、进行中、失败、跳过都不算）
+//      2 与 4 都一样：check 所属的 workflow 在当前 head 上有更新的运行还没结束，或它自己那次运行后来又重跑、还没结束时，
+//      这个结果是旧的，按未完成算（新运行的 job 建出同名 check 之前，最近的一条仍是旧运行的）
 //   5. local-gates     当前 head 的本地 gates 结果（gates.ps1 写的 gates-<head>.json）：sha 等于 head、基线是 origin/<base>、
 //                      档位不低于按 PR 改动文件（含改名前的路径）用 tier-rules.json 重算的最低档、至少一项 PASS、
 //                      exit=0、fail=0、工作区干净；baseSha 在当前 base 的历史上，而且它与 head 的共同祖先就是 head 与
@@ -101,14 +103,37 @@ function latestRuns(checkRuns) {
     }
     return by;
 }
+/** check run 所属的 Actions 运行 id；不是 Actions 的返回 null。 */
+const actionsRunId = (r) => Number(/\/actions\/runs\/(\d+)/.exec(r.details_url || "")?.[1]) || null;
+
+/**
+ * check 的结果是不是旧的：同一个 workflow 在这个 head 上有 id 更大、还没结束的运行，或者它自己那次运行在它开始之后又重跑、
+ * 还没结束。返回原因，不是旧的返回空串。所属的运行不在列表里时核对不了，也算旧的。
+ */
+function staleReason(check, workflowRuns) {
+    const id = actionsRunId(check);
+    if (!id) return "";
+    const own = workflowRuns.find((w) => w.id === id);
+    if (!own) return `查不到它所属的运行 ${id}`;
+    const newer = workflowRuns.find(
+        (w) =>
+            w.status !== "completed" &&
+            w.path === own.path &&
+            (w.id > own.id || (w.id === own.id && Date.parse(check.started_at) < Date.parse(w.run_started_at))),
+    );
+    return newer ? `同一个 workflow 更新的运行 ${newer.id} 还没结束` : "";
+}
+
 const runVerdict = (r) =>
     !r
         ? "缺"
-        : r.status !== "completed"
-          ? `未完成（${r.status}）`
-          : r.conclusion === "success"
-            ? null
-            : `结论 ${r.conclusion}`;
+        : r.stale
+          ? `未完成（${r.stale}）`
+          : r.status !== "completed"
+            ? `未完成（${r.status}）`
+            : r.conclusion === "success"
+              ? null
+              : `结论 ${r.conclusion}`;
 
 /** 纯函数：吃已取回的数据，吐判据与评论清单。 */
 export function evaluate({
@@ -118,6 +143,7 @@ export function evaluate({
     reviews = [],
     threads,
     checkRuns = [],
+    workflowRuns = [],
     required,
     files = null,
     filesTruncated = false,
@@ -152,6 +178,7 @@ export function evaluate({
 
     // 2. pr-agent：同一个 workflow 里还有 route 等 job，名字也含 pr-agent、平时就是 skipped，不能算进来
     const runs = latestRuns(checkRuns);
+    for (const [name, r] of runs) runs.set(name, { ...r, stale: staleReason(r, workflowRuns) });
     const agent = [...runs.values()]
         .filter((r) => /\/ pr-agent$/.test(r.name))
         .sort((a, b) => (a.started_at < b.started_at ? 1 : -1))[0];
@@ -500,6 +527,11 @@ export function fetchAll(repo, number, { gatesArg } = {}) {
         reviews: pages(`repos/${repo}/pulls/${number}/reviews`),
         threads,
         checkRuns: pages(`repos/${repo}/commits/${head}/check-runs`, ".check_runs[] | @json"),
+        // 在 check 之后取：两次请求之间新开始的运行也看得到
+        workflowRuns: pages(
+            `repos/${repo}/actions/runs?head_sha=${head}&per_page=100`,
+            ".workflow_runs[] | {id, path, status, run_started_at} | @json",
+        ),
         required: JSON.parse(fs.readFileSync(path.join(ROOT, ".github/required-checks.json"), "utf8")),
     };
 }
@@ -587,8 +619,69 @@ export function selfTest() {
     const good = (label, x, pred = (e) => e.ready) => ({ label, bad: false, passed: pred(evaluate(x)) });
     const touch = (x, ...names) => (x.files = names.map((filename) => ({ filename, status: "modified" })));
     const needBuild = (x) => touch(x, "cmake/Miciri.cmake");
+    // 给 names 里的 check 填上所属运行 100，再列出这个 head 上的运行
+    const COMPLIANCE = ".github/workflows/compliance.yml";
+    const wf = (id, status = "completed", path = COMPLIANCE, t = "2026-01-01T00:00:30Z") => ({
+        id,
+        path,
+        status,
+        run_started_at: t,
+    });
+    const owned = (names, ...workflowRuns) =>
+        mut((x) => {
+            x.workflowRuns = workflowRuns;
+            for (const r of x.checkRuns)
+                if (names.includes(r.name)) r.details_url = "https://github.com/o/r/actions/runs/100/job/5";
+        });
+    const says = (label, x, id, re) => ({
+        label,
+        bad: true,
+        passed: evaluate(x).checks.some((c) => c.id === id && !c.ok && re.test(c.detail)),
+    });
     const cases = [
         good("全绿 ready", green()),
+        good("check 所属的运行已结束，没有更新的运行", owned(["compliance"], wf(100))),
+        says(
+            "同一个 workflow 更新的运行还没结束：旧的成功不算",
+            owned(["compliance"], wf(100), wf(101, "queued")),
+            "required-checks",
+            /compliance：未完成（.*运行 101 还没结束/,
+        ),
+        says(
+            "pr-agent 的旧成功同样不算",
+            owned([AGENT], wf(100), wf(101, "in_progress")),
+            "pr-agent",
+            /运行 101 还没结束/,
+        ),
+        says(
+            "更新的运行不紧挨着：中间一次已结束，最新一次没结束",
+            owned(["compliance"], wf(102, "in_progress"), wf(101), wf(100)),
+            "required-checks",
+            /运行 102 还没结束/,
+        ),
+        good("更新的运行也结束了：取现有的结果", owned(["compliance"], wf(100), wf(101))),
+        good("更早的运行没结束：不影响", owned(["compliance"], wf(99, "in_progress"), wf(100))),
+        good(
+            "别的 workflow 有更新的运行没结束：不影响",
+            owned(["compliance"], wf(100), wf(101, "in_progress", ".github/workflows/build.yml")),
+        ),
+        says(
+            "同一次运行在 check 之后又重跑，还没结束",
+            owned(["compliance"], wf(100, "queued", COMPLIANCE, "2026-01-01T00:05:00Z")),
+            "required-checks",
+            /运行 100 还没结束/,
+        ),
+        good("同一次运行里别的 job 没结束，这个 check 是本次的：不影响", owned(["compliance"], wf(100, "in_progress"))),
+        good(
+            "重跑已结束：取现有的结果",
+            owned(["compliance"], wf(100, "completed", COMPLIANCE, "2026-01-01T00:05:00Z")),
+        ),
+        says(
+            "所属的运行不在列表里：核对不了，不算通过",
+            owned(["compliance"]),
+            "required-checks",
+            /查不到它所属的运行 100/,
+        ),
         bad(
             "没有 bot 总结",
             mut((x) => (x.issueComments = [])),
