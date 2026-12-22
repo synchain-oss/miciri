@@ -187,6 +187,8 @@ const LARGE_NUMBER = ".readout__val, .rm__num, .rc__num > b, .dt__num > b";
 const DIGIT = /\p{Decimal_Number}/u;
 // 数字（或占位的 —）与紧跟的单位之间的空格，规则与 web/shared/dom.js 的 unitGap 相同。
 const UNIT_SPACE = /[\d∞—][ \u00a0\u202f](?=\p{L}|[%°×]|\/\p{L})/u;
+// 两边都是数字的小数点或小数逗号，规则同上。
+const DECIMAL_MARK = /\d[.,]\d/;
 
 /**
  * 读数与词语、小标的字体分工。条目来自 checkFontRoles 的页面采集；带 .num 的条目还带 parent（所在元素的计算样式）
@@ -196,6 +198,7 @@ const UNIT_SPACE = /[\d∞—][ \u00a0\u202f](?=\p{L}|[%°×]|\/\p{L})/u;
  *   英法：字体族是等宽（上面已查），字重必须等于 --fw-ui：浅玻璃面 500，深色面 400，不得写死。
  * 英法读数里数字与单位之间的空格（gap 条目是 .num__gap，text 就是那个空格）用正文字体画：等宽字里的空格和数字一样宽，
  * 看着像两个空格。所以 .num__gap 必须是正文字体 Miciri Sans，等宽文字节点里也不得留着“数字 空格 单位”。
+ * 小数点和小数逗号同理，也包在 .num__gap 里；只查 .num（句中的读数），电平表标签这类单独的等宽数字不查。
  * 所有语言：.num__gap 的父元素不得是 flex 或 grid 容器（flexItem）：数字、空格、单位会各成一个弹性项，
  * 容器的 gap 加在空格两边，空格本身折叠成 0 宽，中文也受影响。
  */
@@ -222,10 +225,12 @@ export function fontRoleProblems(items) {
     } of items) {
         const latin = lang === "en" || lang === "fr";
         if (latin && gap && family !== "Miciri Sans")
-            problems.push(`读数里单位前的空格没用正文字体（${family}）：${JSON.stringify(text)}`);
-        if (gap && flexItem) problems.push(`读数里单位前的空格成了弹性项，父元素是 flex/grid：${JSON.stringify(text)}`);
+            problems.push(`读数里单位前的空格或小数点没用正文字体（${family}）：${JSON.stringify(text)}`);
+        if (gap && flexItem)
+            problems.push(`读数里单位前的空格或小数点成了弹性项，父元素是 flex/grid：${JSON.stringify(text)}`);
         if (latin && !plain && family === "Miciri Mono" && UNIT_SPACE.test(text))
             problems.push("等宽读数里数字与单位之间的空格没有改用正文字体：" + text);
+        if (latin && number && DECIMAL_MARK.test(text)) problems.push("句中读数的小数点没有改用正文字体：" + text);
         if (number && parent) {
             if (!(Math.abs(size - parent.size) <= 0.01))
                 problems.push(`数字字号 ${size}px 与所在元素 ${parent.size}px 不同：${text}`);

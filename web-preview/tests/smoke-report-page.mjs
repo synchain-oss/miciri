@@ -1395,7 +1395,8 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
                     oneLine: mids.length > 0 && Math.max(...mids) - Math.min(...mids) < size / 2,
                 };
             };
-            const inSentence = [...d.querySelectorAll('[data-part="report-page"] .num')].find((n) => n.querySelector(".num__gap"));
+            // 句中带小数的读数由下面的 bandwidthPath 场景核对，这里只取空格
+            const inSentence = [...d.querySelectorAll('[data-part="report-page"] .num')].find((n) => n.querySelector(".num__gap") && !/\\d[.,]\\d/.test(n.textContent));
             return {
                 cm: read(d.querySelector('[data-part="rec-dist"] b.sc-num')),
                 range: read(d.querySelector('[data-part="rec-dist"] .dist__rng')),
@@ -1423,6 +1424,19 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
                 `${lang}：句中读数 ${got.sentence.text} 的空格用正文字体`,
             );
         }
+
+        // 小数点和小数逗号同理：等宽字里 “7,5 kHz” 看着像 “7 , 5 kHz”。用带宽提示里的一句核对。
+        await load(`?lang=${lang}`, "bandwidthPath");
+        await page.eval(`${FD}.fonts.ready.then(() => 1)`);
+        const mark = lang === "fr" ? "," : ".";
+        const marks = await page.eval(`(() => {
+            const d = ${FD}, w = d.defaultView;
+            const n = [...d.querySelectorAll(".num")].find((x) => /\\d[.,]\\d/.test(x.textContent) && x.getClientRects().length);
+            return n && [n.textContent, ...[...n.querySelectorAll(".num__gap")].map((g) =>
+                [g.textContent, w.getComputedStyle(g).fontFamily.split(",")[0].replace(/["']/g, "").trim()])];
+        })()`);
+        run.check(!!marks && marks[0].includes(mark), `${lang}：带宽提示里有带小数的句中读数`);
+        if (marks) run.eq(marks[1], [mark, "Miciri Sans"], `${lang}：句中读数 ${marks[0]} 的小数点用正文字体`);
     }
 
     // ---- ⑬ 单项重测：卡角的重测图标与详情里的重测按钮 ----

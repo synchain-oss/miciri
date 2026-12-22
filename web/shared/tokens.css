@@ -593,8 +593,8 @@
     font-variant-numeric: tabular-nums lining-nums;
     white-space: nowrap;
 }
-/* 读数里数字与单位之间的那一个空格（dom.js 的 unitGap 包成 .num__gap）用正文字体画：等宽字里的空格和数字一样宽，
-   看着像两个空格。只改字体，空格字符不变；数字与单位仍是等宽，整段读数仍不换行。中文不动。 */
+/* 读数里数字与单位之间的那一个空格、小数点和小数逗号（dom.js 的 unitGap 包成 .num__gap）用正文字体画：
+   等宽字里它们和数字一样宽，空格看着像两个，“9,0” 看着像 “9 , 0”。只改字体，字符不变；数字与单位仍是等宽，整段读数仍不换行。中文不动。 */
 .num__gap:is(:lang(en), :lang(fr)) {
     font-family: var(--ff-sans);
 }
