@@ -249,7 +249,8 @@ The two readouts above the waveform show the current zoom in time and in height,
   report to compare last time and now. The button names the step: the four distance cards (direct-to-reverb ratio, plosives,
   sibilance, mouth clicks) all rerun the whole distance step (about 1.5 minutes), and noise and hum rerun the noise floor step. If the
   gain result is missing or stale, noise and hum run the gain step first and the button says *Re-test gain and noise floor*, because
-  the noise reading needs your speaking level from it. Mic direction opens its preparation page first so you can set up the mic.
+  the noise reading needs your speaking level from it. When the gain is low, only the noise card retests the gain as well; the hum
+  card still reruns just the noise floor step. Mic direction opens its preparation page first so you can set up the mic.
   Cancel during a retest takes you back to the report, and the previous results stay.
 - **Last time → now.** Each card keeps the previous value so you can see whether the change helped. When one problem is solved,
   the next one moves up, and at the end the report says you can start recording. While any of the four distance readings is

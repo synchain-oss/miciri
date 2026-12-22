@@ -162,7 +162,7 @@ export default {
             "Lisez l’exemple deux fois. Gardez les deux prises aussi constantes que possible\u202f: même distance, orientation, volume et façon de lire, et ne touchez pas au bouton de gain.",
         "phrase.check-help":
             "Lisez l’exemple en entier comme lors de la prise de référence\u202f: même distance, orientation, volume et façon de lire, et ne touchez pas au bouton de gain.",
-        "phrase.rm.cmd.check": "Vérification\u202f: lisez l’exemple",
+        "phrase.rm.cmd.check": "Vérification\u202f: lisez l’exemple une fois",
         "phrase.rm.cmd.ref": "Référence\u202f: lisez l’exemple",
         "phrase.rm.ref-hint":
             "Gardez les deux prises aussi constantes que possible\u202f: même distance, orientation, volume et façon de lire. Ne touchez pas au bouton de gain.",

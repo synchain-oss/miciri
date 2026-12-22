@@ -189,7 +189,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
   immediately switches to the large-type reading view showing the example sentence, countdown, level meter and Cancel button,
   then returns to the Connect result view when the round finishes.
 - Reference-phrase entry: added a **Record** item after **Report** in the step bar so the reference-phrase page is always
-  reachable, replaced the conditional "Set reference" button on the report with an always-visible **Next: Record** button,
+  reachable, replaced the conditional "Set reference" button on the report with a **Next: Record** button,
   and added a reminder on the reference-phrase page when no reference exists and the report still has items to fix.
 - Reworded the high-frequency hints (a cutoff is now described as being in the audio path), and the connect step’s
   test sentence is now called the example sentence.

@@ -195,6 +195,7 @@ export const TERM_RULES = {
         { name: "字表（应写测试素材、爆破音素材、齿音素材）", re: /字表/ },
         { name: "本底（应写背景噪声）", re: /本底/ },
         { name: "电流声那几行不写“标准”（应写背景噪声）", re: /标准/, keys: HUM_KEYS },
+        { name: "电流声那几行不评价底噪好坏（会和卡上的档位矛盾）", re: /底噪(?:不错|一般)/, keys: HUM_KEYS },
         { name: "证据波形（应写样本波形）", re: /证据/ },
         { name: "最重的一下（应写最显著的样本）", re: /最重/ },
         { name: "计权（应写加权）", re: /计权/ },
@@ -297,6 +298,7 @@ export const TERM_RULES = {
         { name: "avancé（指向这一步是 facultatif）", re: /\bavancée?\b/i },
         { name: "liste de mots（应写 texte de test 或 mots）", re: /\blistes? de mots\b/i },
         { name: "电流声那几行写 bruit ambiant", re: /au-dessus du bruit de fond/i, keys: HUM_KEYS },
+        { name: "电流声那几行不评价底噪好坏", re: /bruit de fond est (?:bon|moyen)/i, keys: HUM_KEYS },
         {
             name: "档位词：最高档叫 Excellent，Bien 只给增益",
             re: /^Bien$/,
@@ -598,6 +600,18 @@ for (const f of DOC_UI_FILES_EN)
 
 const allDict = { zh: {}, en: {}, fr: {} };
 for (const d of parts) for (const l of Object.keys(allDict)) Object.assign(allDict[l], d[l]);
+for (const l of ["zh", "en", "fr"])
+    for (const k of SENTENCE_SUFFIX_EXEMPT)
+        run.check(allDict[l][k] && !SENT_END[l].test(allDict[l][k]), `${l} ${k}：维护者定稿不写句号`);
+// 底噪的读数要用增益步量到的说话电平：增益偏低时只重测底噪，结果仍不准，三处提示都要写两步
+const RETEST_BOTH = {
+    zh: /重测增益和底噪/,
+    en: /re-test (?:the )?gain and (?:the )?noise floor/i,
+    fr: /retestez (?:le )?gain et (?:le )?bruit de fond/i,
+};
+for (const [l, re] of Object.entries(RETEST_BOTH))
+    for (const k of ["flow.qr.lowgain", "report.cd.noise.low", "report.fx.lowgain"])
+        run.check(re.test(allDict[l][k]), `${l} ${k}：增益偏低时请用户重测增益和底噪两步`);
 for (const q of DOC_UI_QUOTES)
     run.eq(
         docQuoteProblems(readText(ROOT, q[0]), allDict, q),
@@ -900,6 +914,7 @@ run.check(tpz("朗读爆破音素材").length === 0, "正例：朗读与素材�
 run.check(tpz("念爆破音字表").length > 0, "反例：字表应当被查出");
 run.check(tpz("高出本底 {v} dB", "flow.qr.hum.e").length > 0, "反例：本底应当被查出");
 run.check(tpz("{f} Hz 高于标准", "flow.cd.hum.note").length > 0, "反例：电流声那几行写“标准”应当被查出");
+run.check(tpz("底噪不错。有一点 {f} Hz 的声音", "flow.qr.humweak.e").length > 0, "反例：电流声说明评价底噪应当被查出");
 run.check(tpz("高出背景噪声", "detail.col.floor").length === 0, "正例：背景噪声不报");
 run.check(tpz("信噪比高于标准", "detail.n.noise").length === 0, "正例：别处的“标准”不报");
 run.check(tpz("证据波形").length > 0, "反例：证据波形应当被查出");
