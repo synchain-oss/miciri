@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* 流程页：步骤条、叠卡、接通与准备页、结果页（结果卡、区间条、雷达）、远距离模式。
-   2D 变换与渐隐用 mask；露出的卡不用 backdrop-filter；父级不对 backdrop-filter 元素叠 opacity。 */
+   2D 变换与渐隐用 mask；不用 backdrop-filter（原因见 tokens.css 的 --glass-bg）。 */
 
 .main > .stk {
     display: block;

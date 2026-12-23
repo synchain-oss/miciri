@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* 报告页：工程里存的上次结果那一行、最该改的一件事、距离标尺、九张结果卡加“做了改动？”格。
-   不用 3D 变换；backdrop-filter 同时写 -webkit- 前缀，父级不对它叠 opacity。 */
+   不用 3D 变换；不用 backdrop-filter（原因见 tokens.css 的 --glass-bg）。 */
 
 .stk--report {
     display: block;
@@ -168,8 +168,6 @@
     padding: var(--sp-12) var(--sp-18);
     border-radius: var(--r-callout);
     background: linear-gradient(rgba(var(--tn), 0.1), rgba(var(--tn), 0.1)), var(--glass-bg);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
     border: 1px solid var(--glass-border);
     border-left: 4px solid rgba(var(--tn), 0.85);
     box-shadow: var(--glass-inset);

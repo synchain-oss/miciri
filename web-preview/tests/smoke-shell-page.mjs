@@ -321,6 +321,12 @@ try {
     // ---- ④ 关于窗与可访问名 ----
     await click('[data-part="version"]');
     run.eq(await shown("about"), true, "点版本钮应打开关于窗");
+    // 弹窗后面糊掉的是页眉、左卡、主区、页脚自己（filter），不是遮罩的 backdrop-filter
+    const behind = () =>
+        page.eval(
+            `["hdr", "lcol", "main", "ftr"].map((id) => { const n = ${FD}.getElementById(id); return n ? getComputedStyle(n).filter : "没有 #" + id; }).join(" ")`,
+        );
+    run.eq(await behind(), Array(4).fill("blur(3px)").join(" "), "关于窗开着时，后面四块区域都应糊掉");
     // 许可证按钮：桥调用抛错要出提示条（先等上一条提示消失，免得误把旧提示当成这次的）
     await page.waitFor(`${q('[data-part="toast"]')}.hidden`, { label: "上一条提示条应已消失" });
     await stub("showLicense", `() => { throw new Error("native-missing"); }`);
@@ -352,6 +358,7 @@ try {
     );
     await key("Escape");
     run.eq(await page.eval(`${q('[data-part="about"]')}.closest("[hidden]") !== null`), true, "Esc 应关闭关于窗");
+    run.eq(await behind(), "none none none none", "关于窗关掉后，后面四块区域应恢复清晰");
     run.eq(await page.eval(`${FD}.activeElement?.dataset.part`), "version", "关闭关于窗后焦点应回到版本钮");
     run.eq(
         await page.eval(
