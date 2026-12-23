@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// 开窗占位渐变：各页面 index.html 的 head 里内联的 linear-gradient，必须与 tokens.css 的 --page-gradient
+// ① 开窗占位渐变：各页面 index.html 的 head 里内联的 linear-gradient，必须与 tokens.css 的 --page-gradient
 // 逐字同色标（样式表到位之前铺的底，换成成品渐变时不能跳色）；外圈色 --page-backdrop 是另一个角色，
 // 不能与占位渐变同值。
 // 原生侧的开局画面（src/plugin/PlatformWebView.h）同样要与页面同形：色标数组与角度对 --page-gradient，
 // 外圈色对 --page-backdrop，三个柔光球的位置对 shell-glass.css 的 .sc-halo--N、颜色与尺寸对 --halo-*。
+// ② 样式表里不能有 backdrop-filter：电平表逐帧重画时，带它的面板在 WebView2 里偶尔有一帧整块不画（卡片或弹窗闪没一下）。
+//    只有真机的屏幕上看得到，截图测试碰不上，所以在这里静态拦住。
 // 再用坏样例证明这些检查会变红。
 //
 // 用法：node web-preview/tests/smoke-tokens.mjs [仓库根]
@@ -13,7 +15,7 @@ import { createRun, repoRoot } from "./lib/harness.mjs";
 import { listFiles, readText } from "./lib/files.mjs";
 
 const ROOT = repoRoot();
-const run = createRun("开窗占位渐变");
+const run = createRun("开窗占位渐变与玻璃配方");
 
 /** 归一化空白和大小写，色标逐字比较。 */
 const norm = (s) =>
@@ -146,6 +148,33 @@ halos.forEach((h, i) => {
         `柔光球 ${n} 的颜色应与 --halo-${n} 相同`,
     );
 });
+
+// ---- 不用 backdrop-filter ----
+/** 样式表里声明了 backdrop-filter（含 -webkit- 前缀）的行号；注释不算，值是 none 的不算。 */
+export function backdropFilterLines(text) {
+    const bare = text.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+    return bare
+        .split("\n")
+        .map((line, i) => (/backdrop-filter\s*:(?!\s*none\b)/.test(line) ? i + 1 : 0))
+        .filter(Boolean);
+}
+const sheets = listFiles(ROOT, ["web"], [".css", ".html", ".js"]);
+run.check(sheets.length > 0, "应能找到界面的样式表");
+run.eq(
+    sheets.flatMap((f) => backdropFilterLines(readText(ROOT, f)).map((n) => `${f}:${n}`)),
+    [],
+    "界面里不能用 backdrop-filter（电平表重画时整块会闪没一帧）；弹窗后面的模糊用 filter 加在区域自己身上",
+);
+run.eq(
+    backdropFilterLines(".a {\n    -webkit-backdrop-filter: blur(9px);\n    backdrop-filter: var(--b);\n}"),
+    [2, 3],
+    "反例：带前缀和用变量写的 backdrop-filter 都要报出",
+);
+run.eq(
+    backdropFilterLines("/* backdrop-filter: blur(1px) */\n.a { filter: blur(3px); backdrop-filter: none; }"),
+    [],
+    "正例：注释、普通 filter 与 none 不报",
+);
 
 // 反例
 const twoStop = "<style>html{background: linear-gradient(157deg, #b5acc9 0%, #fde8ed 100%);}</style>";

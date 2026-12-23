@@ -168,8 +168,6 @@
     padding: var(--sp-12) var(--sp-18);
     border-radius: var(--r-callout);
     background: linear-gradient(rgba(var(--tn), 0.1), rgba(var(--tn), 0.1)), var(--glass-bg);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
     border: 1px solid var(--glass-border);
     border-left: 4px solid rgba(var(--tn), 0.85);
     box-shadow: var(--glass-inset);

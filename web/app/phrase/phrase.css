@@ -211,8 +211,6 @@
 }
 .phr__toggle {
     padding: var(--sp-5) var(--sp-13) var(--sp-5) var(--sp-10);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
 }
 /* 分段里的两枚不各自带底：外框就是那块玻璃，熄灭的一枚透出它 */
 .phr__seg-btn {

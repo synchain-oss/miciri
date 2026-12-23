@@ -197,6 +197,9 @@ button {
     position: relative;
     overflow: hidden;
     isolation: isolate;
+    /* 字保持灰阶平滑：没有这一行，Windows 上静止的字会改成带彩边的 ClearType，弹窗一开（后面的区域加了 filter）
+       又切回灰阶 */
+    will-change: transform;
     border-radius: var(--r-shell);
     background: var(--page-gradient);
     border: 1px solid var(--shell-border);
@@ -239,8 +242,6 @@ button {
 }
 .sc-glass {
     background: var(--glass-bg);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
     border: 1px solid var(--glass-border);
     border-radius: var(--r-lg);
     box-shadow: var(--glass-inset);
@@ -263,8 +264,11 @@ button {
     align-items: center;
     justify-content: center;
     background: var(--dark-scrim);
-    -webkit-backdrop-filter: var(--dark-scrim-blur);
-    backdrop-filter: var(--dark-scrim-blur);
+}
+/* 弹窗开着时把后面的页眉、左卡、主区、页脚糊掉。用 filter 加在这几块自己身上，不用遮罩上的 backdrop-filter：
+   后者在电平表逐帧重画时会整块掉帧（见 tokens.css 的 --glass-bg）。 */
+#shell:has(> #layer-modal > .sc-scrim:not([hidden])) > :not(.layer, .sc-halo) {
+    filter: var(--dark-scrim-blur);
 }
 .sc-modal {
     padding: var(--sp-24);
@@ -312,7 +316,7 @@ button {
 
 /* 悬停说明（web/shared/tooltip.js）：整页只有一个，挂在 body 下、外壳之外，所以层级压过外壳就在所有面板与弹窗之上。
    两种配方，脚本按目标所在的容器写 data-variant：
-   - ink（默认）：墨色半透明底加轻模糊，小字、小圆角，存在感最低；盖住的字糊成底色，不读成重影。
+   - ink（默认）：接近不透明的墨色底，小字、小圆角，存在感最低；盖住的字透不出来，不读成重影。
    - lavender：容器上声明了 data-tip-variant="lavender" 的（报告页距离卡）用浅薰衣草渐变、深紫字，
      跟卡里的浅紫读数同一色相；字大半号、加粗一档，圆角与内边距随之放大。
    目标在深色面（.dk）上时脚本另写 data-on="dark"，两种配方各有一个深色面版本（见下）。
@@ -330,8 +334,6 @@ button {
     border: var(--tip-bw) solid transparent;
     border-radius: var(--r-tip);
     background: var(--tip-ink-bg);
-    -webkit-backdrop-filter: var(--tip-blur);
-    backdrop-filter: var(--tip-blur);
     box-shadow: var(--tip-ink-shadow);
     color: var(--txt-dark-1);
     font-family: var(--ff-sans);
@@ -354,8 +356,6 @@ button {
     padding: var(--sp-7) var(--sp-11);
     border-radius: var(--r-tip-lavender);
     background: var(--tip-lavender-bg);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
     box-shadow: var(--tip-lavender-shadow);
     color: var(--sem-violet-title);
     font-size: var(--fs-125);

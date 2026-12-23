@@ -308,6 +308,7 @@ There is no release yet. The first one will be `0.1.0`. Work so far:
 
 ### Fixed
 
+- On Windows, while the input meter was moving, the input panel, the page behind it or an open dialog could disappear for a single frame and come back, which looked like a flicker. The panels no longer use the browser effect that caused it. They look the same as before; readings were never affected.
 - Re-testing a step from the report while the input had gone silent (digital zeros, or one constant value) measured the silence: gain reported a trusted "too quiet −300.0 dBTP" and advised raising the gain by about 291 dB, the noise floor could report an inflated signal-to-noise ratio, and the status pill kept saying "Signal OK". Every measurement step now watches the analysed channel; once a segment has closed with nothing but silence, the step stops without a result, the earlier results stay as they were, the pill turns to "No signal", the page goes back to Connect with the existing "Signal transmission has ended" diagnosis, and the report's top card asks to check the mic and input ([contract change](docs/contract-changes/20261220-no-signal-in-steps.md)).
 - In English and French, the space between a reading and its unit ("about 12 s", "4 dB", "15 cm") was drawn in the monospace number font and looked like two spaces. It is now drawn at ordinary text width; the text and accessible names are unchanged.
 

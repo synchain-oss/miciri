@@ -260,8 +260,6 @@ input::placeholder {
 /* 2) 玻璃面板：五层配方（低 blur 的清透路线，不得改成高 blur 的磨砂白板）。 */
 .sc-glass {
     background: var(--glass-bg);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
     border: 1px solid var(--glass-border);
     border-radius: var(--r-shell);
     box-shadow: var(--glass-inset);
@@ -282,8 +280,6 @@ input::placeholder {
     overflow: hidden;
     border-radius: var(--r-lg);
     background: var(--dark-window);
-    -webkit-backdrop-filter: var(--dark-window-blur);
-    backdrop-filter: var(--dark-window-blur);
     border: 1px solid var(--dark-window-border);
     box-shadow: var(--dark-window-shadow);
     color: var(--txt-dark-2);
@@ -298,8 +294,6 @@ input::placeholder {
     align-items: center;
     justify-content: center;
     background: var(--dark-scrim);
-    -webkit-backdrop-filter: var(--dark-scrim-blur);
-    backdrop-filter: var(--dark-scrim-blur);
 }
 
 .sc-modal {
