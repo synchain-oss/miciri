@@ -109,6 +109,7 @@
   `setMicType`、`startStep`、`reportChange` 必须给字符串 `arg`，取值同桥契约的枚举；其余不带 `arg`。
 - `setNav` 必须给字符串 `arg`，取值为 `connect`、`gain`、`quiet`、`room`、`position`、`direction`、`report` 或 `phrase`。
   关窗时记下指定页面，清空重测状态和队列，下次开窗以该页为首屏；窗口已打开时回成功，页面状态保持原样。
+  `direction` 还没测过时，开窗看到的是说明这一步可选的提示卡，不是准备页（见 `contracts/BRIDGE.md` 的“指向的提示卡”）。
 - `startPhraseRef` 开始建参考，读两遍；`startPhraseCheck` 开始循环对照，没参考时回 `no-reference`。
   两个开始动作都会等上一步结束并交出 step 文件。离线渲染等不能开始的情况回 `disabled`。
   `stopPhraseLoop` 停循环，保留最近一遍发布的结果；没有对照循环时回 `no-phase`。

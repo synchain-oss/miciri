@@ -21,6 +21,7 @@ import { pathToFileURL } from "node:url";
 import { createRun, repoRoot } from "./lib/harness.mjs";
 import { NO_BROWSER_HINT, findBrowser, launchBrowser } from "./lib/browser.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
+import { contrastRatio, paintedColours } from "./lib/contrast.mjs";
 import { checkFontRoles, checkLegibility } from "./lib/legibility.mjs";
 import { pageLayoutProblems } from "./lib/layout.mjs";
 import { DESIGN } from "../../web/shared/design-box.js";
@@ -102,39 +103,7 @@ try {
         }
         await waitAt("result", id, `${label}：${id} 做完停在结果页`);
     };
-    // 文字和它身后画面的对比度。底是几层半透明叠出来的，从计算样式算不出，所以截图取这块里最多的颜色当底色
-    const contrast = async (sel) => {
-        const at = await page.eval(`(() => {
-            const f = document.getElementById("frame").getBoundingClientRect();
-            const e = ${q(sel)};
-            const r = e.getBoundingClientRect();
-            return { x: f.x + r.x + 4, y: f.y + r.y + 4, width: r.width - 8, height: r.height - 8, color: getComputedStyle(e).color };
-        })()`);
-        const { color, ...clip } = at;
-        const shot = await page.send("Page.captureScreenshot", { format: "png", clip: { ...clip, scale: 1 } });
-        return page.eval(`(async () => {
-            const img = new Image();
-            img.src = "data:image/png;base64,${shot.data}";
-            await img.decode();
-            const c = document.createElement("canvas");
-            c.width = img.width; c.height = img.height;
-            const g = c.getContext("2d");
-            g.drawImage(img, 0, 0);
-            const px = g.getImageData(0, 0, c.width, c.height).data;
-            const count = new Map();
-            for (let i = 0; i < px.length; i += 4) {
-                const k = [px[i] >> 2, px[i + 1] >> 2, px[i + 2] >> 2].join();
-                count.set(k, (count.get(k) || 0) + 1);
-            }
-            const bg = [...count].sort((a, b) => b[1] - a[1])[0][0].split(",").map((v) => v * 4 + 2);
-            g.clearRect(0, 0, 1, 1); g.fillStyle = ${JSON.stringify(color)}; g.fillRect(0, 0, 1, 1);
-            const fg = [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
-            const lum = (v) => v.map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
-                .reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
-            const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
-            return (a + 0.05) / (b + 0.05);
-        })()`);
-    };
+    const contrast = async (sel) => contrastRatio(await paintedColours(page, FD, sel));
     // 一块的左边框和它外面 6 px 处的画面：两处颜色的对比度，看得出框就大于 1
     const edgeContrast = async (sel) => {
         const clip = await page.eval(`(() => {
@@ -728,14 +697,14 @@ try {
     await waitAt("gate", "room", "报告里重测房混：先到警告页");
     run.eq(
         [await started(), await nav()],
-        [[], { page: "room", retest: true, queue: [], armed: true, gainAck: null }],
+        [[], { page: "room", retest: true, queue: [], armed: true, gainAck: null, dirSeen: false }],
         "没有开始测，重测的去处还在",
     );
     await click(FIX);
     await waitAt("result", "gain", "去调增益：增益的结果页");
     run.eq(
         await nav(),
-        { page: "gain", retest: true, queue: ["room"], armed: false, gainAck: null },
+        { page: "gain", retest: true, queue: ["room"], armed: false, gainAck: null, dirSeen: false },
         "增益排到前面，房混还在队列里",
     );
     run.eq(
@@ -827,7 +796,7 @@ try {
     await waitAt("prep", "gain", "没测过：去增益的准备页");
     run.eq(
         await nav(),
-        { page: "gain", retest: true, queue: ["position"], armed: true, gainAck: null },
+        { page: "gain", retest: true, queue: ["position"], armed: true, gainAck: null, dirSeen: false },
         "距离留在队列里",
     );
     await click(START);

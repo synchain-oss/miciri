@@ -7,7 +7,7 @@
 // ctx：{ t, go(view), start(step), retest(step), recheck(), dismiss(), animate,
 //   hold(step)（从报告发起的重测停在这一步的结果页时给 { next }，否则 null）, continueRetest()（点“继续”）,
 //   openPrep(step, then)（直接打开某一步的准备页，不算重测；从报告发起的重测停在 then 时，做完 step 再回来做 then）,
-//   gate(step)（这一步要不要先过增益警告页：原因，或 null）, fixGain(step)（警告页的“去调增益”）,
+//   intro(step)（这一步要不要先过“可选”的提示卡）, gate(step)（这一步要不要先过增益警告页：原因，或 null）, fixGain(step)（警告页的“去调增益”）,
 //   ackGain(to)（“仍要继续”：记下已知悉，三步一起解锁；给了 to 就接着去那一页） }
 
 import { el, svg, unitGap } from "../../shared/dom.js";
@@ -292,7 +292,9 @@ function page(state, view, ctx) {
         const m = resultModel(state, view);
         if (m) return resultPage(state, view, m, ctx);
     }
-    // 本来要显示准备页的地方，增益没过关时先显示警告页；按过“仍要继续”才到准备页
+    // 本来要显示准备页的地方：第一次进指向先说明这一步可选
+    if (ctx.intro(view)) return introPage(state, view, ctx);
+    // 增益没过关时先显示警告页；按过“仍要继续”才到准备页
     const reason = ctx.gate(view);
     return reason ? gatePage(state, view, reason, ctx) : prepPage(state, view, ctx);
 }
@@ -561,11 +563,29 @@ function connectPage(state, ctx) {
 const NO_SEC = { "flow.pp.gain.l": "flow.pp.gain.l0", "flow.pp.quiet.t": "flow.pp.quiet.t0" };
 const prepKey = (key, p) => (p.sec > 0 ? key : NO_SEC[key] || key);
 
+/** 准备页右栏：这一步的图标和要测的几项。指向的提示卡用同一份。p 是 prepModel。 */
+function measureViz(state, p, ctx) {
+    const { t } = ctx;
+    const bands = state.bands;
+    const itemVars = { lo: bands && fmtDb(bands.tpQuietDbfs, 0), hi: bands && fmtDb(bands.tpLoudDbfs, 0) };
+    return el(
+        "div",
+        { class: "pn__viz" },
+        ring(p.icon),
+        el("span", { class: "sc-eyebrow", text: t("flow.pn.measure") }),
+        el(
+            "div",
+            { class: "pn__list" },
+            p.items.map((key) => el("div", { class: "pn__row" }, el("span", { text: t(key, itemVars, "nodes") }))),
+        ),
+    );
+}
+
 function prepPage(state, id, ctx) {
     const { t } = ctx;
     const p = prepModel(state, id);
     const k = STEP_KEY[id];
-    const viz = el("div", { class: "pn__viz" });
+    const viz = measureViz(state, p, ctx);
     const how = el(
         "ol",
         { class: "pn__steps" },
@@ -624,22 +644,65 @@ function prepPage(state, id, ctx) {
             why ? el("p", { class: "pn__sub pn__why", id: "pp-why", text: t(why) }) : null,
         ),
     );
-    const bands = state.bands;
-    const itemVars = { lo: bands && fmtDb(bands.tpQuietDbfs, 0), hi: bands && fmtDb(bands.tpLoudDbfs, 0) };
     add(
         viz,
-        ring(p.icon),
-        el("span", { class: "sc-eyebrow", text: t("flow.pn.measure") }),
-        el(
-            "div",
-            { class: "pn__list" },
-            p.items.map((key) => el("div", { class: "pn__row" }, el("span", { text: t(key, itemVars, "nodes") }))),
-        ),
         // 几句提醒（指向：可选，又要在调增益之前做，念不完也没关系；增益：之后别再动位置）放在右边这张卡里：
         // 左边这一页的步骤已经占满了高度
         p.notes.map((key) => el("p", { class: "pn__sub", data: { part: "prep-note", note: key }, text: t(key) })),
     );
     return el("div", { class: "panel sc-glass", data: { part: "prep", step: id } }, col, viz);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 指向的提示卡
+
+/**
+ * 第一次进指向时占准备页的位置：说明这一步可选，可以先跳过去调增益，也可以现在就测（换成准备页，由用户自己点开始）。
+ * 版式和增益警告页一样，但它不是警告：中性的淡紫、说明图标，读屏名称就是标题。两个按钮都只是翻页，没有声音时照样能按。
+ */
+function introPage(state, id, ctx) {
+    const { t } = ctx;
+    return el(
+        "div",
+        { class: "panel sc-glass", data: { part: "intro", step: id } },
+        el(
+            "div",
+            { class: "pn__col" },
+            el(
+                "div",
+                { class: "pn__head" },
+                eyebrow(state, ctx, id),
+                // 指向的图标是带小圆圈的准星：12、14 px 在 1 倍屏上圆圈糊成一点，看着像加号，16 px 才认得出
+                el("span", { class: "sc-chip" }, ic(STEPS[id].icon, 16), el("span", { text: stepName(t, id) })),
+            ),
+            el(
+                "div",
+                { class: "gate__box", role: "note", aria: { labelledby: "intro-t" }, data: { tone: "violet" } },
+                el("div", { class: "gate__ic" }, ic("info", 40)),
+                el(
+                    "div",
+                    { class: "gate__text" },
+                    el("h2", { class: "pn__title", id: "intro-t", text: t("flow.dirintro.t") }),
+                    el("p", { class: "pn__lead", text: t("flow.dirintro.body") }),
+                ),
+            ),
+            el(
+                "div",
+                { class: "pn__cta pn__cta--gate" },
+                ctaBtn(ctx, "flow.pn.skip", () => ctx.go(neighbour(state, id, 1) || REPORT), {
+                    data: { part: "intro-skip" },
+                }),
+                el("button", {
+                    type: "button",
+                    class: "sc-btn sc-btn--lg",
+                    text: t("flow.dirintro.go"),
+                    data: { glow: "1", part: "intro-go" },
+                    on: { click: () => ctx.openPrep(id) },
+                }),
+            ),
+        ),
+        measureViz(state, prepModel(state, id), ctx),
+    );
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

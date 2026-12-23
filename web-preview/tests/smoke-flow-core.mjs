@@ -358,6 +358,7 @@ run.eq(
         prep: false,
         hold: false,
         gainAck: null,
+        dirSeen: false,
     });
     // 停在刚重测完的这一步的结果页、继续按钮还在
     const holdAt = (v, queue = []) => ({
@@ -368,6 +369,7 @@ run.eq(
         prep: false,
         hold: true,
         gainAck: null,
+        dirSeen: false,
     });
     const measuredAll = done(snap(), ["gain", "quiet", "room", "position"]);
     measuredAll.connect.signalState = "ok";
@@ -419,7 +421,16 @@ run.eq(
     const gainRunning = running("gain", {}, {});
     run.eq(
         view(gainRunning, base({ page: "gain", retest: true, queue: ["quiet"] })),
-        { view: "gain", retest: true, queue: ["quiet"], armed: null, prep: false, hold: false, gainAck: null },
+        {
+            view: "gain",
+            retest: true,
+            queue: ["quiet"],
+            armed: null,
+            prep: false,
+            hold: false,
+            gainAck: null,
+            dirSeen: false,
+        },
         "关窗时从报告重测的增益还在跑：首屏是增益，回报告的去处与队列都在",
     );
     run.eq(
@@ -441,7 +452,16 @@ run.eq(
     // 没有步骤在跑，nav 记着从报告发起的重测
     run.eq(
         view(measuredAll, base({ page: "quiet", retest: true, queue: ["room"], armed: true })),
-        { view: "quiet", retest: true, queue: ["room"], armed: "quiet", prep: true, hold: false, gainAck: null },
+        {
+            view: "quiet",
+            retest: true,
+            queue: ["room"],
+            armed: "quiet",
+            prep: true,
+            hold: false,
+            gainAck: null,
+            dirSeen: false,
+        },
         "停在队列下一步的准备页等开始：回到那一页的准备页，队列照旧",
     );
     const finishedNav = base({ page: "gain", retest: true, queue: ["quiet"] });
@@ -493,27 +513,27 @@ run.eq(
     const here = { view: "gain", retesting: true, queue: ["quiet", "room"], armed: null };
     run.eq(
         flow.navPayload(here),
-        { page: "gain", retest: true, queue: ["quiet", "room"], armed: false, gainAck: null },
+        { page: "gain", retest: true, queue: ["quiet", "room"], armed: false, gainAck: null, dirSeen: false },
         "上报：从报告重测增益加队列",
     );
     run.eq(
         flow.navPayload({ ...here, view: "quiet", armed: "quiet", queue: ["room"] }),
-        { page: "quiet", retest: true, queue: ["room"], armed: true, gainAck: null },
+        { page: "quiet", retest: true, queue: ["room"], armed: true, gainAck: null, dirSeen: false },
         "上报：停在准备页等开始",
     );
     run.eq(
         flow.navPayload({ ...here, view: flow.REPORT }),
-        { page: "report", retest: false, queue: [], armed: false, gainAck: null },
+        { page: "report", retest: false, queue: [], armed: false, gainAck: null, dirSeen: false },
         "上报：报告页上没有重测",
     );
     run.eq(
         flow.navPayload({ ...here, view: "connect", armed: "connect" }),
-        { page: "connect", retest: false, queue: [], armed: false, gainAck: null },
+        { page: "connect", retest: false, queue: [], armed: false, gainAck: null, dirSeen: false },
         "上报：接通页上没有重测",
     );
     run.eq(
         flow.navPayload({ view: "room", retesting: false, queue: ["quiet"], armed: "quiet" }),
-        { page: "room", retest: false, queue: [], armed: false, gainAck: null },
+        { page: "room", retest: false, queue: [], armed: false, gainAck: null, dirSeen: false },
         "上报：不是重测时没有队列也没有 armed",
     );
     run.eq(
@@ -1662,7 +1682,7 @@ run.eq(R("position", ["position"]).cards.length, 4, "位置：四张结果卡");
 
 // 叠卡摘要：位置步写读数，不写档位词
 {
-    const sum = flow.peekSegments(done(snap(), ["position"]), "position").map((g) => [g.key, g.vars.n]);
+    const sum = flow.peekSegments(done(snap(), ["gain", "position"]), "position").map((g) => [g.key, g.vars.n]);
     run.eq(
         sum,
         [
@@ -1672,6 +1692,13 @@ run.eq(R("position", ["position"]).cards.length, 4, "位置：四张结果卡");
             ["flow.sum.mouth", "3"],
         ],
         "位置摘要：D/R、喷麦、齿音、口水音只写读数；齿音写卡上的主数字，6-12 kHz 比元音",
+    );
+    const low = done(snap(), ["gain", "position"]);
+    low.results.gain = { ...low.results.gain, band: "too-quiet" };
+    run.eq(
+        flow.peekSegments(low, "position").map((g) => g.key),
+        ["flow.sum.dr.doubt", "flow.sum.plosive", "flow.sum.sib", "flow.sum.mouth"],
+        "增益过低：位置摘要只在 D/R 后面写“存疑”",
     );
     const narrow = done(snap(), ["position"]);
     narrow.results.sibilance = { ...narrow.results.sibilance, highBandDisabled: true };
@@ -2475,6 +2502,53 @@ run.eq(meter.markList(snap()), [], "没有结果时没有标记");
         flow.navPayload({ view: "room", retesting: false, queue: [], armed: null, gainAck: 0 }).gainAck,
         0,
         "上报：带上已知悉，0 不丢",
+    );
+}
+{
+    // 指向的提示卡：第一次进指向、还没测过时先出；看过一次、测过、别的步骤都不出
+    const fresh = snap();
+    run.eq(
+        flow.STEP_IDS.filter((id) => flow.dirIntro(fresh, id, false)),
+        ["direction"],
+        "没看过、没测过：只有指向先出提示卡",
+    );
+    run.eq(flow.dirIntro(fresh, "direction", true), false, "看过一次：不再出");
+    const at = (status, result) => {
+        const s = snap();
+        s.steps.direction.status = status;
+        if (result) s.results.direction = { kind: "best", stale: status === "stale" };
+        return flow.dirIntro(s, "direction", false);
+    };
+    run.eq(
+        [at("running"), at("done", true), at("stale", true), at("invalid"), at("idle", true)],
+        Array(5).fill(false),
+        "正在测、有结果、过期、作废都算测过：不出",
+    );
+    run.eq(at("idle"), true, "对照：没测过就出");
+    // 看过没有随 nav 读回、报上去；坏值和旧的原生端都当没看过
+    const seen = (nav) => flow.restoreNav(fresh, nav).dirSeen;
+    const nav = (dirSeen) => ({ page: "direction", retest: false, queue: [], armed: false, gainAck: null, dirSeen });
+    run.eq([seen(nav(true)), seen(nav(false))], [true, false], "读回看过没有");
+    run.eq(
+        [seen(nav(undefined)), seen(nav(1)), seen(nav("true")), seen(nav(null)), seen(null), seen(undefined)],
+        Array(6).fill(false),
+        "没有或写坏了：当没看过",
+    );
+    run.eq(seen({ page: "x", dirSeen: true }), true, "页面写坏了不影响看过没有");
+    const measured = done(snap(), ["gain", "quiet"]);
+    run.eq(
+        [
+            flow.restoreNav(running("gain", {}, {}), { ...nav(true), page: "gain", retest: true }).dirSeen,
+            flow.restoreNav(measured, { ...nav(true), page: "gain", retest: true, armed: true }).dirSeen,
+            flow.restoreNav(measured, { ...nav(true), page: "gain", retest: true }).dirSeen,
+        ],
+        [true, true, true],
+        "从报告发起的重测在跑、等开始、等继续时重开：看过没有照样带回",
+    );
+    run.eq(
+        flow.navPayload({ view: "direction", retesting: false, queue: [], armed: null, dirSeen: true }),
+        nav(true),
+        "上报：带上看过没有",
     );
 }
 

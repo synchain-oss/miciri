@@ -12,7 +12,7 @@ const DEFAULT_REF_AT_MS = 1796284800000;
 const base = (phrasePatch = {}, resultPatch = null, livePatch = null) => {
     const s = buildSnapshot();
     s.connect.signalState = "ok";
-    s.nav = { page: "phrase", retest: false, queue: [], armed: false, gainAck: null };
+    s.nav = { page: "phrase", retest: false, queue: [], armed: false, gainAck: null, dirSeen: false };
     s.phrase = idlePhrase(phrasePatch);
     if (resultPatch) s.results.phrase = rejudgePhrase(withResult("phrase", resultPatch), s.phrase.checks);
     if (livePatch) s.live = { ...idleLive(), ...livePatch };

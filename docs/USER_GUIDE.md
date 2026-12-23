@@ -150,7 +150,7 @@ If something looks wrong, the card says what it may be; see [If no signal arrive
 
 ### 2. Mic direction (optional, about 25 seconds)
 
-This step comes right after Connect and before Gain, and it is optional: press "Skip, go to gain" on its preparation page if you do not want it. It compares the level of the four directions with each other, so the voice must not be recorded too loud or too quiet (see "When the voice is too loud or too quiet" below).
+This step comes right after Connect and before Gain, and it is optional. The first time you open it, a violet card says so: "Skip, go to gain" moves on to Gain, and "Test the mic direction" opens the preparation page, where you press Start yourself. The card appears once; after that the step opens straight on its preparation page, which also has "Skip, go to gain". You can come back and run it at any time, for example with the "Test now" button on the report's mic direction card. If the direction has not been tested yet, a new plug-in instance or a reopened project shows the card once more. The step compares the level of the four directions with each other, so the voice must not be recorded too loud or too quiet (see "When the voice is too loud or too quiet" below).
 
 Speak toward the microphone for a few seconds in each of four directions, one part per direction: turn, press Start, speak,
 press Finish when you have enough, then turn to the next one. The first direction works the same way: after the Start button on
@@ -274,8 +274,8 @@ The two readouts above the waveform show the current zoom in time and in height,
   gain result is missing or stale, noise and hum run the gain step first and the button says *Re-test gain and noise floor*, because
   the noise reading needs your speaking level from it. When the gain is low, only the noise card retests the gain as well; the hum
   card still reruns just the noise floor step. The same goes for a gain that is too high or clipped. When the gain is not set well,
-  retesting room reverb or distance shows the warning page first; if you go and adjust the gain from there, that step and the ones
-  queued after it are kept and follow once the gain is done. Mic direction opens its preparation page first so you can set up the mic.
+  retesting hum, room reverb or distance shows the warning page first; if you go and adjust the gain from there, that step and the
+  ones queued after it are kept and follow once the gain is done. Mic direction opens its preparation page first so you can set up the mic.
   Cancel during a retest takes you back to the report, and the previous results stay.
 - **Last time → now.** Each card keeps the previous value so you can see whether the change helped. When one problem is solved,
   the next one moves up, and at the end the report says you can start recording. While any of the four distance readings is

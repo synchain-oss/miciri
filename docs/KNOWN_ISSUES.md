@@ -164,6 +164,8 @@ and a very light clap may not be taken as one.
 
 底噪、房混和距离（D/R）如果是在增益没调好时测的，增益重测合格后仍写“存疑”，直到这几项自己重测。插件靠增益的测试结果判断，读不到旋钮的位置，
 所以有一种情况认不出来：增益本来合格，你调过以后没重测，也没在报告里点“我调了增益”，就测了这几项。调过增益就先重测增益。
+底噪还有一种：增益过低、过高或削波时测了底噪，之后只重测增益、结果是“偏低”，底噪就按“偏低”标，原因和建议都照偏低写，看不出它是在更差的增益下测的。
+增益测成偏低时，把底噪也重测一次。
 较早版本存的工程没有这个标记，里面的旧结果只按现在的增益标。
 
 ## Some results measured before the gain was fixed are not recognised
@@ -171,7 +173,9 @@ and a very light clap may not be taken as one.
 A noise floor, room reverb or distance (D/R) result measured while the gain was not set well stays "Uncertain" after the gain is
 tested again and passes, until that result itself is measured again. The plug-in goes by the gain test and cannot read the knob, so it misses one case:
 the gain was fine, you changed it, and you measured these results without testing the gain again or pressing "I changed the gain" on
-the report. After changing the gain, test it again first. Projects saved by earlier versions do not have this mark, so the results in
+the report. After changing the gain, test it again first. The noise floor has one more case: if you measured it while the gain was
+too low, too high or clipped, then tested only the gain again and it came out low, the noise floor is marked as measured at a low
+gain, with the reason and advice for a low gain. When the gain comes out low, re-test the noise floor as well. Projects saved by earlier versions do not have this mark, so the results in
 them are judged only by the current gain.
 
 ## 判档的数值大多还没有用真实录音标定

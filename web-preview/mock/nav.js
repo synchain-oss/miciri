@@ -10,7 +10,14 @@ import { ENUM_NAV_PAGE, ENUM_STEP_ID, SNAPSHOT_NAV } from "../../web/shared/brid
 export const NAV_NAME_MAX_CHARS = 16;
 
 /** 新实例（从没开过窗）：接通页，不是从报告发起的重测。键序按 SNAPSHOT_NAV。 */
-export const defaultNav = () => ({ page: "connect", retest: false, queue: [], armed: false, gainAck: null });
+export const defaultNav = () => ({
+    page: "connect",
+    retest: false,
+    queue: [],
+    armed: false,
+    gainAck: null,
+    dirSeen: false,
+});
 
 /** gainAck（按“仍要继续”时是哪一次增益结果）的上限：原生按 32 位整数收。 */
 const ACK_MAX = 2 ** 31 - 1;
@@ -19,7 +26,7 @@ const nameIn = (table, v) => typeof v === "string" && v.length <= NAV_NAME_MAX_C
 
 /**
  * 校验页面上报的值：合格返回规整后的对象（键序按 SNAPSHOT_NAV，缺省的字段补默认），不合格返回 null。
- * page 必填；retest、armed 给了就必须是布尔；queue 给了就必须是步骤名数组；gainAck 是 null 或不小于 0 的整数；
+ * page 必填；retest、armed、dirSeen 给了就必须是布尔；queue 给了就必须是步骤名数组；gainAck 是 null 或不小于 0 的整数；
  * 多出来的字段忽略。
  */
 export function parseNav(v) {
@@ -27,7 +34,7 @@ export function parseNav(v) {
     if (!nameIn(ENUM_NAV_PAGE, v.page)) return null;
     const out = defaultNav();
     out.page = v.page;
-    for (const key of ["retest", "armed"]) {
+    for (const key of ["retest", "armed", "dirSeen"]) {
         if (!(key in v)) continue;
         if (typeof v[key] !== "boolean") return null;
         out[key] = v[key];

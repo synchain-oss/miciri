@@ -2,7 +2,7 @@
 //
 // 导航状态（NavState.h）与桥函数 setNav 的参数校验：
 //   - 合法的页面与“做完回报告”的去处解析得出，转成快照里的 nav 再解析回来逐项相同；增益警告页按过“仍要继续”
-//     记的次数同样，没按过是 null；
+//     记的次数同样，没按过是 null；指向的提示卡看过没有是布尔，没带是假；
 //   - 未知页面、超长字符串、类型不符、字段互相矛盾都拒绝，回执是 bad-arg，且不改任何状态；
 //   - 不可信来源（sanitised）的坏值一律回到接通页；从工程里读回的页面名（fromSavedPage）只得到那一页、不是重测，
 //     没存、不认得、太长、不是 ASCII 的回到接通页；
@@ -146,6 +146,30 @@ TEST_CASE("the gain warning the user accepted is kept as a run count or null", "
     CHECK(nav::parse(object({{"page", "room"}, {"retest", true}, {"armed", true}, {"gainAck", 2}})).has_value());
 }
 
+TEST_CASE("whether the user has seen the optional mic direction card is kept as a plain flag", "[plugin][nav]")
+{
+    // 旧页面不带它：没看过
+    const auto absent = nav::parse(object({{"page", "direction"}}));
+    REQUIRE(absent.has_value());
+    CHECK_FALSE(absent->dirSeen);
+    CHECK(nav::toVar(*absent).getProperty("dirSeen", {}) == juce::var(false)); // 快照里照样写出来，不是省掉
+    for (const bool seen : {false, true})
+    {
+        INFO(seen);
+        const auto s = nav::parse(object({{"page", "direction"}, {"dirSeen", seen}}));
+        REQUIRE(s.has_value());
+        CHECK(s->dirSeen == seen);
+        CHECK(nav::toVar(*s).getProperty("dirSeen", {}) == juce::var(seen));
+        CHECK(*nav::parse(nav::toVar(*s)) == *s);
+        CHECK((*s == *absent) == !seen); // 只有它不同也算不同的状态
+    }
+    // 和停在哪一页、是不是重测、增益警告页都无关：原生端只存不解释
+    CHECK(nav::parse(object({{"page", "report"}, {"dirSeen", true}})).has_value());
+    CHECK(
+        nav::parse(object({{"page", "direction"}, {"retest", true}, {"armed", true}, {"dirSeen", true}})).has_value());
+    CHECK(nav::parse(object({{"page", "room"}, {"gainAck", 2}, {"dirSeen", true}}))->gainAck == std::optional<int>(2));
+}
+
 TEST_CASE("the snapshot form has the contract keys in order", "[plugin][nav]")
 {
     nav::State s;
@@ -234,6 +258,10 @@ TEST_CASE("setNav rejects bad arguments with bad-arg and changes nothing", "[plu
         {"gainAck is a string", object({{"page", "room"}, {"gainAck", "1"}})},
         {"gainAck does not fit an int", object({{"page", "room"}, {"gainAck", juce::int64{1} << 32}})},
         {"gainAck is a list", object({{"page", "room"}, {"gainAck", names({"gain"})}})},
+        {"dirSeen is an integer", object({{"page", "room"}, {"dirSeen", 1}})},
+        {"dirSeen is a string", object({{"page", "room"}, {"dirSeen", "true"}})},
+        {"dirSeen is null", object({{"page", "room"}, {"dirSeen", juce::var()}})},
+        {"dirSeen is a list", object({{"page", "room"}, {"dirSeen", names({"direction"})}})},
     };
     for (const auto& c : cases)
     {
@@ -295,6 +323,7 @@ TEST_CASE("a page name read back from a project gives that page and nothing else
         CHECK_FALSE(s.armed);
         CHECK(s.queue.empty());
         CHECK_FALSE(s.gainAck.has_value()); // 增益警告页按没按过也不进工程
+        CHECK_FALSE(s.dirSeen); // 指向的提示卡看过没有也不进工程：重开工程再提示一次
     }
     for (const std::string_view bad :
          {std::string_view{}, std::string_view{"Report"}, std::string_view{"mastery"}, std::string_view{"report "},

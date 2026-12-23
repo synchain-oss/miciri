@@ -118,7 +118,7 @@ run.check(
     const first = await nav.requestInitialState();
     run.eq(
         first.nav,
-        { page: "connect", retest: false, queue: [], armed: false, gainAck: null },
+        { page: "connect", retest: false, queue: [], armed: false, gainAck: null, dirSeen: false },
         "新实例的 nav：接通页，不是从报告发起的重测",
     );
     run.eq(Object.keys(first.nav), api.SNAPSHOT_NAV, "nav 的字段与顺序应与 SNAPSHOT_NAV 一致");
@@ -134,7 +134,7 @@ run.check(
     );
     run.eq(await nav.setNav({ page: "room", gainAck: 0 }), { ok: true }, "setNav 收下 gainAck：没测过增益时是 0");
     run.eq((await nav.requestInitialState()).nav.gainAck, 0, "gainAck 原样带回，0 不当成没有");
-    run.eq(await nav.setNav({ page: "room", gainAck: null }), { ok: true }, "setNav 收下 null");
+    run.eq(await nav.setNav({ page: "room", gainAck: null, dirSeen: false }), { ok: true }, "setNav 收下 null");
     run.eq((await nav.requestInitialState()).nav.gainAck, null, "gainAck 清掉");
     for (const bad of [-1, 1.5, "1", true, 2 ** 31, []])
         run.eq(
@@ -142,11 +142,22 @@ run.check(
             { ok: false, reason: "bad-arg" },
             `setNav 拒绝 gainAck：${JSON.stringify(bad)}`,
         );
+    run.eq(await nav.setNav({ page: "direction", dirSeen: true }), { ok: true }, "setNav 收下 dirSeen");
+    run.eq((await nav.requestInitialState()).nav.dirSeen, true, "dirSeen 原样带回");
+    for (const bad of [null, 1, "true", []])
+        run.eq(
+            await nav.setNav({ page: "room", dirSeen: bad }),
+            { ok: false, reason: "bad-arg" },
+            `setNav 拒绝 dirSeen：${JSON.stringify(bad)}`,
+        );
+    run.eq((await nav.requestInitialState()).nav.dirSeen, true, "拒绝以后不改已记着的");
+    await nav.setNav({ page: "direction" });
+    run.eq((await nav.requestInitialState()).nav.dirSeen, false, "不带 dirSeen：没看过");
     await nav.setNav({ page: "gain", retest: true, queue: ["quiet", "room"], armed: false });
     nav.closeEditor();
     run.eq(
         (await nav.requestInitialState()).nav,
-        { page: "gain", retest: true, queue: ["quiet", "room"], armed: false, gainAck: null },
+        { page: "gain", retest: true, queue: ["quiet", "room"], armed: false, gainAck: null, dirSeen: false },
         "关窗不丢：重开窗口的首份快照带着上次上报的位置",
     );
     const keep = nav.currentNav();

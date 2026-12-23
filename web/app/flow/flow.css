@@ -1500,7 +1500,8 @@
 .nobr {
     white-space: nowrap;
 }
-/* “去调增益 / 重新测试”与“仍要继续”：两个按钮一样大，只有颜色不同。主按钮用强主按钮的紫粉渐变 */
+/* “去调增益 / 重新测试”与“仍要继续”：两个按钮一样大，只有颜色不同。主按钮用强主按钮的紫粉渐变。
+   指向的提示卡（data-part="intro"）用同样的版式与按钮，颜色是淡紫，不是警告的颜色 */
 .pn__cta--gate {
     display: grid;
     grid-auto-flow: column;
@@ -1525,6 +1526,15 @@
     color: var(--txt-1);
     background: var(--slate-bg);
     border-color: rgba(var(--wh), 0.8);
+}
+/* 指向的提示卡：中文正文只在标点后面折行，不把“哪一面”拆成两行 */
+[data-part="intro"] .pn__lead:lang(zh) {
+    word-break: keep-all;
+}
+/* 法语的“Tester l’orientation du micro”比别的按钮长：两个按钮的字和左右留白都收一档，仍然一样大 */
+[data-part="intro"] .pn__cta--gate .sc-btn:lang(fr) {
+    padding-inline: var(--sp-14);
+    font-size: var(--fs-140);
 }
 /* 增益结果页上的同一份警告：标题一行、正文一段，下面照旧是“要调多少”。多了这一块，读数卡改成左右两栏、
    各段之间收紧，法语最长的一页（削波）按钮也留得在卡片里 */

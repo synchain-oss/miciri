@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // 界面的导航状态：页面级的位置，留在处理器里，关窗不丢；重开窗口时随快照（根上的 nav）带回，页面据此决定首屏。
-// 只有三样东西：停在哪一页（步骤条上的六页或报告），“这一轮重测是从报告发起的、做完要回报告”的去处
-// （含队列里还没做的几步，和“正停在准备页等用户点开始”），以及用户有没有在增益警告页按过“仍要继续”。
+// 只有四样东西：停在哪一页（步骤条上的六页或报告），“这一轮重测是从报告发起的、做完要回报告”的去处
+// （含队列里还没做的几步，和“正停在准备页等用户点开始”），用户有没有在增益警告页按过“仍要继续”，
+// 以及指向的“可选”提示卡看过没有。
 // 详情弹窗、远距离大字模式、成功屏、指南气泡这类瞬时状态不记。
 //
 // 页面经桥函数 setNav 上报，这里只管校验与存取，不懂页面逻辑。取值范围固定、可校验。其中的页面跟着工程存
@@ -67,10 +68,13 @@ struct State
     // 用户在增益警告页按“仍要继续”时，页面给那一次增益结果的编号（没测过是 0），没按过是空。怎么编、算不算数都归页面；
     // 和重测的去处无关
     std::optional<int> gainAck;
+    // 用户看过指向的“可选”提示卡，或已经打开过指向的准备页；什么时候算看过归页面，和其他字段都无关
+    bool dirSeen = false;
 
     bool operator==(const State& o) const noexcept
     {
-        return page == o.page && retest == o.retest && armed == o.armed && queue == o.queue && gainAck == o.gainAck;
+        return page == o.page && retest == o.retest && armed == o.armed && queue == o.queue && gainAck == o.gainAck &&
+               dirSeen == o.dirSeen;
     }
     bool operator!=(const State& o) const noexcept { return !(*this == o); }
 };
@@ -126,7 +130,7 @@ int indexOfName(const juce::var& v, const std::array<std::string_view, N>& names
 }
 } // namespace detail
 
-// 从桥参数（或将来从工程里读出的值）解析：page 必填；retest、armed 是布尔，queue 是步骤名数组，缺省为假与空；
+// 从桥参数（或将来从工程里读出的值）解析：page 必填；retest、armed、dirSeen 是布尔，queue 是步骤名数组，缺省为假与空；
 // gainAck 是不小于 0 的整数或 null，缺省为空（旧页面不带它）；
 // 类型不符、名字不认识或太长、数组太长、字段互相矛盾都返回空。多出来的字段忽略。
 inline std::optional<State> parse(const juce::var& v)
@@ -149,7 +153,7 @@ inline std::optional<State> parse(const juce::var& v)
         out = static_cast<bool>(v);
         return true;
     };
-    if (!flag("retest", s.retest) || !flag("armed", s.armed))
+    if (!flag("retest", s.retest) || !flag("armed", s.armed) || !flag("dirSeen", s.dirSeen))
         return std::nullopt;
     if (o->hasProperty("queue"))
     {
@@ -215,6 +219,7 @@ inline juce::var toVar(const State& s)
     o->setProperty("queue", queue);
     o->setProperty("armed", s.armed);
     o->setProperty("gainAck", s.gainAck ? juce::var(*s.gainAck) : juce::var());
+    o->setProperty("dirSeen", s.dirSeen);
     return juce::var(o);
 }
 } // namespace miciri::nav
