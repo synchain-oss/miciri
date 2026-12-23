@@ -187,19 +187,25 @@ again; if you are far below the range, raise it. Miciri does not tell you which 
 hardware: for a USB microphone it is the system input volume.
 
 **When the gain is not set well.** The noise floor, room reverb and distance results depend on the gain. In these cases, opening
-one of those three steps shows a red warning page first instead of its preparation page:
+one of those three steps shows a warning page first instead of its preparation page:
 
-- the gain has not been tested yet, or its result is stale: you told the report that you changed the gain, the position or the
-  room, or your host changed the sample rate;
-- the gain result is too low, too high, clipped or possibly clipped.
+- the gain has not been tested yet, or its result is stale (you told the report that you changed the gain, the position or the
+  room, or your host changed the sample rate): the warning is amber;
+- the gain result is too low, too high, clipped or possibly clipped: the warning is red.
 
 **Adjust the gain** takes you to the gain step; when there is a result, that page says how much to change. **Continue anyway** goes on
 with the gain as it is: all three steps unlock, and you press Start yourself. After the gain is tested again, or after you press
 *I changed the gain* on the report, Miciri judges the new situation. A result of low or high does not stop you.
 
-A noise floor, room reverb or distance (D/R) result measured while the gain was not set well is shown in gray as "Uncertain". The number stays, and
-the top of the report names the uncertain results. Testing only the gain again does not clear them: once the gain is set well, re-test
-those results too. Plosives, sibilance, mouth clicks, hum and mic direction are not marked.
+A noise floor, room reverb or distance (D/R) result measured while the gain was not set well is uncertain, and its card turns gray:
+
+- on the step's own result page, the card still shows the verdict and the number, and its bottom line gives the reason, for example
+  "Uncertain: gain too low". Advice that depends on the verdict is left out;
+- on the report and in the details, the card says "Uncertain" in place of the verdict and keeps the number. A red note at the top of
+  the report names the uncertain results.
+
+Testing only the gain again does not clear them: once the gain is set well, re-test those results too. When the gain is only low, just
+the noise floor is uncertain, and its advice stays. Plosives, sibilance, mouth clicks, hum and mic direction are not marked.
 
 ### 4. Noise floor (about 8 seconds)
 

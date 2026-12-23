@@ -1533,7 +1533,7 @@
     font-family: var(--ff-mono);
 }
 
-/* 增益警告页：占准备页的位置。左栏一整块红底，图标、标题、正文都比别的页大一档，一眼看得出是警告；
+/* 增益警告页：占准备页的位置。左栏一整块警告底色（红或琥珀，由 data-tone 定），图标、标题、正文都比别的页大一档，一眼看得出是警告；
    右栏照旧是玻璃卡，画现在的增益落在哪 */
 .gate__box {
     flex: 1 1 auto;
@@ -1546,6 +1546,10 @@
     background: linear-gradient(rgba(var(--tn), 0.2), rgba(var(--tn), 0.2)), var(--slate-bg);
     border: 2px solid rgba(var(--tn), 0.75);
 }
+/* 琥珀的底色本来就浅，同样的透明度下边框几乎看不出来：用图标那一档更深的琥珀，和红框差不多醒目 */
+.gate__box[data-tone="amber"] {
+    border-color: color-mix(in srgb, var(--tn-icon) 75%, transparent);
+}
 .gate__ic {
     flex: none;
     width: 76px;
@@ -1556,6 +1560,10 @@
     background: linear-gradient(rgba(var(--tn), 0.24), rgba(var(--tn), 0.24)), var(--slate-bg);
     border: 1px solid rgba(var(--tn), 0.6);
     color: var(--tn-icon);
+}
+/* 琥珀的图标色在自己的圆底上不到 3:1，压深一点 */
+.gate__box[data-tone="amber"] .gate__ic {
+    color: color-mix(in srgb, var(--tn-icon) 75%, var(--tn-ink));
 }
 .gate__text {
     flex: 1;

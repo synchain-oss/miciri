@@ -21,6 +21,7 @@ import {
     GAIN_LOCKED_STEPS,
     gainViz,
     gateTitle,
+    gateTone,
     holdCtas,
     neighbour,
     peekSegments,
@@ -700,7 +701,12 @@ function gatePage(state, id, reason, ctx) {
             ),
             el(
                 "div",
-                { class: "gate__box", role: "note", aria: { label: t("flow.qr.warning") }, data: { tone: "red" } },
+                {
+                    class: "gate__box",
+                    role: "note",
+                    aria: { label: t("flow.qr.warning") },
+                    data: { tone: gateTone(reason) },
+                },
                 el("div", { class: "gate__ic" }, ic("alert", 40)),
                 el(
                     "div",
@@ -762,12 +768,17 @@ export function resultCard(card, big, multi, ctx) {
         confText = [t("flow.cf.none")];
     } else if (card.retest || card.why) {
         confTone = "amber";
-        confText = [t("flow.cf.retry"), card.why ? t(card.why, { need: card.need }, "nodes") : null];
+        confText = [
+            t("flow.cf.retry"),
+            card.why ? t(card.why, { need: card.need }, "nodes") : null,
+            // 结果页上既要再测、结论又因增益存疑：卡已经是灰的，原因也写上
+            card.doubtWhy ? t(card.doubtWhy) : null,
+        ];
     } else if (card.doubt) {
-        // 原本会写“可信”的卡，结论本身存疑（增益没调好时的底噪、房混、D/R）：底部和卡顶一样写“存疑”、灰色。
-        // 过期、没测、需要重测的分支优先，上面已经处理
+        // 原本会写“可信”的卡，结论本身存疑（增益没调好时的底噪、房混、D/R）：底部写“存疑”、灰色；结果页的卡（带 doubtWhy）
+        // 后面写原因，报告的卡只写“存疑”。过期、没测、需要重测的分支优先，上面已经处理
         confTone = "gray";
-        confText = [t("flow.cf.doubt")];
+        confText = [t(card.doubtWhy || "flow.cf.doubt")];
     }
     return el(
         "div",
@@ -1040,29 +1051,29 @@ function resultPage(state, id, m, ctx) {
         ? el("p", { class: "res__more", data: { part: "acts-more" }, text: tt(t, m.more.key, m.more.vars) })
         : null;
     // 随结果页一起出现的静态警告，读屏按顺序读到名称即可，不打断当前播报。
-    // gate：增益没过关，和后面几步的警告页说同样的话；doubt：这一步的结论为什么存疑
-    const warning = (part, size, text) => {
+    // gate：增益没过关，和后面几步的警告页说同样的话；doubt：这一步的结论为什么存疑。红还是琥珀由 gateTone 决定
+    const warning = (part, size, tone, text) => {
         const icon = ic("alert", size);
         icon.classList.add("sc-banner__icon");
         return el(
             "div",
             {
-                class: "sc-banner sc-banner--red",
+                class: `sc-banner${tone === "red" ? " sc-banner--red" : ""}`,
                 role: "note",
                 aria: { label: t("flow.qr.warning") },
-                data: { part, tone: "red" },
+                data: { part, tone },
             },
             icon,
             el("div", { class: "sc-banner__text" }, text),
         );
     };
     const gate = m.gate
-        ? warning("gain-gate", 28, [
+        ? warning("gain-gate", 28, m.gate.tone, [
               el("b", { class: "res__gate-t", text: t(m.gate.title.key) }),
               el("span", { class: "res__gate-b", text: wholeNames(t, t(m.gate.body.key)) }),
           ])
         : null;
-    const doubt = m.doubt ? warning("gain-doubt", 16, tt(t, m.doubt.key, m.doubt.vars)) : null;
+    const doubt = m.doubt ? warning("gain-doubt", 16, m.doubt.tone, tt(t, m.doubt.key, m.doubt.vars)) : null;
     const v = m.viz;
     if (v && v.kind === "bands") add(viz, targetEyebrow(state, t, v.title), bandsViz(v, ctx));
     else if (v && v.kind === "slots")

@@ -868,9 +868,9 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         [
             "zh",
             "Miciri：增益 −8.4 dBTP，底噪（信噪比）47.6 dB(A)，房混 T20 0.38 s，D/R +14.2 dB。可以开始录音了。" +
-                "这次增益偏低，底噪结果存疑。调好增益后请重测增益和底噪。",
-            "Miciri：增益 −8.4 dBTP，D/R +13.8 dB。这次增益偏低，底噪结果存疑。调好增益后请重测增益和底噪。",
-            "Miciri：这次增益偏低，底噪结果存疑。调好增益后请重测增益和底噪。",
+                "这次增益偏低，底噪结果存疑。请调好增益后重测底噪。",
+            "Miciri：增益 −8.4 dBTP，D/R +13.8 dB。这次增益偏低，底噪结果存疑。请调好增益后重测底噪。",
+            "Miciri：这次增益偏低，底噪结果存疑。请调好增益后重测底噪。",
             "Miciri：优先调整项：没有收到音频：先检查话筒和输入。",
             "Miciri：",
         ],
@@ -878,11 +878,11 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
             "en",
             "Miciri: gain −8.4 dBTP, noise floor (SNR) 47.6 dB(A), room reverb T20 0.38 s, D/R +14.2 dB. " +
                 "You are ready to record. The gain was low this time, so the noise-floor result is uncertain. " +
-                "After adjusting the gain, re-test gain and noise floor.",
+                "Adjust the gain, then re-test the noise floor.",
             "Miciri: gain −8.4 dBTP, D/R +13.8 dB. The gain was low this time, so the noise-floor result is uncertain. " +
-                "After adjusting the gain, re-test gain and noise floor.",
+                "Adjust the gain, then re-test the noise floor.",
             "Miciri: The gain was low this time, so the noise-floor result is uncertain. " +
-                "After adjusting the gain, re-test gain and noise floor.",
+                "Adjust the gain, then re-test the noise floor.",
             "Miciri: Adjust first: No audio is arriving: check the mic and the input first.",
             "Miciri: ",
         ],
@@ -890,11 +890,11 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
             "fr",
             "Miciri : gain −8.4 dBTP, bruit de fond (RSB) 47.6 dB(A), réverbération T20 0.38 s, D/R +14.2 dB. " +
                 "Vous pouvez enregistrer. Le gain était bas cette fois, donc le résultat du bruit de fond est incertain. " +
-                "Après réglage, retestez le gain et le bruit de fond.",
+                "Réglez le gain, puis retestez le bruit de fond.",
             "Miciri : gain −8.4 dBTP, D/R +13.8 dB. Le gain était bas cette fois, " +
-                "donc le résultat du bruit de fond est incertain. Après réglage, retestez le gain et le bruit de fond.",
+                "donc le résultat du bruit de fond est incertain. Réglez le gain, puis retestez le bruit de fond.",
             "Miciri : Le gain était bas cette fois, donc le résultat du bruit de fond est incertain. " +
-                "Après réglage, retestez le gain et le bruit de fond.",
+                "Réglez le gain, puis retestez le bruit de fond.",
             "Miciri : À ajuster en priorité. Aucun audio n’arrive : vérifiez d’abord le micro et l’entrée.",
             "Miciri : ",
         ],
@@ -1350,6 +1350,16 @@ run.eq(
             DOUBT_CARDS.slice(from),
             `${scene}：底噪、房混、直混比写存疑，电流声、喷麦、齿音、口水音、指向不标`,
         );
+        // 报告的卡只写“存疑”：卡顶是“存疑”，不写结论，也不带结果页才有的原因（卡底据此只写“存疑”两个字）
+        for (const id of DOUBT_CARDS.slice(from)) {
+            const plain = core.cardOf(id, s, { ...s.results });
+            const note = id === "noise" && scene === "doubtLow" ? { note: { key: "report.cd.noise.toolow" } } : {};
+            run.eq(
+                core.cardOf(id, s),
+                { ...plain, word: "flow.w.doubt", tone: "gray", doubt: true, ...note },
+                `${scene} ${id}：报告的卡写存疑，不写结论和原因`,
+            );
+        }
         run.eq(
             [m.warn.key, m.warn.vars.items.words],
             [key, ITEMS.slice(from)],

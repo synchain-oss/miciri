@@ -433,6 +433,7 @@ export const DOC_UI_QUOTES = [
     ["docs/USER_GUIDE.md", "en", "Adjust the gain", "flow.gate.fix"],
     ["docs/USER_GUIDE.md", "en", "Continue anyway", "flow.gate.go"],
     ["docs/USER_GUIDE.md", "en", "Uncertain", "flow.w.doubt"],
+    ["docs/USER_GUIDE.md", "en", "Uncertain: gain too low", "flow.cf.doubt.low"],
     ["docs/KNOWN_ISSUES.md", "en", "1/N words over the minimum standard line", "flow.cd.plosive.over.h"],
     ["docs/USER_GUIDE.zh-CN.md", "zh", "做了调整？", "report.acts"],
     ["docs/USER_GUIDE.zh-CN.md", "zh", "我调了增益", "report.chg.gain"],
@@ -444,6 +445,8 @@ export const DOC_UI_QUOTES = [
     ["docs/USER_GUIDE.zh-CN.md", "zh", "去调增益", "flow.gate.fix"],
     ["docs/USER_GUIDE.zh-CN.md", "zh", "仍要继续", "flow.gate.go"],
     ["docs/USER_GUIDE.zh-CN.md", "zh", "存疑", "flow.w.doubt"],
+    ["docs/USER_GUIDE.zh-CN.md", "zh", "存疑：增益过低", "flow.cf.doubt.low"],
+    ["docs/USER_GUIDE.zh-CN.md", "zh", "存疑：增益偏低", "flow.cf.doubt.quiet"],
     ["docs/KNOWN_ISSUES.md", "zh", "1/N 个字超过最低标准线", "flow.cd.plosive.over.h"],
 ];
 /** @returns {string[]} 问题列表；空表表示这条引文在文件里、并且和词条一致 */
@@ -610,13 +613,13 @@ for (const d of parts) for (const l of Object.keys(allDict)) Object.assign(allDi
 for (const l of ["zh", "en", "fr"])
     for (const k of SENTENCE_SUFFIX_EXEMPT)
         run.check(allDict[l][k] && !SENT_END[l].test(allDict[l][k]), `${l} ${k}：维护者定稿不写句号`);
-// 底噪的读数要用增益步量到的说话电平：增益偏低或过低时只重测底噪，结果仍不准，几处提示都要写两步
-const RETEST_BOTH = {
-    zh: /重测增益和底噪/,
-    en: /re-test (?:the )?gain and (?:the )?noise floor/i,
-    fr: /retestez (?:le )?gain et (?:le )?bruit de fond/i,
+// 增益偏低或过低时，几处提示都写同样两件事：先把增益调好，再重测底噪。增益自己的重测由旁边的“重测增益和底噪”带上，句子里不写
+const ADJUST_THEN_RETEST = {
+    zh: /请调好增益后重测底噪/,
+    en: /adjust (?:the gain|it), then re-test (?:the )?noise floor/i,
+    fr: /réglez(?: le gain|-le), puis retestez le bruit de fond/i,
 };
-for (const [l, re] of Object.entries(RETEST_BOTH))
+for (const [l, re] of Object.entries(ADJUST_THEN_RETEST))
     for (const k of [
         "flow.qr.lowgain",
         "flow.qr.toolowgain",
@@ -624,17 +627,28 @@ for (const [l, re] of Object.entries(RETEST_BOTH))
         "report.cd.noise.toolow",
         "report.fx.lowgain",
     ])
-        run.check(re.test(allDict[l][k]), `${l} ${k}：增益偏低时请用户重测增益和底噪两步`);
+        run.check(re.test(allDict[l][k]), `${l} ${k}：增益偏低时请用户先调好增益，再重测底噪`);
+// 报告顶部说增益是哪一档的标题：写明要调的是增益，不只说音量
+for (const [l, name] of Object.entries({ zh: "输入音量增益（Gain）", en: "the input gain", fr: "le gain d’entrée" }))
+    for (const band of ["toolow", "low", "high", "toohigh"])
+        run.check(
+            allDict[l][`report.fx.gain.${band}.h`].includes(name),
+            `${l} report.fx.gain.${band}.h：写明要调的是“${name}”`,
+        );
 // 偏低与过低、偏高与过高是两档：写到增益是哪一档的句子，用的词和增益卡、档位图上的一致，不混用
 const GAIN_BAND_TEXT = [
     [
         "flow.w.low",
         "flow.w.toolow",
-        ["flow.qr.lowgain", "report.cd.noise.low", "report.fx.lowgain", "report.fx.gain.low.h"],
+        ["flow.qr.lowgain", "flow.cf.doubt.quiet", "report.cd.noise.low", "report.fx.lowgain", "report.fx.gain.low.h"],
     ],
-    ["flow.w.toolow", "flow.w.low", ["flow.qr.toolowgain", "report.cd.noise.toolow", "report.fx.gain.toolow.h"]],
+    [
+        "flow.w.toolow",
+        "flow.w.low",
+        ["flow.qr.toolowgain", "flow.cf.doubt.low", "report.cd.noise.toolow", "report.fx.gain.toolow.h"],
+    ],
     ["flow.w.hot", "flow.w.over", ["report.fx.gain.high.h"]],
-    ["flow.w.over", "flow.w.hot", ["report.fx.gain.toohigh.h"]],
+    ["flow.w.over", "flow.w.hot", ["flow.cf.doubt.high", "report.fx.gain.toohigh.h"]],
 ];
 for (const l of ["zh", "en", "fr"])
     for (const [own, other, keys] of GAIN_BAND_TEXT)
@@ -644,6 +658,22 @@ for (const l of ["zh", "en", "fr"])
             run.check(text.includes(a), `${l} ${k}：写的是增益卡上的“${a}”`);
             run.check(!(b.includes(a) ? text : text.replaceAll(a, "")).includes(b), `${l} ${k}：没有写成另一档“${b}”`);
         }
+// 结果页卡底的“可能削波”和增益卡同一个说法；已经削波的那句不带“可能”
+for (const l of ["zh", "en", "fr"]) {
+    const [maybe, clip, card] = ["flow.cf.doubt.flat", "flow.cf.doubt.clip", "flow.w.clip.maybe"].map((k) =>
+        allDict[l][k].toLowerCase(),
+    );
+    run.check(maybe.endsWith(card), `${l} flow.cf.doubt.flat：写的是增益卡上的“${card}”`);
+    run.check(!clip.includes(card), `${l} flow.cf.doubt.clip：不写成“${card}”`);
+}
+// 存疑的摘要：比平常的那条只多一个“存疑”，用的就是卡上的那个词
+for (const l of ["zh", "en", "fr"])
+    for (const k of ["flow.sum.quiet", "flow.sum.room"])
+        run.eq(
+            allDict[l][`${k}.doubt`].replace(` · ${allDict[l]["flow.w.doubt"].toLowerCase()}`, ""),
+            allDict[l][k],
+            `${l} ${k}.doubt：只多一个存疑`,
+        );
 for (const q of DOC_UI_QUOTES)
     run.eq(
         docQuoteProblems(readText(ROOT, q[0]), allDict, q),

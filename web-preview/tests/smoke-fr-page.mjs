@@ -31,6 +31,7 @@ if (!findBrowser()) run.skip(NO_BROWSER_HINT);
 const { SCENES, restoredFrom, withBadGain } = await import(
     pathToFileURL(path.join(ROOT, "web-preview/mock/report-fixtures.js")).href
 );
+const { default: flowStrings } = await import(pathToFileURL(path.join(ROOT, "web/app/flow/flow-strings.js")).href);
 
 const FD = "document.getElementById('frame').contentDocument";
 const M = "window.__MICIRI_MOCK__";
@@ -383,15 +384,23 @@ try {
         await goStep(id);
         await scan(`结果页（${id}）`);
     }
-    // 增益没过关时三步的结果页：多一条说明，写明哪一项存疑
-    for (const kind of ["high", "stale"]) {
-        await setGain(withBadGain(goodGain, kind));
+    // 增益没过关时三步的结果页：多一条说明，卡底写明为什么存疑；每种原因一句
+    for (const kind of ["low", "high", "clip", "flat", "stale", "before", "untested"]) {
+        if (kind === "before") {
+            await setGain(goodGain);
+            await mutate(`for (const id of ["quiet", "room", "position"]) s.steps[id].badGain = true;`);
+        } else if (kind === "untested") await mutate(`delete s.results.gain;`);
+        else await setGain(withBadGain(goodGain, kind));
         for (const id of ["quiet", "room", "position"]) {
             await goStep(id);
-            await page.waitFor(`!!${q('[data-part="gain-doubt"]')}`, { label: `${kind}：${id} 结果页的说明` });
+            await page.waitFor(
+                `${q(".res .rc__conf")}?.textContent.trim() === ${JSON.stringify(flowStrings.fr[`flow.cf.doubt.${kind}`])}`,
+                { label: `${kind}：${id} 结果页的卡底写原因` },
+            );
             await scan(`结果页（${id}，增益 ${kind}，存疑）`);
         }
     }
+    await mutate(`for (const id of ["quiet", "room", "position"]) s.steps[id].badGain = false;`);
     await setGain(goodGain);
     // 左栏结果标记的字不能伸出左栏卡片：标签列的宽度是固定的，法语的标签更长（量的是文字框，不是裁切）
     const labelsOutside = await page.eval(

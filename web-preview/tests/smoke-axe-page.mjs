@@ -243,6 +243,8 @@ try {
             ["增益警告页（没测过）", "gateUntested", "quiet", '[data-part="gate"]'],
             ["增益结果页（削波）", "gateClip", "gain", '[data-part="gain-gate"]'],
             ["房混结果页（存疑）", "doubtHigh", "room", '[data-part="gain-doubt"]'],
+            ["底噪结果页（存疑，没测过增益）", "doubtUntested", "quiet", '[data-part="gain-doubt"]'],
+            ["距离结果页（存疑，增益调好之前测的）", "doubtBefore", "position", '[data-part="gain-doubt"]'],
             ["报告页（存疑）", "doubtHigh", "report", '[data-part="fix-warn"]'],
         ]) {
             await page.goto(`${server.url}/web-preview/index.html?lang=${lang}&scene=${scene}&page=${at}`);

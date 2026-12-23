@@ -548,6 +548,11 @@ function buildMissingRoom() {
             want.map(() => [key, "flow.w.doubt"]),
             `${scene}：原因写在说明的最前面，卡上是存疑`,
         );
+        run.eq(
+            noted.map((id) => [Object.keys(detailOf(id, s).notes[0]), "doubtWhy" in detailOf(id, s).card]),
+            want.map(() => [["key", "vars"], false]),
+            `${scene}：详情和报告的卡一样只写存疑，不带结果页的原因和颜色`,
+        );
     }
     const low = withSection(SCENES.ready(), "gain", { band: "quiet", tone: "amber" });
     run.eq(

@@ -707,7 +707,8 @@ try {
     run.eq(await page.eval(`${FD}.querySelectorAll(".rc").length`), 2, "安静：两张结果卡");
     await checkLegibility(run, page, FD, "安静结果页");
     const noiseNums = await text('[data-card="noise"] .rc__nums');
-    // 卡底部的可信度：增益合适写“可信”（绿），增益偏低写“存疑”（灰），和卡顶的结论一致
+    const noiseWord = await text('[data-card="noise"] .rc__word');
+    // 卡底部的可信度：增益合适写“可信”（绿），增益偏低写“存疑”加原因（灰）；卡顶照常写结论
     const noiseConf = async () => [
         await text('[data-card="noise"] .rc__conf'),
         await page.eval(`${q('[data-card="noise"] .rc__conf .sc-dot')}.dataset.tone`),
@@ -724,10 +725,10 @@ try {
     );
     run.eq(
         [await text('[data-card="noise"][data-tone="gray"] .rc__word'), await text('[data-card="noise"] .rc__nums')],
-        ["存疑", noiseNums],
-        "底噪卡灰色存疑，读数不变",
+        [noiseWord, noiseNums],
+        "底噪卡变灰，结论词和读数不变",
     );
-    run.eq(await noiseConf(), ["存疑", "gray"], "增益偏低：底噪卡底部写存疑、灰色");
+    run.eq(await noiseConf(), ["存疑：增益偏低", "gray"], "增益偏低：底噪卡底部写存疑和原因、灰色");
     run.check((await text(".res .pn__cta")).includes("重测增益和底噪"), "警告配有重测增益和底噪按钮");
     await call(`mutate((s) => { s.results.gain.band = "good"; })`);
     await page.waitFor(`!${q(warning)}`, { label: "增益正常后没有警告" });
@@ -854,9 +855,9 @@ try {
     );
     run.eq(cardsAfter.slice(1, 3), cardsBefore.slice(1, 3), "调过增益：喷麦、口水音的卡片不过期，颜色（档位）不变");
     run.eq(
-        [cardsAfter[0], await text('.rc[data-card="dr"] .rc__word')],
-        ["dr:fresh:gray", "存疑"],
-        "调过增益：直混比的卡片不过期，但增益还没重测，结论写存疑、灰色",
+        [cardsAfter[0], await text('.rc[data-card="dr"] .rc__word'), await text('.rc[data-card="dr"] .rc__conf')],
+        ["dr:fresh:gray", "优秀", "存疑：增益需要重测"],
+        "调过增益：直混比的卡片不过期，照常写结论；增益还没重测，卡变灰，卡底写存疑和原因",
     );
     run.check(
         cardsBefore.slice(0, 3).every((c) => /^\w+:fresh:/.test(c)),

@@ -2,13 +2,15 @@
 //
 // 增益警告页冒烟（无头浏览器）：增益没过关（没测过、过期、过低、过高、削波）时，底噪、房混、距离三步的“开始”先过一页警告。
 //   ① 警告页：三步都换成它，标题按原因分三种，正文相同；没有开始按钮，不调 startStep；连接、指向、增益不受影响；偏低、偏高不锁；
-//      两个按钮一样大、颜色不同；步骤条上三步各有小锁，读屏名称也说；中英法文都放得下、对比度够；中文正文不把步骤名拆成两行；
+//      两个按钮一样大、颜色不同；没测过、过期是琥珀，其余是红，两种都醒目、对比度够；步骤条上三步各有小锁，读屏名称也说；
+//      中英法文都放得下；中文正文不把步骤名拆成两行；
 //   ② “去调增益”：过低、过高、削波去增益的结果页，没测过、过期去增益的准备页；
 //   ③ “仍要继续”：停在这一步的准备页、不直接开始，三步一起解锁，小锁消失；重测增益、报告“我调了增益”之后重新锁上；
 //   ④ 关窗重开还记得；换一个插件实例不记得；旧的原生端不带 gainAck 时在本窗口内照样记得；
 //   ⑤ 增益结果页：没过关时显示同样的警告和两个按钮，“要调多少”照旧在，最后一条建议不贴着按钮，“仍要继续”记下之后去下一步；
-//   ⑥ 测过的结果照常能看，写存疑；结果页上点“重新测试”先到警告页；没有声音时照旧不能开始；
-//   ⑦ 报告：顶部只有一条红色说明、写明哪些结果存疑；复制的文字也写；从报告发起的重测先到警告页，
+//   ⑥ 测过的结果照常能看：结论词和读数不变，卡变灰，卡底写“存疑：”加原因，说明条按原因分红和琥珀；别的卡不标；
+//      结果页上点“重新测试”先到警告页；没有声音时照旧不能开始；
+//   ⑦ 报告：卡上只写“存疑”，顶部只有一条红色说明、写明哪些结果存疑；复制的文字也写；从报告发起的重测先到警告页，
 //      “去调增益”把增益排到前面，队列一步不丢，增益做完仍不合格就再显示警告；增益调好之后，之前测的结果仍写存疑，重测完才去掉。
 // 没有浏览器时整套跳过（退出码 2），不是通过。
 //
@@ -41,6 +43,8 @@ const TITLE = {
     high: "flow.gate.t",
     clip: "flow.gate.t",
 };
+// 警告的颜色：没测过、过期是琥珀，测出来不合格是红
+const TONE = { untested: "amber", stale: "amber", low: "red", high: "red", clip: "red" };
 const win = { width: DESIGN.shell.w, height: DESIGN.shell.h };
 
 const server = await startStaticServer(ROOT);
@@ -131,6 +135,29 @@ try {
             return (a + 0.05) / (b + 0.05);
         })()`);
     };
+    // 一块的左边框和它外面 6 px 处的画面：两处颜色的对比度，看得出框就大于 1
+    const edgeContrast = async (sel) => {
+        const clip = await page.eval(`(() => {
+            const f = document.getElementById("frame").getBoundingClientRect();
+            const r = ${q(sel)}.getBoundingClientRect();
+            return { x: Math.round(f.x + r.x) - 6, y: Math.round(f.y + r.y + r.height / 2), width: 12, height: 1 };
+        })()`);
+        const shot = await page.send("Page.captureScreenshot", { format: "png", clip: { ...clip, scale: 1 } });
+        return page.eval(`(async () => {
+            const img = new Image();
+            img.src = "data:image/png;base64,${shot.data}";
+            await img.decode();
+            const c = document.createElement("canvas");
+            c.width = img.width; c.height = img.height;
+            const g = c.getContext("2d");
+            g.drawImage(img, 0, 0);
+            const lum = (x) => [...g.getImageData(x, 0, 1, 1).data].slice(0, 3).map((v) => v / 255)
+                .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+                .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+            const [a, b] = [lum(7), lum(0)].sort((x, y) => y - x);
+            return (a + 0.05) / (b + 0.05);
+        })()`);
+    };
     // 一段文字里被拆成两行的步骤名（底噪、房混、距离）：逐字量位置，词里前后两个字不在同一行就记下来
     const splitNames = (sel) =>
         page.eval(`(() => {
@@ -184,6 +211,7 @@ try {
                     [reason, s[TITLE[reason]], s["flow.gate.body"]],
                     `${label}：标题按原因，正文相同`,
                 );
+                run.eq(await page.eval(`${q(".gate__box")}.dataset.tone`), TONE[reason], `${label}：警告的颜色按原因`);
                 run.eq(
                     [await text(FIX), await text(GO), await exists('[data-part="cta"]')],
                     [s["flow.gate.fix"], s["flow.gate.go"], false],
@@ -243,21 +271,6 @@ try {
                 `${scene}：增益卡写同样的词、同样的颜色`,
             );
         }
-    // 两个按钮一样大，颜色不同；标题比别的页面的正文大得多
-    await open("gateLow");
-    const look = await page.eval(`(() => {
-        const [a, b] = [${q(FIX)}, ${q(GO)}].map((e) => [e.getBoundingClientRect(), getComputedStyle(e)]);
-        const box = getComputedStyle(${q(".gate__box")});
-        return {
-            same: Math.abs(a[0].width - b[0].width) < 1 && Math.abs(a[0].height - b[0].height) < 1,
-            bg: a[1].backgroundImage !== b[1].backgroundImage,
-            title: parseFloat(getComputedStyle(${q(".gate__box .pn__title")}).fontSize),
-            border: parseFloat(box.borderTopWidth),
-            icon: ${q(".gate__ic svg")}.getBoundingClientRect().width,
-        };
-    })()`);
-    run.eq([look.same, look.bg], [true, true], "两个按钮一样大，主按钮颜色不同");
-    run.check(look.title >= 24 && look.icon >= 32 && look.border >= 2, `警告够醒目：${JSON.stringify(look)}`);
     // 警告的字和两个按钮：对比度都过 4.5:1
     const readable = async (sels, label) => {
         for (const sel of sels) {
@@ -265,7 +278,46 @@ try {
             run.check(ratio >= 4.5, `${label}：${sel} 的对比度 ${ratio.toFixed(2)} ≥ 4.5`);
         }
     };
-    await readable([".gate__box .pn__title", ".gate__box .pn__lead", FIX, GO], "警告页");
+    // 两个按钮一样大，颜色不同；标题比别的页面的正文大得多。
+    // 红、琥珀两种都要够醒目：大小一样，图标（对它的圆底）过 3:1，边框和卡片外面分得开
+    const looks = {};
+    for (const [scene, tone] of [
+        ["gateUntested", "amber"],
+        ["gateLow", "red"],
+    ]) {
+        await open(scene);
+        const look = await page.eval(`(() => {
+            const [a, b] = [${q(FIX)}, ${q(GO)}].map((e) => [e.getBoundingClientRect(), getComputedStyle(e)]);
+            const e = ${q(".gate__box")};
+            const box = getComputedStyle(e);
+            const { width, height } = e.getBoundingClientRect();
+            return {
+                same: Math.abs(a[0].width - b[0].width) < 1 && Math.abs(a[0].height - b[0].height) < 1,
+                bg: a[1].backgroundImage !== b[1].backgroundImage,
+                size: [width, height].map(Math.round),
+                title: parseFloat(getComputedStyle(${q(".gate__box .pn__title")}).fontSize),
+                border: parseFloat(box.borderTopWidth),
+                icon: ${q(".gate__ic svg")}.getBoundingClientRect().width,
+                colors: [box.borderTopColor, box.backgroundImage, getComputedStyle(${q(".gate__ic")}).color,
+                    getComputedStyle(${q(".gate__box .pn__title")}).color],
+            };
+        })()`);
+        looks[tone] = look;
+        run.eq([look.same, look.bg], [true, true], `${tone} 警告页：两个按钮一样大，主按钮颜色不同`);
+        run.check(
+            look.title >= 24 && look.icon >= 32 && look.border >= 2,
+            `${tone} 警告够醒目：${JSON.stringify(look)}`,
+        );
+        const [icon, edge] = [await contrast(".gate__ic"), await edgeContrast(".gate__box")];
+        run.check(icon >= 3, `${tone} 警告的图标：对比度 ${icon.toFixed(2)} ≥ 3`);
+        run.check(edge >= 1.4, `${tone} 警告的边框和卡片外面：对比度 ${edge.toFixed(2)} ≥ 1.4`);
+        await readable([".gate__box .pn__title", ".gate__box .pn__lead", FIX, GO], `${tone} 警告页`);
+    }
+    run.eq(looks.amber.size, looks.red.size, "两种颜色的警告一样大");
+    run.check(
+        looks.amber.colors.every((c, i) => c !== looks.red.colors[i]),
+        `边框、底色、图标、标题的颜色都不同：${JSON.stringify([looks.amber.colors, looks.red.colors])}`,
+    );
     for (const id of ["connect", "direction", "gain"]) {
         await goStep(id);
         run.check((await at())?.[0] !== "gate", `过低：${id} 不锁`);
@@ -321,7 +373,11 @@ try {
     await click(START);
     await runStep("position", "知悉后开始");
     run.eq(await started(), ["position"], "知悉后点开始才开始测");
-    run.eq(await text('.rc[data-card="dr"] .rc__word'), S.zh["flow.w.doubt"], "增益没调好时测的距离写存疑");
+    run.eq(
+        [await text('.rc[data-card="dr"] .rc__word'), await text('.rc[data-card="dr"] .rc__conf')],
+        [S.zh["flow.w.v.good"], S.zh["flow.cf.doubt.high"]],
+        "增益没调好时测的距离：照常写结论，卡底写存疑和原因",
+    );
     // 重测增益，仍然过高：按新结果重新判断
     await call(`sim.setGain({ band: "too-loud", tone: "red" })`);
     await goStep("gain");
@@ -423,6 +479,13 @@ try {
                 `${label}：同样的警告`,
             );
             run.eq(
+                await page.eval(
+                    `(() => { const n = ${q('[data-part="gain-gate"]')}; return [n.dataset.tone, n.classList.contains("sc-banner--red")]; })()`,
+                ),
+                ["red", true],
+                `${label}：测出来不合格，警告是红的`,
+            );
+            run.eq(
                 await page.eval(`[...${FD}.querySelectorAll(".pn__cta .sc-btn")].map((b) => b.textContent.trim())`),
                 [s["flow.btn.retest.here"], s["flow.gate.go"]],
                 `${label}：主按钮是重新测试，另一个是仍要继续`,
@@ -458,45 +521,126 @@ try {
     run.eq([await started(), await locks()], [[], []], "增益结果页的“仍要继续”：记下已知悉，不直接开始");
 
     // ---- ⑥ 已经测过的结果 ----
-    for (const [scene, key] of [
-        ["doubtUntested", "flow.doubt.untested"],
-        ["doubtStale", "flow.doubt.stale"],
-        ["doubtHigh", "flow.doubt.bad"],
-        ["doubtClip", "flow.doubt.bad"],
-        ["doubtBefore", "flow.doubt.before"],
-    ]) {
-        for (const [id, card, others] of [
-            ["quiet", "noise", ["hum"]],
-            ["room", "room", []],
-            ["position", "dr", ["plosive", "sib", "mouth"]],
+    // 一张卡从上到下：颜色、结论词、可信度那一行和它的圆点
+    const face = (card) =>
+        page.eval(`(() => {
+            const c = ${FD}.querySelector('.rc[data-card="${card}"]');
+            const conf = c.querySelector(".rc__conf");
+            return [c.dataset.tone, c.querySelector(".rc__word").textContent.trim(), conf.textContent.trim(),
+                conf.querySelector(".sc-dot").dataset.tone];
+        })()`);
+    const buttonsInside = () =>
+        page.eval(
+            `(() => { const p = ${q(".panel.res")}.getBoundingClientRect(); return [...${FD}.querySelectorAll(".pn__cta .sc-btn")].every((b) => b.getBoundingClientRect().bottom <= p.bottom - 8); })()`,
+        );
+    const banner = '[data-part="gain-doubt"]';
+    for (const lang of ["zh", "en", "fr"]) {
+        const s = S[lang];
+        for (const [scene, why, tone, key] of [
+            ["doubtUntested", "untested", "amber", "flow.doubt.untested"],
+            ["doubtStale", "stale", "amber", "flow.doubt.stale"],
+            ["doubtBefore", "before", "amber", "flow.doubt.before"],
+            ["doubtLow", "low", "red", "flow.doubt.bad"],
+            ["doubtHigh", "high", "red", "flow.doubt.bad"],
+            ["doubtClip", "clip", "red", "flow.doubt.bad"],
+            ["doubtFlat", "flat", "red", "flow.doubt.bad"],
+            ["doubtLow", "quiet", "red", "flow.qr.lowgain"],
         ]) {
-            // 报过调增益：底噪跟着过期了，写已过期，不写存疑
-            if (scene === "doubtStale" && id === "quiet") continue;
-            await open(scene, `&page=${id}`);
-            const label = `${scene} ${id} 结果页`;
-            run.eq(
-                [await at(), await text(`.rc[data-card="${card}"] .rc__word`)],
-                [["result", id], S.zh["flow.w.doubt"]],
-                `${label}：照常能看，写存疑`,
-            );
-            const words = await page.eval(
-                `${JSON.stringify(others)}.map((k) => ${FD}.querySelector('.rc[data-card="' + k + '"] .rc__word').textContent.trim())`,
-            );
-            run.check(!words.includes(S.zh["flow.w.doubt"]), `${label}：别的卡不标存疑（${words}）`);
-            const head = S.zh[key].split("{")[0];
-            run.check((await text('[data-part="gain-doubt"]'))?.startsWith(head), `${label}：写明为什么存疑`);
-            run.eq(await pageLayoutProblems(page, FD, win), [], `${label}：不溢出、不重叠`);
-            // 报过调增益：齿音跟着过期，距离那一步算过期，和底噪一样画锁
-            run.eq(
-                await locks(),
-                scene === "doubtStale" ? ["quiet", "position"] : [],
-                `${label}：有有效结果的步骤不画锁`,
-            );
+            await open(scene, `&page=quiet&lang=${lang}`);
+            // 偏低没有单独的场景：把过低改成偏低
+            if (why === "quiet") {
+                await call(`mutate((s) => { s.results.gain.band = "quiet"; })`);
+                await page.waitFor(`${q(banner)}?.textContent === ${JSON.stringify(s[key])}`, {
+                    label: `${lang}：换成偏低的说明`,
+                });
+            }
+            for (const [id, card, word, others] of [
+                ["quiet", "noise", "flow.w.snr.good", ["hum"]],
+                ["room", "room", "flow.w.normal", []],
+                ["position", "dr", "flow.w.v.good", ["plosive", "sib", "mouth"]],
+            ]) {
+                // 报过调增益：底噪跟着过期了，写已过期，不写存疑；偏低只影响底噪
+                if (why === "stale" && id === "quiet") continue;
+                if (why === "quiet" && id !== "quiet") continue;
+                await goStep(id);
+                const label = `${lang} ${why} ${id} 结果页`;
+                run.eq(
+                    [await at(), await face(card)],
+                    [
+                        ["result", id],
+                        ["gray", s[word], s[`flow.cf.doubt.${why}`], "gray"],
+                    ],
+                    `${label}：照常写结论，卡是灰的，卡底写存疑和原因`,
+                );
+                const rest = [];
+                for (const k of others) rest.push(await face(k));
+                run.check(
+                    rest.every(([, , conf]) => !conf.startsWith(s["flow.cf.doubt"])),
+                    `${label}：别的卡不标存疑（${JSON.stringify(rest)}）`,
+                );
+                const note = id === "quiet" && why === "low" ? s["flow.qr.toolowgain"] : s[key].split("{")[0];
+                run.check((await text(banner))?.startsWith(note), `${label}：写明为什么存疑`);
+                run.eq(
+                    await page.eval(
+                        `(() => { const b = ${q(banner)}; return [b.dataset.tone, b.classList.contains("sc-banner--red"), b.getAttribute("role"), b.getAttribute("aria-label")]; })()`,
+                    ),
+                    [tone, tone === "red", "note", s["flow.qr.warning"]],
+                    `${label}：说明条的颜色按原因，读屏名称不变`,
+                );
+                run.eq(await pageLayoutProblems(page, FD, win), [], `${label}：不溢出、不重叠`);
+                run.check(await buttonsInside(), `${label}：按钮在卡片里`);
+                await checkLegibility(run, page, FD, label);
+                if (lang !== "zh") continue;
+                // 报过调增益：齿音跟着过期，距离那一步算过期，和底噪一样画锁
+                run.eq(await locks(), why === "stale" ? ["quiet", "position"] : [], `${label}：有有效结果的步骤不画锁`);
+            }
         }
     }
+    // 叠卡上面露出的那张摘要：结论词、读数，后面写存疑
+    await open("doubtHigh", "&page=room");
+    run.eq(
+        await page.eval(`${q('.stk__peek[data-pos="up"] .stk__sum')}.textContent`),
+        "优秀 47.6 dB(A) · 存疑 · 电流声 0.0 dB",
+        "底噪的摘要：照常写结论，后面写存疑",
+    );
+    await readable([`${banner} .sc-banner__text`], "红色的说明条");
+    await open("doubtBefore", "&page=room");
+    await readable([`${banner} .sc-banner__text`], "琥珀色的说明条");
+    // 结论和说明都最长的几页：房混严重（说明两行）、底噪又要重测（卡底三行）、四项都较差，三种语言都放得下
+    for (const lang of ["zh", "en", "fr"])
+        for (const [id, edit, word] of [
+            [
+                "room",
+                `Object.assign(s.results.reverb, { band: "very-boomy", tone: "red", tMidSec: 1.12 })`,
+                "flow.w.verymixed",
+            ],
+            ["quiet", `s.results.deviceProcessing = { detected: true, longestZeroMs: 180 }`, "flow.w.snr.good"],
+            [
+                "position",
+                `for (const k of ["directRatio", "plosive", "sibilance", "click"]) Object.assign(s.results[k], { severity: "heavy", tone: "red" })`,
+                "flow.w.v.poor",
+            ],
+        ]) {
+            const card = { quiet: "noise", room: "room", position: "dr" }[id];
+            const label = `${lang} ${id} 结果页（文字最长）`;
+            await open("doubtBefore", `&page=${id}&lang=${lang}`);
+            await call(`mutate((s) => { ${edit}; })`);
+            await page.waitFor(
+                id === "quiet"
+                    ? `${q(".rc[data-card='noise'] .rc__conf")}.dataset.ok === "0"`
+                    : `${q(`.rc[data-card="${card}"] .rc__word`)}.textContent.trim() === ${JSON.stringify(S[lang][word])}`,
+                { label },
+            );
+            const [tone, w, conf] = await face(card);
+            run.eq([tone, w], ["gray", S[lang][word]], `${label}：照常写结论，卡是灰的`);
+            run.check(conf.endsWith(S[lang]["flow.cf.doubt.before"]), `${label}：卡底写存疑和原因（${conf}）`);
+            run.eq(await pageLayoutProblems(page, FD, win), [], `${label}：不溢出、不重叠`);
+            run.check(await buttonsInside(), `${label}：按钮在卡片里`);
+            await checkLegibility(run, page, FD, label);
+        }
     // 说明最长的一种底噪结果（有电流声）：多了一条说明和“重测增益和底噪”，按钮仍在卡片里
     for (const lang of ["zh", "en", "fr"])
-        for (const scene of ["doubtLow", "doubtHigh"]) {
+        for (const scene of ["doubtLow", "doubtHigh", "doubtUntested", "doubtBefore"]) {
             await open(scene, `&page=quiet&lang=${lang}`);
             await page.eval(
                 `import("/web-preview/mock/results.js").then((m) => (${M}.mutate((s) => { Object.assign(s.results, m.resultsFor("quiet")); }), 1))`,
@@ -505,12 +649,7 @@ try {
                 label: `${lang} ${scene}：有建议`,
             });
             run.eq(await pageLayoutProblems(page, FD, win), [], `${lang} ${scene}：有电流声的底噪结果页不溢出`);
-            run.check(
-                await page.eval(
-                    `(() => { const p = ${q(".panel.res")}.getBoundingClientRect(); return [...${FD}.querySelectorAll(".pn__cta .sc-btn")].every((b) => b.getBoundingClientRect().bottom <= p.bottom - 8); })()`,
-                ),
-                `${lang} ${scene}：按钮在卡片里`,
-            );
+            run.check(await buttonsInside(), `${lang} ${scene}：按钮在卡片里`);
         }
     await open("doubtHigh", "&page=room");
     await click(".pn__cta .sc-btn:not(.sc-btn--cta)");
@@ -544,6 +683,25 @@ try {
                 ],
                 [[!stale, true, true], stale],
                 `${label}：${stale ? "底噪写已过期，" : "底噪、"}房混、直混比写存疑`,
+            );
+            // 报告的卡底只写“存疑”，原因在顶部那一条；顶部一律是红的，不跟着结果页分颜色
+            run.eq(
+                await page.eval(
+                    `["noise", "room", "dr"].map((k) => ${FD}.querySelector('.rp .rc[data-card="' + k + '"]')).map((c) => [c.dataset.tone, c.querySelector(".rc__conf").textContent.trim()])`,
+                ),
+                [
+                    ["gray", S[lang][stale ? "flow.cf.stale" : "flow.cf.doubt"]],
+                    ["gray", S[lang]["flow.cf.doubt"]],
+                    ["gray", S[lang]["flow.cf.doubt"]],
+                ],
+                `${label}：卡是灰的，卡底只写存疑，不写原因`,
+            );
+            run.eq(
+                await page.eval(
+                    `(() => { const b = ${q('.rp [data-part="fix-warn"]')}; return [b.dataset.tone, b.classList.contains("sc-banner--red")]; })()`,
+                ),
+                ["red", true],
+                `${label}：顶部的说明是红的`,
             );
             run.eq(
                 await page.eval(
