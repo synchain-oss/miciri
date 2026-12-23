@@ -5,6 +5,7 @@
 
 import {
     STEP_SECTIONS,
+    badGainNow,
     bandwidthLevels,
     expireResults,
     resultsFor,
@@ -149,8 +150,84 @@ function lowCutScene(highCutHz = 0) {
     return s;
 }
 
+/** 增益没过关的几种情形，名字同 flow-core 的 gainLock；flat 是疑似削顶（也算 clip），档位仍是合适、不进 fixes，原生最多给琥珀色。 */
+const BAD_GAIN = {
+    low: { truePeakDbfsL: -31.4, truePeakDbfsR: -31.4, band: "too-quiet", tone: "red" },
+    high: { truePeakDbfsL: -0.6, truePeakDbfsR: -0.6, band: "too-loud", tone: "red" },
+    clip: {
+        truePeakDbfsL: 0.8,
+        truePeakDbfsR: 0.8,
+        digitalClip: true,
+        digitalClipRunsL: 3,
+        digitalClipRunsR: 3,
+        band: "too-loud",
+        tone: "red",
+    },
+    flat: { maybeFlatTop: true, flatPlateauPeaksL: 6, flatPlateauPeaksR: 6, tone: "amber" },
+};
+
+/**
+ * 把快照里的增益改成没过关：没测过（untested）、过期（stale，做完各步之后才调的增益），或 BAD_GAIN 里的一种。
+ * 除了 stale，已经做完的底噪、房混、距离都当作是在这份增益下测的（badGain）。
+ */
+export function withBadGain(snap, kind) {
+    if (kind === "stale") return staled(snap, "gain");
+    const s = structuredClone(snap);
+    if (kind === "untested") {
+        delete s.results.gain;
+        s.steps.gain = { ...s.steps.gain, status: "idle", runs: 0, doneAtMs: 0, evidenceRev: 0 };
+        return markBadGain(s);
+    }
+    const fixes = kind === "clip" ? ["digital-clip"] : kind === "flat" ? [] : ["gain"];
+    return markBadGain({ ...withSection(s, "gain", BAD_GAIN[kind]), fixes });
+}
+
+/** 做完的各步都当作是在现在这份增益下测的。原地改，返回同一个对象。 */
+function markBadGain(s) {
+    for (const [id, step] of Object.entries(s.steps)) if (step.status !== "idle") step.badGain = badGainNow(s, id);
+    return s;
+}
+
+/** 只做完接通和增益，后面三步还没测；增益没过关时，点开它们看到的是警告页。 */
+export function gainOnly() {
+    const s = buildSnapshot();
+    s.connect.signalState = "ok";
+    s.steps.gain.status = "done";
+    s.steps.gain.runs = 1;
+    Object.assign(s.results, resultsFor("gain"));
+    return s;
+}
+
+/** 四步都做完，增益没过关。 */
+const doubted = (kind) => withBadGain(withEvidence(SCENES.ready()), kind);
+
+/** 增益现在合格了，底噪、房混、距离却是在那之前测的：当时增益过低，之后增益又重测了 times 次。 */
+export function doubtBefore(times = 1) {
+    const s = doubted("low");
+    const good = SCENES.ready();
+    s.results.gain = good.results.gain;
+    s.fixes = good.fixes;
+    s.previous = { gain: withResult("gain", times > 1 ? {} : BAD_GAIN.low) };
+    s.steps.gain.runs = 1 + times;
+    return s;
+}
+
 /** 场景：名字对应报告里的情形。 */
 export const SCENES = {
+    // 增益没过关：gate* 是后面三步还没测（警告页、步骤条小锁、增益自己的结果页），doubt* 是都测过了（结论存疑）
+    gateUntested: () => withBadGain(gainOnly(), "untested"),
+    gateStale: () => withBadGain(gainOnly(), "stale"),
+    gateLow: () => withBadGain(gainOnly(), "low"),
+    gateHigh: () => withBadGain(gainOnly(), "high"),
+    gateClip: () => withBadGain(gainOnly(), "clip"),
+    gateFlat: () => withBadGain(gainOnly(), "flat"),
+    doubtUntested: () => doubted("untested"),
+    doubtStale: () => doubted("stale"),
+    doubtLow: () => doubted("low"),
+    doubtHigh: () => doubted("high"),
+    doubtClip: () => doubted("clip"),
+    doubtFlat: () => doubted("flat"),
+    doubtBefore: () => doubtBefore(),
     bandwidthOk: () => sentenceScene(),
     bandwidthDark: () => sentenceScene({ hfRatioDb: -29, hfOverNoiseDb: 16, dark: true }),
     bandwidthLowCut: () => lowCutScene(),

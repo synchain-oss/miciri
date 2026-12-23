@@ -14,14 +14,22 @@
 // 四项分三档、档界是经验值，所以不占“最该改”。但结论不能和它们矛盾：第 5 条里四项有较差（原生给红）的卡时，
 // 顶部卡改成琥珀的“现在的结论”：位置有几项较差，动作是那几张卡的提示，主按钮重测位置。
 // 当前增益偏低、底噪存疑时，顶部的结论只确认房混，并用横幅提醒重测增益和底噪。
+// 增益没过关（或这几项是在增益调好之前测的）时，存疑的可能是底噪、房混、D/R 三项：不管落在上面哪一条，横幅都写明
+// 是哪几项、重测的按钮带上它们；顶部不拿存疑的读数当“最该改”，也不说“都合格”“可以录”（见 doubtModel 与 fixModel）。
 // 结果是工程里存的上次结果时（快照的 restored），页顶多一行说明测于何时（restoredModel）。
 
 import { kHz } from "../../shared/numfmt.js";
 import {
+    badGain,
     bandwidthCause,
     cardExtras,
     distanceReading,
+    doubtLine,
+    farHintHolds,
+    GAIN_LOCKED_STEPS,
+    gainDoubt,
     gainIsLow,
+    gainLock,
     isVoiceBandwidth,
     lowCutMessage,
     recDistance,
@@ -58,7 +66,7 @@ export const CHANGE_KINDS = ["gain", "position", "room"];
 /**
  * 用户说“我动过了”（reportChange）之后，哪几步的结果会标成过期，按步骤先后。和原生的过期规则、报告顶部卡里 report.fx.rs1
  * 到 rs3 的说法一致：调了增益过期的是增益与安静（齿音跟着过期，但不催用户重测一整步位置）；挪了位置多一个位置，
- * 房混与电流声的结论仍有效；换了房间全部过期。
+ * 房混与电流声不过期（房混在增益重测之前标存疑）；换了房间全部过期。
  */
 const CHANGE_STEPS = {
     gain: ["gain", "quiet"],
@@ -69,9 +77,25 @@ const CHANGE_STEPS = {
 const statusOf = (state, id) => (state.steps && state.steps[id] && state.steps[id].status) || "idle";
 const results = (state) => state.results || {};
 
-export function lowGainDoubt(state) {
-    const { noise, gain } = results(state);
-    return !!noise && !noise.stale && gainIsLow(gain);
+/**
+ * 底噪、房混、D/R 三项里哪几项存疑，都不存疑时返回 null：
+ *   steps  存疑的步骤，按先后；
+ *   past   其中测的时候增益就没过关的：增益调好了也还要重测。其余的等增益重测合格就不再存疑；
+ *   low    只是增益偏低、只影响底噪：结论照旧确认其余几项，只提醒重测增益和底噪；
+ *   lock   现在的增益没过关的原因（gainLock），过关了是 null；
+ *   warn   顶部横幅与复制结果写的那一句。
+ */
+export function doubtModel(state) {
+    const why = Object.fromEntries(GAIN_LOCKED_STEPS.map((id) => [id, gainDoubt(state, id)]));
+    const steps = GAIN_LOCKED_STEPS.filter((id) => why[id]);
+    if (!steps.length) return null;
+    const past = steps.filter((id) => badGain(state, id));
+    const lock = gainLock(state);
+    if (steps.every((id) => why[id] === "quiet"))
+        return { steps, past, low: true, lock, warn: act("report.fx.lowgain") };
+    // 增益偏低的底噪和更早测的房混同时存疑时，增益仍要调，按“没有调好”写；都是调好之前测的才写“之前测的”
+    const reason = lock || (steps.some((id) => why[id] === "quiet") ? "quiet" : "before");
+    return { steps, past, low: false, lock, warn: doubtLine(reason, steps) };
 }
 
 function highBandwidthNotice(bw) {
@@ -113,23 +137,26 @@ export function changeSteps(kind, state) {
 export function cardOf(id, state, from = results(state)) {
     const r = from;
     // 参考行与轻提示只属于当前结果：上次（previous）的卡不带建议
-    const x = cardExtras(state, from === state.results);
+    const now = from === state.results;
+    const x = cardExtras(state, now);
+    // 上次和过期的卡保留原结论；当前的卡与顶部横幅、结果页用同一个判定
+    const doubt = now && ["noise", "room", "dr"].includes(id) ? gainDoubt(state, STEP_OF[id]) : null;
     const built = {
         level: () => r.gain && resultCards.level(state, r.gain),
         noise: () => {
             if (!r.noise) return null;
-            // 上次和过期的卡保留原结论，当前底噪卡与顶部警告使用同一判定。
-            const lowGain = from === state.results && lowGainDoubt(state);
-            const card = resultCards.noise(r.noise, lowGain);
-            return lowGain ? { ...card, note: act("report.cd.noise.low") } : card;
+            const card = resultCards.noise(r.noise, doubt);
+            if (!doubt || !gainIsLow(r.gain)) return card;
+            const tooLow = r.gain.band === "too-quiet";
+            return { ...card, note: act(tooLow ? "report.cd.noise.toolow" : "report.cd.noise.low") };
         },
         hum: () => {
             if (!r.noise && !r.hum) return null;
             const c = resultCards.hum(r.hum);
             return r.hum ? c : { ...c, stale: !!r.noise.stale };
         },
-        room: () => r.reverb && resultCards.room(state, r.reverb),
-        dr: () => r.directRatio && resultCards.dr(r.directRatio, x),
+        room: () => r.reverb && resultCards.room(state, r.reverb, undefined, doubt),
+        dr: () => r.directRatio && resultCards.dr(r.directRatio, x, doubt),
         plosive: () => r.plosive && resultCards.plosive(r.plosive, x),
         sib: () => r.sibilance && resultCards.sib(r.sibilance, x),
         mouth: () => r.click && resultCards.mouth(r.click, x),
@@ -241,7 +268,7 @@ function verdictOf(st, shown, n, compared, hint, signs) {
  */
 export function distanceModel(state) {
     const d = results(state).distance;
-    const { shown, n } = distanceReading(d);
+    const { shown, n } = distanceReading(state);
     const st = !d ? "none" : d.stale ? "stale" : d.reliability === "retest" ? "low" : "fresh";
     const fresh = st === "fresh";
     const compared = fresh && COMPARED_KINDS.includes(shown);
@@ -323,6 +350,14 @@ function gainNumbers(state) {
     return { n: Math.round(Math.abs(b.targetPeakDbfs - peak)) };
 }
 
+/** 增益排在“最该改”时的标题：过低、偏低、偏高、过高各一句，词和增益卡、档位图上的一致。 */
+const GAIN_HEAD = {
+    "too-quiet": "report.fx.gain.toolow.h",
+    quiet: "report.fx.gain.low.h",
+    loud: "report.fx.gain.high.h",
+    "too-loud": "report.fx.gain.toohigh.h",
+};
+
 /** fixes 的一项到顶部卡的内容；不认识的项返回 null。 */
 function fixFor(item, state, p) {
     const r = results(state);
@@ -386,7 +421,7 @@ function fixFor(item, state, p) {
         const num = gainNumbers(state);
         return {
             tone: tone(r.gain),
-            head: act(low ? "report.fx.gain.low.h" : "report.fx.gain.high.h"),
+            head: act(GAIN_HEAD[r.gain && r.gain.band] || "report.fx.gain.high.h"),
             acts: [...(num ? [act(low ? "flow.gr.low.a" : "flow.gr.hot.a", num)] : []), act("flow.gr.retest")],
             cta: retestCta(["gain"]),
         };
@@ -395,7 +430,7 @@ function fixFor(item, state, p) {
         const lowGain = r.gain && (r.gain.band === "quiet" || r.gain.band === "too-quiet");
         const num = gainNumbers(state);
         // 底噪偏大又可能离远了（T20 不长，所以不是房间的事）：先靠近。方向检查没做过时放在主按钮上
-        if (advice.distance === "move-closer")
+        if (advice.distance === "move-closer" && farHintHolds(state))
             return p === "main-button"
                 ? {
                       tone: tone(r.noise),
@@ -450,17 +485,30 @@ export const reportHasFixes = (state) =>
     (state.fixes || []).some((f) => KNOWN_FIXES.includes(f)) || poorVoiceCards(state).length > 0;
 
 export function fixModel(state) {
-    const fixes = (state.fixes || []).filter((f) => KNOWN_FIXES.includes(f));
+    const doubts = doubtModel(state);
+    // 只有增益偏低这一种沿用原来的做法；其余的存疑（strong）见 doubtedFix
+    const doubt = !!doubts && doubts.low;
+    const strong = doubts && !doubts.low ? doubts : null;
+    const lock = gainLock(state);
+    // 存疑的底噪、房混不当“最该改”的事：读数本身要先重测
+    const fixes = (state.fixes || []).filter(
+        (f) =>
+            KNOWN_FIXES.includes(f) &&
+            !(
+                strong &&
+                ((f === "noise" && strong.steps.includes("quiet")) || (f === "room" && strong.steps.includes("room")))
+            ),
+    );
     const advice = state.advice || {};
     const p = advice.directionPrompt || "none";
     const isStale = (sec) => !!(results(state)[sec] && results(state)[sec].stale);
     const stale = RETEST_STEPS.filter((id) => STALE_PRIMARY[id].some(isStale));
     const head0 = fixes[0];
     const fixed = head0 === "no-signal" || head0 === "digital-clip";
-    const doubt = lowGainDoubt(state);
-    const moveDirection = doubt && p === "action-with-button";
+    const moveDirection = !!doubts && p === "action-with-button";
     const out = (m, showWarn = true) => {
-        const warn = showWarn && doubt ? act("report.fx.lowgain") : null;
+        if (strong) return doubtedFix(m, strong, p);
+        const warn = showWarn && doubt ? doubts.warn : null;
         // 警告占一条建议的位置，方向次按钮挪到方向卡，给顶部卡的主按钮和录音入口留空间。
         return {
             eyebrow: m.tone === "green" ? "report.fix.ok" : "report.fix",
@@ -474,33 +522,34 @@ export function fixModel(state) {
 
     if (stale.length && !fixed) {
         const k = (STALE_CAUSE.find(([, secs]) => secs.some(isStale)) || STALE_CAUSE[2])[0];
+        const cta = retestCta([...stale, ...(strong ? doubtSteps(strong, strong.past) : [])]);
         return out({
             tone: "gray",
             head: act(`report.fx.${k}.h`),
-            acts: [act(`report.fx.${k}.a1`, { steps: stale }), ...(k === "rs2" ? [act("report.fx.rs2.a2")] : [])],
-            cta: retestCta(stale),
+            acts: [act(`report.fx.${k}.a1`, { steps: cta.steps }), ...(k === "rs2" ? [act("report.fx.rs2.a2")] : [])],
+            cta: { ...cta, whole: true },
         });
     }
-    if (fixed) return out(withDirection(fixFor(head0, state, p), p), false);
+    if (fixed) return out(strong ? fixFor(head0, state, p) : withDirection(fixFor(head0, state, p), p), false);
     const rt = retestSteps(state);
     if (rt.length) {
         // 底噪结果依赖增益测得的说话电平，增益偏低时先重测这两步。
-        const cta = retestCta(doubt ? ["gain", "quiet", ...rt] : rt);
+        const cta = retestCta(doubt ? ["gain", "quiet", ...rt] : strong ? [...rt, ...doubtSteps(strong)] : rt);
         const reasons = [
             ...(rt.includes("quiet") ? [act("report.fx.low.a1")] : []),
             ...(rt.includes("room") ? [act("report.fx.low.a2")] : []),
         ];
-        const rerun = doubt ? act("report.fx.low.a3.low", { steps: cta.steps }) : act("report.fx.low.a3");
+        const rerun = doubts ? act("report.fx.low.a3.low", { steps: cta.steps }) : act("report.fx.low.a3");
         return out({
             tone: "gray",
             head: act("report.fx.low.h", { n: rt.length }),
-            acts: [...(doubt ? reasons.slice(0, 1) : reasons), rerun],
+            acts: [...(doubts ? reasons.slice(0, 1) : reasons), rerun],
             cta,
         });
     }
     if (head0) {
         const m = fixFor(head0, state, p);
-        const showWarn = head0 !== "gain" && m.head.key !== "report.fx.noisequiet.h";
+        const showWarn = !!strong || (head0 !== "gain" && m.head.key !== "report.fx.noisequiet.h");
         return out(showWarn && moveDirection ? m : withDirection(m, p), showWarn);
     }
     const miss = missingSteps(state);
@@ -518,10 +567,21 @@ export function fixModel(state) {
             // 已测的位置里有较差的卡时不说“已测的几项没有要改的”
             head: poor.length
                 ? act(countKey("report.fx.partvoice.h", poor), { n: poor.length })
-                : act(doubt ? "report.fx.part.low.h" : "report.fx.part.h"),
+                : act(doubts || lock === "clip" ? "report.fx.part.low.h" : "report.fx.part.h"),
             acts: [act("report.fx.part.a1", { steps: miss }), ...poorActs(poor).slice(0, 1)],
             cta: { key: "report.fx.part.cta", kind: "go", to: miss[0] },
         });
+    // 增益没过关却没有别的可说（疑似削顶不进 fixes），或有结果存疑：不下“都合格”的结论
+    if ((strong || lock) && !poor.length) {
+        const cta = retestCta(strong ? doubtSteps(strong) : ["gain"]);
+        return out({
+            tone: "gray",
+            eyebrow: "report.fix",
+            head: act("report.fx.doubt.h"),
+            acts: [act("report.fx.low.a3.low", { steps: cta.steps })],
+            cta,
+        });
+    }
     const dirDone = results(state).direction && statusOf(state, "direction") === "done";
     const dirOpen = !dirDone && visibleSteps(state).includes("direction");
     // 几项读数指向不同的方向（说不准）时，方向提示是“动作加按钮”：结论下面给一个次要按钮，不改结论
@@ -534,7 +594,13 @@ export function fixModel(state) {
         return out({
             tone: "amber",
             eyebrow: "report.fix.ok",
-            head: act(countKey(doubt ? "report.fx.voice.low.h" : "report.fx.voice.h", poor), { n: poor.length }),
+            head: act(
+                countKey(
+                    strong || lock ? "report.fx.voice.doubt.h" : doubt ? "report.fx.voice.low.h" : "report.fx.voice.h",
+                    poor,
+                ),
+                { n: poor.length },
+            ),
             acts: poorActs(poor),
             cta: { ...retestCta(["position"]), key: "flow.btn.retest.pos" },
             dirToCard: !!dirSec,
@@ -549,6 +615,35 @@ export function fixModel(state) {
         cta: COPY,
         sec: dirSec,
     });
+}
+
+/** 存疑的几项（缺省是全部）要重测哪几步：现在的增益没过关时先测增益。 */
+const doubtSteps = (d, steps = d.steps) => [
+    ...(d.lock || d.warn.key !== "flow.doubt.before" ? ["gain"] : []),
+    ...steps,
+];
+
+/**
+ * 有结果存疑时的顶部卡：横幅写明哪几项，重测的入口总在卡上。
+ *   主按钮本来就是重测的，把增益和存疑的几步并进去；结果过期的那一条自己排好了要测哪几步（whole，建议里写的就是它们）：
+ *   测的时候增益是好的那几项，增益重测合格后就不再存疑，不用跟着重测；
+ *   主按钮去别处的（看指向结果、继续测试），另给一个“重新进行这几项测试”的次按钮；没有声音进来时测不了，只写横幅。
+ * 方向提示的次按钮挪到方向卡，给它让位；方向提示本来在底噪那条建议的主按钮上、这条建议没有出现时也挪过去。
+ */
+function doubtedFix(m, d, p) {
+    const steps = doubtSteps(d);
+    const retest = m.cta.kind === "retest";
+    const cta = retest && !m.cta.whole ? { ...m.cta, ...retestCta([...m.cta.steps, ...steps]) } : m.cta;
+    const dirToCard = p === "action-with-button" || (p === "main-button" && m.cta.to !== "direction");
+    return {
+        eyebrow: "report.fix",
+        ...m,
+        cta,
+        sec: retest || m.noNext ? null : { ...retestCta(steps), icon: "retry" },
+        ...(dirToCard ? { dirToCard } : {}),
+        warn: d.warn,
+        acts: m.acts.slice(0, 2),
+    };
 }
 
 /**
@@ -579,13 +674,13 @@ function withDirection(m, p) {
 }
 
 /**
- * 方向卡上的“测一下方向”小按钮：只在方向还没有结果时放（card-button，或顶部卡有增益警告、位置有较差时挪过来的动作加按钮）。
+ * 方向卡上的“测一下方向”小按钮：只在方向还没有结果时放（card-button，或顶部卡有增益警告、位置有较差时挪过来的）。
  * 方向有结果（包括过期）时重测由卡角的重测图标负责，这里不再放文字的“重测”，免得一张卡上有两个重测。耳机麦没有方向卡。
  */
 export function directionSlot(state, fix = fixModel(state)) {
     if (!visibleSteps(state).includes("direction") || results(state).direction) return null;
     const p = (state.advice || {}).directionPrompt;
-    if (p === "action-with-button" && fix.dirToCard) return "go";
+    if (fix.dirToCard) return "go";
     return p === "card-button" || p === "stale" ? "go" : null;
 }
 
@@ -610,7 +705,8 @@ const RETEST_KEY = {
  * 没测过的卡没有（详情里是“去测”，走准备页，照常的流程）。返回 {key, step, steps, prep}：
  *   steps 是要依次做的步骤；底噪的信噪比要用增益步留下的说话电平，增益没有结果或已过期（过期时原生已清掉旧的说话电平）
  *   时只重测安静必然得到“再测”，所以先带上增益，key 也随之写两步；底噪那张卡在增益偏低时也一样（卡上写着
- *   “请调好增益后重测增益和底噪”，旁边的按钮就是它），电流声卡不受增益影响，仍只重测安静；
+ *   “请调好增益后重测增益和底噪”，旁边的按钮就是它），增益过高或削波时同理；电流声卡不受增益影响，仍只重测安静；
+ *   房混与 D/R 照旧只重测自己那一步：增益没过关时，开始之前的警告页上有“去调增益”；
  *   prep 为真时先开准备页（方向要用户先摆好话筒），其余直接开始。
  */
 export function cardRetest(id, state) {
@@ -618,7 +714,9 @@ export function cardRetest(id, state) {
     if (!step || cardOf(id, state).missing) return null;
     const gain = results(state).gain;
     const steps =
-        step === "quiet" && (!gain || gain.stale || (id === "noise" && gainIsLow(gain))) ? ["gain", "quiet"] : [step];
+        step === "quiet" && (!gain || gain.stale || (id === "noise" && (gainIsLow(gain) || gainLock(state))))
+            ? ["gain", "quiet"]
+            : [step];
     return { key: steps.length > 1 ? RETEST_GAIN_QUIET : RETEST_KEY[step], step, steps, prep: step === "direction" };
 }
 

@@ -78,6 +78,7 @@ export default {
         "flow.st.done": "完成",
         "flow.st.stale": "已过期",
         "flow.st.fail": "失败",
+        "flow.st.locked": "已锁定，请先检查增益",
         "flow.steps.aria": "测试步骤",
         "flow.btn.retry": "重新检测",
         "flow.rs.nobands": "无法分类",
@@ -85,6 +86,13 @@ export default {
         "flow.pn.dur": "约 {n} 秒",
         "flow.pn.start": "开始",
         "flow.pn.skip": "跳过，去增益",
+        // 增益没过关时，后面几步开始之前的警告页；增益自己的结果页用同一份标题、正文与“仍要继续”
+        "flow.gate.t": "增益设置不理想，测试结果可能不准确",
+        "flow.gate.t.untested": "还没测增益，测试结果可能不准确",
+        "flow.gate.t.stale": "增益需要重测，测试结果可能不准确",
+        "flow.gate.body": "底噪和距离测试结果受增益影响较大，房混测试也可能有偏差。强烈建议先调整好增益再继续测试。",
+        "flow.gate.fix": "去调增益",
+        "flow.gate.go": "仍要继续",
         "flow.pp.blocked": "现在没有声音进来，测出来的数没有意义。先回到“连接”排除问题。",
         "flow.pp.toconnect": "返回连接",
         "flow.pn.how": "怎么做",
@@ -457,6 +465,7 @@ export default {
         "flow.rr.e.normal": "这间房正常：声音落下去要 {t} 秒。",
         "flow.rr.e.boomy": "房混偏大：混响延续 {t} 秒。这个数由 {b1} 和 {b2} 两个频段取平均得出。",
         "flow.rr.e.very-boomy": "房混很大：混响延续 {t} 秒。这个数由 {b1} 和 {b2} 两个频段取平均得出。",
+        "flow.rr.e.doubt": "声音落下去用了 {t} 秒，但这次的结论存疑。",
         "flow.rr.a1": "把被子或厚毯子立在身后和两侧",
         "flow.rr.a2": "换到软家具和窗帘多的房间",
         "flow.rr.a.ok": "这个房间可以录，不用处理",
@@ -475,7 +484,18 @@ export default {
         "flow.qr.none.e": "底噪：{w}。没有检出电流声。",
         "flow.qr.bad.a1": "关掉风扇、空调，或者离噪声源远一点，再测一次",
         "flow.qr.warning": "警告",
+        // 偏低与过低各写一句，词和增益卡、档位图上的一致
         "flow.qr.lowgain": "这次增益偏低。增益调好以后，底噪的结果可能会变，请调好增益后重测增益和底噪。",
+        "flow.qr.toolowgain": "这次增益过低。增益调好以后，底噪的结果可能会变，请调好增益后重测增益和底噪。",
+        // 增益没过关（或当时没过关）时，哪些结果存疑：结果页、详情、报告顶部与复制的文字共用；{items} 是下面 .i. 的几项
+        "flow.doubt.bad": "增益没有调好，以下结果存疑：{items}。调好增益后请重测。",
+        "flow.doubt.untested": "还没测增益，以下结果存疑：{items}。测好增益后请重测。",
+        "flow.doubt.stale": "增益结果已过期，以下结果存疑：{items}。请先重测增益。",
+        "flow.doubt.before": "以下结果是在增益调好之前测的，存疑：{items}。请重测。",
+        // {items} 里各项的叫法，写在句子中间，英文用小写；D/R 前面写明是距离，后面的 D/R 对上卡名
+        "flow.doubt.i.quiet": "底噪",
+        "flow.doubt.i.room": "房混",
+        "flow.doubt.i.dr": "距离（D/R）",
         "flow.dr.best.e": "转到别的方向没有更响更亮，话筒当前指向正确。",
         "flow.dr.unsure.e": "这次测量结果无法分析，可以重测一次。",
         "flow.dr.clip.e": "这次录音里出现了削波。削波会让指向判断失真，所以无法得出结论。",
@@ -569,6 +589,7 @@ export default {
         "flow.st.done": "Done",
         "flow.st.stale": "Stale",
         "flow.st.fail": "Failed",
+        "flow.st.locked": "Locked, check the gain first",
         "flow.steps.aria": "Test steps",
         "flow.btn.retry": "Check again",
         "flow.rs.nobands": "Cannot be classified",
@@ -576,6 +597,13 @@ export default {
         "flow.pn.dur": "About {n} s",
         "flow.pn.start": "Start",
         "flow.pn.skip": "Skip, go to gain",
+        "flow.gate.t": "The gain is not set well, so the test results may be inaccurate",
+        "flow.gate.t.untested": "The gain has not been tested yet, so the test results may be inaccurate",
+        "flow.gate.t.stale": "The gain needs to be re-tested, so the test results may be inaccurate",
+        "flow.gate.body":
+            "The noise floor and distance results depend heavily on the gain, and the room reverb test may be off too. We strongly recommend setting the gain properly before you continue.",
+        "flow.gate.fix": "Adjust the gain",
+        "flow.gate.go": "Continue anyway",
         "flow.pp.blocked":
             "No sound is coming in, so the numbers would mean nothing. Go back to Connect and fix that first.",
         "flow.pp.toconnect": "Back to Connect",
@@ -988,6 +1016,7 @@ export default {
         "flow.rr.e.boomy": "Room reverb is high: it lasts {t} s. The value is the mean of the {b1} and {b2} bands.",
         "flow.rr.e.very-boomy":
             "Room reverb is very high: it lasts {t} s. The value is the mean of the {b1} and {b2} bands.",
+        "flow.rr.e.doubt": "Sound took {t} s to die away, but this result is uncertain.",
         "flow.rr.a1": "Stand duvets or thick blankets behind you and at your sides",
         "flow.rr.a2": "Move to a room with soft furniture and curtains",
         "flow.rr.a.ok": "This room is fine to record in",
@@ -1009,6 +1038,17 @@ export default {
         "flow.qr.warning": "Warning",
         "flow.qr.lowgain":
             "The gain was low this time. The noise-floor result may change once the gain is set properly, so after adjusting it, re-test the gain and the noise floor.",
+        "flow.qr.toolowgain":
+            "The gain was too low this time. The noise-floor result may change once the gain is set properly, so after adjusting it, re-test the gain and the noise floor.",
+        "flow.doubt.bad": "The gain is not set well. Uncertain results: {items}. Adjust the gain, then re-test.",
+        "flow.doubt.untested":
+            "The gain has not been tested yet. Uncertain results: {items}. Test the gain, then re-test.",
+        "flow.doubt.stale": "The gain result is stale. Uncertain results: {items}. Re-test the gain first.",
+        "flow.doubt.before":
+            "Some results were measured before the gain was set well and are uncertain: {items}. Please re-test.",
+        "flow.doubt.i.quiet": "noise floor",
+        "flow.doubt.i.room": "room reverb",
+        "flow.doubt.i.dr": "distance (D/R)",
         "flow.dr.best.e": "No other direction is louder and brighter, so the current direction is right.",
         "flow.dr.unsure.e": "This measurement could not be analyzed. You can run it again.",
         "flow.dr.clip.e":
@@ -1105,6 +1145,7 @@ export default {
         "flow.st.done": "Terminé",
         "flow.st.stale": "Obsolète",
         "flow.st.fail": "Échec",
+        "flow.st.locked": "Verrouillé, vérifiez d’abord le gain",
         "flow.steps.aria": "Étapes du test",
         "flow.btn.retry": "Vérifier à nouveau",
         "flow.rs.nobands": "Classement impossible",
@@ -1112,6 +1153,13 @@ export default {
         "flow.pn.dur": "Environ {n}\u00a0s",
         "flow.pn.start": "Démarrer",
         "flow.pn.skip": "Passer, aller au gain",
+        "flow.gate.t": "Le gain est mal réglé\u202f: les résultats des tests peuvent être inexacts",
+        "flow.gate.t.untested": "Le gain n’a pas encore été testé\u202f: les résultats des tests peuvent être inexacts",
+        "flow.gate.t.stale": "Le gain doit être retesté\u202f: les résultats des tests peuvent être inexacts",
+        "flow.gate.body":
+            "Les résultats du bruit de fond et de la distance dépendent beaucoup du gain, et le test de réverbération peut aussi être faussé. Nous vous recommandons vivement de bien régler le gain avant de continuer.",
+        "flow.gate.fix": "Régler le gain",
+        "flow.gate.go": "Continuer quand même",
         "flow.pp.blocked":
             "Aucun son n’arrive\u202f: les mesures n’auraient aucun sens. Retournez d’abord à la connexion pour régler le problème.",
         "flow.pp.toconnect": "Retour à la connexion",
@@ -1537,6 +1585,7 @@ export default {
             "Réverbération élevée\u202f: elle dure {t}\u00a0s. La valeur est la moyenne des bandes {b1} et {b2}.",
         "flow.rr.e.very-boomy":
             "Réverbération très élevée\u202f: elle dure {t}\u00a0s. La valeur est la moyenne des bandes {b1} et {b2}.",
+        "flow.rr.e.doubt": "Le son a mis {t}\u00a0s à s’éteindre, mais ce résultat est incertain.",
         "flow.rr.a1": "Dressez des couettes ou de grosses couvertures derrière vous et sur les côtés",
         "flow.rr.a2": "Passez dans une pièce avec des meubles moelleux et des rideaux",
         "flow.rr.a.ok": "Vous pouvez enregistrer dans cette pièce",
@@ -1560,6 +1609,19 @@ export default {
         "flow.qr.warning": "Avertissement",
         "flow.qr.lowgain":
             "Le gain était bas cette fois. Le résultat du bruit de fond peut changer une fois le gain bien réglé\u202f: après le réglage, retestez le gain et le bruit de fond.",
+        "flow.qr.toolowgain":
+            "Le gain était trop bas cette fois. Le résultat du bruit de fond peut changer une fois le gain bien réglé\u202f: après le réglage, retestez le gain et le bruit de fond.",
+        "flow.doubt.bad":
+            "Le gain est mal réglé. Résultats incertains\u202f: {items}. Réglez le gain, puis refaites les tests.",
+        "flow.doubt.untested":
+            "Le gain n’a pas encore été testé. Résultats incertains\u202f: {items}. Testez le gain, puis refaites les tests.",
+        "flow.doubt.stale":
+            "Le résultat du gain est obsolète. Résultats incertains\u202f: {items}. Retestez d’abord le gain.",
+        "flow.doubt.before":
+            "Des résultats mesurés avant le bon réglage du gain sont incertains\u202f: {items}. Refaites les tests.",
+        "flow.doubt.i.quiet": "bruit de fond",
+        "flow.doubt.i.room": "réverbération",
+        "flow.doubt.i.dr": "distance (D/R)",
         "flow.dr.best.e":
             "Aucune autre orientation n’est plus forte et plus brillante\u202f: l’orientation actuelle est la bonne.",
         "flow.dr.unsure.e": "Cette mesure n’a pas pu être analysée. Vous pouvez la refaire.",

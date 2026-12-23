@@ -237,6 +237,20 @@ try {
             `${lang}：页顶那一行是用 ${lang} 写的`,
         );
         await audit("报告页（工程里存的上次结果）");
+        // 增益没过关：警告页（步骤条上带小锁）、增益自己的结果页、存疑的结果页与报告
+        for (const [name, scene, at, wait] of [
+            ["增益警告页", "gateLow", "room", '[data-part="gate"]'],
+            ["增益警告页（没测过）", "gateUntested", "quiet", '[data-part="gate"]'],
+            ["增益结果页（削波）", "gateClip", "gain", '[data-part="gain-gate"]'],
+            ["房混结果页（存疑）", "doubtHigh", "room", '[data-part="gain-doubt"]'],
+            ["报告页（存疑）", "doubtHigh", "report", '[data-part="fix-warn"]'],
+        ]) {
+            await page.goto(`${server.url}/web-preview/index.html?lang=${lang}&scene=${scene}&page=${at}`);
+            const gateFrame = page.frame({ url: /\/web\/app\/shell\/index\.html$/ });
+            await gateFrame.waitForSelector(wait, { state: "visible" });
+            await gateFrame.evaluate(axeSource);
+            await audit(name, gateFrame);
+        }
         for (const scene of ["noRef", "different", "rejected", "buildingRefRound1", "loopTake3"]) {
             await page.goto(`${server.url}/web-preview/index.html?lang=${lang}&scene=${scene}`);
             const phraseFrame = page.frame({ url: /\/web\/app\/shell\/index\.html$/ });

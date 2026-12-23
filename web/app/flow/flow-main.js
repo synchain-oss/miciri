@@ -8,6 +8,7 @@
 // 以及正在跑的这一轮开始时的 runs 和界面有没有为它发过“取消”（停下来时据此分清做完与取消）。
 // 其中页面级的两样（停在哪一页、从报告发起的重测去哪）每次变化都经 setNav 报给处理器，窗口关了也留着；
 // 重开窗口时从首份快照的 nav 取回（restoreNav），首屏就是上次停的页面，停在结果页等继续的也接得上。
+// 增益没过关时后面三步的开始先过警告页（stepGate）；用户按过“仍要继续”也随 nav 报上去，重开窗口还算数。
 // 测试进行中整窗换成远距离模式，主区不重绘，结束后一次补画。
 // 连接步同样由用户点按钮开始，进行中切到远距离大字朗读视图，结束后直接回到连接页看结果（不插成功屏）。
 //
@@ -23,6 +24,8 @@ import shellStrings from "../shell/shell-strings.js";
 import {
     afterRetest,
     connectModel,
+    gainIdentity,
+    gainMark,
     initialView,
     navPayload,
     PHRASE,
@@ -31,6 +34,7 @@ import {
     restoreNav,
     runEnd,
     STEP_IDS,
+    stepGate,
     stoppedView,
     visibleSteps,
 } from "./flow-core.js";
@@ -121,6 +125,18 @@ function start(shell) {
     let runsAtStart = null;
     let cancelSent = false;
     let toResult = false;
+    /** 把 first 插到正停着的那一步 then 前面：then 与之后的几步留在队列里，first 不重复排。 */
+    const ahead = (first, then) => [then, ...queue.filter((id) => id !== first && id !== then)];
+    // 用户在增益警告页按过“仍要继续”：记按下时是哪一次增益结果（gainMark），没按过是 null。重测完、结果过期，记下的自然不算；
+    // 没测过增益就报了调整、宿主换了工程里的结果，这个数可能不变，由 forgetAck 清掉
+    let gainAck = null;
+    let gainSeen = null;
+    const gate = (id) => (state ? stepGate(state, id, gainAck) : null);
+    const forgetAck = () => {
+        if (gainAck === null) return;
+        gainAck = null;
+        pagePending = true;
+    };
     // 开窗后的首份快照：先按处理器带回来的 nav 定首屏与重测的去处，再往下走；之后页面级位置一变就报给处理器
     let restored = false;
     let navSent = "";
@@ -131,6 +147,7 @@ function start(shell) {
         queue = r.queue;
         armed = r.armed;
         held = r.hold ? r.view : null;
+        gainAck = r.gainAck;
         if (r.prep) forcePrep.add(r.view);
     }
     // 去重后才发；失败（桥调用抛错）不提示、下次渲染再发：记不住页面不影响测试
@@ -141,6 +158,7 @@ function start(shell) {
             retesting,
             queue,
             armed,
+            gainAck,
         });
         const sig = JSON.stringify(payload);
         if (sig === navSent) return;
@@ -312,8 +330,8 @@ function start(shell) {
             phraseRebuild = false;
             phraseFocus = null;
         }
-        // 从报告重测时停着等开始的那一页：翻到别处就不重测了
-        if (retesting && id !== armed) dropRetest();
+        // 从报告重测时停着等开始、等继续的那一页：翻到别处就不重测了
+        if (retesting && id !== armed && id !== held) dropRetest();
         const from = pages().indexOf(view);
         const to = pages().indexOf(id);
         forcePrep.delete(view);
@@ -330,6 +348,11 @@ function start(shell) {
             // 等 running 快照再清准备页标记，否则开始被拒时会退回旧结果页，用户没法在准备页直接重试
             // 和按钮同一个口径：没有声音进来（或还没听到、宿主在离线渲染）时不开始，按钮本来就是灰的
             if (state && connectModel(state).blocked) return Promise.resolve(null);
+            // 准备页还在屏幕上、增益刚变成没过关（比如宿主改了采样率）时点下的开始：换成警告页，不直接开始
+            if (gate(id)) {
+                ctx.openPrep(id);
+                return Promise.resolve(null);
+            }
             return Promise.resolve()
                 .then(() => retryBusy(() => bridge.startStep(id)))
                 .then(receipt)
@@ -345,6 +368,39 @@ function start(shell) {
             focusCur = true;
             pagePending = true;
             renderAll();
+        },
+        gate,
+        // 警告页的“仍要继续”：三步一起解锁，留在这一步，换成它的准备页等用户点开始。增益结果页上的同名按钮带 to：
+        // 记下之后接着去下一步；从报告发起的重测停在这一页时，去处按队列走（和继续按钮一样）
+        ackGain(to = null) {
+            if (!state) return;
+            gainAck = gainMark(state);
+            pagePending = true;
+            if (to && retesting && held) ctx.continueRetest();
+            else if (to) go(to);
+            else {
+                focusCur = true;
+                renderAll();
+            }
+        },
+        // 警告页的“去调增益”：有当前读数（过低、过高、削波）时去增益的结果页，上面写着要调多少；没测过、过期了去它的准备页。
+        // 从报告发起的重测停在这一步时，这一步和剩下的队列留着，增益排到前面，做完接着走
+        fixGain(id) {
+            if (!state) return;
+            const reason = gate(id);
+            const inRetest = retesting && armed === id;
+            const measured = reason !== "untested" && reason !== "stale";
+            // 重测途中停在结果页要靠继续按钮往下走，它只在这一步仍是 done 时有（见 onState）；不是就停在准备页等开始
+            if (!measured || (inRetest && state.steps?.gain?.status !== "done")) {
+                ctx.openPrep("gain", id);
+                return;
+            }
+            if (inRetest) {
+                queue = ahead("gain", id);
+                armed = null;
+                held = "gain";
+            }
+            go("gain");
         },
         // 从报告发起的重测刚做完 id、停在它的结果页时，页上的继续按钮去哪：队列的下一步，或回报告；不在这个状态时是 null
         hold: (id) => (retesting && held === id ? { next: afterRetest(queue, pages()) } : null),
@@ -422,16 +478,33 @@ function start(shell) {
                     },
                 },
             }),
-        openPrep(id) {
+        // then：做完 id 还要回来做的那一步。从报告发起的重测停在 then 这一页时，它和剩下的队列留着，id 排到前面
+        openPrep(id, then = null) {
             if (!state || !pages().includes(id)) return;
             forcePrep.add(id);
-            go(id);
+            if (then && retesting && (armed === then || held === then)) {
+                queue = ahead(id, then);
+                held = null;
+                armed = id;
+            }
+            if (id !== view) {
+                go(id);
+                return;
+            }
+            focusCur = true;
+            pagePending = true;
+            renderAll();
         },
         async retestSteps(steps) {
             if (!steps.length) return;
             // 报告和详情里的“重测”直接开始第一步：开不了时翻到接通页，那里写着为什么
             if (state && connectModel(state).blocked) {
                 go("connect");
+                return;
+            }
+            // 第一步锁着：和方向一样先停在这一步，由警告页接手，之后的队列照旧
+            if (gate(steps[0])) {
+                ctx.retestItem({ step: steps[0], steps, prep: true });
                 return;
             }
             queue = steps.slice(1);
@@ -463,6 +536,12 @@ function start(shell) {
                 .then(() => bridge.reportChange(kind))
                 .then(receipt)
                 .then((r) => {
+                    // 调了增益：之前按的“仍要继续”不再算数，后面三步重新锁上。没测过增益时没有结果可过期，也要锁上，
+                    // 所以不只靠快照里增益结果的变化
+                    if (r?.ok === true && kind === "gain") {
+                        forgetAck();
+                        renderAll();
+                    }
                     // 只有桥确认已记下调整才提示；等回执时用户可能已经翻页，不能在别的页面弹窗
                     if (r?.ok === true && view === REPORT) changeDialog.open(kind, changeSteps(kind, state));
                     return r;
@@ -569,6 +648,7 @@ function start(shell) {
             view,
             shell.getLang(),
             [...forcePrep],
+            gainAck,
             // 停在结果页等继续：继续按钮的去处（队列的下一步，或回报告）变了，页面要重画
             retesting && held ? [held, afterRetest(queue, pages())] : null,
             state.micType,
@@ -668,6 +748,10 @@ function start(shell) {
         if (!restored) {
             restored = true;
             restoreFromNav(s);
+            gainSeen = gainIdentity(s);
+        } else if (gainSeen !== gainIdentity(s)) {
+            gainSeen = gainIdentity(s);
+            forgetAck();
         }
         // 连接步快照追上后交回快照驱动（正在跑、已跑完一轮或作废都清过渡态）
         if (

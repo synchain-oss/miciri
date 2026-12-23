@@ -430,6 +430,9 @@ export const DOC_UI_QUOTES = [
     ["docs/USER_GUIDE.md", "en", "It finishes by itself once enough audio is collected", "flow.rm.one.end"],
     ["docs/USER_GUIDE.md", "en", "It moves on by itself once the measurement is done", "flow.rm.one.next"],
     ["docs/USER_GUIDE.md", "en", "We already have the audio we need. Press Finish to stop early.", "flow.rm.one.sub"],
+    ["docs/USER_GUIDE.md", "en", "Adjust the gain", "flow.gate.fix"],
+    ["docs/USER_GUIDE.md", "en", "Continue anyway", "flow.gate.go"],
+    ["docs/USER_GUIDE.md", "en", "Uncertain", "flow.w.doubt"],
     ["docs/KNOWN_ISSUES.md", "en", "1/N words over the minimum standard line", "flow.cd.plosive.over.h"],
     ["docs/USER_GUIDE.zh-CN.md", "zh", "做了调整？", "report.acts"],
     ["docs/USER_GUIDE.zh-CN.md", "zh", "我调了增益", "report.chg.gain"],
@@ -438,6 +441,9 @@ export const DOC_UI_QUOTES = [
     ["docs/USER_GUIDE.zh-CN.md", "zh", "采集到足够的素材后会自动结束", "flow.rm.one.end"],
     ["docs/USER_GUIDE.zh-CN.md", "zh", "测量完成后会自动继续", "flow.rm.one.next"],
     ["docs/USER_GUIDE.zh-CN.md", "zh", "我们已经有了需要的素材，点击“结束”提前退出。", "flow.rm.one.sub"],
+    ["docs/USER_GUIDE.zh-CN.md", "zh", "去调增益", "flow.gate.fix"],
+    ["docs/USER_GUIDE.zh-CN.md", "zh", "仍要继续", "flow.gate.go"],
+    ["docs/USER_GUIDE.zh-CN.md", "zh", "存疑", "flow.w.doubt"],
     ["docs/KNOWN_ISSUES.md", "zh", "1/N 个字超过最低标准线", "flow.cd.plosive.over.h"],
 ];
 /** @returns {string[]} 问题列表；空表表示这条引文在文件里、并且和词条一致 */
@@ -487,6 +493,7 @@ export const SENTENCE_KEYS = [
     "flow.pp.stay",
     "flow.rm.dir.relax",
     "flow.qr.lowgain",
+    "flow.qr.toolowgain",
     "report.chg.none",
     "flow.cn.mic.hint",
     "flow.cn.blocked",
@@ -603,15 +610,40 @@ for (const d of parts) for (const l of Object.keys(allDict)) Object.assign(allDi
 for (const l of ["zh", "en", "fr"])
     for (const k of SENTENCE_SUFFIX_EXEMPT)
         run.check(allDict[l][k] && !SENT_END[l].test(allDict[l][k]), `${l} ${k}：维护者定稿不写句号`);
-// 底噪的读数要用增益步量到的说话电平：增益偏低时只重测底噪，结果仍不准，三处提示都要写两步
+// 底噪的读数要用增益步量到的说话电平：增益偏低或过低时只重测底噪，结果仍不准，几处提示都要写两步
 const RETEST_BOTH = {
     zh: /重测增益和底噪/,
     en: /re-test (?:the )?gain and (?:the )?noise floor/i,
     fr: /retestez (?:le )?gain et (?:le )?bruit de fond/i,
 };
 for (const [l, re] of Object.entries(RETEST_BOTH))
-    for (const k of ["flow.qr.lowgain", "report.cd.noise.low", "report.fx.lowgain"])
+    for (const k of [
+        "flow.qr.lowgain",
+        "flow.qr.toolowgain",
+        "report.cd.noise.low",
+        "report.cd.noise.toolow",
+        "report.fx.lowgain",
+    ])
         run.check(re.test(allDict[l][k]), `${l} ${k}：增益偏低时请用户重测增益和底噪两步`);
+// 偏低与过低、偏高与过高是两档：写到增益是哪一档的句子，用的词和增益卡、档位图上的一致，不混用
+const GAIN_BAND_TEXT = [
+    [
+        "flow.w.low",
+        "flow.w.toolow",
+        ["flow.qr.lowgain", "report.cd.noise.low", "report.fx.lowgain", "report.fx.gain.low.h"],
+    ],
+    ["flow.w.toolow", "flow.w.low", ["flow.qr.toolowgain", "report.cd.noise.toolow", "report.fx.gain.toolow.h"]],
+    ["flow.w.hot", "flow.w.over", ["report.fx.gain.high.h"]],
+    ["flow.w.over", "flow.w.hot", ["report.fx.gain.toohigh.h"]],
+];
+for (const l of ["zh", "en", "fr"])
+    for (const [own, other, keys] of GAIN_BAND_TEXT)
+        for (const k of keys) {
+            const [text, a, b] = [allDict[l][k], allDict[l][own], allDict[l][other]].map((v) => v.toLowerCase());
+            // 英法里“过低”（Too low）包着“偏低”（Low）：先去掉本档的词，剩下的里面不能再有另一档的
+            run.check(text.includes(a), `${l} ${k}：写的是增益卡上的“${a}”`);
+            run.check(!(b.includes(a) ? text : text.replaceAll(a, "")).includes(b), `${l} ${k}：没有写成另一档“${b}”`);
+        }
 for (const q of DOC_UI_QUOTES)
     run.eq(
         docQuoteProblems(readText(ROOT, q[0]), allDict, q),

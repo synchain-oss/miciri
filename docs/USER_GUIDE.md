@@ -85,6 +85,8 @@ After that the window shows a large level meter. Press Start and read the exampl
   shows marks for the noise floor, hum and the loudest mouth click; hover over a mark to see what it is.
 - **The step bar** across the top: Connect, Mic direction (optional), Gain, Noise floor, Room reverb, Distance, Report and Record. Each step is marked not started,
   in progress, done, stale or failed. Click a step, a card above or below, or "Next" to move; scrolling also turns the page.
+  A small lock after Noise floor, Room reverb or Distance means the gain is not set well yet (see "When the gain is not set well"
+  below); you can still click a locked step.
 - **The corner buttons**: language (Simplified Chinese, English or French; you pick one the first time the window opens, your
   choice is remembered, and you can change it here at any time), window scale, the "?" button that opens the in-app guide, and
   "About". The window scale asks you to confirm and goes back by itself after about 10 seconds if you do not.
@@ -184,6 +186,21 @@ the top of the blue liquid is the same true peak that the step judges, so your l
 again; if you are far below the range, raise it. Miciri does not tell you which knob to turn, because it cannot read your
 hardware: for a USB microphone it is the system input volume.
 
+**When the gain is not set well.** The noise floor, room reverb and distance results depend on the gain. In these cases, opening
+one of those three steps shows a red warning page first instead of its preparation page:
+
+- the gain has not been tested yet, or its result is stale: you told the report that you changed the gain, the position or the
+  room, or your host changed the sample rate;
+- the gain result is too low, too high, clipped or possibly clipped.
+
+**Adjust the gain** takes you to the gain step; when there is a result, that page says how much to change. **Continue anyway** goes on
+with the gain as it is: all three steps unlock, and you press Start yourself. After the gain is tested again, or after you press
+*I changed the gain* on the report, Miciri judges the new situation. A result of low or high does not stop you.
+
+A noise floor, room reverb or distance (D/R) result measured while the gain was not set well is shown in gray as "Uncertain". The number stays, and
+the top of the report names the uncertain results. Testing only the gain again does not clear them: once the gain is set well, re-test
+those results too. Plosives, sibilance, mouth clicks, hum and mic direction are not marked.
+
 ### 4. Noise floor (about 8 seconds)
 
 Press Start, then stay silent and still; after a few seconds you may press Finish. Miciri measures the noise floor (as a
@@ -250,7 +267,9 @@ The two readouts above the waveform show the current zoom in time and in height,
   sibilance, mouth clicks) all rerun the whole distance step (about 1.5 minutes), and noise and hum rerun the noise floor step. If the
   gain result is missing or stale, noise and hum run the gain step first and the button says *Re-test gain and noise floor*, because
   the noise reading needs your speaking level from it. When the gain is low, only the noise card retests the gain as well; the hum
-  card still reruns just the noise floor step. Mic direction opens its preparation page first so you can set up the mic.
+  card still reruns just the noise floor step. The same goes for a gain that is too high or clipped. When the gain is not set well,
+  retesting room reverb or distance shows the warning page first; if you go and adjust the gain from there, that step and the ones
+  queued after it are kept and follow once the gain is done. Mic direction opens its preparation page first so you can set up the mic.
   Cancel during a retest takes you back to the report, and the previous results stay.
 - **Last time → now.** Each card keeps the previous value so you can see whether the change helped. When one problem is solved,
   the next one moves up, and at the end the report says you can start recording. While any of the four distance readings is

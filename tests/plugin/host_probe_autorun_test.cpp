@@ -154,7 +154,7 @@ TEST_CASE("the probe navigates while closed and records reference and comparison
     MiciriProcessor p;
     configure(p);
 
-    const nav::State initial{nav::Page::Room, true, true, {core::StepId::Gain}};
+    const nav::State initial{nav::Page::Room, true, true, {core::StepId::Gain}, 2};
     p.setNavState(initial);
     p.editorOpened();
     feed(p, 1, 0.0);
@@ -164,7 +164,7 @@ TEST_CASE("the probe navigates while closed and records reference and comparison
     feed(p, 1, 0.0);
     REQUIRE(
         dispatchUntil([&] { return p.session().view().phrase.mode == core::PhraseMode::Reference; }, kPhraseWaitMs));
-    const nav::State phrase{nav::Page::Phrase, false, false, {}};
+    const nav::State phrase{nav::Page::Phrase, false, false, {}, std::nullopt};
     CHECK(p.navState() == phrase);
     CHECK(fs::exists(out.path() / pidFile("step-connect-001")));
 

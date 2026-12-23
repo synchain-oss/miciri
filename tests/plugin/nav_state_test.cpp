@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // 导航状态（NavState.h）与桥函数 setNav 的参数校验：
-//   - 合法的页面与“做完回报告”的去处解析得出，转成快照里的 nav 再解析回来逐项相同；
+//   - 合法的页面与“做完回报告”的去处解析得出，转成快照里的 nav 再解析回来逐项相同；增益警告页按过“仍要继续”
+//     记的次数同样，没按过是 null；
 //   - 未知页面、超长字符串、类型不符、字段互相矛盾都拒绝，回执是 bad-arg，且不改任何状态；
 //   - 不可信来源（sanitised）的坏值一律回到接通页；从工程里读回的页面名（fromSavedPage）只得到那一页、不是重测，
 //     没存、不认得、太长、不是 ASCII 的回到接通页；
@@ -10,6 +11,8 @@
 
 #include <array>
 #include <initializer_list>
+#include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -118,6 +121,31 @@ TEST_CASE("every page and a retest destination parse, and survive a trip through
     CHECK(armed->queue.empty());
 }
 
+TEST_CASE("the gain warning the user accepted is kept as a run count or null", "[plugin][nav]")
+{
+    // 没带、null、undefined 都是没按过；0 是没测过增益时按的，和没按过不同
+    for (const auto& none : {object({{"page", "room"}}), object({{"page", "room"}, {"gainAck", juce::var()}}),
+                             object({{"page", "room"}, {"gainAck", juce::var::undefined()}})})
+    {
+        const auto s = nav::parse(none);
+        REQUIRE(s.has_value());
+        CHECK_FALSE(s->gainAck.has_value());
+        CHECK(nav::toVar(*s).getProperty("gainAck", 7).isVoid()); // 快照里写成 null，不是省掉
+    }
+    for (const int runs : {0, 1, std::numeric_limits<int>::max()})
+    {
+        INFO(runs);
+        const auto s = nav::parse(object({{"page", "room"}, {"gainAck", runs}}));
+        REQUIRE(s.has_value());
+        CHECK(s->gainAck == std::optional<int>(runs));
+        CHECK(*nav::parse(nav::toVar(*s)) == *s);
+        CHECK(*s != *nav::parse(object({{"page", "room"}})));
+    }
+    // 和重测的去处无关：停在报告、停在重测的准备页都可以带
+    CHECK(nav::parse(object({{"page", "report"}, {"gainAck", 2}})).has_value());
+    CHECK(nav::parse(object({{"page", "room"}, {"retest", true}, {"armed", true}, {"gainAck", 2}})).has_value());
+}
+
 TEST_CASE("the snapshot form has the contract keys in order", "[plugin][nav]")
 {
     nav::State s;
@@ -200,6 +228,12 @@ TEST_CASE("setNav rejects bad arguments with bad-arg and changes nothing", "[plu
         {"a retest cannot sit on the report", object({{"page", "report"}, {"retest", true}})},
         {"a queue without a retest", object({{"page", "gain"}, {"queue", names({"quiet"})}})},
         {"armed without a retest", object({{"page", "gain"}, {"armed", true}})},
+        {"gainAck is negative", object({{"page", "room"}, {"gainAck", -1}})},
+        {"gainAck is a fraction", object({{"page", "room"}, {"gainAck", 1.5}})},
+        {"gainAck is a bool", object({{"page", "room"}, {"gainAck", true}})},
+        {"gainAck is a string", object({{"page", "room"}, {"gainAck", "1"}})},
+        {"gainAck does not fit an int", object({{"page", "room"}, {"gainAck", juce::int64{1} << 32}})},
+        {"gainAck is a list", object({{"page", "room"}, {"gainAck", names({"gain"})}})},
     };
     for (const auto& c : cases)
     {
@@ -260,6 +294,7 @@ TEST_CASE("a page name read back from a project gives that page and nothing else
         CHECK_FALSE(s.retest); // 工程只存页面：读回来不是重测
         CHECK_FALSE(s.armed);
         CHECK(s.queue.empty());
+        CHECK_FALSE(s.gainAck.has_value()); // 增益警告页按没按过也不进工程
     }
     for (const std::string_view bad :
          {std::string_view{}, std::string_view{"Report"}, std::string_view{"mastery"}, std::string_view{"report "},
@@ -279,6 +314,11 @@ TEST_CASE("a state outside the allowed ranges is not valid", "[plugin][nav]")
     s = {};
     s.retest = true;
     s.queue = {static_cast<core::StepId>(nav::kStepCount)}; // 越界的步骤下标
+    CHECK_FALSE(nav::valid(s));
+    s = {};
+    s.gainAck = 0;
+    CHECK(nav::valid(s));
+    s.gainAck = -1; // 次数不会是负的
     CHECK_FALSE(nav::valid(s));
 }
 

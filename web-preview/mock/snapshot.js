@@ -145,6 +145,7 @@ export function buildSnapshot(o = {}) {
                     evidenceRev: 0,
                     runs: 0,
                     doneAtMs: 0,
+                    badGain: false,
                 },
                 `steps.${id}`,
             ),

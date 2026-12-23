@@ -21,6 +21,7 @@ import {
     DIR_NAMES,
     SIB_BANDS_HZ,
     UNGRADED_WORD,
+    doubtNote,
     hzRange,
     isVoiceBandwidth,
     laneOf,
@@ -306,7 +307,12 @@ export function detailOf(id, state) {
             cta,
         };
     const body = BODY[id](state, state.results || {}, card);
-    const why = card.retest && card.why ? [A(card.why, { need: card.need })] : [];
+    // 存疑的卡：和结果页同一句说明，放在最前面
+    const doubt = card.doubt ? doubtNote(state, step) : null;
+    const why = [
+        ...(card.retest && card.why ? [A(card.why, { need: card.need })] : []),
+        ...(doubt ? [A(doubt.key, doubt.vars)] : []),
+    ];
     return {
         id,
         card,

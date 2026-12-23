@@ -150,6 +150,103 @@ export function stepState(state, id) {
     return "todo";
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// 增益没过关：后面三步先锁住，已经测出的结果标存疑
+
+/**
+ * 增益为什么没过关，过关了返回 null：
+ *   untested 没有增益结果（没测过，或作废了没留下结果）；stale 增益结果过期；clip 有数字削波或疑似削顶；
+ *   low 过低（too-quiet）；high 过高（too-loud）。偏低（quiet）与偏高（loud）只提醒，不算没过关。
+ * 削波排在档位前面：削了波的录音常常同时是 too-loud，说法与“去调增益”之后看到的结果都以削波为准。
+ */
+export function gainLock(state) {
+    const g = state && state.results && state.results.gain;
+    if (!g) return "untested";
+    if (g.stale) return "stale";
+    if (g.digitalClip || g.maybeFlatTop) return "clip";
+    if (g.band === "too-quiet") return "low";
+    if (g.band === "too-loud") return "high";
+    return null;
+}
+
+/** 增益没过关时锁住“开始测”的步骤：它们的读数都建立在增益上。指向在增益之前做，接通与增益本身也不锁。 */
+export const GAIN_LOCKED_STEPS = ["quiet", "room", "position"];
+
+/**
+ * “仍要继续”记的是哪一次增益结果：增益步做完过几次（runs，没做过是 0）的两倍，结果过期了再加 1。
+ * 之后重测做完、或结果才过期（包括窗口关着时宿主换了采样率），这个数都会变，记下的自然不算数。
+ */
+export const gainMark = (state) => {
+    const runs = state && state.steps && state.steps.gain && state.steps.gain.runs;
+    const g = state && state.results && state.results.gain;
+    return (Number.isInteger(runs) ? runs : 0) * 2 + (g && g.stale ? 1 : 0);
+};
+
+/**
+ * 这一步的开始要不要先过警告页：返回原因（gainLock 的值），不用就是 null。
+ * @param {number|null} ack 用户按“仍要继续”时的 gainMark；和现在的不是同一次就不算数
+ */
+export function stepGate(state, id, ack = null) {
+    return GAIN_LOCKED_STEPS.includes(id) && ack !== gainMark(state) ? gainLock(state) : null;
+}
+
+/** 警告页与增益结果页的标题：没测过、过期各有一句，其余（过低、过高、削波）同一句。 */
+export const gateTitle = (reason) =>
+    reason === "untested" || reason === "stale" ? `flow.gate.t.${reason}` : "flow.gate.t";
+
+/** 增益结果的身份：gainMark 之外再看做完的时刻，宿主给了另一份工程、次数碰巧相同时也认得出换了结果。变了就清掉“仍要继续”。 */
+export const gainIdentity = (state) =>
+    JSON.stringify([gainMark(state), (state && state.steps && state.steps.gain && state.steps.gain.doneAtMs) || 0]);
+
+/** 三步里结论要跟着增益存疑的区段：底噪、房混、D/R（喷麦、齿音、口水音、电流声、指向不标）。 */
+const DOUBT_SECTION = { quiet: "noise", room: "reverb", position: "directRatio" };
+
+/**
+ * 这一步的结论为什么存疑，不存疑返回 null：
+ *   gainLock 的值   现在的增益没过关，不管有没有按过“仍要继续”；
+ *   "quiet"         增益偏低，只影响底噪：信噪比用的是增益步量到的人声电平；
+ *   "before"        现在的增益合格了，但这一项是在增益没过关时测的（原生记在这一步上的 badGain，自己重测才清掉）。
+ * 过期的写“已过期”；房混、D/R 要再测或读不出来时写“无法判断”，本来就没有结论，都不再标。底噪要再测时卡上仍写着档位，照标。
+ */
+export function gainDoubt(state, step) {
+    const r = (state && state.results) || {};
+    const own = r[DOUBT_SECTION[step]];
+    if (!own || own.stale) return null;
+    if (step !== "quiet" && own.reliability === "retest") return null;
+    if (step === "room" && (own.gated || own.tMidSec === null || own.tMidSec === undefined)) return null;
+    const lock = gainLock(state);
+    if (lock) return lock;
+    if (step === "quiet" && gainIsLow(r.gain)) return "quiet";
+    return badGain(state, step) ? "before" : null;
+}
+
+/** 这一步现有的结果是不是在增益没过关时测的（对底噪还包括偏低）。旧的原生端没有这个字段，当作不是。 */
+export const badGain = (state, step) => !!(state.steps && state.steps[step] && state.steps[step].badGain === true);
+
+/** 存疑的卡：词换成“存疑”、灰色，卡底的可信度也写“存疑”；读数照常。带着结论的提示（D/R 的“靠近一点”）不再给。 */
+const doubted = (card, doubt) =>
+    doubt && !card.stale && !card.none && card.word !== "flow.w.unk"
+        ? { ...card, word: "flow.w.doubt", tone: "gray", doubt: true, ...(card.tip ? { tip: null } : {}) }
+        : card;
+
+/** 存疑的几项在句子里的叫法（词条键）；距离步存疑的只有 D/R。 */
+const DOUBT_ITEM = { quiet: "flow.doubt.i.quiet", room: "flow.doubt.i.room", position: "flow.doubt.i.dr" };
+
+/** 说明哪几步的结果存疑、该怎么办的一句。reason 是 gainDoubt 给的原因。 */
+export const doubtLine = (reason, steps) => ({
+    key: `flow.doubt.${["untested", "stale", "before"].includes(reason) ? reason : "bad"}`,
+    vars: { items: { words: steps.map((id) => DOUBT_ITEM[id]) } },
+});
+
+/** 三步的结果页上说明为什么存疑的那一句；偏低与过低时底噪页写明是哪一档，底噪自己过期了也写，因为要重测的仍是这两步。 */
+export function doubtNote(state, step) {
+    const g = state.results && state.results.gain;
+    if (step === "quiet" && gainIsLow(g))
+        return { key: g.band === "too-quiet" ? "flow.qr.toolowgain" : "flow.qr.lowgain" };
+    const why = gainDoubt(state, step);
+    return why ? doubtLine(why, [step]) : null;
+}
+
 /** 一张卡此刻显示什么：接通页、准备页、测试中、结果页。 */
 export function cardMode(state, id, forcePrep) {
     if (id === "connect") return "connect";
@@ -208,10 +305,12 @@ export function afterRetest(queue, pages) {
  *   报告页上的重测（刚点了重测、第一步还没开始）不恢复。
  * @param {object} state 首份快照
  * @param {object|null|undefined} nav 快照里的 nav
- * @returns {{view: string, retest: boolean, queue: string[], armed: string|null, prep: boolean, hold: boolean}}
+ * @returns {{view: string, retest: boolean, queue: string[], armed: string|null, prep: boolean, hold: boolean, gainAck: number|null}}
  */
 export function restoreNav(state, nav) {
-    const plain = (view) => ({ view, retest: false, queue: [], armed: null, prep: false, hold: false });
+    // “仍要继续”按过没有与停在哪一页无关，页面作废时照样带回来；旧的原生端没有这个字段，坏值也当没按过
+    const gainAck = nav && Number.isInteger(nav.gainAck) && nav.gainAck >= 0 ? nav.gainAck : null;
+    const plain = (view) => ({ view, retest: false, queue: [], armed: null, prep: false, hold: false, gainAck });
     if (nav === undefined) return plain(initialView(state));
     const ids = visibleSteps(state);
     const pages = [...ids, REPORT, PHRASE];
@@ -235,16 +334,16 @@ export function restoreNav(state, nav) {
     const queue = retest ? nav.queue.filter((id) => pages.includes(id)) : [];
     if (running)
         return retest && page === running
-            ? { view: running, retest: true, queue, armed: null, prep: false, hold: false }
+            ? { view: running, retest: true, queue, armed: null, prep: false, hold: false, gainAck }
             : plain(running);
     if (!retest) return plain(page);
-    if (nav.armed === true) return { view: page, retest: true, queue, armed: page, prep: true, hold: false };
+    if (nav.armed === true) return { view: page, retest: true, queue, armed: page, prep: true, hold: false, gainAck };
     if (statusOf(state, page) !== "done") return plain(page);
-    return { view: page, retest: true, queue, armed: null, prep: false, hold: true };
+    return { view: page, retest: true, queue, armed: null, prep: false, hold: true, gainAck };
 }
 
 /** 页面此刻的导航状态，换成 setNav 的参数：队列只留步骤页上还会去的几步。 */
-export function navPayload({ view, retesting, queue, armed }) {
+export function navPayload({ view, retesting, queue, armed, gainAck = null }) {
     // 接通观察可以切换当前页，但它不是重测的一步，上报时也不能带上重测的去处
     const retest = !!retesting && view !== "connect" && view !== REPORT && view !== PHRASE;
     return {
@@ -256,6 +355,7 @@ export function navPayload({ view, retesting, queue, armed }) {
               )
             : [],
         armed: retest && armed === view,
+        gainAck,
     };
 }
 
@@ -388,7 +488,7 @@ export function peekSegments(state, id) {
                 {
                     key: "flow.sum.quiet",
                     vars: {
-                        w: { word: noiseWord(r.noise) },
+                        w: { word: gainDoubt(state, id) ? "flow.w.doubt" : noiseWord(r.noise) },
                         v: fmtDb(r.noise.snrDb),
                         h: fmtDb(r.hum ? r.hum.overFloorDb : 0),
                     },
@@ -399,7 +499,10 @@ export function peekSegments(state, id) {
                 Number.isFinite(r.reverb.tMidSec)
                     ? {
                           key: "flow.sum.room",
-                          vars: { w: { word: reverbWord(r.reverb) }, v: fixed(r.reverb.tMidSec, 2) },
+                          vars: {
+                              w: { word: gainDoubt(state, id) ? "flow.w.doubt" : reverbWord(r.reverb) },
+                              v: fixed(r.reverb.tMidSec, 2),
+                          },
                       }
                     : { key: "flow.w.unk" },
             ];
@@ -1115,16 +1218,19 @@ export function louderOther(d) {
     return i < 0 ? null : dirNameOf(i);
 }
 
-/** 增益这一步的结果是偏低或过低（band 为 quiet 或 too-quiet），且没有过期。 */
-export const gainIsLow = (g) => !!g && !g.stale && (g.band === "quiet" || g.band === "too-quiet");
+/** 增益这一步的结果是偏低或过低（band 为 quiet 或 too-quiet），且没有过期。削了波的不算：增益卡写的是削波，建议是调低。 */
+export const gainIsLow = (g) =>
+    !!g && !g.stale && !g.digitalClip && !g.maybeFlatTop && (g.band === "quiet" || g.band === "too-quiet");
 
 /**
  * 从报告发起的重测停在这一步的结果页时的按钮：继续按钮排第一、是主按钮，取代“下一步”（去队列的下一步的准备页，
  * 没有了回报告）；重测等其余按钮留着，降为次要。带 to 的按钮（去别的页）都被继续按钮取代，不留。
+ * 增益没过关的结果页例外：主按钮仍是“重新测试”，“仍要继续”（带 ack）就是继续按钮，去处同样是 next。
  * @param {object[]} ctas resultModel 给的按钮
  * @param {string} next afterRetest 的结果：队列的下一步，或 REPORT
  */
 export function holdCtas(ctas, next) {
+    if (ctas.some((c) => c.ack)) return ctas.map((c) => (c.ack ? { ...c, cont: next } : c));
     const cont =
         next === REPORT
             ? { key: "flow.btn.retest.back" }
@@ -1169,16 +1275,13 @@ export const resultCards = {
             ...sec(g),
         };
     },
-    noise: (nz, lowGain = false) => ({
-        id: "noise",
-        word: noiseWord(nz),
-        nums: [num(fmtDb(nz.snrDb), "dB(A)")],
-        note: null,
-        ...sec(nz),
-        // 信噪比取决于增益步的人声电平。只覆盖当前卡的结论和颜色，建议仍读取原生结果。
-        // doubt 让卡底部的可信度也写“存疑”（灰色），和卡顶的结论一致；过期的卡本来就写“已过期”，不加
-        ...(lowGain && !nz.stale ? { word: "flow.w.doubt", tone: "gray", doubt: true } : {}),
-    }),
+    // 三张会存疑的卡（底噪、房混、D/R）由调用方给 doubt（gainDoubt 的结果，上次的卡不给）：只覆盖当前卡的结论和颜色，
+    // 建议仍读取原生结果。卡底部的可信度也写“存疑”（灰色），和卡顶的结论一致；过期的卡本来就写“已过期”，不加
+    noise: (nz, doubt = null) =>
+        doubted(
+            { id: "noise", word: noiseWord(nz), nums: [num(fmtDb(nz.snrDb), "dB(A)")], note: null, ...sec(nz) },
+            doubt,
+        ),
     hum(hm) {
         const h = hm || NO_HUM;
         const hv = { f: Math.round(h.fundamentalHz), p: Math.round(h.energySharePct) };
@@ -1194,7 +1297,7 @@ export const resultCards = {
      * 作废太多、给不出 T20，或原生要再测（confidence 为 retest，这时 band 仍可能写着 normal）：无色、不写档位、写原因。
      * 设备的降噪或噪声门作废时即使原生没给原因，也写设备原因。
      */
-    room(state, rv, failed = rv.gated || rv.tMidSec == null || rv.reliability === "retest") {
+    room(state, rv, failed = rv.gated || rv.tMidSec == null || rv.reliability === "retest", doubt = null) {
         const need = (state.live || {}).clapsNeeded;
         if (failed)
             return {
@@ -1212,25 +1315,32 @@ export const resultCards = {
                         : roomWhy(rv)),
                 need,
             };
-        return {
-            id: "room",
-            word: reverbWord(rv),
-            nums: [num(fixed(rv.tMidSec, 2), "s")],
-            note: null,
-            need,
-            ...sec(rv),
-        };
+        return doubted(
+            {
+                id: "room",
+                word: reverbWord(rv),
+                nums: [num(fixed(rv.tMidSec, 2), "s")],
+                note: null,
+                need,
+                ...sec(rv),
+            },
+            doubt,
+        );
     },
-    dr: (dr, x = cardExtras()) => ({
-        id: "dr",
-        word: voiceWord(dr),
-        nums: [num(signed(dr.drDb), "dB")],
-        note: act(dr.lowerBoundOnly ? "flow.cd.dr.lower" : "flow.cd.dr.note"),
-        // 拍手太少时原因写“有效拍手不到 {need} 次”，结果页与详情都从卡上取这个数
-        need: DR_MIN_CLEAN_CLAPS,
-        ...voiceExtras("dr", dr, null, x),
-        ...sec(dr),
-    }),
+    dr: (dr, x = cardExtras(), doubt = null) =>
+        doubted(
+            {
+                id: "dr",
+                word: voiceWord(dr),
+                nums: [num(signed(dr.drDb), "dB")],
+                note: act(dr.lowerBoundOnly ? "flow.cd.dr.lower" : "flow.cd.dr.note"),
+                // 拍手太少时原因写“有效拍手不到 {need} 次”，结果页与详情都从卡上取这个数
+                need: DR_MIN_CLEAN_CLAPS,
+                ...voiceExtras("dr", dr, null, x),
+                ...sec(dr),
+            },
+            doubt,
+        ),
     /** 读数取一遍字表里最重的一下，卡上写明“取最重的一下”和超过线的字数（较差要至少两下超过较差的线，原生分档）。 */
     plosive: (p, x = cardExtras()) => ({
         id: "plosive",
@@ -1327,12 +1437,20 @@ export const resultCards = {
 const DISTANCE_KINDS = ["unknown", "conflicting", "maybe-too-far", "closer", "farther", "no-change"];
 
 /**
- * 距离的读法：kind 不认识（旧的原生端）按“还不够判断”写。更近、更远的句子要写“几项读数指向它”：
- * 项数缺失、不是数或不到 1 项时也按“还不够判断”写，免得露出占位符，或写成“有迹象，但 0 项读数指向它”。
+ * “可能离远了”不是量出来的，是原生从信噪比差、T20 又不长推出来的：底噪或房混因为增益没调好而存疑时，推断站不住，
+ * 不拿它让用户挪话筒。只是增益偏低（原因 "quiet"）时照旧给这条提醒。
+ */
+export const farHintHolds = (state) => ["quiet", "room"].every((id) => [null, "quiet"].includes(gainDoubt(state, id)));
+
+/**
+ * 距离的读法：kind 不认识（旧的原生端）、或“可能离远了”站不住（farHintHolds）时按“还不够判断”写。更近、更远的句子要写
+ * “几项读数指向它”：项数缺失、不是数或不到 1 项时也按“还不够判断”写，免得露出占位符，或写成“有迹象，但 0 项读数指向它”。
  * shown 是句子的词条后缀（flow.pr.e.<shown>），n 是项数。
  */
-export function distanceReading(d) {
-    const kind = d && DISTANCE_KINDS.includes(d.kind) ? d.kind : "unknown";
+export function distanceReading(state) {
+    const d = state.results && state.results.distance;
+    const known = d && DISTANCE_KINDS.includes(d.kind) && (d.kind !== "maybe-too-far" || farHintHolds(state));
+    const kind = known ? d.kind : "unknown";
     const n = kind === "closer" ? d.closeEvidence : kind === "farther" ? d.farEvidence : null;
     const shown = (kind === "closer" || kind === "farther") && !(n >= 1) ? "unknown" : kind;
     return { kind, shown, n };
@@ -1446,7 +1564,8 @@ const POSITION_ACTS_MAX = 2;
  * 一页结果的数据。没有对应结果时返回 null（调用方回退到准备页）。
  * 缺 bands（旧的原生端）时结果页照常画读数，只是没有区间条和依赖档位边界的建议，不退回准备页。
  * more：距离页右栏省掉的建议条数那一行（没有省掉时为 null；别的步骤没有这个字段）。
- * @returns {{cards: object[], cols: number, side: boolean, expl: object, acts: object[], more?: object|null, viz: object|null, ctas: object[], bars?: Array}}
+ * gate：增益没过关时，增益结果页上和警告页同样的标题与正文；doubt：底噪、房混、距离的结论存疑时说明原因的那一句。
+ * @returns {{cards: object[], cols: number, side: boolean, expl: object, acts: object[], more?: object|null, gate?: object|null, doubt?: object|null, viz: object|null, ctas: object[], bars?: Array}}
  */
 export function resultModel(state, id) {
     const r = state.results || {};
@@ -1489,14 +1608,25 @@ export function resultModel(state, id) {
             acts = [...needB(act("flow.gr.hot.a", { n })), act("flow.gr.retest.here")];
         }
         const ok = g.band === "good" && !g.digitalClip && !g.maybeFlatTop;
+        // 没过关（过低、过高、削波）：和后面几步的警告页说同样的话，另一个按钮也是“仍要继续”，按了记下再去下一步。
+        // 过期的结果卡上已经写“已过期”，这里不再警告；要去后面三步时由警告页说
+        const lock = g.stale ? null : gainLock(state);
         return {
             cards: [resultCards.level(state, g)],
             cols: 1,
             side: false,
             expl,
             acts,
+            gate: lock ? { title: act(gateTitle(lock)), body: act("flow.gate.body") } : null,
             viz: bands ? gainViz(bands, tp) : null,
-            ctas: ok ? [{ ...goNext, primary: true }] : [{ ...retest(), primary: true }, goNext],
+            ctas: lock
+                ? [
+                      { ...retest(), primary: true },
+                      { key: "flow.gate.go", ack: true, to: next, icon: "arrow-r" },
+                  ]
+                : ok
+                  ? [{ ...goNext, primary: true }]
+                  : [{ ...retest(), primary: true }, goNext],
         };
     }
     if (id === "quiet" && r.noise) {
@@ -1522,13 +1652,15 @@ export function resultModel(state, id) {
             expl = act("flow.qr.whine.e");
             acts = [act("flow.qr.whine.a1"), act("flow.qr.whine.a2")];
         }
-        const lowGain = gainIsLow(r.gain);
+        const why = gainDoubt(state, "quiet");
+        // 现在的增益已经合格（before）时只要重测底噪，页上的“重新测试”就是
+        const withGain = gainIsLow(r.gain) || (why && why !== "before");
         if (!expl) {
-            // 增益偏低时卡上写“存疑”，这句跟卡一致，不再写原生给的档位
-            expl = act("flow.qr.none.e", { w: { word: lowGain && !nz.stale ? "flow.w.doubt" : noiseWord(nz) } });
+            // 存疑时这句跟卡一致，不再写原生给的档位
+            expl = act("flow.qr.none.e", { w: { word: why ? "flow.w.doubt" : noiseWord(nz) } });
             acts = nz.band === "bad" ? [act("flow.qr.bad.a1")] : [];
         }
-        const noiseCard = resultCards.noise(nz, lowGain);
+        const noiseCard = resultCards.noise(nz, why);
         return {
             cards: [
                 dev ? { ...noiseCard, retest: true, why: "flow.cf.why.device" } : noiseCard,
@@ -1538,13 +1670,13 @@ export function resultModel(state, id) {
             side: false,
             expl,
             acts,
-            lowGain: lowGain ? act("flow.qr.lowgain") : null,
+            doubt: doubtNote(state, "quiet"),
             viz: bands ? snrViz(bands, nz.snrDb) : null,
             bandwidth: quietBandwidth(state.quietBandwidth),
             // “重测增益和底噪”先去增益的准备页（和结果页上自己的“重测增益”一样，不是从报告发起的），增益做完照常下一步是底噪
             ctas: [
                 { ...goNext, primary: true },
-                ...(lowGain ? [{ key: "flow.btn.retest.gainQuiet", prep: "gain", icon: "retry" }] : []),
+                ...(withGain ? [{ key: "flow.btn.retest.gainQuiet", prep: "gain", icon: "retry" }] : []),
                 retest(),
             ],
         };
@@ -1576,12 +1708,17 @@ export function resultModel(state, id) {
         const labels = ((bands && bands.t20BandsHz) || []).map(hz);
         const tmax = Math.max(...rv.t20Sec, 0.001);
         const boomy = rv.band === "boomy" || rv.band === "very-boomy";
+        const why = gainDoubt(state, "room");
         return {
-            cards: [resultCards.room(state, rv, false)],
+            cards: [resultCards.room(state, rv, false, why)],
             cols: 1,
             side: false,
-            expl: act(`flow.rr.e.${rv.band}`, { t: fixed(rv.tMidSec, 2), b1: labels[0] || "", b2: labels[1] || "" }),
-            acts: boomy ? [act("flow.rr.a1"), act("flow.rr.a2")] : [act("flow.rr.a.ok")],
+            // 存疑时只报读数，不说“正常”“偏混”，也不给“可以录”“换房间”这类跟着结论走的建议
+            expl: why
+                ? act("flow.rr.e.doubt", { t: fixed(rv.tMidSec, 2) })
+                : act(`flow.rr.e.${rv.band}`, { t: fixed(rv.tMidSec, 2), b1: labels[0] || "", b2: labels[1] || "" }),
+            acts: why ? [] : boomy ? [act("flow.rr.a1"), act("flow.rr.a2")] : [act("flow.rr.a.ok")],
+            doubt: doubtNote(state, "room"),
             viz: bands ? t20Viz(bands, rv.tMidSec) : null,
             bars: rv.t20Sec.map((v, i) => ({
                 label: labels[i] || "",
@@ -1595,11 +1732,11 @@ export function resultModel(state, id) {
     if (id === "position" && r.directRatio) {
         const dr = r.directRatio;
         // 距离只有前后对比与一条弱提示，不给绝对判断
-        const { kind, shown, n } = distanceReading(r.distance);
+        const { kind, shown, n } = distanceReading(state);
         const x = cardExtras(state);
         const closer = kind === "maybe-too-far" && (state.advice || {}).distance === "move-closer";
         const cards = [
-            resultCards.dr(dr, x),
+            resultCards.dr(dr, x, gainDoubt(state, "position")),
             r.plosive && resultCards.plosive(r.plosive, x),
             r.sibilance && resultCards.sib(r.sibilance, x),
             r.click && resultCards.mouth(r.click, x),
@@ -1622,6 +1759,7 @@ export function resultModel(state, id) {
             expl: act(`flow.pr.e.${shown}`, { n }),
             acts: all.slice(0, POSITION_ACTS_MAX),
             more: more > 0 ? act(more === 1 ? "flow.rs.more.one" : "flow.rs.more", { n: more }) : null,
+            doubt: doubtNote(state, "position"),
             voiceBandwidth: speechBw ? voiceBandwidthMessage(bw) : null,
             voiceLowCut,
             voiceSpectrum: (speechBw || voiceLowCut) && hasVoiceSpectrum(bw, state.bands) ? bw : null,

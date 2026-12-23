@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // 界面的导航状态：页面级的位置，留在处理器里，关窗不丢；重开窗口时随快照（根上的 nav）带回，页面据此决定首屏。
-// 只有两样东西：停在哪一页（步骤条上的六页或报告），以及“这一轮重测是从报告发起的、做完要回报告”的去处
-// （含队列里还没做的几步，和“正停在准备页等用户点开始”）。详情弹窗、远距离大字模式、成功屏、指南气泡这类瞬时状态不记。
+// 只有三样东西：停在哪一页（步骤条上的六页或报告），“这一轮重测是从报告发起的、做完要回报告”的去处
+// （含队列里还没做的几步，和“正停在准备页等用户点开始”），以及用户有没有在增益警告页按过“仍要继续”。
+// 详情弹窗、远距离大字模式、成功屏、指南气泡这类瞬时状态不记。
 //
 // 页面经桥函数 setNav 上报，这里只管校验与存取，不懂页面逻辑。取值范围固定、可校验。其中的页面跟着工程存
 // （docs/contracts/STATE.md 的 PAGE 块），从工程里读出来的值不可信，坏值一律回到接通页（fromSavedPage 经 sanitised）。
@@ -63,10 +64,13 @@ struct State
     bool armed = false;
     // 之后还要做的几步，按顺序；只在 retest 时才有，不含当前页
     std::vector<core::StepId> queue;
+    // 用户在增益警告页按“仍要继续”时，页面给那一次增益结果的编号（没测过是 0），没按过是空。怎么编、算不算数都归页面；
+    // 和重测的去处无关
+    std::optional<int> gainAck;
 
     bool operator==(const State& o) const noexcept
     {
-        return page == o.page && retest == o.retest && armed == o.armed && queue == o.queue;
+        return page == o.page && retest == o.retest && armed == o.armed && queue == o.queue && gainAck == o.gainAck;
     }
     bool operator!=(const State& o) const noexcept { return !(*this == o); }
 };
@@ -82,10 +86,10 @@ constexpr bool queueSizeOk(std::size_t count) noexcept
 } // namespace detail
 
 // 各字段互相一致：不是重测时没有 armed 与队列；重测时当前页是一个步骤页（不是报告），队列里是互不相同、
-// 不含接通、不含当前页的步骤
+// 不含接通、不含当前页的步骤。gainAck 有值时是增益结果的编号，不会是负的
 inline bool valid(const State& s)
 {
-    if (static_cast<std::size_t>(s.page) >= kPageCount)
+    if (static_cast<std::size_t>(s.page) >= kPageCount || s.gainAck.value_or(0) < 0)
         return false;
     if (!s.retest)
         return !s.armed && s.queue.empty();
@@ -123,6 +127,7 @@ int indexOfName(const juce::var& v, const std::array<std::string_view, N>& names
 } // namespace detail
 
 // 从桥参数（或将来从工程里读出的值）解析：page 必填；retest、armed 是布尔，queue 是步骤名数组，缺省为假与空；
+// gainAck 是不小于 0 的整数或 null，缺省为空（旧页面不带它）；
 // 类型不符、名字不认识或太长、数组太长、字段互相矛盾都返回空。多出来的字段忽略。
 inline std::optional<State> parse(const juce::var& v)
 {
@@ -159,6 +164,13 @@ inline std::optional<State> parse(const juce::var& v)
                 return std::nullopt;
             s.queue.push_back(static_cast<core::StepId>(step));
         }
+    }
+    if (const auto ack = o->getProperty("gainAck"); !ack.isVoid() && !ack.isUndefined())
+    {
+        // 只收 int 装得下的整数；小数、布尔、字符串都不收
+        if (!ack.isInt())
+            return std::nullopt;
+        s.gainAck = static_cast<int>(ack);
     }
     if (!valid(s))
         return std::nullopt;
@@ -202,6 +214,7 @@ inline juce::var toVar(const State& s)
     o->setProperty("retest", s.retest);
     o->setProperty("queue", queue);
     o->setProperty("armed", s.armed);
+    o->setProperty("gainAck", s.gainAck ? juce::var(*s.gainAck) : juce::var());
     return juce::var(o);
 }
 } // namespace miciri::nav

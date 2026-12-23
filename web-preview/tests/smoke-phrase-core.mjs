@@ -334,7 +334,7 @@ const snapshot = PHRASE_SCENES.noRef();
 run.eq(restoreNav(snapshot, snapshot.nav).view, "phrase", "恢复到独立页");
 run.eq(
     navPayload({ view: "phrase", retesting: true, queue: ["gain"], armed: "phrase" }),
-    { page: "phrase", retest: false, queue: [], armed: false },
+    { page: "phrase", retest: false, queue: [], armed: false, gainAck: null },
     "独立页不保存重测上下文",
 );
 run.check(!visibleSteps(snapshot).includes("phrase"), "独立页不进步骤条");

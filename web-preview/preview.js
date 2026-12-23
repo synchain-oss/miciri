@@ -39,7 +39,22 @@ window.__MICIRI_MOCK__ = createMockBackend({
     phases: query.get("phases") === "auto" ? "auto" : "manual",
 });
 // scene=bandwidth… 打开预置的带宽检查场景；scene=staleGain 打开报告过调增益之后的位置页（电平管上三个圆点都过期）。
+// scene=gate… 是增益没过关、后面三步还没测（缺省看底噪的警告页），scene=doubt… 是三步都测过、结论存疑（缺省看报告）；
+// 再加 page=<页面> 换一页看，比如 scene=gateLow&page=gain 是增益自己的结果页，scene=doubtLow&page=room 是房混的结果页。
 const fixturePages = {
+    gateUntested: "quiet",
+    gateStale: "quiet",
+    gateLow: "quiet",
+    gateHigh: "quiet",
+    gateClip: "quiet",
+    gateFlat: "quiet",
+    doubtUntested: "report",
+    doubtStale: "report",
+    doubtLow: "report",
+    doubtHigh: "report",
+    doubtClip: "report",
+    doubtFlat: "report",
+    doubtBefore: "report",
     staleGain: "position",
     bandwidthOk: "connect",
     bandwidthDark: "connect",
@@ -73,7 +88,7 @@ if (Object.hasOwn(PHRASE_SCENES, scene)) {
     mock.setNavRaw(snapshot.nav);
 } else if (Object.hasOwn(fixturePages, scene)) {
     mock.mutate((s) => Object.assign(s, SCENES[scene](), keepUi(s)));
-    mock.setNavRaw({ ...defaultNav(), page: fixturePages[scene] });
+    mock.setNavRaw({ ...defaultNav(), page: query.get("page") || fixturePages[scene] });
 }
 frame.src = "../web/app/shell/index.html";
 

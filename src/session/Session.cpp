@@ -173,6 +173,17 @@ SectionSet staleOnLayoutChange()
     return setOf({Section::Gain, Section::Noise, Section::Hum, Section::Distance, Section::Bandwidth}); // 距离要用 SNR
 }
 
+bool measuredUnderBadGain(StepId step, const core::AllResults& r, const SectionSet& stale)
+{
+    if (step != StepId::Quiet && step != StepId::Room && step != StepId::Position)
+        return false;
+    if (!r.gain || stale[index(Section::Gain)] || r.gain->verdict.digitalClip || r.gain->verdict.maybeFlatTop)
+        return true;
+    const auto band = r.gain->verdict.band;
+    return band == core::GainBand::TooQuiet || band == core::GainBand::TooLoud ||
+           (step == StepId::Quiet && band == core::GainBand::Quiet);
+}
+
 void forgetStale(StepContext& ctx, const SectionSet& stale)
 {
     if (stale[static_cast<std::size_t>(Section::Gain)])
@@ -777,6 +788,7 @@ SessionView Session::view() const
     for (std::size_t i = 0; i < kStepCount; ++i)
         v.evidenceRev[i] = evidence_[i] ? evidence_[i]->rev : 0;
     v.doneAtMs = doneAtMs_;
+    v.badGain = badGain_;
     v.restored = restored_;
     v.results = results_;
     v.previous = previous_;
@@ -817,6 +829,7 @@ SavedState Session::save() const
         s.steps[index(*current_)] = before_;
     s.runs = runs_;
     s.doneAtMs = doneAtMs_;
+    s.badGain = badGain_;
     s.evidence = evidence_;
     s.results = results_;
     s.previous = previous_;
@@ -844,6 +857,7 @@ void Session::restore(const SavedState& saved)
         steps_[i] = st.status == StepStatus::Done || st.status == StepStatus::Invalid ? st : StepState{};
         runs_[i] = saved.runs[i];
         doneAtMs_[i] = saved.doneAtMs[i];
+        badGain_[i] = saved.badGain[i];
         any = any || (saved.runs[i] > 0 && i != index(StepId::Connect));
         evidence_[i].reset();
         if (const auto& pack = saved.evidence[i])
@@ -1424,6 +1438,7 @@ void Session::complete(StepId id, StepOutput&& out)
     doneAtMs_[index(id)] =
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
             .count();
+    badGain_[index(id)] = measuredUnderBadGain(id, r, stale_);
     if (id != StepId::Connect)
         restored_ = false;
     if (out.evidence)
