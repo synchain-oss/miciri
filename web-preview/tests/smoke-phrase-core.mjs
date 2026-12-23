@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { createRun } from "./lib/harness.mjs";
+import { readText } from "./lib/files.mjs";
+import { createRun, repoRoot } from "./lib/harness.mjs";
 import { PHRASE_SCENES } from "../mock/phrase-fixtures.js";
 import { rejudgePhrase, withResult } from "../mock/results.js";
+import { idlePhrase } from "../mock/snapshot.js";
 import { ENUM_PHRASE_CHECK_ITEM } from "../../web/shared/bridge-api.js";
 import { navPayload, remoteModel, restoreNav, visibleSteps } from "../../web/app/flow/flow-core.js";
 
@@ -16,6 +18,8 @@ const {
     rateMark,
     distanceMark,
     distanceSides,
+    phrasePreset,
+    PHRASE_PRESETS,
 } = await import("../../web/app/phrase/phrase-core.js").catch(() => ({}));
 if (run.check(typeof phraseResult === "function", "有参考句对照模型")) {
     const expected = {
@@ -32,6 +36,38 @@ if (run.check(typeof phraseResult === "function", "有参考句对照模型")) {
         const model = phraseResult(PHRASE_SCENES[name]().results.phrase);
         run.eq([model.conclusion, model.actions], outcome, name);
     }
+    // 预设：说话是全部七项，唱歌只看远近与高频。认预设只看选了哪几项，不看次序
+    const ALL = [...ENUM_PHRASE_CHECK_ITEM];
+    const OLD_SPEECH = ALL.filter((id) => id !== "rate"); // 语速加进说话预设之前存下的勾选
+    run.eq(PHRASE_PRESETS, { speech: ALL, singing: ["distance", "high"] }, "两套预设各有哪几项");
+    for (const [checks, preset] of [
+        [ALL, "speech"],
+        [[...ALL].reverse(), "speech"],
+        [["high", "distance"], "singing"],
+        [OLD_SPEECH, "custom"],
+        [["distance"], "custom"],
+        [["distance", "high", "rate"], "custom"],
+    ])
+        run.eq(phrasePreset(checks), preset, `勾选 ${checks.join("、")} 认成 ${preset}`);
+    run.eq(phrasePreset(idlePhrase().checks), "speech", "新工程的默认勾选是说话预设");
+    // 新工程的勾选由原生给：两边的预设不一致时，一打开录音页就会显示“自定义”
+    const native = readText(repoRoot(), "src/core/phrase/Phrase.h");
+    const nativePreset = (name) => native.match(new RegExp(`PhraseChecks ${name} =\\s*([^;]+);`))?.[1];
+    run.eq(nativePreset("kSpeechPhraseChecks"), "kAllPhraseChecks", "原生的说话预设也是全部确认项");
+    run.eq(
+        [...(nativePreset("kSingingPhraseChecks") ?? "").matchAll(/PhraseCheckItem::(\w+)/g)].map((m) =>
+            m[1].toLowerCase(),
+        ),
+        PHRASE_PRESETS.singing,
+        "原生的唱歌预设与网页相同",
+    );
+    const slow = withResult("phrase", { rate: 0.8 });
+    run.eq(
+        [ALL, OLD_SPEECH].map((checks) => rejudgePhrase({ ...slow }, checks).state),
+        ["different", "consistent"],
+        "只有语速超出容差：说话预设判没通过，没选语速时不影响结论",
+    );
+
     const diff = PHRASE_SCENES.different().results.phrase;
     run.eq(phraseResult(diff).checked.find((row) => row.id === "level").status, "fail", "显示音量的逐项结论");
     run.eq(
@@ -86,12 +122,22 @@ if (run.check(typeof phraseResult === "function", "有参考句对照模型")) {
             ["high", { lo: "fail", hi: "fail" }, true],
             ["alpha", { lo: "fail", hi: "fail" }, false],
             ["pitch", { lo: "fail", hi: "fail" }, false],
+            ["rate", { lo: "fail", hi: "fail" }, false],
         ],
         "选中的每一项都画标尺：普通项两侧不合格，远近两侧看低频；null 只画区间不画点，不会画成零",
     );
-    run.check(
-        phraseResult(diff).details.every((row) => row.sides === null && row.mark === null),
+    run.eq(
+        phraseResult(diff, OLD_SPEECH).details.map((row) => [row.id, row.sides, row.mark]),
+        [
+            ["rate", null, null],
+            ["room", null, null],
+        ],
         "没选的项目和词尾房混量不画图",
+    );
+    run.eq(
+        phraseResult(diff).details.map((row) => row.id),
+        ["room"],
+        "说话预设七项全选，详细读数里只剩词尾房混量",
     );
     const diffDistance = phraseResult(diff).checked.find((row) => row.id === "distance");
     run.eq(

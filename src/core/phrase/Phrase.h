@@ -79,7 +79,8 @@ constexpr PhraseChecks phraseCheckBit(PhraseCheckItem item)
 }
 
 inline constexpr PhraseChecks kAllPhraseChecks = (1u << kPhraseCheckItemNames.size()) - 1u;
-inline constexpr PhraseChecks kSpeechPhraseChecks = kAllPhraseChecks ^ phraseCheckBit(PhraseCheckItem::Rate);
+// 两套预设，网页的 PHRASE_PRESETS 与它们逐项相同。说话也是新工程的默认勾选。
+inline constexpr PhraseChecks kSpeechPhraseChecks = kAllPhraseChecks;
 inline constexpr PhraseChecks kSingingPhraseChecks =
     phraseCheckBit(PhraseCheckItem::Distance) | phraseCheckBit(PhraseCheckItem::High);
 

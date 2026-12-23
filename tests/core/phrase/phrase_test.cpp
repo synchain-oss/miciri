@@ -130,7 +130,9 @@ TEST_CASE("参考句区分句子和谱形，容许语速与首尾空白变化")
     CHECK(checkPhrase(a, a, other).state == PhraseState::Rejected);
     const auto faster = analysePhraseTake(sentence(fs, false, 1.15, 0.6, 0.7), fs);
     const auto speed = checkPhrase(a, a, faster);
+    // 默认勾选（说话）含语速：快 15% 仍在容差里
     CHECK(speed.state == PhraseState::Consistent);
+    CHECK(speed.statuses[static_cast<std::size_t>(PhraseCheckItem::Rate)] == PhraseCheckStatus::Pass);
     CHECK(speed.delta.rate == within(1.15, 0.04));
     const auto shelf = checkPhrase(a, a, analysePhraseTake(highShelf(sentence(fs), fs, -4.0), fs));
     CHECK(shelf.state == PhraseState::Different);
@@ -495,6 +497,32 @@ TEST_CASE("参考句确认项逐项判定，唱歌预设忽略音量和音高")
     referenceDelta.rate = 0.8;
     CHECK(phraseLimits(referenceDelta).rate == within(2 * std::abs(std::log2(0.8)), 1e-9));
     CHECK(phraseLimits(referenceDelta).f0Semitones == 4.0);
+}
+
+TEST_CASE("说话预设勾选全部确认项，只有语速超出容差也判不一致")
+{
+    CHECK(kSpeechPhraseChecks == kAllPhraseChecks);
+    CHECK(kSingingPhraseChecks != kSpeechPhraseChecks);
+    PhraseCheck measured;
+    measured.unknownReason = PhraseUnknownReason::None;
+    measured.delta = {0, 0, 0, 0, 0, 0, 1};
+    measured.limit = phraseLimits(measured.delta);
+    const auto same = judgePhrase(measured, kSpeechPhraseChecks);
+    CHECK(same.state == PhraseState::Consistent);
+    CHECK(std::count(same.statuses.begin(), same.statuses.end(), PhraseCheckStatus::Pass) ==
+          static_cast<std::ptrdiff_t>(kPhraseCheckItemNames.size()));
+
+    measured.delta.rate = 0.8;
+    const auto rate = static_cast<std::size_t>(PhraseCheckItem::Rate);
+    const auto slower = judgePhrase(measured, kSpeechPhraseChecks);
+    CHECK(slower.state == PhraseState::Different);
+    CHECK(slower.statuses[rate] == PhraseCheckStatus::Fail);
+    CHECK(slower.hint == PhraseHint::None);
+    // 熄灭语速后只作读数，不影响结论
+    const auto sixItems = static_cast<PhraseChecks>(kSpeechPhraseChecks ^ phraseCheckBit(PhraseCheckItem::Rate));
+    const auto withoutRate = judgePhrase(measured, sixItems);
+    CHECK(withoutRate.state == PhraseState::Consistent);
+    CHECK(withoutRate.statuses[rate] == PhraseCheckStatus::Unchecked);
 }
 
 TEST_CASE("参考句语音非有限样本按零处理")

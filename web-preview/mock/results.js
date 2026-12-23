@@ -224,7 +224,7 @@ const BUILDERS = {
                 rateLimitLog2: 0.25,
                 distanceLevelLimitDb: 4,
                 distanceLowSupportDb: 1,
-                checkStatuses: ["pass", "pass", "pass", "pass", "pass", "pass", "unchecked"],
+                checkStatuses: ["pass", "pass", "pass", "pass", "pass", "pass", "pass"],
             },
             "green",
         ),

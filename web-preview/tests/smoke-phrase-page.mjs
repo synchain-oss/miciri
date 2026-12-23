@@ -225,6 +225,25 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                         label + "：主按钮、遍数说明与连续检查",
                     );
                     run.eq(await startAccessibility(), [name, cap], label + "：主按钮只用标签作名称，遍数说明作描述");
+                    // 醒目样式只留在录音页：紫粉渐变底、白字、一圈白光、前面一个三角，按钮比别的页高
+                    run.eq(
+                        await page.eval(`(() => {
+                            const go = ${part("phrase-start")};
+                            const s = getComputedStyle(go);
+                            const probe = ${doc}.createElement("i");
+                            probe.style.backgroundImage = "var(--acc-cta-strong-grad)";
+                            probe.style.boxShadow = "var(--acc-cta-ring)";
+                            go.append(probe);
+                            const want = getComputedStyle(probe);
+                            const got = [s.backgroundImage.includes("gradient") && s.backgroundImage === want.backgroundImage,
+                                s.boxShadow !== "none" && s.boxShadow === want.boxShadow, s.color, s.minHeight,
+                                getComputedStyle(go, "::before").borderLeftWidth];
+                            probe.remove();
+                            return got;
+                        })()`),
+                        [true, true, "rgb(255, 255, 255)", "56px", "12px"],
+                        label + "：主按钮是醒目样式",
+                    );
                 }
                 if (scene === "refReady") {
                     run.check(
@@ -262,12 +281,25 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 await checkLegibility(run, page, doc, label, { monoText: false });
             }
 
+            // 旧工程里存着没有语速的说话勾选：照存的显示成自定义，不替用户点亮语速；没选的语速列在详细读数里
             await show(lang, "different");
             await page.eval(`${mock}.mutate(s => {
+                s.phrase.checks = s.phrase.checks.filter((id) => id !== "rate");
+                s.results.phrase.checkStatuses[6] = "unchecked";
                 s.results.phrase.alphaDeltaDb = 10;
                 s.results.phrase.checkStatuses[4] = "fail";
                 s.results.phrase.rate = 1.076;
             })`);
+            run.eq(
+                [
+                    await page.eval(`${part("phrase-preset-custom")}.textContent`),
+                    await pressed("phrase-preset-speech"),
+                    await pressed("phrase-check-rate"),
+                    await page.eval(`${mock}.calls.filter(c => c.name === "setPhraseChecks").length`),
+                ],
+                [words["phrase.preset.custom"], "false", "false", 0],
+                lang + "：旧工程存的六项显示成自定义，语速仍是灭的，页面不改写勾选",
+            );
             run.eq(
                 await page.eval(`${q('[data-part="phrase-details"] [data-measure="rate"] dd')}.textContent`),
                 lang === "fr" ? "108\u00a0%" : "108%",
@@ -390,7 +422,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                     "button",
                     PHRASE_PRESETS.speech.includes(id) ? "true" : "false",
                 ]),
-                lang + "：评估项是七个开关按钮，说话预设点亮除语速外的六项",
+                lang + "：评估项是七个开关按钮，说话预设点亮全部七项",
             );
             run.check(
                 await page.eval(
@@ -414,11 +446,11 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 lang + "：等于预设时自定义标记不占位",
             );
             await click("phrase-check-rate");
-            await page.waitFor(`${part("phrase-check-rate")}.getAttribute("aria-pressed") === "true"`);
+            await page.waitFor(`${part("phrase-check-rate")}.getAttribute("aria-pressed") === "false"`);
             run.eq(
                 [await pressed("phrase-preset-speech"), await pressed("phrase-preset-singing")],
                 ["false", "false"],
-                lang + "：点亮语速后两个预设都熄灭",
+                lang + "：熄灭语速后两个预设都熄灭",
             );
             run.check(
                 await page.eval(
@@ -427,11 +459,11 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 lang + "：自定义标记出现，带小圆点，仍是 status",
             );
             await click("phrase-check-rate");
-            await page.waitFor(`${part("phrase-check-rate")}.getAttribute("aria-pressed") === "false"`);
+            await page.waitFor(`${part("phrase-check-rate")}.getAttribute("aria-pressed") === "true"`);
             run.eq(
                 [await page.eval(`${part("phrase-preset-custom")}.textContent`), await pressed("phrase-preset-speech")],
                 ["", "true"],
-                lang + "：熄灭语速回到说话预设，自定义标记消失",
+                lang + "：点亮语速回到说话预设，自定义标记消失",
             );
 
             // 命令在路上（回执未到）：所有开关挂 aria-disabled，点了不再发命令；回执到了恢复
@@ -462,7 +494,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
             );
             await page.eval("window.__phraseRelease()");
             await page.waitFor(
-                `${part("phrase-check-rate")}.getAttribute("aria-pressed") === "true" && ${toggles}.every(b => !b.hasAttribute("aria-disabled"))`,
+                `${part("phrase-check-rate")}.getAttribute("aria-pressed") === "false" && ${toggles}.every(b => !b.hasAttribute("aria-disabled"))`,
             );
             await click("phrase-check-rate");
             await page.waitFor(`${part("phrase-preset-speech")}.getAttribute("aria-pressed") === "true"`);
