@@ -8,7 +8,9 @@
 //      成功屏写的就是那里；预览的模拟取消时和插件一样恢复开始前的状态；
 //   ④ 数字随快照走：改 bands，区间条、目标区间和建议里的数跟着变；
 //   ⑤ 左栏：弹道、信号药丸的优先级、结果标记；
-//   ⑥ 反例：每一类检查都有一个会变红的坏样例。
+//   ⑥ 增益没过关：什么时候锁、“仍要继续”对哪次结果有效、哪些结论存疑（含增益调好之前测的）、警告的颜色、
+//      存疑的结果页照常写结论、卡底写明原因；
+//   ⑦ 反例：每一类检查都有一个会变红的坏样例。
 //
 // 用法：node web-preview/tests/smoke-flow-core.mjs [仓库根]
 
@@ -348,9 +350,25 @@ run.eq(
     // 重开窗口：由 nav 算首屏和“从报告发起的重测”的去处（restoreNav）。nav 来自处理器，不可信，坏值回接通页
     const base = (patch = {}) => ({ page: "connect", retest: false, queue: [], armed: false, ...patch });
     const view = (s, nav) => flow.restoreNav(s, nav);
-    const plainAt = (v) => ({ view: v, retest: false, queue: [], armed: null, prep: false, hold: false });
+    const plainAt = (v) => ({
+        view: v,
+        retest: false,
+        queue: [],
+        armed: null,
+        prep: false,
+        hold: false,
+        gainAck: null,
+    });
     // 停在刚重测完的这一步的结果页、继续按钮还在
-    const holdAt = (v, queue = []) => ({ view: v, retest: true, queue, armed: null, prep: false, hold: true });
+    const holdAt = (v, queue = []) => ({
+        view: v,
+        retest: true,
+        queue,
+        armed: null,
+        prep: false,
+        hold: true,
+        gainAck: null,
+    });
     const measuredAll = done(snap(), ["gain", "quiet", "room", "position"]);
     measuredAll.connect.signalState = "ok";
     run.eq(view(snap(), base()), plainAt("connect"), "新实例：接通页");
@@ -401,7 +419,7 @@ run.eq(
     const gainRunning = running("gain", {}, {});
     run.eq(
         view(gainRunning, base({ page: "gain", retest: true, queue: ["quiet"] })),
-        { view: "gain", retest: true, queue: ["quiet"], armed: null, prep: false, hold: false },
+        { view: "gain", retest: true, queue: ["quiet"], armed: null, prep: false, hold: false, gainAck: null },
         "关窗时从报告重测的增益还在跑：首屏是增益，回报告的去处与队列都在",
     );
     run.eq(
@@ -423,7 +441,7 @@ run.eq(
     // 没有步骤在跑，nav 记着从报告发起的重测
     run.eq(
         view(measuredAll, base({ page: "quiet", retest: true, queue: ["room"], armed: true })),
-        { view: "quiet", retest: true, queue: ["room"], armed: "quiet", prep: true, hold: false },
+        { view: "quiet", retest: true, queue: ["room"], armed: "quiet", prep: true, hold: false, gainAck: null },
         "停在队列下一步的准备页等开始：回到那一页的准备页，队列照旧",
     );
     const finishedNav = base({ page: "gain", retest: true, queue: ["quiet"] });
@@ -475,27 +493,27 @@ run.eq(
     const here = { view: "gain", retesting: true, queue: ["quiet", "room"], armed: null };
     run.eq(
         flow.navPayload(here),
-        { page: "gain", retest: true, queue: ["quiet", "room"], armed: false },
+        { page: "gain", retest: true, queue: ["quiet", "room"], armed: false, gainAck: null },
         "上报：从报告重测增益加队列",
     );
     run.eq(
         flow.navPayload({ ...here, view: "quiet", armed: "quiet", queue: ["room"] }),
-        { page: "quiet", retest: true, queue: ["room"], armed: true },
+        { page: "quiet", retest: true, queue: ["room"], armed: true, gainAck: null },
         "上报：停在准备页等开始",
     );
     run.eq(
         flow.navPayload({ ...here, view: flow.REPORT }),
-        { page: "report", retest: false, queue: [], armed: false },
+        { page: "report", retest: false, queue: [], armed: false, gainAck: null },
         "上报：报告页上没有重测",
     );
     run.eq(
         flow.navPayload({ ...here, view: "connect", armed: "connect" }),
-        { page: "connect", retest: false, queue: [], armed: false },
+        { page: "connect", retest: false, queue: [], armed: false, gainAck: null },
         "上报：接通页上没有重测",
     );
     run.eq(
         flow.navPayload({ view: "room", retesting: false, queue: ["quiet"], armed: "quiet" }),
-        { page: "room", retest: false, queue: [], armed: false },
+        { page: "room", retest: false, queue: [], armed: false, gainAck: null },
         "上报：不是重测时没有队列也没有 armed",
     );
     run.eq(
@@ -837,8 +855,9 @@ run.check(
 }
 
 // ---- ③ 结果页 ----
+// 底噪、房混、距离的结论建立在增益上：没有特意去测增益时，按增益合适来看这几页
 const R = (id, ids, edit) => {
-    const s = done(snap(), ids);
+    const s = done(snap(), flow.GAIN_LOCKED_STEPS.includes(id) ? ["gain", ...ids] : ids);
     if (edit) edit(s);
     return flow.resultModel(s, id);
 };
@@ -891,7 +910,7 @@ run.eq(
     ["noise", "hum"],
     "安静：底噪与电流声两张卡",
 );
-// 增益偏低时底噪的结果可能会变：底噪结果页写一句，并给出“重测增益和底噪”（走增益的准备页，不是报告发起的重测）
+// 增益偏低时，调好以后底噪可能会变大：底噪结果页写一句，并给出“重测增益和底噪”（走增益的准备页，不是报告发起的重测）
 {
     const lowGain = (band, extra = {}) =>
         R("quiet", ["gain", "quiet"], (s) => {
@@ -908,34 +927,40 @@ run.eq(
             flow.gainIsLow({ band: "quiet" }),
             flow.gainIsLow({ band: "too-quiet" }),
             flow.gainIsLow({ band: "quiet", stale: true }),
+            flow.gainIsLow({ band: "quiet", maybeFlatTop: true }),
+            flow.gainIsLow({ band: "too-quiet", digitalClip: true }),
         ],
-        [true, true, false],
-        "增益偏低或过低都算偏低；这一项已经过期（重测过别的、结果不再算数）不算",
+        [true, true, false, false, false],
+        "增益偏低或过低都算偏低；这一项已经过期（重测过别的、结果不再算数）或削了波（增益卡写削波）不算",
     );
-    run.eq(R("quiet", ["gain", "quiet"]).lowGain, null, "增益合适：底噪结果页没有偏低的说明");
+    run.eq(R("quiet", ["gain", "quiet"]).doubt, null, "增益合适：底噪结果页没有偏低的说明");
     for (const band of ["quiet", "too-quiet"]) {
         const m = lowGain(band);
         const normal = R("quiet", ["gain", "quiet"]);
         run.eq(
             [m.cards[0].word, m.cards[0].tone, m.cards[0].nums, m.acts, m.ctas[0]],
-            ["flow.w.doubt", "gray", normal.cards[0].nums, normal.acts, normal.ctas[0]],
-            "增益偏低：底噪卡灰色存疑，保留读数、建议和主按钮",
+            ["flow.w.snr.mid", "gray", normal.cards[0].nums, normal.acts, normal.ctas[0]],
+            `增益${band}：底噪卡变灰，结论词、读数、建议和主按钮照常`,
         );
         run.eq(
-            [m.cards[0].doubt, normal.cards[0].doubt],
-            [true, undefined],
-            `增益${band}：底噪卡带存疑标记（卡底的可信度据此写“存疑”），增益合适时没有`,
+            [m.cards[0].doubt, m.cards[0].doubtWhy, normal.cards[0].doubt, normal.cards[0].doubtWhy],
+            [true, `flow.cf.doubt.${band === "quiet" ? "quiet" : "low"}`, undefined, undefined],
+            `增益${band}：底噪卡带存疑标记和原因（卡底据此写“存疑：……”），增益合适时没有`,
         );
-        run.eq(m.lowGain && m.lowGain.key, "flow.qr.lowgain", `增益${band}：底噪结果页写“这次增益偏低……”`);
-        // 没有电流声时结果页那句结论带底噪的档位：增益偏低时和卡一样写“存疑”
+        run.eq(
+            m.doubt && m.doubt.key,
+            band === "quiet" ? "flow.qr.lowgain" : "flow.qr.toolowgain",
+            `增益${band}：底噪结果页写“这次增益${band === "quiet" ? "偏低" : "过低"}……”，和增益卡上的档位一致`,
+        );
+        // 没有电流声时结果页那句结论带底噪的档位：存疑时照样写原来的档位，和卡顶一致
         const noHum = R("quiet", ["gain", "quiet"], (s) => {
             s.results.gain = { ...s.results.gain, band };
             s.results.hum = { ...s.results.hum, kind: "none", slight: false };
         });
         run.eq(
             [noHum.expl.key, noHum.expl.vars.w],
-            ["flow.qr.none.e", { word: "flow.w.doubt" }],
-            `增益${band}：结果页那句结论也写“存疑”，和卡一致`,
+            ["flow.qr.none.e", { word: "flow.w.snr.mid" }],
+            `增益${band}：结果页那句结论照常写档位，和卡顶一致`,
         );
         run.eq(
             keysOf(m),
@@ -948,12 +973,32 @@ run.eq(
             "“重测增益和底噪”打开增益的准备页，不是直接重测，也不是主按钮",
         );
     }
-    run.eq(
-        lowGain("quiet", { stale: true }).lowGain,
-        null,
-        "增益结果已过期：底噪页不再提示增益偏低（要重测的是增益本身）",
-    );
-    run.eq(lowGain("quiet", { stale: true }).cards[0].doubt, undefined, "增益结果已过期：底噪卡不带存疑标记");
+    {
+        const m = lowGain("quiet", { stale: true });
+        run.eq(
+            [m.doubt.key, m.cards[0].word, m.cards[0].doubtWhy, keysOf(m).includes("flow.btn.retest.gainQuiet")],
+            ["flow.doubt.stale", "flow.w.snr.mid", "flow.cf.doubt.stale", true],
+            "增益结果已过期：不再说增益偏低，说增益结果已过期；底噪卡仍存疑，照样给“重测增益和底噪”",
+        );
+    }
+    // 过高、削波：底噪、房混、距离三页都不说偏低或过低；电平不高却削了波的也一样，增益卡写的是削波
+    for (const extra of [
+        { band: "too-loud" },
+        { band: "too-loud", digitalClip: true },
+        { band: "good", maybeFlatTop: true },
+        { band: "quiet", maybeFlatTop: true },
+        { band: "too-quiet", maybeFlatTop: true },
+    ])
+        run.eq(
+            ["quiet", "room", "position"].map(
+                (id) =>
+                    R(id, ["gain", "quiet", "room", "position"], (s) => {
+                        s.results.gain = { ...s.results.gain, ...extra };
+                    }).doubt.key,
+            ),
+            Array(3).fill("flow.doubt.bad"),
+            `增益 ${JSON.stringify(extra)}：三页都写“增益没有调好”，不写偏低`,
+        );
     run.eq(
         R("quiet", ["gain", "quiet"], (s) => {
             s.results.gain = { ...s.results.gain, band: "quiet" };
@@ -962,12 +1007,17 @@ run.eq(
         undefined,
         "底噪本身已过期：卡写“已过期”，不带存疑标记",
     );
-    run.eq(R("gain", ["gain"]).lowGain, undefined, "别的结果页没有 lowGain 字段");
+    run.eq(R("gain", ["gain"]).doubt, undefined, "增益自己的结果页没有存疑的说明");
     const strings = (await at("web/app/flow/flow-strings.js")).default;
     run.eq(
         strings.zh["flow.qr.lowgain"],
-        "这次增益偏低。增益调好以后，底噪的结果可能会变，请调好增益后重测增益和底噪。",
+        "这次增益偏低。增益调好以后，底噪可能会变大，请调好增益后重测底噪。",
         "增益偏低的说明（中文）",
+    );
+    run.eq(
+        strings.zh["flow.qr.toolowgain"],
+        strings.zh["flow.qr.lowgain"].replace("偏低", "过低"),
+        "增益过低的说明（中文）：只有档位的词不同",
     );
     run.eq(
         ["zh", "en", "fr"].map((lang) => [strings[lang]["flow.w.doubt"], strings[lang]["flow.cf.doubt"]]),
@@ -976,10 +1026,12 @@ run.eq(
             ["Uncertain", "Uncertain"],
             ["Incertain", "Incertain"],
         ],
-        "三语：卡顶的结论词和卡底的可信度同写存疑",
+        "三语：报告的卡，卡顶的结论词和卡底的可信度同写存疑",
     );
     run.check(
-        !/高估|低估|overestimat|underestimat/i.test(strings.zh["flow.qr.lowgain"] + strings.en["flow.qr.lowgain"]),
+        ["flow.qr.lowgain", "flow.qr.toolowgain"].every(
+            (k) => !/高估|低估|overestimat|underestimat/i.test(strings.zh[k] + strings.en[k]),
+        ),
         "说明不下“高估”“低估”的结论，只说结果可能会变",
     );
 }
@@ -1912,7 +1964,521 @@ run.eq(meter.markList(snap()), [], "没有结果时没有标记");
     }
 }
 
-// ---- ⑥ 反例：检查要能变红 ----
+// ---- ⑥ 增益没过关 ----
+{
+    // 四步都做完；gain 改增益的读数
+    const four = (gain = {}) => {
+        const s = done(snap(), ["gain", "quiet", "room", "position"]);
+        for (const id of ["gain", "quiet", "room", "position"]) Object.assign(s.steps[id], { runs: 1, doneAtMs: 1000 });
+        Object.assign(s.results.gain, gain);
+        return s;
+    };
+    const locked = (gain) => flow.gainLock(four(gain));
+    run.eq(flow.gainLock(snap()), "untested", "没有增益结果：锁");
+    run.eq(
+        [
+            locked({ stale: true }),
+            locked({ band: "too-quiet" }),
+            locked({ band: "too-loud" }),
+            locked({ digitalClip: true }),
+            locked({ maybeFlatTop: true }),
+            locked({ band: "too-loud", digitalClip: true }),
+            locked({ band: "too-quiet", stale: true }),
+        ],
+        ["stale", "low", "high", "clip", "clip", "clip", "stale"],
+        "锁的原因：过期、过低、过高、削波（疑似削顶也算），过期排在读数前面，削波排在档位前面",
+    );
+    run.eq(
+        [locked({ band: "quiet" }), locked({ band: "loud" }), locked({})],
+        [null, null, null],
+        "偏低、偏高、合适：不锁",
+    );
+    const high = four({ band: "too-loud" });
+    run.eq(
+        flow.STEP_IDS.filter((id) => flow.stepGate(high, id)),
+        ["quiet", "room", "position"],
+        "只锁底噪、房混、距离；接通、指向、增益不锁",
+    );
+    run.eq(
+        [flow.stepGate(high, "room", 2), flow.stepGate(high, "position", 2), flow.stepGate(high, "room", 0)],
+        [null, null, "high"],
+        "已知悉记的是按下时的那次结果（gainMark）：和现在的是同一次才算，三步一起解锁",
+    );
+    high.results.gain.stale = true;
+    run.eq(
+        [flow.stepGate(high, "room", 2), flow.stepGate(high, "room", flow.gainMark(high))],
+        ["stale", null],
+        "按下以后结果才过期：之前的已知悉不算（窗口关着时过期的，重开也一样）；过期以后按的才算",
+    );
+    high.results.gain.stale = false;
+    high.steps.gain.runs = 2;
+    run.eq(flow.stepGate(high, "room", 2), "high", "增益重测过：之前的已知悉不算");
+    run.eq(
+        [flow.stepGate(snap(), "quiet", 0), flow.stepGate(snap(), "quiet", null)],
+        [null, "untested"],
+        "没测过增益也能知悉（记 0），0 和没按过不是一回事",
+    );
+    run.eq(
+        ["untested", "stale", "low", "high", "clip"].map(flow.gateTitle),
+        ["flow.gate.t.untested", "flow.gate.t.stale", "flow.gate.t", "flow.gate.t", "flow.gate.t"],
+        "警告标题：没测过、过期各一句，其余同一句",
+    );
+    run.eq(
+        ["untested", "stale", "before", "low", "high", "clip", "quiet"].map(flow.gateTone),
+        ["amber", "amber", "amber", "red", "red", "red", "red"],
+        "警告颜色：没测过、过期、增益调好之前测的是琥珀；测出来不合格和偏低是红",
+    );
+    const id0 = flow.gainIdentity(four());
+    const later = four();
+    later.steps.gain.doneAtMs += 1;
+    run.eq(
+        [
+            flow.gainIdentity(four({ stale: true })) !== id0,
+            flow.gainIdentity(later) !== id0,
+            flow.gainIdentity(four({ band: "loud" })) === id0,
+        ],
+        [true, true, true],
+        "增益结果的身份：过期、换了一次测量都变；同一次测量不变",
+    );
+
+    // 存疑
+    const why = (s) => ["quiet", "room", "position"].map((id) => flow.gainDoubt(s, id));
+    run.eq(why(four()), [null, null, null], "增益合适、先测增益：都不存疑");
+    run.eq(why(four({ band: "too-loud" })), ["high", "high", "high"], "增益过高：三项都存疑");
+    run.eq(why(four({ stale: true })), ["stale", "stale", "stale"], "增益过期：三项都存疑");
+    run.eq(why(four({ band: "quiet" })), ["quiet", null, null], "增益偏低：只有底噪存疑（原来的规则）");
+    run.eq(why(four({ band: "loud" })), [null, null, null], "增益偏高：不存疑");
+    {
+        const s = four({ band: "too-quiet" });
+        s.results.noise.stale = true;
+        s.results.reverb.stale = true;
+        s.results.directRatio.stale = true;
+        run.eq(why(s), [null, null, null], "结果自己过期了：仍写已过期，不写存疑");
+        const r = four({ band: "too-quiet" });
+        r.results.reverb.reliability = "retest";
+        r.results.directRatio.reliability = "retest";
+        run.eq(why(r).slice(1), [null, null], "房混、直混比本来就无法判断：不写存疑");
+    }
+    // 增益不好时测的（原生记在那一步上），之后只重测增益并且合格：旧结果不能变回没有存疑
+    const past = (ids, gain = {}) => {
+        const s = four(gain);
+        for (const id of ids) s.steps[id].badGain = true;
+        return s;
+    };
+    run.eq(
+        why(past(["quiet", "room", "position"])),
+        ["before", "before", "before"],
+        "增益合格、三步是之前测的：仍存疑",
+    );
+    run.eq(why(past(["quiet"])), ["before", null, null], "只有底噪是之前测的：只有它存疑");
+    run.eq(
+        why(past(["quiet", "room"], { band: "quiet" })),
+        ["quiet", "before", null],
+        "现在的增益偏低：底噪按偏低说，房混仍是之前测的",
+    );
+    run.eq(why(past(["room"], { band: "too-loud" })), ["high", "high", "high"], "现在的增益没过关：先说现在的");
+    {
+        const s = past(["quiet", "room", "position"]);
+        s.steps.gain.runs = 5;
+        s.previous = { gain: { ...s.results.gain } };
+        run.eq(why(s), ["before", "before", "before"], "增益之后又重测合格了几次：照样存疑，直到它们自己重测");
+        s.results.reverb.stale = true;
+        run.eq(why(s), ["before", null, "before"], "结果过期了的写已过期");
+        for (const id of ["quiet", "room", "position"]) delete s.steps[id].badGain;
+        run.eq(why(s), [null, null, null], "旧的原生端没有这个字段：不猜");
+    }
+    {
+        // 预览里的模拟按同一套规则记：增益没过关时三步都记，偏低只记底噪
+        const { badGainNow } = await at("web-preview/mock/results.js");
+        for (const gain of [
+            {},
+            { band: "quiet" },
+            { band: "loud" },
+            { band: "too-quiet" },
+            { band: "too-loud" },
+            { digitalClip: true },
+            { maybeFlatTop: true },
+            { stale: true },
+        ]) {
+            const s = four(gain);
+            run.eq(
+                flow.STEP_IDS.filter((id) => badGainNow(s, id)),
+                ["quiet", "room", "position"].filter((id) => flow.gainDoubt(s, id)),
+                `增益 ${JSON.stringify(gain)}：此刻做完的步骤，记的和界面标的一致`,
+            );
+        }
+        run.eq(badGainNow(snap(), "room"), true, "没有增益结果时做完：记");
+    }
+    // “可能离远了”由信噪比和 T20 推出来：底噪或房混存疑时不拿它当结论
+    {
+        const far = (s) => {
+            Object.assign(s.results.distance, { kind: "maybe-too-far", empiricalLimitM: 0.4 });
+            s.advice = { ...s.advice, distance: "move-closer" };
+            const m = flow.resultModel(s, "position");
+            return [m.expl.key, m.acts.some((a) => a.key === "flow.pr.a.closer")];
+        };
+        const yes = ["flow.pr.e.maybe-too-far", true];
+        const no = ["flow.pr.e.unknown", false];
+        run.eq(far(four()), yes, "增益合适：可能离远了，给靠近的动作");
+        run.eq(far(four({ band: "quiet" })), yes, "增益偏低：照旧给");
+        for (const gain of [{ band: "too-quiet" }, { band: "too-loud" }, { maybeFlatTop: true }, { stale: true }])
+            run.eq(far(four(gain)), no, `增益 ${JSON.stringify(gain)}：底噪和房混存疑，不说可能离远了，也不让人挪话筒`);
+        run.eq(far(past(["quiet"])), no, "底噪是增益调好之前测的：同样");
+        run.eq(far(past(["room"])), no, "房混是增益调好之前测的：同样");
+        run.eq(far(past(["position"])), yes, "只有距离是之前测的：信噪比和 T20 都可信，照旧给");
+        const nearer = four({ band: "too-quiet" });
+        Object.assign(nearer.results.distance, { kind: "closer", closeEvidence: 2 });
+        run.eq(flow.distanceReading(nearer).shown, "closer", "前后对比不是推断，不受影响");
+    }
+    run.eq(
+        [flow.doubtLine("high", ["quiet", "room"]).key, flow.doubtLine("before", ["position"]).vars],
+        ["flow.doubt.bad", { items: { words: ["flow.doubt.i.dr"] } }],
+        "说明的句子：过低、过高、削波同一句；写明是哪几项",
+    );
+    {
+        // 三项写在句子中间：英文用小写；D/R 前面写明是距离，D/R 本身对得上卡名
+        const { default: S } = await at("web/app/flow/flow-strings.js");
+        const { words } = flow.doubtLine("bad", ["quiet", "room", "position"]).vars.items;
+        run.eq(
+            ["zh", "en", "fr"].map((lang) => words.map((k) => S[lang][k])),
+            [
+                ["底噪", "房混", "距离（D/R）"],
+                ["noise floor", "room reverb", "distance (D/R)"],
+                ["bruit de fond", "réverbération", "distance (D/R)"],
+            ],
+            "说明里三项的叫法",
+        );
+        run.check(
+            ["zh", "en", "fr"].every((lang) => S[lang]["flow.card.dr"].includes("D/R")),
+            "卡名里有 D/R，和说明里的叫法对得上",
+        );
+        // 增益过期不只是用户改过增益：挪了位置、宿主换了采样率也会，标题不说原因
+        const titles = (key) => ["zh", "en", "fr"].map((lang) => S[lang][key].replace(/\u202f/g, " "));
+        run.eq(
+            titles("flow.gate.t.stale"),
+            [
+                "增益设置结果已过时，测试结果可能不准确",
+                "The gain result is stale, so the test results may be inaccurate",
+                "Le résultat du gain est obsolète : les résultats des tests peuvent être inexacts",
+            ],
+            "过期的标题只说结果过时，不说增益改过",
+        );
+        run.eq(
+            titles("flow.gate.t.untested"),
+            [
+                "暂无增益测试结果，测试结果可能不准确",
+                "No gain result yet, so the test results may be inaccurate",
+                "Aucun résultat de gain pour l’instant : les résultats des tests peuvent être inexacts",
+            ],
+            "没测过增益的标题：说还没有增益的结果",
+        );
+        run.eq(
+            S.zh["flow.doubt.before"],
+            "以下结果是在增益调好之前测试的，存疑：{items}。请重测。",
+            "增益调好之前测的那几项的说明（中文）",
+        );
+    }
+
+    // 结果页
+    const model = (s, id) => flow.resultModel(s, id);
+    for (const [gain, tag] of [
+        [{ band: "too-quiet" }, "过低"],
+        [{ band: "too-loud" }, "过高"],
+        [{ band: "too-loud", digitalClip: true }, "削波"],
+        [{ maybeFlatTop: true }, "疑似削顶"],
+    ]) {
+        const m = model(four(gain), "gain");
+        run.eq(
+            [
+                m.gate?.title.key,
+                m.gate?.body.key,
+                m.gate?.tone,
+                m.ctas.map((c) => [c.key, !!c.primary, c.to ?? null]),
+                m.acts.length > 0,
+            ],
+            [
+                "flow.gate.t",
+                "flow.gate.body",
+                "red",
+                [
+                    ["flow.btn.retest.here", true, null],
+                    ["flow.gate.go", false, "quiet"],
+                ],
+                true,
+            ],
+            `增益${tag}：结果页有同样的警告（红色），主按钮重新测试，“仍要继续”去下一步，要调多少的说明还在`,
+        );
+        run.eq(
+            flow.holdCtas(m.ctas, "room").map((c) => [c.key, c.cont ?? null]),
+            [
+                ["flow.btn.retest.here", null],
+                ["flow.gate.go", "room"],
+            ],
+            `增益${tag}：从报告发起的重测停在这一页时，“仍要继续”按队列走`,
+        );
+    }
+    for (const gain of [{}, { band: "quiet" }, { band: "loud" }, { band: "too-loud", stale: true }])
+        run.eq(!model(four(gain), "gain").gate, true, `增益 ${JSON.stringify(gain)}：结果页没有这条警告`);
+    // 结果页上因增益存疑的卡：结论、读数、说明句和增益合适时一样，只有颜色和卡底那一行不同；跟着结论走的建议不给
+    {
+        const { default: S } = await at("web/app/flow/flow-strings.js");
+        const { makeT } = await at("web/shared/dom.js");
+        const { tv } = await at("web/app/flow/flow-ui.js");
+        const { installDicts } = await at("web/shared/i18n.js");
+        installDicts((await at("web/shared/strings-common.js")).default, S);
+        const untested = () => {
+            const s = four();
+            delete s.results.gain;
+            Object.assign(s.steps.gain, { status: "idle", runs: 0 });
+            return s;
+        };
+        const REASONS = [
+            // [原因, 快照, 说明条的颜色, 中文, 英文, 法文, 哪几步]
+            [
+                "low",
+                four({ band: "too-quiet" }),
+                "red",
+                "存疑：增益过低",
+                "Uncertain: gain too low",
+                "Incertain : gain trop bas",
+            ],
+            [
+                "quiet",
+                four({ band: "quiet" }),
+                "red",
+                "存疑：增益偏低",
+                "Uncertain: gain low",
+                "Incertain : gain bas",
+                ["quiet"],
+            ],
+            [
+                "high",
+                four({ band: "too-loud" }),
+                "red",
+                "存疑：增益过高",
+                "Uncertain: gain too high",
+                "Incertain : gain trop élevé",
+            ],
+            [
+                "clip",
+                four({ band: "too-loud", digitalClip: true }),
+                "red",
+                "存疑：增益削波",
+                "Uncertain: clipped",
+                "Incertain : écrêtage",
+            ],
+            [
+                "flat",
+                four({ maybeFlatTop: true }),
+                "red",
+                "存疑：增益可能削波",
+                "Uncertain: may be clipped",
+                "Incertain : peut-être écrêté",
+            ],
+            [
+                "untested",
+                untested(),
+                "amber",
+                "存疑：还没测增益",
+                "Uncertain: gain not tested",
+                "Incertain : gain non testé",
+            ],
+            [
+                "stale",
+                four({ stale: true }),
+                "amber",
+                "存疑：增益需要重测",
+                "Uncertain: re-test the gain",
+                "Incertain : gain à retester",
+            ],
+            [
+                "before",
+                past(["quiet", "room", "position"]),
+                "amber",
+                "存疑：增益调好之前测的",
+                "Uncertain: measured before the gain was set",
+                "Incertain : mesuré avant le réglage du gain",
+            ],
+        ];
+        // 三项的结论都调成“差”的一档：卡上照写，跟着它走的建议不给
+        const worst = (s) => {
+            const o = structuredClone(s);
+            Object.assign(o.results.noise, { band: "bad", tone: "red", snrDb: 14.2 });
+            Object.assign(o.results.hum, { kind: "none", slight: false, tone: "green" });
+            Object.assign(o.results.reverb, { band: "very-boomy", tone: "red", tMidSec: 1.12 });
+            Object.assign(o.results.directRatio, { severity: "heavy", tone: "red", drDb: 1.4 });
+            Object.assign(o.results.distance, { kind: "unknown" });
+            return o;
+        };
+        const plainOf = (id) => model(worst(four()), id);
+        run.eq(
+            ["quiet", "room", "position"].map((id) => [plainOf(id).cards[0].word, plainOf(id).cards[0].tone]),
+            [
+                ["flow.w.snr.bad", "red"],
+                ["flow.w.verymixed", "red"],
+                ["flow.w.v.poor", "red"],
+            ],
+            "对照：增益合适时三张卡都是红色的“差”",
+        );
+        run.eq(
+            ["quiet", "room", "position"].map((id) => plainOf(id).acts.map((a) => a.key)),
+            [["flow.qr.bad.a1"], ["flow.rr.a1", "flow.rr.a2"], ["flow.tip.s.dr"]],
+            "对照：增益合适时三页都有跟着“差”走的建议",
+        );
+        for (const [why, snapshot, tone, zh, en, fr, steps = ["quiet", "room", "position"]] of REASONS) {
+            const s = worst(snapshot);
+            for (const id of steps) {
+                const plain = plainOf(id);
+                const m = model(s, id);
+                const label = `${why} ${id} 结果页`;
+                run.eq(
+                    m.cards[0],
+                    {
+                        ...plain.cards[0],
+                        tone: "gray",
+                        doubt: true,
+                        doubtWhy: `flow.cf.doubt.${why}`,
+                        ...(plain.cards[0].tip ? { tip: null } : {}),
+                    },
+                    `${label}：结论词和读数照常，卡是灰的，带上原因`,
+                );
+                run.eq(m.cards.slice(1), plain.cards.slice(1), `${label}：别的卡不变`);
+                run.eq(m.expl, plain.expl, `${label}：说明句照常写结论`);
+                run.eq(
+                    m.acts,
+                    why === "quiet" ? plain.acts : [],
+                    `${label}：跟着结论走的建议${why === "quiet" ? "照给" : "不给"}`,
+                );
+                run.eq(m.doubt.tone, tone, `${label}：说明条的颜色`);
+                run.eq(
+                    ["zh", "en", "fr"].map((lang) => makeT(lang)(m.cards[0].doubtWhy).replace(/\u202f/g, " ")),
+                    [zh, en, fr],
+                    `${label}：卡底的文字`,
+                );
+            }
+        }
+        // 底部的“存疑”和报告上的是同一个词；档位词和增益卡一致的核对在 smoke-i18n
+        for (const lang of ["zh", "en", "fr"])
+            for (const [why] of REASONS)
+                run.check(
+                    S[lang][`flow.cf.doubt.${why}`].startsWith(S[lang]["flow.cf.doubt"]),
+                    `${lang} ${why}：以“${S[lang]["flow.cf.doubt"]}”开头`,
+                );
+
+        // 叠卡上下露出的摘要：结论词和读数照常，后面写存疑；存疑的是底噪，不写到电流声后面
+        const peek = (st, id, lang) =>
+            flow
+                .peekSegments(st, id)
+                .map((g) => makeT(lang)(g.key, tv(makeT(lang), g.vars)))
+                .join(" · ")
+                .replace(/\u00a0/g, " ");
+        run.eq(
+            ["quiet", "room"].map((id) => ["zh", "en", "fr"].map((lang) => peek(four(), id, lang))),
+            [
+                [
+                    "一般 41.0 dB(A) · 电流声 9.0 dB",
+                    "Fair 41.0 dB(A) · hum 9.0 dB",
+                    "Acceptable 41.0 dB(A) · ronflement 9.0 dB",
+                ],
+                ["房混较大 0.62 s", "Strong reverb 0.62 s", "Réverb forte 0.62 s"],
+            ],
+            "摘要：增益合适时照旧",
+        );
+        for (const [why, snapshot, , , , , steps = ["quiet", "room", "position"]] of REASONS)
+            run.eq(
+                ["quiet", "room"].map((id) => ["zh", "en", "fr"].map((lang) => peek(snapshot, id, lang))),
+                [
+                    [
+                        "一般 41.0 dB(A) · 存疑 · 电流声 9.0 dB",
+                        "Fair 41.0 dB(A) · uncertain · hum 9.0 dB",
+                        "Acceptable 41.0 dB(A) · incertain · ronflement 9.0 dB",
+                    ],
+                    steps.includes("room")
+                        ? [
+                              "房混较大 0.62 s · 存疑",
+                              "Strong reverb 0.62 s · uncertain",
+                              "Réverb forte 0.62 s · incertain",
+                          ]
+                        : ["房混较大 0.62 s", "Strong reverb 0.62 s", "Réverb forte 0.62 s"],
+                ],
+                `${why} 摘要：结论词、读数，后面写存疑`,
+            );
+
+        // 不是因为增益存疑的，和增益合适时一字不差：过期、要重测、无法判断
+        const others = {
+            过期: (s) => ["noise", "reverb", "directRatio"].forEach((k) => (s.results[k].stale = true)),
+            "房混、直混比要重测": (s) =>
+                ["reverb", "directRatio"].forEach((k) =>
+                    Object.assign(s.results[k], { reliability: "retest", retestReason: "too-few-claps" }),
+                ),
+        };
+        for (const [label, edit] of Object.entries(others)) {
+            const [bad, ok] = [four({ band: "too-loud" }), four()];
+            edit(bad);
+            edit(ok);
+            for (const id of label === "过期" ? ["quiet", "room", "position"] : ["room", "position"])
+                run.eq(
+                    [model(bad, id).cards[0], flow.peekSegments(bad, id)],
+                    [model(ok, id).cards[0], flow.peekSegments(ok, id)],
+                    `${label}：${id} 的卡和摘要不受增益影响`,
+                );
+        }
+        // 底噪既要重测（设备在处理声音），增益又没过关：两个原因都在卡上
+        const dev = four({ band: "too-loud" });
+        dev.results.deviceProcessing = { detected: true, longestZeroMs: 180 };
+        const devCard = model(dev, "quiet").cards[0];
+        run.eq(
+            [devCard.word, devCard.tone, devCard.retest, devCard.why, devCard.doubtWhy],
+            ["flow.w.snr.mid", "gray", true, "flow.cf.why.device", "flow.cf.doubt.high"],
+            "设备在处理声音、增益又过高：卡底两个原因都写",
+        );
+    }
+    const roomPage = model(four({ band: "too-loud" }), "room");
+    run.eq(
+        [roomPage.cards[0].word, roomPage.expl.key, roomPage.acts, roomPage.doubt.key],
+        ["flow.w.mixed", "flow.rr.e.boomy", [], "flow.doubt.bad"],
+        "增益过高时的房混：照常写结论，不给按结论来的建议",
+    );
+    // 底噪“差”时才有“关掉风扇”那条；它跟着结论走，结论存疑就不给，只是偏低时照原来的给
+    const noisyActs = (s) => {
+        s.results.noise.band = "bad";
+        s.results.hum = null;
+        return model(s, "quiet").acts.map((a) => a.key);
+    };
+    run.eq(noisyActs(four()), ["flow.qr.bad.a1"], "增益合适、底噪差：给降噪声的建议");
+    run.eq(noisyActs(four({ band: "quiet" })), ["flow.qr.bad.a1"], "增益偏低、底噪差：照样给");
+    for (const gain of [{ band: "too-loud" }, { band: "too-quiet" }, { maybeFlatTop: true }, { stale: true }])
+        run.eq(noisyActs(four(gain)), [], `增益 ${JSON.stringify(gain)}、底噪差：结论存疑，不给`);
+    run.eq(noisyActs(past(["quiet"])), [], "底噪是增益调好之前测的：结论存疑，不给");
+    const posPage = model(four({ band: "too-loud" }), "position");
+    run.eq(
+        [posPage.cards.map((c) => c.doubt === true), posPage.doubt.vars.items.words],
+        [[true, false, false, false], ["flow.doubt.i.dr"]],
+        "增益过高时的距离：只有直混比存疑，喷麦、齿音、口水音不标",
+    );
+
+    // 上报与读回
+    const ack = (v) =>
+        flow.restoreNav(high, { page: "room", retest: false, queue: [], armed: false, gainAck: v }).gainAck;
+    run.eq([ack(0), ack(2)], [0, 2], "读回已知悉");
+    run.eq(
+        [ack(null), ack(undefined), ack(-1), ack(1.5), ack("1"), ack(true)],
+        Array(6).fill(null),
+        "没有或写坏了的已知悉：当没按过",
+    );
+    run.eq(
+        [flow.restoreNav(high, undefined).gainAck, flow.restoreNav(high, { page: "x", gainAck: 1 }).gainAck],
+        [null, 1],
+        "旧的原生端没有 nav：没按过；页面写坏了不影响已知悉",
+    );
+    run.eq(
+        flow.navPayload({ view: "room", retesting: false, queue: [], armed: null, gainAck: 0 }).gainAck,
+        0,
+        "上报：带上已知悉，0 不丢",
+    );
+}
+
+// ---- ⑦ 反例：检查要能变红 ----
 run.check(
     JSON.stringify({ ...BANDS, tpQuietDbfs: -13 }) !== JSON.stringify(WANT),
     "反例：边界漂一点就对不上 thresholds.json",

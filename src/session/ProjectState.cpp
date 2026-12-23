@@ -69,7 +69,7 @@ constexpr std::array<char, 4> fourcc(const char (&s)[5])
     return {s[0], s[1], s[2], s[3]};
 }
 constexpr auto kSess = fourcc("SESS"); // 采样率、声道数、话筒类型、后面几步要用的量、位置步之间的改动
-constexpr auto kStep = fourcc("STEP"); // 每步一块：状态、做完过几次、做完的时刻
+constexpr auto kStep = fourcc("STEP"); // 每步一块：状态、做完过几次、做完的时刻、做完时增益没过关的标记
 constexpr auto kRslt = fourcc("RSLT"); // 每项结果一块，过期标志跟着它（以后加的区段，标志也跟着它自己的块原样带回）
 constexpr auto kDira = fourcc("DIRA"); // 方向分析
 constexpr auto kEvid = fourcc("EVID"); // 每步的证据包
@@ -754,7 +754,7 @@ void sessFields(A& a, SavedState& s, std::uint32_t& channels, bool& hasSpeech, d
 template<class A>
 void stepFields(A& a, SavedState& s, std::size_t i)
 {
-    a(s.steps[i].status, s.steps[i].invalidReason, s.steps[i].progressSec, s.runs[i], s.doneAtMs[i]);
+    a(s.steps[i].status, s.steps[i].invalidReason, s.steps[i].progressSec, s.runs[i], s.doneAtMs[i], s.badGain[i]);
 }
 template<class A>
 void directionFields(A& a, core::DirectionAnalysis& d)

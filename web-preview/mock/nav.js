@@ -10,13 +10,17 @@ import { ENUM_NAV_PAGE, ENUM_STEP_ID, SNAPSHOT_NAV } from "../../web/shared/brid
 export const NAV_NAME_MAX_CHARS = 16;
 
 /** 新实例（从没开过窗）：接通页，不是从报告发起的重测。键序按 SNAPSHOT_NAV。 */
-export const defaultNav = () => ({ page: "connect", retest: false, queue: [], armed: false });
+export const defaultNav = () => ({ page: "connect", retest: false, queue: [], armed: false, gainAck: null });
+
+/** gainAck（按“仍要继续”时是哪一次增益结果）的上限：原生按 32 位整数收。 */
+const ACK_MAX = 2 ** 31 - 1;
 
 const nameIn = (table, v) => typeof v === "string" && v.length <= NAV_NAME_MAX_CHARS && table.includes(v);
 
 /**
  * 校验页面上报的值：合格返回规整后的对象（键序按 SNAPSHOT_NAV，缺省的字段补默认），不合格返回 null。
- * page 必填；retest、armed 给了就必须是布尔；queue 给了就必须是步骤名数组；多出来的字段忽略。
+ * page 必填；retest、armed 给了就必须是布尔；queue 给了就必须是步骤名数组；gainAck 是 null 或不小于 0 的整数；
+ * 多出来的字段忽略。
  */
 export function parseNav(v) {
     if (!v || typeof v !== "object" || Array.isArray(v)) return null;
@@ -32,6 +36,10 @@ export function parseNav(v) {
         if (!Array.isArray(v.queue) || v.queue.length > ENUM_STEP_ID.length) return null;
         if (!v.queue.every((id) => nameIn(ENUM_STEP_ID, id))) return null;
         out.queue = [...v.queue];
+    }
+    if (v.gainAck !== undefined && v.gainAck !== null) {
+        if (!Number.isInteger(v.gainAck) || v.gainAck < 0 || v.gainAck > ACK_MAX) return null;
+        out.gainAck = v.gainAck;
     }
     // 字段互相一致：不是重测时没有 armed 与队列；重测时当前页是步骤页，队列里是互不相同、不含接通、不含当前页的步骤
     if (!out.retest) return out.armed || out.queue.length ? null : out;

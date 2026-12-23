@@ -320,7 +320,7 @@ probe::Reply ProbeRunner::execute(const probe::Action& a)
         if (index < 0)
             return {false, kBadArg};
         if (!processor_.editorIsOpen())
-            processor_.setNavState({static_cast<nav::Page>(index), false, false, {}});
+            processor_.setNavState({static_cast<nav::Page>(index), false, false, {}, std::nullopt});
         return {};
     }
     }

@@ -1407,6 +1407,15 @@
 .step[aria-current="step"] .step__ic svg {
     stroke: var(--sem-violet-icon);
 }
+/* 增益没过关时锁着的步骤：名字后面一个小锁。颜色跟着步骤名走，不用警告色：锁着的步骤仍然可以点 */
+.step__lock {
+    display: inline-flex;
+    flex: none;
+    margin-left: calc(-1 * var(--sp-2));
+}
+.step__lock svg {
+    stroke: currentColor;
+}
 .main > .stk {
     flex: 1;
     min-height: 0;
@@ -1436,6 +1445,176 @@
 }
 .pn__row .v.sc-num {
     font-family: var(--ff-mono);
+}
+
+/* 增益警告页：占准备页的位置。左栏一整块警告底色（红或琥珀，由 data-tone 定），图标、标题、正文都比别的页大一档，一眼看得出是警告；
+   右栏照旧是玻璃卡，画现在的增益落在哪 */
+.gate__box {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-20);
+    padding: var(--sp-20) var(--sp-24);
+    border-radius: var(--r-callout);
+    background: linear-gradient(rgba(var(--tn), 0.2), rgba(var(--tn), 0.2)), var(--slate-bg);
+    border: 2px solid rgba(var(--tn), 0.75);
+}
+/* 琥珀的底色本来就浅，同样的透明度下边框几乎看不出来：用图标那一档更深的琥珀，和红框差不多醒目 */
+.gate__box[data-tone="amber"] {
+    border-color: color-mix(in srgb, var(--tn-icon) 75%, transparent);
+}
+.gate__ic {
+    flex: none;
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(rgba(var(--tn), 0.24), rgba(var(--tn), 0.24)), var(--slate-bg);
+    border: 1px solid rgba(var(--tn), 0.6);
+    color: var(--tn-icon);
+}
+/* 琥珀的图标色在自己的圆底上不到 3:1，压深一点 */
+.gate__box[data-tone="amber"] .gate__ic {
+    color: color-mix(in srgb, var(--tn-icon) 75%, var(--tn-ink));
+}
+.gate__text {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: var(--sp-12);
+}
+.gate__box .pn__title {
+    color: var(--tn-ink);
+}
+/* 中文标题只在逗号后面折行，不把“测试”拆成两行 */
+.gate__box .pn__title:lang(zh) {
+    word-break: keep-all;
+}
+.gate__box .pn__lead {
+    max-width: none;
+    font-size: var(--fs-160);
+}
+/* 警告正文里的步骤名：不拆成两行 */
+.nobr {
+    white-space: nowrap;
+}
+/* “去调增益 / 重新测试”与“仍要继续”：两个按钮一样大，只有颜色不同。主按钮用强主按钮的紫粉渐变 */
+.pn__cta--gate {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    justify-self: start;
+    align-self: flex-start;
+}
+.pn__cta--gate .sc-btn {
+    min-width: 176px;
+    min-height: 46px;
+    padding: var(--sp-10) var(--sp-24);
+    font-size: var(--fs-160);
+}
+.pn__cta--gate .sc-btn--cta {
+    color: rgb(var(--wh));
+    background: var(--acc-cta-strong-grad);
+    border-color: rgba(var(--wh), 0.7);
+}
+.pn__cta--gate .sc-btn:not(.sc-btn--cta) {
+    font-family: var(--ff-heading);
+    font-weight: 600;
+    color: var(--txt-1);
+    background: var(--slate-bg);
+    border-color: rgba(var(--wh), 0.8);
+}
+/* 增益结果页上的同一份警告：标题一行、正文一段，下面照旧是“要调多少”。多了这一块，读数卡改成左右两栏、
+   各段之间收紧，法语最长的一页（削波）按钮也留得在卡片里 */
+.res[data-gate="1"] .pn__col {
+    justify-content: space-between;
+    gap: var(--sp-6);
+}
+.res[data-gate="1"] .res__cards {
+    max-height: 124px;
+}
+.res[data-gate="1"] .pn__cta {
+    margin-top: 0;
+}
+/* 英文、法文的警告多一两行，各段之间只剩 6px，最后一条建议贴着按钮：按钮上面多留一截，由读数卡让出来（读数卡上下的边距收一点，
+   法语最长的几页也放得下）。中文有空余，不动 */
+.res[data-gate="1"] .pn__cta:not(:lang(zh)) {
+    margin-top: var(--sp-10);
+}
+.res[data-gate="1"] .rc--lg:not(:lang(zh)) {
+    padding-block: var(--sp-5);
+}
+.res[data-gate="1"] .sc-banner {
+    padding-block: var(--sp-6);
+}
+.res[data-gate="1"] .pn__lead {
+    font-size: var(--fs-140);
+    line-height: 1.4;
+}
+.res[data-gate="1"] .res__acts {
+    gap: var(--sp-4);
+}
+.res[data-gate="1"] .rc--lg {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
+    align-content: center;
+    column-gap: var(--sp-14);
+    padding-block: var(--sp-10);
+}
+.res[data-gate="1"] .rc--lg > * {
+    grid-column: 1;
+}
+.res[data-gate="1"] .rc--lg > .rc__nums {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+}
+.res[data-gate="1"] .rc--lg > .rc__conf {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: end;
+    margin: 0;
+    padding: 0;
+}
+/* 多一条存疑的说明时收紧各段：距离页左栏四张卡已经排满；底噪页在法语下说明有四行、按钮折成两行，按钮不能掉出卡片 */
+.res[data-doubt="1"] .pn__col {
+    gap: var(--sp-8);
+}
+.res[data-doubt="1"] .res__cards {
+    gap: var(--sp-6);
+}
+.res[data-doubt="1"] .rc {
+    padding-block: var(--sp-6);
+}
+.res[data-doubt="1"] .sc-banner {
+    padding-block: var(--sp-5);
+}
+.res[data-doubt="1"][data-side="0"] .pn__lead {
+    font-size: var(--fs-140);
+    line-height: 1.4;
+}
+.res[data-doubt="1"][data-side="0"] .res__acts {
+    gap: var(--sp-3);
+}
+.res[data-doubt="1"][data-side="0"] .pn__cta {
+    gap: var(--sp-6);
+}
+.res__gate-t,
+.res__gate-b {
+    display: block;
+}
+.res__gate-t {
+    font-family: var(--ff-heading);
+    font-size: var(--fs-160);
+    font-weight: 600;
+    line-height: 1.3;
+}
+.res__gate-b {
+    margin-top: var(--sp-3);
+    font-size: var(--fs-125);
 }
 
 /* 远距离模式：整窗盖住外壳，外壳本体仍在，只是不可见、不可聚焦；提示条抬到它上面 */

@@ -41,6 +41,7 @@ struct SavedState
     std::array<StepState, kStepCount> steps{}; // 状态只有 Idle、Done、Invalid
     std::array<std::uint64_t, kStepCount> runs{};
     std::array<std::int64_t, kStepCount> doneAtMs{}; // 每步最近一次做完的墙钟时刻（Unix 毫秒），没做完过为 0
+    std::array<bool, kStepCount> badGain{}; // 每步最近一次做完时增益没过关；旧工程没有这一位，读成假
     std::array<std::shared_ptr<const EvidencePack>, kStepCount> evidence{};
     core::AllResults results; // 结果的证据标记（evidence.marks）不存：界面只用证据包
     core::AllResults previous;

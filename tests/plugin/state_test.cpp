@@ -362,12 +362,13 @@ TEST_CASE("the page the window was on goes with the project, and only the page",
         CHECK(c.navState() == navAt(page));
     }
 
-    // 只存页面：从报告发起的重测、队列、停在准备页等开始，读回来都不在
+    // 只存页面：从报告发起的重测、队列、停在准备页等开始、增益警告页按过“仍要继续”，读回来都不在
     nav::State retest;
     retest.page = Page::Quiet;
     retest.retest = true;
     retest.armed = true;
     retest.queue = {StepId::Room};
+    retest.gainAck = 1;
     a.setNavState(retest);
     REQUIRE(a.navState() == retest);
     a.getStateInformation(state);

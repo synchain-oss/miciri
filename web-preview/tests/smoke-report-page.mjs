@@ -58,6 +58,14 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     // 开始的测量：接通观察是界面在接通页上自己开的，不算
     const measured = async () =>
         (await calls()).filter((c) => c[0] === "startStep" && c[1] !== "connect").map((c) => c[1]);
+    // 增益过期或没过关时，底噪、房混、距离的重测先到警告页：按“仍要继续”，再在准备页点开始（见 smoke-gain-gate-page）
+    const goAnyway = async (step) => {
+        const shows = (part) => `${q(`[data-part="${part}"]`)}?.dataset.step === "${step}"`;
+        await page.waitFor(shows("gate"), { label: `重测 ${step} 先到增益警告页` });
+        await click('[data-part="gate-go"]');
+        await page.waitFor(shows("prep"), { label: `知悉后到 ${step} 的准备页` });
+        await click('[data-part="prep"] [data-part="cta"]');
+    };
     const settle = () => page.waitFor(`!!${q('[data-part="report-page"]')}`, { label: "报告页" });
 
     // ---- ① 整页报告 ----
@@ -527,6 +535,8 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     run.eq(await page.eval(`${q('[data-part="detail"]')}.dataset.stale`), "1", "过期的齿音卡：面板标过期");
     run.check((await text(".dt__stale")).includes("调整之前"), "面板写“这是你调整之前的读数”");
     await click(".dt__cta .sc-btn");
+    run.eq(await measured(), [], "增益过期时点“重测这一项”：不直接开始");
+    await goAnyway("position");
     run.eq(await measured(), ["position"], "点“重测这一项”只开始它所属的位置步");
 
     const withDirection = SCENES.ready();
@@ -1344,9 +1354,12 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
                         `${label}：原因与全名在悬停说明里`,
                     );
                 }
-                const h = await page.eval(`${card}.offsetHeight`);
-                height ??= h;
-                run.eq(h, height, `${label}：卡高一致`);
+                // 顶部有增益的说明时，那一排按内容排高（report.css 的 data-fix-warn），不比这一项
+                if (!(await exists('[data-part="fix-warn"]'))) {
+                    const h = await page.eval(`${card}.offsetHeight`);
+                    height ??= h;
+                    run.eq(h, height, `${label}：卡高一致`);
+                }
                 const offsets = await page.eval(`[...${card}.querySelectorAll(".dist__cmp, .dist__list")].map(
                     (el) => Math.round(el.getBoundingClientRect().top - ${card}.getBoundingClientRect().top)
                 )`);
@@ -1937,8 +1950,14 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     await page.waitFor(`!!${q('[data-part="change-later"]')}`, { label: "调了增益后弹出确认框" });
     await click('[data-part="change-later"]');
     await click('[data-part="card-retest"][data-card="room"]');
+    await goAnyway("room");
     await testing("room");
-    run.eq(await exists('[data-part="restored"]'), true, "这一步还在测：报告里那一行还在");
+    // 这时大字屏下面是房混的准备页，不是报告：直接看快照，那一行就是照它画的
+    run.eq(
+        await page.eval(`${M}.requestInitialState().then((v) => v.restored)`),
+        true,
+        "这一步还在测：结果仍算工程里存的上次结果",
+    );
     await finishRun();
     await heldAt("room", "房间做完停在房混的结果页");
     await click('[data-retest="continue"]');
@@ -1985,7 +2004,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
         await testing("gain");
         run.eq(
             await nav(),
-            { page: "gain", retest: true, queue: [], armed: false },
+            { page: "gain", retest: true, queue: [], armed: false, gainAck: null },
             `${lang}：重测进行中，处理器记着“从报告发起、做完回报告”`,
         );
         await reopen(`${lang}：增益进行中关窗再开`);
@@ -1998,7 +2017,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
         run.eq(await measured(), ["gain"], `${lang}：重开后做完，没有多开一步`);
         run.eq(
             await nav(),
-            { page: "gain", retest: true, queue: [], armed: false },
+            { page: "gain", retest: true, queue: [], armed: false, gainAck: null },
             `${lang}：停在结果页等继续：处理器仍记着“从报告发起”，页面就是这一步`,
         );
         // 停在结果页时关窗再开：还在这一步的结果页，继续按钮还在
@@ -2013,7 +2032,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
         await backOnReport(`${lang}：重开后点“${toReport}”回到报告`);
         run.eq(
             await nav(),
-            { page: "report", retest: false, queue: [], armed: false },
+            { page: "report", retest: false, queue: [], armed: false, gainAck: null },
             `${lang}：回到报告后重测的去处清掉`,
         );
         // 停在结果页时去了别的页：整个重测作废，之后再开窗不再带继续按钮
@@ -2029,7 +2048,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
         run.eq(await exists('[data-retest="continue"]'), false, `${lang}：翻走再翻回：重测作废，没有继续按钮`);
         run.eq(
             await nav(),
-            { page: "gain", retest: false, queue: [], armed: false },
+            { page: "gain", retest: false, queue: [], armed: false, gainAck: null },
             `${lang}：翻走之后处理器不再记着重测`,
         );
 
@@ -2054,7 +2073,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     await testing("gain");
     run.eq(
         await nav(),
-        { page: "gain", retest: true, queue: ["quiet"], armed: false },
+        { page: "gain", retest: true, queue: ["quiet"], armed: false, gainAck: null },
         "重测增益和安静：处理器记着增益在跑、之后还有安静",
     );
     await reopen("增益进行中关窗再开（队列里还有安静）");
@@ -2063,7 +2082,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     await heldAt("gain", "重开后增益做完停在增益的结果页");
     run.eq(
         [await continueText(), await nav()],
-        ["继续重测：底噪", { page: "gain", retest: true, queue: ["quiet"], armed: false }],
+        ["继续重测：底噪", { page: "gain", retest: true, queue: ["quiet"], armed: false, gainAck: null }],
         "增益做完停在结果页：继续按钮写底噪，处理器记着这一页还在重测里、后面还有安静",
     );
     await reopen("增益的结果页上关窗再开（队列里还有安静）");
@@ -2074,7 +2093,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     await onPrep("quiet", "点继续后落在安静的准备页");
     run.eq(
         await nav(),
-        { page: "quiet", retest: true, queue: [], armed: true },
+        { page: "quiet", retest: true, queue: [], armed: true, gainAck: null },
         "点继续落在安静的准备页：处理器记着这一页在等用户点开始",
     );
     await reopen("安静的准备页等开始时关窗再开");
@@ -2120,7 +2139,11 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     run.eq(await continueText(), "回到报告", "窗口关着时最后一步做完：不直接落在报告，继续按钮写“回到报告”");
     await click('[data-retest="continue"]');
     await backOnReport("点“回到报告”回到报告");
-    run.eq(await nav(), { page: "report", retest: false, queue: [], armed: false }, "落在报告后重测的去处清掉");
+    run.eq(
+        await nav(),
+        { page: "report", retest: false, queue: [], armed: false, gainAck: null },
+        "落在报告后重测的去处清掉",
+    );
 
     // 方向：从报告点重测先开准备页（等用户摆好话筒），关窗再开仍在那一页，开始、做完停在方向的结果页，点“回到报告”回报告
     await load("", "ready");
@@ -2157,7 +2180,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     await testing("position");
     run.eq(
         await nav(),
-        { page: "position", retest: false, queue: [], armed: false },
+        { page: "position", retest: false, queue: [], armed: false, gainAck: null },
         "从步骤页开始的重测：处理器没有记“回报告”",
     );
     await reopen("步骤页开始的位置步进行中关窗再开");
@@ -2176,10 +2199,16 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     await page.eval(`${M}.setNavRaw("report")`);
     await reopen("处理器给了不是对象的值");
     run.eq(await viewNow(), "connect", "nav 不是对象：回到接通页");
-    await page.eval(`${M}.setNavRaw({ page: "gain", retest: true, queue: [3, "x", null], armed: true })`);
+    await page.eval(
+        `${M}.setNavRaw({ page: "gain", retest: true, queue: [3, "x", null], armed: true, gainAck: null })`,
+    );
     await reopen("处理器给了写坏的队列");
     run.eq(await viewNow(), "gain", "队列写坏：页面仍是 nav 记的那一页");
-    run.eq(await nav(), { page: "gain", retest: false, queue: [], armed: false }, "队列写坏：当没有重测，且被页面纠正");
+    run.eq(
+        await nav(),
+        { page: "gain", retest: false, queue: [], armed: false, gainAck: null },
+        "队列写坏：当没有重测，且被页面纠正",
+    );
 
     // ---- ⑭b 边界：页面被强制换页、点重测到第一份“在跑”快照之间关窗、成功屏期间关窗、连续重开、重开后取消 ----
     // 取回的重测落在方向的准备页，话筒类型此刻改成耳机麦（方向步没了）：页面被换到别的页，重测的去处跟着作废，
@@ -2191,7 +2220,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     await onPrep("direction", "方向准备页");
     run.eq(
         await nav(),
-        { page: "direction", retest: true, queue: [], armed: true },
+        { page: "direction", retest: true, queue: [], armed: true, gainAck: null },
         "方向准备页等开始：处理器记着从报告发起、等开始",
     );
     await page.eval(`${M}.mutate((s) => { s.micType = "headset"; })`);
@@ -2200,7 +2229,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     run.check(landed !== "report", `页面被换到 ${landed}，不是报告`);
     run.eq(
         await nav(),
-        { page: landed, retest: false, queue: [], armed: false },
+        { page: landed, retest: false, queue: [], armed: false, gainAck: null },
         "页面被强制换页：重测的去处作废，处理器记着页面落脚的那一页",
     );
     await reopen("话筒改成耳机麦、页面被换页之后关窗再开");
@@ -2221,7 +2250,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
         await page.eval(`new Promise((r) => setTimeout(r, 60))`);
         run.eq(
             await nav(),
-            { page: "gain", retest: true, queue: [], armed: false },
+            { page: "gain", retest: true, queue: [], armed: false, gainAck: null },
             `点重测（${label}）：第一份“在跑”快照之前，处理器已记着增益加回报告的去处`,
         );
         await reopen(`点重测后${label}、关窗再开`);
@@ -2265,7 +2294,11 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
         ["gain", null, ["gain"]],
         "增益过期后仍在增益页，继续按钮消失",
     );
-    run.eq(await nav(), { page: "gain", retest: false, queue: [], armed: false }, "增益过期后处理器记下这轮重测已作废");
+    run.eq(
+        await nav(),
+        { page: "gain", retest: false, queue: [], armed: false, gainAck: null },
+        "增益过期后处理器记下这轮重测已作废",
+    );
 
     // 成功屏停留期间关窗（队列里还有安静）：重开后落在增益的结果页，继续按钮写安静；没有下一步时写“回到报告”
     await load("", "staleGain");
@@ -2282,7 +2315,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     );
     run.eq(
         await nav(),
-        { page: "gain", retest: true, queue: ["quiet"], armed: false },
+        { page: "gain", retest: true, queue: ["quiet"], armed: false, gainAck: null },
         "成功屏期间关窗：处理器记着增益的结果页还在重测里、后面有安静",
     );
     await load("", "ready");
@@ -2306,7 +2339,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     await testing("gain");
     run.eq(
         await nav(),
-        { page: "gain", retest: true, queue: ["quiet"], armed: false },
+        { page: "gain", retest: true, queue: ["quiet"], armed: false, gainAck: null },
         "连续重开两次：处理器仍记着增益加队列里的安静",
     );
     await finishRun();
@@ -2327,7 +2360,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     await onPrep("quiet", "底噪开始被拒后仍在准备页");
     run.eq(
         await nav(),
-        { page: "quiet", retest: true, queue: [], armed: true },
+        { page: "quiet", retest: true, queue: [], armed: true, gainAck: null },
         "底噪开始被拒后，处理器仍记着停在准备页等开始",
     );
     await page.eval(`${M}.setStartRefused(false)`);
@@ -2340,7 +2373,11 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
     await settled();
     await wait(1900);
     run.eq([await successes(), await viewNow()], [[], "report"], "重试开始后再取消：没有成功屏，回到报告");
-    run.eq(await nav(), { page: "report", retest: false, queue: [], armed: false }, "取消回报告后重测的去处清掉");
+    run.eq(
+        await nav(),
+        { page: "report", retest: false, queue: [], armed: false, gainAck: null },
+        "取消回报告后重测的去处清掉",
+    );
 
     // ---- ⑮b 重开工程：“处理器”读回了结果（restored）和存的页面（工程只存页面，读回来不是重测）----
     // 窗口关着的时候把“处理器”换成读完工程的样子，再装载页面：首屏由快照的 nav 决定，测试不点任何步骤
@@ -2352,7 +2389,9 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
         await page.eval(
             `${M}.mutate((s) => Object.assign(s, ${JSON.stringify(SCENES.restored())}, { lang: ${JSON.stringify(lang)} }))`,
         );
-        await page.eval(`${M}.setNavRaw(${JSON.stringify({ page: navPage, retest: false, queue: [], armed: false })})`);
+        await page.eval(
+            `${M}.setNavRaw(${JSON.stringify({ page: navPage, retest: false, queue: [], armed: false, gainAck: null })})`,
+        );
         await page.eval(`(document.getElementById("frame").contentWindow.location.reload(), true)`);
         await page.waitFor(
             `(() => { const d = ${FD}?.documentElement; return !!d && d.dataset.closed !== "1" && d.dataset.ready === "1"; })()`,
@@ -2372,7 +2411,7 @@ await withReportPage(ROOT, run, async ({ page, load, show, SCENES, restoredFrom 
         );
         run.eq(
             await nav(),
-            { page: "report", retest: false, queue: [], armed: false },
+            { page: "report", retest: false, queue: [], armed: false, gainAck: null },
             `${lang}：页面报回去的仍是报告`,
         );
     }

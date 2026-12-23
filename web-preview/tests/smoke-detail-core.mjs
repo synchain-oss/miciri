@@ -531,6 +531,38 @@ function buildMissingRoom() {
     );
 }
 
+// ---- 增益没过关：存疑的三张卡在说明的最前面写原因，和结果页同一句 ----
+{
+    for (const [scene, key, want = ["noise", "room", "dr"]] of [
+        ["doubtHigh", "flow.doubt.bad"],
+        ["doubtUntested", "flow.doubt.untested"],
+        // 过期的底噪写已过期，不写存疑
+        ["doubtStale", "flow.doubt.stale", ["room", "dr"]],
+        ["doubtBefore", "flow.doubt.before"],
+    ]) {
+        const s = SCENES[scene]();
+        const noted = CARD_ORDER.filter((id) => detailOf(id, s).notes.some((n) => /^flow\.(doubt|qr)\./.test(n.key)));
+        run.eq(noted, want, `${scene}：只有存疑的几项（${want}）的详情写为什么存疑`);
+        run.eq(
+            noted.map((id) => [detailOf(id, s).notes[0].key, detailOf(id, s).card.word]),
+            want.map(() => [key, "flow.w.doubt"]),
+            `${scene}：原因写在说明的最前面，卡上是存疑`,
+        );
+        run.eq(
+            noted.map((id) => [Object.keys(detailOf(id, s).notes[0]), "doubtWhy" in detailOf(id, s).card]),
+            want.map(() => [["key", "vars"], false]),
+            `${scene}：详情和报告的卡一样只写存疑，不带结果页的原因和颜色`,
+        );
+    }
+    const low = withSection(SCENES.ready(), "gain", { band: "quiet", tone: "amber" });
+    run.eq(
+        [detailOf("noise", low).notes[0].key, detailOf("room", low).card.word],
+        ["flow.qr.lowgain", "flow.w.normal"],
+        "增益偏低：底噪的详情写增益偏低，房混不受影响",
+    );
+    run.eq(detailOf("noise", SCENES.doubtLow()).notes[0].key, "flow.qr.toolowgain", "增益过低：底噪的详情写增益过低");
+}
+
 // ---- ⑥ 反例 ----
 {
     const d = detailOf("level", measured());

@@ -7,7 +7,7 @@
 
 import { el, num, unitGap } from "../../shared/dom.js";
 import { phraseEntry } from "../phrase/phrase-ui.js";
-import { ctaBtn, ghostBtn, resultCard } from "../flow/flow-ui.js";
+import { ctaBtn, ghostBtn, resultCard, tv } from "../flow/flow-ui.js";
 import { STEP_KEY } from "../flow/flow-core.js";
 import { ic } from "../flow/icons.js";
 import { lowCutFrequency } from "../flow/voice-spectrum.js";
@@ -25,18 +25,12 @@ import {
 
 const TONE_ICON = { red: "alert", amber: "info", green: "circle-check", gray: "stale" };
 
-/** 词条变量里的步骤列表（steps）换成当前语言的步骤名。 */
+/** 词条变量里的步骤列表（steps）换成当前语言的步骤名；别的词条（卡片的名字、存疑的几项）由 tv 翻译。 */
 function say(t, a, mode) {
     if (!a.vars) return t(a.key, null, mode);
-    // steps 是步骤名的列表；{word} 是另一个词条（比如卡片的名字）
-    const vars = Object.fromEntries(
-        Object.entries(a.vars).map(([k, v]) =>
-            k === "steps" && Array.isArray(v)
-                ? [k, v.map((id) => t(`report.sn.${STEP_KEY[id]}`)).join(t("flow.list.sep"))]
-                : [k, v && typeof v === "object" && "word" in v ? t(v.word) : v],
-        ),
-    );
-    return t(a.key, vars, mode);
+    const { steps, ...rest } = a.vars;
+    const vars = steps ? { ...rest, steps: { words: steps.map((id) => `report.sn.${STEP_KEY[id]}`) } } : rest;
+    return t(a.key, tv(t, vars), mode);
 }
 
 /** 一句话结果：各卡的数字加最该改的那句。 */
@@ -104,7 +98,9 @@ function fixCard(m, state, ctx) {
                 "div",
                 { class: "fix__btns" },
                 ctaBtn(ctx, m.cta.key, () => runCta(m.cta, state, ctx)),
-                m.sec ? ghostBtn(ctx, m.sec.key, () => runCta(m.sec, state, ctx), "dir") : null,
+                m.sec
+                    ? ghostBtn(ctx, m.sec.key, () => runCta(m.sec, state, ctx), m.sec.icon || "dir", null, "fix-sec")
+                    : null,
             ),
             // “下一步：录音”不跟主按钮叠成一摞：主按钮留在原位，它放在内容区的右下角，与左边最后一条建议同一水平（卡里有空余时落到卡底）
             // 收不到声音时（noNext）没有这个按钮：得先回连接页

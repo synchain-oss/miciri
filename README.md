@@ -19,7 +19,7 @@ You put Miciri on the track you record vocals on and follow the steps in its win
 | Connect | Pick your mic type (or skip) and speak | Whether signal arrives, left and right channels, sample rate and buffer size |
 | Mic direction (optional) | Read aloud toward four directions of the mic | Whether the current direction is the loudest and brightest; no verdict if the recording clips or is too quiet |
 | Gain | Use your voice at your loudest, up to about 8 seconds | Peak level, clipping, how much to turn the gain up or down |
-| Noise floor | Stay quiet, up to about 8 seconds | Noise floor, mains hum, signs that the device processes the sound. Low gain marks the reading "Uncertain" on the result page and report |
+| Noise floor | Stay quiet, up to about 8 seconds | Noise floor, mains hum, signs that the device processes the sound. Low gain marks the reading "Uncertain" on the result page and report; when the gain is not set well, room reverb and distance (D/R) are marked too |
 | Room reverb | Clap hard from about 1 metre away | Reverberation time (T20) in four bands |
 | Distance | From your recording spot: clap lightly, read the plosive and sibilant material aloud, then read a short passage | Direct-to-reverb ratio (D/R), plosives, sibilance, mouth noise, and a before/after check of whether you moved closer or farther |
 

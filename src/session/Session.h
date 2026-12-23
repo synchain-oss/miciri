@@ -67,6 +67,12 @@ using SectionSet = std::array<bool, kSectionCount>;
 SectionSet staleOnChange(core::ChangeKind kind);
 // 声道布局变化时过期的几项
 SectionSet staleOnLayoutChange();
+
+// 安静、房间、位置三步的结论建立在增益上。这一步做完的那一刻增益没过关时为真：没有增益结果、增益已过期、削波（含疑似）、
+// 过低或过高；安静步还包括偏低（信噪比用的是增益步量到的说话电平）。别的步骤恒为假。results、stale 是那一刻的。
+// 增益之后重测合格也改变不了这一次是怎么测的，所以记在这一步上，直到它自己重测。和界面的锁是同一套规则，见
+// docs/contracts/BRIDGE.md 的“增益没过关时的警告页”
+bool measuredUnderBadGain(core::StepId step, const core::AllResults& results, const SectionSet& stale);
 // 哪一步产出这一项；不属于六步流程的区段（参考句对照）为空
 std::optional<core::StepId> producerOf(Section s);
 // 前面几步留给后面几步的量，跟着过期规则一起作废：增益一项过期，说话电平与底噪都是旧链路上量的，
@@ -163,6 +169,7 @@ struct SessionView
     std::array<std::uint64_t, kStepCount> runs{}; // 每步做完过几次（作废、取消的不算）
     std::array<std::uint64_t, kStepCount> evidenceRev{}; // 每步现有证据的 rev，没有证据为 0
     std::array<std::int64_t, kStepCount> doneAtMs{}; // 每步最近一次做完的墙钟时刻（Unix 毫秒），没做完过为 0
+    std::array<bool, kStepCount> badGain{}; // 每步最近一次做完时增益没过关（measuredUnderBadGain）
     bool restored = false; // 结果来自工程状态，恢复之后还没有新做完接通以外的任何一步
     core::AllResults results;
     core::AllResults previous; // 每一项被新结果换下来之前的那一次（“上次→现在”），跟着工程状态存
@@ -331,6 +338,7 @@ private:
     std::array<std::uint64_t, kStepCount> evidenceRev_{}; // 每步发过的最大 rev，只增不减（恢复成没有证据时也不回退）
     std::array<std::shared_ptr<const EvidencePack>, kStepCount> evidence_{};
     std::array<std::int64_t, kStepCount> doneAtMs_{};
+    std::array<bool, kStepCount> badGain_{};
     bool restored_ = false;
     SectionSet stale_{};
     BandwidthInputs bandwidth_;

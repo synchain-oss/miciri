@@ -580,6 +580,7 @@ std::string snapshotJson(const SessionView& v, core::MicType mic)
         j.key("evidenceRev").integer(static_cast<long long>(v.evidenceRev[i]));
         j.key("runs").integer(static_cast<long long>(v.runs[i]));
         j.key("doneAtMs").integer(static_cast<long long>(v.doneAtMs[i]));
+        j.key("badGain").boolean(v.badGain[i]);
         j.close();
     }
     j.close();

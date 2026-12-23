@@ -416,6 +416,9 @@ try {
     run.check((await page.eval(`${M}.calls.map((c) => c.name)`)).includes("cancelStep"), "取消走桥 cancelStep");
     run.eq(await exists('[data-part="prep"]'), true, "取消后回到准备页");
 
+    // 底噪、房混、距离要先有合适的增益，否则先看到的是警告页（见 smoke-gain-gate-page）：增益做完再往后走
+    await call(`sim.complete(["gain"])`);
+
     // 房间步：拍手槽位随模拟推进，判定来自快照；字号 ≥ 64 的“念的字”在位置步
     await goStep("room");
     await click('[data-part="cta"]');
@@ -674,6 +677,10 @@ try {
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消方向步" });
 
     // ---- ④ 成功屏与结果页 ----
+    // 增益回到没测过，从准备页走一遍
+    await call(
+        `mutate((s) => { delete s.results.gain; Object.assign(s.steps.gain, { status: "idle", progressSec: 0, runs: 0, doneAtMs: 0 }); })`,
+    );
     await goStep("gain");
     await click('[data-part="cta"]');
     await page.waitFor(`${q(".rm")}?.dataset.step === "gain"`, { label: "重新开始增益" });
@@ -711,14 +718,15 @@ try {
     run.eq(await page.eval(`${FD}.querySelectorAll(".rc").length`), 2, "安静：两张结果卡");
     await checkLegibility(run, page, FD, "安静结果页");
     const noiseNums = await text('[data-card="noise"] .rc__nums');
-    // 卡底部的可信度：增益合适写“可信”（绿），增益偏低写“存疑”（灰），和卡顶的结论一致
+    const noiseWord = await text('[data-card="noise"] .rc__word');
+    // 卡底部的可信度：增益合适写“可信”（绿），增益偏低写“存疑”加原因（灰）；卡顶照常写结论
     const noiseConf = async () => [
         await text('[data-card="noise"] .rc__conf'),
         await page.eval(`${q('[data-card="noise"] .rc__conf .sc-dot')}.dataset.tone`),
     ];
     run.eq(await noiseConf(), ["可信", "green"], "增益合适：底噪卡底部写可信、绿色");
     await call(`mutate((s) => { s.results.gain.band = "quiet"; })`);
-    const warning = '[data-part="low-gain"]';
+    const warning = '[data-part="gain-doubt"]';
     await page.waitFor(`!!${q(warning)}`, { label: "增益偏低显示警告" });
     run.check(
         await exists(
@@ -728,10 +736,10 @@ try {
     );
     run.eq(
         [await text('[data-card="noise"][data-tone="gray"] .rc__word'), await text('[data-card="noise"] .rc__nums')],
-        ["存疑", noiseNums],
-        "底噪卡灰色存疑，读数不变",
+        [noiseWord, noiseNums],
+        "底噪卡变灰，结论词和读数不变",
     );
-    run.eq(await noiseConf(), ["存疑", "gray"], "增益偏低：底噪卡底部写存疑、灰色");
+    run.eq(await noiseConf(), ["存疑：增益偏低", "gray"], "增益偏低：底噪卡底部写存疑和原因、灰色");
     run.check((await text(".res .pn__cta")).includes("重测增益和底噪"), "警告配有重测增益和底噪按钮");
     await call(`mutate((s) => { s.results.gain.band = "good"; })`);
     await page.waitFor(`!${q(warning)}`, { label: "增益正常后没有警告" });
@@ -856,10 +864,11 @@ try {
         cardsBefore[3].startsWith("sib:fresh:") && cardsAfter[3].startsWith("sib:stale:"),
         "调过增益：齿音卡片过期",
     );
+    run.eq(cardsAfter.slice(1, 3), cardsBefore.slice(1, 3), "调过增益：喷麦、口水音的卡片不过期，颜色（档位）不变");
     run.eq(
-        cardsAfter.slice(0, 3),
-        cardsBefore.slice(0, 3),
-        "调过增益：直混比、喷麦、口水音的卡片不过期，颜色（档位）不变",
+        [cardsAfter[0], await text('.rc[data-card="dr"] .rc__word'), await text('.rc[data-card="dr"] .rc__conf')],
+        ["dr:fresh:gray", "优秀", "存疑：增益需要重测"],
+        "调过增益：直混比的卡片不过期，照常写结论；增益还没重测，卡变灰，卡底写存疑和原因",
     );
     run.check(
         cardsBefore.slice(0, 3).every((c) => /^\w+:fresh:/.test(c)),
@@ -890,6 +899,7 @@ try {
     // ---- ⑤b 自动推进：各段首尾相接，没有“开始”“结束”（宿主测试的探针就是这样） ----
     await loadPage("?phases=auto");
     await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
+    await call(`sim.complete(["gain"])`);
     await goStep("position");
     await click('[data-part="cta"]');
     await page.waitFor(`${q(".rm")}?.dataset.step === "position"`, { label: "自动推进：位置步进入远距离模式" });
@@ -996,6 +1006,8 @@ try {
             return gap;
         })()`);
         for (const step of ["direction", "gain", "quiet", "room", "position"]) {
+            // 后面三步要先有合格的增益结果，否则先到增益警告页（那一页由 smoke-gain-gate-page 管）
+            if (step === "quiet") await call(`sim.complete(["gain"])`);
             await goStep(step);
             const crowded = step === "direction" || step === "position";
             for (const [what, offline, signal, key, stacked = false] of PREP_STATES) {
@@ -1128,7 +1140,7 @@ try {
         await settleNav();
         run.eq(
             await navNow(),
-            { page: "connect", retest: false, queue: [], armed: false },
+            { page: "connect", retest: false, queue: [], armed: false, gainAck: null },
             `${lang}：新实例上报的是接通页，没有重测`,
         );
         await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
@@ -1224,6 +1236,7 @@ try {
     // 正常流程从安静准备页开始也一样
     await loadPage();
     await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
+    await call(`sim.complete(["gain"])`);
     await goStep("quiet");
     await call(`sim.setInput("all-zero-after-signal")`);
     await click(prepStart);
@@ -1240,6 +1253,7 @@ try {
     await checkFontRoles(run, page, FD, "英文接通页");
     // 英文走到自然念的待开始，看整段放不放得下
     await call(`sim.setTaps(["valid", "valid", "valid"])`);
+    await call(`sim.complete(["gain"])`);
     await goStep("position");
     await click('[data-part="cta"]');
     const atPlosive = `${q(".rm")}?.dataset.struct === "position:plosive:wait"`;

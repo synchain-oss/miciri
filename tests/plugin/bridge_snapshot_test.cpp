@@ -241,12 +241,14 @@ TEST_CASE("the snapshot carries the navigation state the page last reported", "[
     CHECK_FALSE(static_cast<bool>(fresh.getProperty("retest", true)));
     CHECK_FALSE(static_cast<bool>(fresh.getProperty("armed", true)));
     CHECK(queueOf(fresh).empty());
+    CHECK(fresh.getProperty("gainAck", 7).isVoid()); // 还没在增益警告页按过“仍要继续”：null
 
     // 页面上报后留在处理器里：窗口关了、编辑器没了，下一份快照（重开窗口的首份）照样带着它；探针那份也带
     miciri::nav::State s;
     s.page = miciri::nav::Page::Gain;
     s.retest = true;
     s.queue = {core::StepId::Quiet, core::StepId::Room};
+    s.gainAck = 3;
     p.setNavState(s);
     for (const auto& snapshot : {miciri::buildBridgeSnapshot(p, "Host", &ui, 0.5),
                                  miciri::buildBridgeSnapshot(p, "Host", nullptr, std::nullopt)})
@@ -256,5 +258,6 @@ TEST_CASE("the snapshot carries the navigation state the page last reported", "[
         CHECK(static_cast<bool>(n.getProperty("retest", false)));
         CHECK_FALSE(static_cast<bool>(n.getProperty("armed", true)));
         CHECK(queueOf(n) == std::vector<std::string>{"quiet", "room"});
+        CHECK(n.getProperty("gainAck", {}) == juce::var(3));
     }
 }

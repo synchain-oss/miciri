@@ -30,7 +30,9 @@ const run = createRun("报告页逻辑");
 const at = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 const core = await at("web/app/report/report-core.js");
 const flow = await at("web/app/flow/flow-core.js");
-const { SCENES, measured, restoredFrom, staled, withSection } = await at("web-preview/mock/report-fixtures.js");
+const { SCENES, doubtBefore, measured, restoredFrom, staled, withBadGain, withSection } = await at(
+    "web-preview/mock/report-fixtures.js",
+);
 const { buildSnapshot } = await at("web-preview/mock/snapshot.js");
 const { withResult } = await at("web-preview/mock/results.js");
 const flowStrings = (await at("web/app/flow/flow-strings.js")).default;
@@ -866,9 +868,9 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         [
             "zh",
             "Miciri：增益 −8.4 dBTP，底噪（信噪比）47.6 dB(A)，房混 T20 0.38 s，D/R +14.2 dB。可以开始录音了。" +
-                "这次增益偏低，底噪结果存疑。调好增益后请重测增益和底噪。",
-            "Miciri：增益 −8.4 dBTP，D/R +13.8 dB。这次增益偏低，底噪结果存疑。调好增益后请重测增益和底噪。",
-            "Miciri：这次增益偏低，底噪结果存疑。调好增益后请重测增益和底噪。",
+                "这次增益偏低，底噪结果存疑。请调好增益后重测底噪。",
+            "Miciri：增益 −8.4 dBTP，D/R +13.8 dB。这次增益偏低，底噪结果存疑。请调好增益后重测底噪。",
+            "Miciri：这次增益偏低，底噪结果存疑。请调好增益后重测底噪。",
             "Miciri：优先调整项：没有收到音频：先检查话筒和输入。",
             "Miciri：",
         ],
@@ -876,11 +878,11 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
             "en",
             "Miciri: gain −8.4 dBTP, noise floor (SNR) 47.6 dB(A), room reverb T20 0.38 s, D/R +14.2 dB. " +
                 "You are ready to record. The gain was low this time, so the noise-floor result is uncertain. " +
-                "After adjusting the gain, re-test gain and noise floor.",
+                "Adjust the gain, then re-test the noise floor.",
             "Miciri: gain −8.4 dBTP, D/R +13.8 dB. The gain was low this time, so the noise-floor result is uncertain. " +
-                "After adjusting the gain, re-test gain and noise floor.",
+                "Adjust the gain, then re-test the noise floor.",
             "Miciri: The gain was low this time, so the noise-floor result is uncertain. " +
-                "After adjusting the gain, re-test gain and noise floor.",
+                "Adjust the gain, then re-test the noise floor.",
             "Miciri: Adjust first: No audio is arriving: check the mic and the input first.",
             "Miciri: ",
         ],
@@ -888,11 +890,11 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
             "fr",
             "Miciri : gain −8.4 dBTP, bruit de fond (RSB) 47.6 dB(A), réverbération T20 0.38 s, D/R +14.2 dB. " +
                 "Vous pouvez enregistrer. Le gain était bas cette fois, donc le résultat du bruit de fond est incertain. " +
-                "Après réglage, retestez le gain et le bruit de fond.",
+                "Réglez le gain, puis retestez le bruit de fond.",
             "Miciri : gain −8.4 dBTP, D/R +13.8 dB. Le gain était bas cette fois, " +
-                "donc le résultat du bruit de fond est incertain. Après réglage, retestez le gain et le bruit de fond.",
+                "donc le résultat du bruit de fond est incertain. Réglez le gain, puis retestez le bruit de fond.",
             "Miciri : Le gain était bas cette fois, donc le résultat du bruit de fond est incertain. " +
-                "Après réglage, retestez le gain et le bruit de fond.",
+                "Réglez le gain, puis retestez le bruit de fond.",
             "Miciri : À ajuster en priorité. Aucun audio n’arrive : vérifiez d’abord le micro et l’entrée.",
             "Miciri : ",
         ],
@@ -902,6 +904,24 @@ run.eq(core.directionSlot({ ...SCENES.veryBoomy(), micType: "headset" }), null, 
         run.eq(line(empty, lang), emptyText, `${lang}：没有可复制的数字时，前缀直接接警告`);
         run.eq(line(noSignal, lang), noSignalText, `${lang}：没有数字和警告时，前缀直接接优先调整项`);
         run.eq(line(buildSnapshot(), lang), head, `${lang}：没有数字、结论或警告时只复制前缀`);
+        // 增益没过关：数字后面写明哪几项存疑，和报告顶部、结果页同一句
+        const items = ["flow.doubt.i.quiet", "flow.doubt.i.room", "flow.doubt.i.dr"].map((k) => makeT(lang)(k));
+        for (const [scene, key, from = 0] of [
+            ["doubtHigh", "flow.doubt.bad"],
+            ["doubtUntested", "flow.doubt.untested"],
+            ["doubtStale", "flow.doubt.stale", 1], // 底噪也过期了，不在存疑的几项里
+            ["doubtBefore", "flow.doubt.before"],
+        ]) {
+            const text = line(SCENES[scene](), lang);
+            const [start, end] = flowStrings[lang][key].split("{items}");
+            const list = items.slice(from).join(makeT(lang)("flow.list.sep"));
+            // 复制出去的文字把法语的不换行空格换成普通空格
+            const plain = (v) => v.replace(/[\u00a0\u202f]/g, " ");
+            run.check(
+                plain(text).endsWith(plain(start + list + end)),
+                `${lang} ${scene}：复制的文字写明哪几项存疑：${text}`,
+            );
+        }
     }
 }
 {
@@ -1153,11 +1173,47 @@ run.eq(
         "增益偏低：电流声卡的重测不动（电流声与增益无关）",
     );
     const lowStale = staled(low, "gain");
-    run.eq(noiseCard(withSection(low, "gain", { stale: true })), original, "增益过期时不写存疑");
+    run.eq(
+        noiseCard(withSection(low, "gain", { stale: true })),
+        { ...original, word: "flow.w.doubt", tone: "gray", doubt: true },
+        "增益过期而底噪没过期：写存疑，但不说增益偏低（那是上次的读数）",
+    );
     run.eq(noiseCard(lowStale).note, null, "增益已过期：底噪卡不再写“增益偏低”（过期的卡写已过期）");
     const tooQuiet = withSection(measured(), "gain", { band: "too-quiet", tone: "red" });
     run.eq(noiseCard(tooQuiet).word, "flow.w.doubt", "增益过低也显示存疑");
-    run.eq(noiseCard(tooQuiet).note && noiseCard(tooQuiet).note.key, "report.cd.noise.low", "增益过低：同样带说明");
+    run.eq(
+        noiseCard(tooQuiet).note && noiseCard(tooQuiet).note.key,
+        "report.cd.noise.toolow",
+        "增益过低：同样带说明，写的是过低",
+    );
+    for (const patch of [
+        { band: "too-loud", tone: "red" },
+        { band: "too-loud", tone: "red", digitalClip: true },
+        { band: "quiet", tone: "amber", maybeFlatTop: true },
+    ])
+        run.eq(
+            [noiseCard(withSection(measured(), "gain", patch))].map((c) => [c.word, c.note]),
+            [["flow.w.doubt", null]],
+            `增益 ${JSON.stringify(patch)}：底噪卡写存疑，不说增益偏低`,
+        );
+}
+// 增益排在“最该改”时，标题里的档位词就是增益卡上的那个词，四个档位各是各的
+{
+    const { makeT } = await at("web/shared/dom.js");
+    for (const [band, tone, key] of [
+        ["too-quiet", "red", "report.fx.gain.toolow.h"],
+        ["quiet", "amber", "report.fx.gain.low.h"],
+        ["loud", "amber", "report.fx.gain.high.h"],
+        ["too-loud", "red", "report.fx.gain.toohigh.h"],
+    ]) {
+        const s = { ...withSection(SCENES.ready(), "gain", { band, tone }), fixes: ["gain"] };
+        run.eq(headKey(s), key, `增益 ${band}：报告标题`);
+        for (const lang of ["zh", "en", "fr"]) {
+            const t = makeT(lang);
+            const word = t(core.cardOf("level", s).word).toLowerCase();
+            run.check(t(key).toLowerCase().includes(word), `${lang} ${band}：标题“${t(key)}”里有增益卡的词“${word}”`);
+        }
+    }
 }
 {
     const quiet = (s) => withSection(s, "gain", { band: "quiet", tone: "amber" });
@@ -1172,9 +1228,12 @@ run.eq(
     );
     const normal = core.fixModel(ready);
     run.eq([normal.warn, normal.acts[0].key], [null, "report.fx.ok.a1"], "增益正常：沿用原来的建议，无警告");
-    for (const section of ["noise", "gain"]) {
-        run.eq(core.fixModel(withSection(low, section, { stale: true })).warn, null, `${section} 过期：无警告`);
-    }
+    run.eq(core.fixModel(withSection(low, "noise", { stale: true })).warn, null, "底噪过期：无警告");
+    run.eq(
+        core.fixModel(withSection(low, "gain", { stale: true })).warn.key,
+        "flow.doubt.stale",
+        "增益过期：警告换成增益结果已过期，不再说增益偏低",
+    );
     const noNoise = quiet(SCENES.ready());
     delete noNoise.results.noise;
     run.eq(core.fixModel(noNoise).warn, null, "没有底噪结果：无警告");
@@ -1264,6 +1323,199 @@ run.eq(
     run.eq(core.copyParts(low).warn, m.warn, "复制结果保留顶部警告");
     const copiedPartial = core.copyParts(partial);
     run.eq([copiedPartial.fix, copiedPartial.warn], [null, m.warn], "复制灰色卡时只接警告");
+}
+// 增益没过关，或底噪、房混、直混比是在增益调好之前测的：三项写存疑，顶部一条说明和重测的入口
+{
+    const DOUBT_CARDS = ["noise", "room", "dr"];
+    const ITEMS = ["flow.doubt.i.quiet", "flow.doubt.i.room", "flow.doubt.i.dr"];
+    const doubtCards = (s) => core.CARD_ORDER.filter((id) => core.cardOf(id, s).word === "flow.w.doubt");
+    const steps3 = ["quiet", "room", "position"];
+    for (const [scene, key, tone, head, retest, sec] of [
+        // [场景, 说明, 颜色, 标题, 主按钮重测哪几步（null 是去别处）, 次按钮重测哪几步]
+        ["doubtUntested", "flow.doubt.untested", "gray", "report.fx.part.low.h", null, ["gain", ...steps3]],
+        ["doubtStale", "flow.doubt.stale", "gray", "report.fx.rs1.h", ["gain", "quiet"], null],
+        ["doubtLow", "flow.doubt.bad", "red", "report.fx.gain.toolow.h", ["gain", ...steps3], null],
+        ["doubtHigh", "flow.doubt.bad", "red", "report.fx.gain.toohigh.h", ["gain", ...steps3], null],
+        ["doubtClip", "flow.doubt.bad", "red", "report.fx.clip.h", ["gain", ...steps3], null],
+        ["doubtFlat", "flow.doubt.bad", "gray", "report.fx.doubt.h", ["gain", ...steps3], null],
+        ["doubtBefore", "flow.doubt.before", "gray", "report.fx.doubt.h", steps3, null],
+    ]) {
+        const s = SCENES[scene]();
+        const m = core.fixModel(s);
+        // 报过调增益的那一种，底噪跟着过期：写已过期，不写存疑
+        const from = scene === "doubtStale" ? 1 : 0;
+        run.eq(core.cardOf("noise", s).stale, from === 1, `${scene}：底噪${from ? "已过期" : "没有过期"}`);
+        run.eq(
+            doubtCards(s),
+            DOUBT_CARDS.slice(from),
+            `${scene}：底噪、房混、直混比写存疑，电流声、喷麦、齿音、口水音、指向不标`,
+        );
+        // 报告的卡只写“存疑”：卡顶是“存疑”，不写结论，也不带结果页才有的原因（卡底据此只写“存疑”两个字）
+        for (const id of DOUBT_CARDS.slice(from)) {
+            const plain = core.cardOf(id, s, { ...s.results });
+            const note = id === "noise" && scene === "doubtLow" ? { note: { key: "report.cd.noise.toolow" } } : {};
+            run.eq(
+                core.cardOf(id, s),
+                { ...plain, word: "flow.w.doubt", tone: "gray", doubt: true, ...note },
+                `${scene} ${id}：报告的卡写存疑，不写结论和原因`,
+            );
+        }
+        run.eq(
+            [m.warn.key, m.warn.vars.items.words],
+            [key, ITEMS.slice(from)],
+            `${scene}：顶部说明写清原因和哪几项（只有这一条，不和“增益偏低”同时出现）`,
+        );
+        run.eq([m.tone, m.head.key], [tone, head], `${scene}：顶部的颜色和标题`);
+        run.eq(
+            [m.cta.kind === "retest" ? m.cta.steps : null, m.sec?.steps ?? null],
+            [retest, sec],
+            `${scene}：重测的入口带上增益和存疑的几步`,
+        );
+        run.check(m.tone !== "green", `${scene}：不下“都合格”的结论`);
+        run.eq(core.copyParts(s).warn, m.warn, `${scene}：复制结果带上同一句说明`);
+    }
+    // 增益之后又重测合格了几次（当时那份已经不在快照里）：照样存疑，不能变成“可以录”
+    run.eq(
+        core.fixModel(doubtBefore(3)),
+        core.fixModel(SCENES.doubtBefore()),
+        "增益重测合格几次都一样：之前测的仍存疑",
+    );
+    // 过期的那一条：建议里写的步骤就是按钮要测的步骤，存疑里一定要重测的也在里面
+    const bad = { band: "too-quiet", tone: "red" };
+    const gainRedone = (from, now) => {
+        const s = staled(SCENES[from](), "gain");
+        s.results.gain = withResult("gain", now);
+        s.steps.gain.status = "done";
+        return s;
+    };
+    for (const [label, s, warn, steps] of [
+        ["增益好的时候测的，之后调了增益", SCENES.doubtStale(), "flow.doubt.stale", ["gain", "quiet"]],
+        [
+            "增益过低时测的，之后调了增益",
+            staled(SCENES.doubtLow(), "gain"),
+            "flow.doubt.stale",
+            ["gain", "quiet", "room", "position"],
+        ],
+        [
+            "增益过低时测的，单独重测增益后仍过低",
+            gainRedone("doubtLow", bad),
+            "flow.doubt.bad",
+            ["gain", "quiet", "room", "position"],
+        ],
+        ["增益好的时候测的，重测增益后过低", gainRedone("ready", bad), "flow.doubt.bad", ["gain", "quiet"]],
+        [
+            "增益过低时测的，单独重测增益后合格",
+            gainRedone("doubtLow", {}),
+            "flow.doubt.before",
+            ["quiet", "room", "position"],
+        ],
+    ]) {
+        const m = core.fixModel(s);
+        run.eq([m.head.key, m.warn.key], ["report.fx.rs1.h", warn], `${label}：标题说过期，横幅说存疑`);
+        run.eq(m.cta.steps, steps, `${label}：按钮要测的步骤`);
+        run.eq(m.acts[0].vars.steps, m.cta.steps, `${label}：建议里写的步骤和按钮一样`);
+        run.check(
+            m.warn.key !== "flow.doubt.before" || core.doubtModel(s).steps.every((id) => m.cta.steps.includes(id)),
+            `${label}：横幅说请重测的几项，按钮都带上`,
+        );
+    }
+    // “可能离远了”由信噪比和 T20 推出来：这两项存疑时报告不给这条提示，也不让人先靠近
+    const farAway = (s) => {
+        const o = withSection(withSection(s, "noise", { band: "bad", tone: "red", snrDb: 12 }), "distance", {
+            kind: "maybe-too-far",
+            empiricalLimitM: 0.41,
+        });
+        return {
+            ...o,
+            fixes: [...o.fixes, "noise"],
+            advice: { ...o.advice, distance: "move-closer", directionPrompt: "main-button" },
+        };
+    };
+    const farHint = (s) => {
+        const d = core.distanceModel(s);
+        return [d.hint, d.kind, core.fixModel(s).head.key, core.directionSlot(s)];
+    };
+    run.eq(
+        farHint(farAway(SCENES.ready())),
+        [true, "maybe-too-far", "report.fx.far.h", null],
+        "增益合适：照常提示可能离远了",
+    );
+    run.eq(
+        farHint(farAway(withSection(SCENES.ready(), "gain", { band: "quiet", tone: "amber" }))),
+        [true, "maybe-too-far", "report.fx.far.h", null],
+        "增益偏低：照旧",
+    );
+    run.eq(
+        farHint(farAway(SCENES.doubtBefore())),
+        [false, "unknown", "report.fx.doubt.h", "go"],
+        "底噪和房混存疑：不提示离远了；检查指向的入口本来在那条建议的主按钮上，挪到指向卡",
+    );
+    {
+        // 只有房混存疑：底噪照旧是最该改的，但不说离远了
+        const s = farAway(SCENES.doubtBefore());
+        s.steps.quiet.badGain = false;
+        run.eq(
+            farHint(s),
+            [false, "unknown", "report.fx.noise.h", "go"],
+            "房混存疑、底噪可信：只说底噪偏大，不让人先靠近",
+        );
+    }
+    run.eq(
+        core.directionSlot({ ...farAway(SCENES.doubtBefore()), micType: "headset" }),
+        null,
+        "耳机麦没有指向卡：不放入口",
+    );
+    // 只有一项较差时标题是完整的一句（法语的 oneReading 是词，不是数字）
+    {
+        const { makeT } = await at("web/shared/dom.js");
+        const one = withSection(SCENES.doubtBefore(), "plosive", { severity: "heavy", tone: "red" });
+        const m = core.fixModel(one);
+        run.eq(m.head.key, "report.fx.voice.doubt.h.one", "存疑又有一项较差：单数的标题");
+        run.eq(
+            ["zh", "en", "fr"].map((lang) => makeT(lang)(m.head.key, m.head.vars).replace(/[\u00a0\u202f]/g, " ")),
+            ["距离有 1 项较差", "1 of the distance readings is poor", "Distance : une mesure est médiocre"],
+            "单数的标题三种语言都成句",
+        );
+    }
+    // 原生把底噪、房混排在最该改：存疑时不拿它当结论
+    const worst = { ...SCENES.doubtBefore(), fixes: ["room", "noise"] };
+    run.eq(headKey(worst), "report.fx.doubt.h", "存疑的底噪、房混不当“最该改”的事");
+    // 别的事照旧排第一，说明仍在
+    const hum = core.fixModel({ ...SCENES.doubtBefore(), fixes: ["hum"] });
+    run.eq(
+        [hum.head.key, hum.warn.key],
+        ["report.fx.hum.h", "flow.doubt.before"],
+        "电流声不受影响：照旧排第一，下面说明哪些结果存疑",
+    );
+    const mute = core.fixModel({ ...SCENES.doubtHigh(), fixes: ["no-signal", "gain"] });
+    run.eq(
+        [mute.head.key, mute.warn.key, mute.sec],
+        ["report.fx.nosig.h", "flow.doubt.bad", null],
+        "没有声音进来：现在测不了，只写说明，不给重测按钮",
+    );
+    // 较差的距离读数：结论不说房混合格
+    const poor = core.fixModel(withBadGain(SCENES.voicePoor(), "flat"));
+    run.eq(
+        [poor.head.key, poor.warn.key, poor.cta.steps],
+        ["report.fx.voice.doubt.h", "flow.doubt.bad", ["gain", "quiet", "room", "position"]],
+        "疑似削顶又有较差的距离读数：标题不说增益和房混合格，主按钮从增益开始",
+    );
+    // 单项重测
+    const card = (id, s) => core.cardRetest(id, s).steps;
+    run.eq(
+        [card("noise", SCENES.doubtHigh()), card("noise", SCENES.doubtFlat()), card("hum", SCENES.doubtHigh())],
+        [["gain", "quiet"], ["gain", "quiet"], ["quiet"]],
+        "增益过高、疑似削顶：底噪卡的重测先带上增益，电流声卡不带",
+    );
+    run.eq(
+        [card("room", SCENES.doubtHigh()), card("dr", SCENES.doubtHigh()), card("noise", SCENES.doubtBefore())],
+        [["room"], ["position"], ["quiet"]],
+        "房混、直混比只重测自己那一步（开始前有警告页）；增益已经合格时底噪也是",
+    );
+    // 上次的结果不改：只有现在的卡写存疑
+    const prev = SCENES.doubtHigh();
+    run.eq(core.cardOf("room", prev, { ...prev.results }).word, "flow.w.normal", "上次的卡保留原来的结论");
+    run.eq(core.doubtModel(SCENES.ready()), null, "增益合适：没有存疑");
 }
 {
     const state = SCENES.room1Dir();

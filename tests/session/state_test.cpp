@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -18,6 +19,7 @@
 #include <random>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "config/Thresholds.h"
@@ -1436,6 +1438,132 @@ TEST_CASE("a step's done time below 0 or beyond 2^53 is bad data, and the writer
     REQUIRE(read(bytes) == Read::Loaded);
     CHECK(out.doneAtMs[quiet] == 0);
     CHECK(out.doneAtMs[gain] == kSafe);
+}
+
+TEST_CASE("a step remembers that the gain was not settled when it was measured, until it is measured again")
+{
+    using core::GainBand;
+    constexpr std::array kAfterGain{StepId::Quiet, StepId::Room, StepId::Position};
+    const auto marks = [&kAfterGain](const session::Session& s) {
+        std::array<bool, 3> out{};
+        for (std::size_t i = 0; i < out.size(); ++i)
+            out[i] = s.view().badGain[static_cast<std::size_t>(kAfterGain[i])];
+        return out;
+    };
+    const auto measureGain = [](session::Session& s, GainBand band, bool clip = false, bool flat = false) {
+        session::StepOutput out;
+        out.results.gain = core::GainResult{};
+        out.results.gain->verdict = {band, clip, flat};
+        SessionTestAccess::complete(s, StepId::Gain, std::move(out));
+    };
+    const auto measureRest = [&kAfterGain](session::Session& s) {
+        for (const auto id : kAfterGain)
+            SessionTestAccess::complete(s, id, {});
+    };
+    constexpr std::array<bool, 3> kNone{};
+    constexpr std::array<bool, 3> kAll{true, true, true};
+
+    // 做完的那一刻增益是什么样，就记什么样；偏低只影响安静步，偏高不算
+    struct Case
+    {
+        GainBand band;
+        bool clip, flat;
+        std::array<bool, 3> want;
+    };
+    for (const auto& c : {Case{GainBand::TooQuiet, false, false, kAll}, Case{GainBand::Quiet, false, false, {true}},
+                          Case{GainBand::Good, false, false, kNone}, Case{GainBand::Loud, false, false, kNone},
+                          Case{GainBand::TooLoud, false, false, kAll}, Case{GainBand::Good, true, false, kAll},
+                          Case{GainBand::Good, false, true, kAll}})
+    {
+        INFO("band " << static_cast<int>(c.band) << " clip " << c.clip << " flat " << c.flat);
+        session::Session s;
+        s.prepare(kFs, 1);
+        measureGain(s, c.band, c.clip, c.flat);
+        measureRest(s);
+        CHECK(marks(s) == c.want);
+        CHECK_FALSE(s.view().badGain[static_cast<std::size_t>(StepId::Gain)]);
+        // 增益之后重测合格，不管几次，都改变不了它们是怎么测的
+        for (int k = 0; k < 3; ++k)
+            measureGain(s, GainBand::Good);
+        CHECK(marks(s) == c.want);
+        // 自己重测才清掉
+        SessionTestAccess::complete(s, StepId::Room, {});
+        CHECK(marks(s) == std::array<bool, 3>{c.want[0], false, c.want[2]});
+    }
+
+    session::Session s;
+    s.prepare(kFs, 1);
+    measureRest(s);
+    CHECK(marks(s) == kAll); // 还没测过增益
+    SessionTestAccess::complete(s, StepId::Direction, {});
+    CHECK_FALSE(s.view().badGain[static_cast<std::size_t>(StepId::Direction)]); // 指向在增益之前做，不看增益
+    measureGain(s, GainBand::Good);
+    measureRest(s);
+    CHECK(marks(s) == kNone);
+    // 合格时测的，之后增益测坏过一次再测好：测的时候是好的，不记
+    measureGain(s, GainBand::TooQuiet);
+    measureGain(s, GainBand::Good);
+    CHECK(marks(s) == kNone);
+    // 报过调增益、没重测增益就接着测
+    s.reportChange(core::ChangeKind::Gain);
+    CHECK(marks(s) == kNone);
+    SessionTestAccess::complete(s, StepId::Position, {});
+    CHECK(marks(s) == std::array<bool, 3>{false, false, true});
+    measureGain(s, GainBand::Good);
+    CHECK(marks(s) == std::array<bool, 3>{false, false, true});
+    // 作废不算重测过
+    SessionTestAccess::invalidate(s, StepId::Position, core::RetestReason::TooShort);
+    CHECK(marks(s) == std::array<bool, 3>{false, false, true});
+    // 因没有声音停下、宿主改采样率、开始又取消，也都不算
+    const auto runs = s.view().runs;
+    const std::vector<double> zeros(static_cast<std::size_t>(kFs * thr::no_signal::strict_zero_window_s));
+    SessionTestAccess::noSignalStop(s, StepId::Position, core::analyseNoSignal(zeros, kFs, {true}));
+    CHECK(marks(s) == std::array<bool, 3>{false, false, true});
+    s.prepare(2.0 * kFs, 1);
+    CHECK(marks(s) == std::array<bool, 3>{false, false, true});
+    REQUIRE(s.startStep(StepId::Position) == session::Session::Start::Ok); // 真的起线程：开始时清掉的，取消也回不来
+    CHECK(marks(s) == std::array<bool, 3>{false, false, true});
+    s.cancelStep();
+    CHECK(marks(s) == std::array<bool, 3>{false, false, true});
+    CHECK(s.view().runs == runs);
+
+    // 跟着快照出去，也跟着工程存
+    const auto root = JsonReader(session::snapshotJson(s.view())).parse();
+    CHECK(root["steps"]["position"]["badGain"].flag);
+    CHECK_FALSE(root["steps"]["room"]["badGain"].flag);
+    const Bytes bytes = session::state::encode(s.save());
+    session::SavedState saved;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), saved) == session::state::Read::Loaded);
+    session::Session back;
+    back.restore(saved);
+    CHECK(marks(back) == marks(s));
+}
+
+TEST_CASE("an older step chunk without the gain mark reads as not marked; a value other than 0 and 1 is bad data")
+{
+    using session::state::Read;
+    const Bytes small = smallState();
+    const auto quiet = static_cast<std::size_t>(StepId::Quiet);
+    // 安静步做完一次，块尾接 tail
+    const auto read = [&small](const Bytes& tail, session::SavedState& out) {
+        Bytes d{static_cast<std::uint8_t>(StepId::Quiet), static_cast<std::uint8_t>(StepStatus::Done),
+                static_cast<std::uint8_t>(core::RetestReason::None)};
+        appendF64(d, 0.0);
+        appendLe(d, 1, 8);
+        appendLe(d, 1764460800000, 8);
+        d.insert(d.end(), tail.begin(), tail.end());
+        const Bytes b = withChunk(small, "STEP", d);
+        return session::state::decode(b.data(), b.size(), out);
+    };
+    for (const auto& [tail, want] : {std::pair{Bytes{}, false}, std::pair{Bytes{0}, false}, std::pair{Bytes{1}, true}})
+    {
+        session::SavedState out;
+        REQUIRE(read(tail, out) == Read::Loaded);
+        CHECK(out.runs[quiet] == 1);
+        CHECK(out.badGain[quiet] == want);
+    }
+    session::SavedState out;
+    CHECK(read(Bytes{2}, out) == Read::Blank);
 }
 
 TEST_CASE("unknown chunks are kept and written back; a newer abi is not read and its bytes go back unchanged")

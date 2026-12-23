@@ -160,6 +160,20 @@ before the first real clap, shows as a clap that was too soft. A clap once shown
 not count as valid. With the gain tested before the room reverb, such sounds usually stay below the bar. If you turn the gain down a lot on the interface after the gain step, the bar sits too high
 and a very light clap may not be taken as one.
 
+## 有些在增益调好之前测的结果认不出来
+
+底噪、房混和距离（D/R）如果是在增益没调好时测的，增益重测合格后仍写“存疑”，直到这几项自己重测。插件靠增益的测试结果判断，读不到旋钮的位置，
+所以有一种情况认不出来：增益本来合格，你调过以后没重测，也没在报告里点“我调了增益”，就测了这几项。调过增益就先重测增益。
+较早版本存的工程没有这个标记，里面的旧结果只按现在的增益标。
+
+## Some results measured before the gain was fixed are not recognised
+
+A noise floor, room reverb or distance (D/R) result measured while the gain was not set well stays "Uncertain" after the gain is
+tested again and passes, until that result itself is measured again. The plug-in goes by the gain test and cannot read the knob, so it misses one case:
+the gain was fine, you changed it, and you measured these results without testing the gain again or pressing "I changed the gain" on
+the report. After changing the gain, test it again first. Projects saved by earlier versions do not have this mark, so the results in
+them are judged only by the current gain.
+
 ## 判档的数值大多还没有用真实录音标定
 
 `thresholds.json` 里每个阈值都标着状态：`pending`（规格起始值）、`synthetic`（合成信号验证过）或 `calibrated`（在真实录音上核对过）。

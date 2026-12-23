@@ -7,7 +7,7 @@
 //      （法语比英文长，折行后最容易压到下一块上）；浅玻璃面上的小字字重也照常判；
 //   ④ 状态覆盖：接通页各种诊断（首次、信号正常、没收到音频、全零、一路无声、两路相同）与话筒菜单，
 //      宿主离线渲染、采样率变了、设备处理的横幅（一次一条），没有信号时的准备页，远程模式的红色提示（重来、有声音干扰、
-//      拍得太响、设备降噪、轻拍不够），五步的准备页，
+//      拍得太响、设备降噪、轻拍不够），五步的准备页，增益没过关时三步的警告页、增益结果页与存疑的结果页，
 //      远距离模式（增益、安静、房间的拍手槽位、位置的轻拍与两张字表与自然念的整段、声音太轻的重来、方向的四个方向与停住与确认），
 //      各步结果页（含房间要再测、结果过期）与左栏悬停提示，报告的全部场景，各卡的详情窗，指南各页，关于窗与缩放菜单；
 //   ⑤ 复制结果：手动复制窗里的那一行是法语，数字用逗号。
@@ -28,9 +28,10 @@ import { NBSP, NNBSP, renderedFrenchProblems } from "./lib/french.mjs";
 const ROOT = repoRoot();
 const run = createRun("法语页面");
 if (!findBrowser()) run.skip(NO_BROWSER_HINT);
-const { SCENES, restoredFrom } = await import(
+const { SCENES, restoredFrom, withBadGain } = await import(
     pathToFileURL(path.join(ROOT, "web-preview/mock/report-fixtures.js")).href
 );
+const { default: flowStrings } = await import(pathToFileURL(path.join(ROOT, "web/app/flow/flow-strings.js")).href);
 
 const FD = "document.getElementById('frame').contentDocument";
 const M = "window.__MICIRI_MOCK__";
@@ -160,12 +161,21 @@ try {
     await scan("接通页（信号正常）");
 
     // ---- ②③ 横幅与没有信号的准备页 ----
+    // 底噪、房混、距离的准备页要先有合适的增益，否则是警告页（下面单独扫）；增益自己的准备页在没测过时看
+    const goPrep = async (id) => {
+        if (id === "gain")
+            await mutate(`delete s.results.gain; Object.assign(s.steps.gain, { status: "idle", progressSec: 0 });`);
+        else if (!(await page.eval(`${M}.requestInitialState().then((v) => !!v.results.gain)`)))
+            await call(`sim.complete(["gain"])`);
+        await goStep(id);
+        await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "${id}"`, { label: `${id} 的准备页` });
+    };
     // 宿主离线渲染、采样率变了的横幅，以及没有声音进来时准备页的原因句与“返回接通”按钮，都是长句，最容易被法语撑坏
     await mutate(`s.device.offlineRender = true;`);
     await sleep(350);
     await scan("接通页（宿主离线渲染横幅）");
     for (const id of ["gain", "room"]) {
-        await goStep(id);
+        await goPrep(id);
         await sleep(250);
         await scan(`准备页（${id}，宿主离线渲染）`);
     }
@@ -179,7 +189,7 @@ try {
         await sleep(350);
         // 位置页没放进来：它的内容已经占满整张卡，原因句在中文以外的语言里会伸出卡片（英文同样，法语不是新增的问题）
         for (const id of ["gain", "quiet", "room", "direction"]) {
-            await goStep(id);
+            await goPrep(id);
             await sleep(250);
             await scan(`准备页（${id}，没有信号：${sig}）`);
         }
@@ -189,9 +199,32 @@ try {
 
     // ---- ②③ 准备页 ----
     for (const id of ["gain", "quiet", "room", "position", "direction"]) {
-        await goStep(id);
+        await goPrep(id);
         await scan(`准备页（${id}）`);
     }
+
+    // ---- ②③ 增益没过关：三步的警告页与增益自己的结果页 ----
+    await call(`sim.complete(["gain"])`);
+    const goodGain = await call("requestInitialState()");
+    const setGain = (snap) => mutate(`s.results.gain = ${JSON.stringify(snap.results.gain)};`);
+    for (const kind of ["low", "high", "clip", "flat", "stale", "untested"]) {
+        const bad = withBadGain(goodGain, kind);
+        if (kind === "untested")
+            await mutate(`delete s.results.gain; Object.assign(s.steps.gain, { status: "idle" });`);
+        else await setGain(bad);
+        for (const id of ["quiet", "room", "position"]) {
+            await goStep(id);
+            await page.waitFor(`${q('[data-part="gate"]')}?.dataset.step === "${id}"`, {
+                label: `${kind}：${id} 的警告页`,
+            });
+            await scan(`增益警告页（${id}，${kind}）`);
+        }
+        if (kind === "untested" || kind === "stale") continue;
+        await goStep("gain");
+        await page.waitFor(`!!${q('[data-part="gain-gate"]')}`, { label: `${kind}：增益结果页的警告` });
+        await scan(`增益结果页（${kind}）`);
+    }
+    await call(`sim.complete(["gain"])`);
 
     // ---- ②③ 远距离模式 ----
     // 自然念的整段用小一号的字，整窗不溢出：法语的整段更长，字号不变的话会冲出窗口
@@ -215,7 +248,7 @@ try {
         await sleep(150);
     };
     await page.eval(`${M}.sim.runningStep() && ${M}.sim.cancel()`);
-    await goStep("gain");
+    await goPrep("gain");
     await click('[data-part="cta"]');
     await waitRemote(true);
     await call(`emitMeters({ levelDbfsL: -20, peakDbfsL: -10 })`);
@@ -224,7 +257,7 @@ try {
     await scan("增益测试中");
     await redNotice("增益测试中（有声音干扰，重来）", "redo");
     await cancel();
-    await goStep("quiet");
+    await goPrep("quiet");
     await click('[data-part="cta"]');
     await waitRemote(true);
     await call(`sim.advance(3)`);
@@ -232,7 +265,7 @@ try {
     await scan("安静测试中");
     await redNotice("安静测试中（有人声或碰撞，重来）", "spoiled");
     await cancel();
-    await goStep("room");
+    await goPrep("room");
     await click('[data-part="cta"]');
     await waitRemote(true);
     await call(`sim.advance(8)`);
@@ -248,7 +281,7 @@ try {
 
     // 位置：轻拍，凑够三下进爆破音字表，念到够了点“结束”，齿音字表念满自己结束，自然念的整段
     await call(`sim.setTaps(["valid", "valid", "valid"])`);
-    await goStep("position");
+    await goPrep("position");
     await click('[data-part="cta"]');
     await waitRemote(true);
     await sleep(350);
@@ -351,6 +384,24 @@ try {
         await goStep(id);
         await scan(`结果页（${id}）`);
     }
+    // 增益没过关时三步的结果页：多一条说明，卡底写明为什么存疑；每种原因一句
+    for (const kind of ["low", "high", "clip", "flat", "stale", "before", "untested"]) {
+        if (kind === "before") {
+            await setGain(goodGain);
+            await mutate(`for (const id of ["quiet", "room", "position"]) s.steps[id].badGain = true;`);
+        } else if (kind === "untested") await mutate(`delete s.results.gain;`);
+        else await setGain(withBadGain(goodGain, kind));
+        for (const id of ["quiet", "room", "position"]) {
+            await goStep(id);
+            await page.waitFor(
+                `${q(".res .rc__conf")}?.textContent.trim() === ${JSON.stringify(flowStrings.fr[`flow.cf.doubt.${kind}`])}`,
+                { label: `${kind}：${id} 结果页的卡底写原因` },
+            );
+            await scan(`结果页（${id}，增益 ${kind}，存疑）`);
+        }
+    }
+    await mutate(`for (const id of ["quiet", "room", "position"]) s.steps[id].badGain = false;`);
+    await setGain(goodGain);
     // 左栏结果标记的字不能伸出左栏卡片：标签列的宽度是固定的，法语的标签更长（量的是文字框，不是裁切）
     const labelsOutside = await page.eval(
         `(() => { const col = ${q(".lcol")}.getBoundingClientRect(); return [...${FD}.querySelectorAll(".lt-mk__lb")].filter((e) => e.getBoundingClientRect().right > col.right - 8).map((e) => e.textContent); })()`,

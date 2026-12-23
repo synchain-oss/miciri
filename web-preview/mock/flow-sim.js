@@ -17,6 +17,8 @@
 // 接通是一轮观察窗（CONNECT_SEC，和插件一样长），只按时长推进；一轮结束时把 setInput 给的信号状态写进快照，
 // 没给就不动（冒烟多半直接改快照里的 signalState）。
 //
+// 增益步做完给的是合适的读数；要演增益没过关，先调 setGain 给出要改的字段。
+//
 // 取消和插件一样（桥契约 cancelStep）：这一步回到开始前的状态，做过的步骤取消后仍是做过的（done 或 stale），
 // 旧结果不动，runs 与 evidenceRev 不加。这样冒烟能测出“把取消当成完成”这一类错。插件取消只恢复步骤状态，过期是出快照时
 // 按区段算的：进行中报了改动（假桥那时只标区段，不动进行中的这一步），取消后恢复出来的 done 要再按区段算一次，是 stale。
@@ -24,7 +26,7 @@
 import { ENUM_PHRASE_CHECK_ITEM } from "../../web/shared/bridge-api.js";
 import { ENUM_STEP_ID } from "../../web/shared/bridge-api.js";
 import { idlePhrase, idleLive } from "./snapshot.js";
-import { rejudgePhrase, markStale, resultsFor, withResult } from "./results.js";
+import { badGainNow, rejudgePhrase, markStale, resultsFor, withResult } from "./results.js";
 
 const PHRASE_SPEECH_MAX_SEC = 15;
 const PHRASE_SPEECH_MIN_SEC = 1;
@@ -117,6 +119,8 @@ export function createFlowSim(snap, io, o = {}) {
     // 接通观察和测量步会看到的信号状态，null 时不改快照
     let input = null;
     let tapPattern = TAP_PATTERN;
+    // 增益步做完时要改的读数，null 时是合适的那一份
+    let gainPatch = null;
     // 参考句对照模拟（与普通步骤互斥）
     let phraseMode = null;
     let phraseBefore = null;
@@ -203,13 +207,14 @@ export function createFlowSim(snap, io, o = {}) {
         showPhraseLive();
     };
 
-    // 做完一步：次数与证据版本各加 1，记下做完的时刻；接通以外的一步做完，结果就不再只是工程里存的上次结果
+    // 做完一步：次数与证据版本各加 1，记下做完的时刻、当时增益过没过关；接通以外的一步做完，结果就不再只是工程里存的上次结果
     // （作废、取消都不算，和真插件一样）
     const done = (id) => {
         snap.steps[id].status = "done";
         snap.steps[id].runs += 1;
         snap.steps[id].evidenceRev += 1;
         snap.steps[id].doneAtMs = Date.now();
+        snap.steps[id].badGain = badGainNow(snap, id);
         if (id !== "connect") snap.restored = false;
     };
 
@@ -218,6 +223,21 @@ export function createFlowSim(snap, io, o = {}) {
         markStale(snap, running);
         snap.live = idleLive();
         running = null;
+    };
+
+    // 写入这一步的新结果
+    const settle = (id) => {
+        const fresh = resultsFor(id);
+        if (id === "gain" && gainPatch) fresh.gain = withResult("gain", { ...fresh.gain, ...gainPatch });
+        // 和插件一样：这一步换掉的旧结果移到 previous，移过去的不带过期标记
+        for (const name of Object.keys(fresh))
+            if (snap.results[name]) snap.previous[name] = { ...snap.results[name], stale: false };
+        Object.assign(snap.results, fresh);
+        if (id === "gain") {
+            const { digitalClip, band } = snap.results.gain;
+            const now = digitalClip ? ["digital-clip"] : band === "too-quiet" || band === "too-loud" ? ["gain"] : [];
+            snap.fixes = [...now, ...snap.fixes.filter((item) => item !== "gain" && item !== "digital-clip")];
+        }
     };
 
     const finish = (id) => {
@@ -241,7 +261,7 @@ export function createFlowSim(snap, io, o = {}) {
             snap.connect.channelStatusL = heard;
             snap.connect.channelStatusR = snap.device.layout === "stereo" ? heard : "unknown";
         }
-        Object.assign(snap.results, resultsFor(id));
+        settle(id);
         // 房间步结束后拍手记录保留（结果页的失败说明和槽位小图要用）
         const claps = id === "room" ? snap.live.claps : [];
         snap.live = { ...idleLive(), claps, notice: "success", noticeSec: 0 };
@@ -555,12 +575,16 @@ export function createFlowSim(snap, io, o = {}) {
         setInput(state) {
             input = state;
         },
+        /** 之后每次增益步做完时要改的读数（如 { band: "too-quiet", tone: "red" }）；null 时是合适的那一份。 */
+        setGain(patch) {
+            gainPatch = patch;
+        },
         /** 按已完成的步骤给出状态，供预览与测试直接跳到某个起点。 */
         complete(ids) {
             for (const id of ids) {
                 if (!ENUM_STEP_ID.includes(id)) throw new Error(`mock：${id} 不是步骤名`);
                 done(id);
-                Object.assign(snap.results, resultsFor(id));
+                settle(id);
             }
             io.push();
         },

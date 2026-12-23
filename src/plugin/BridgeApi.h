@@ -46,7 +46,7 @@ inline constexpr auto kSnapshotConnect =
     names("signalState", "callbackAgeSec", "allZero", "noiseDbfs", "channelStatusL", "channelStatusR", "channelPrompt",
           "channelPromptDismissed", "analysedChannel", "bandwidth");
 inline constexpr auto kSnapshotStep =
-    names("status", "progressSec", "durationSec", "invalidReason", "evidenceRev", "runs", "doneAtMs");
+    names("status", "progressSec", "durationSec", "invalidReason", "evidenceRev", "runs", "doneAtMs", "badGain");
 
 inline constexpr auto kResultSections =
     names("noSignal", "channels", "gain", "noise", "hum", "deviceProcessing", "reverb", "directRatio", "plosive",
@@ -111,7 +111,7 @@ inline constexpr auto kSnapshotAdvice = names("room", "distance", "directionProm
 inline constexpr auto kSnapshotRecommendedDistance = names("aroundLowCm", "aroundHighCm", "minCm", "maxCm");
 // 追加（重开窗口回到上次的页面）：根上的 nav 是页面经 setNav 上报、留在处理器里的位置。
 // 页面 id 是步骤条上的六页加报告，前六项与步骤同名同序（NavState.h 钉住）。含义见 docs/contracts/BRIDGE.md
-inline constexpr auto kSnapshotNav = names("page", "retest", "queue", "armed");
+inline constexpr auto kSnapshotNav = names("page", "retest", "queue", "armed", "gainAck");
 inline constexpr auto kNavPageNames =
     names("connect", "gain", "quiet", "room", "position", "direction", "report", "phrase");
 // 追加（参考句对照）：根上的 phrase 承载独立页面的运行状态与参考句元数据

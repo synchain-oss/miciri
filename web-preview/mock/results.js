@@ -349,6 +349,17 @@ export function markStale(snap, id) {
     if (st && st.status === "done" && stale) st.status = "stale";
 }
 
+/**
+ * 这一步此刻做完的话，测的时候增益过没过关（和插件的 measuredUnderBadGain 一样）：底噪、房混、距离三步，没有增益结果、
+ * 已过期、削波（含疑似）、过低或过高时为真，底噪还包括偏低；别的步骤恒为假。
+ */
+export function badGainNow(snap, id) {
+    if (!["quiet", "room", "position"].includes(id)) return false;
+    const g = snap.results.gain;
+    if (!g || g.stale || g.digitalClip || g.maybeFlatTop) return true;
+    return g.band === "too-quiet" || g.band === "too-loud" || (id === "quiet" && g.band === "quiet");
+}
+
 /** @returns {object} 一份区段对象，键是区段名 */
 export function resultsFor(stepId) {
     return Object.fromEntries((STEP_SECTIONS[stepId] || []).map((name) => [name, BUILDERS[name]()]));

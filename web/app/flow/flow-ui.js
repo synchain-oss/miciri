@@ -6,7 +6,9 @@
 //
 // ctx：{ t, go(view), start(step), retest(step), recheck(), dismiss(), animate,
 //   hold(step)（从报告发起的重测停在这一步的结果页时给 { next }，否则 null）, continueRetest()（点“继续”）,
-//   openPrep(step)（直接打开某一步的准备页，不算重测） }
+//   openPrep(step, then)（直接打开某一步的准备页，不算重测；从报告发起的重测停在 then 时，做完 step 再回来做 then）,
+//   gate(step)（这一步要不要先过增益警告页：原因，或 null）, fixGain(step)（警告页的“去调增益”）,
+//   ackGain(to)（“仍要继续”：记下已知悉，三步一起解锁；给了 to 就接着去那一页） }
 
 import { el, svg, unitGap } from "../../shared/dom.js";
 import { kHz, withUnit } from "../../shared/numfmt.js";
@@ -16,15 +18,22 @@ import {
     cardMode,
     connectModel,
     DIR_NAMES,
+    GAIN_LOCKED_STEPS,
+    gainViz,
+    gateTitle,
+    gateTone,
     holdCtas,
     neighbour,
     peekSegments,
     PHRASE,
     prepModel,
     REPORT,
+    resultCards,
     resultModel,
     STEP_KEY,
+    STEPS,
     stepState,
+    truePeak,
     visibleSteps,
     voiceBandwidthMessage,
     lowCutMessage,
@@ -35,12 +44,16 @@ import { ic, STATE_ICON } from "./icons.js";
 import { phraseEntry } from "../phrase/phrase-ui.js";
 import { hasVoiceSpectrum, voiceSpectrumBlock } from "./voice-spectrum.js";
 
-/** 词条变量里 { word: 键 } 的值先翻译成当前语言的词，再交给 t。 */
-export const tv = (t, vars) =>
-    vars &&
-    Object.fromEntries(
-        Object.entries(vars).map(([k, v]) => [k, v && typeof v === "object" && "word" in v ? t(v.word) : v]),
-    );
+/** 词条变量里 { word: 键 } 的值先翻译成当前语言的词，{ words: [键, …] } 翻译后连成一串，再交给 t。 */
+const word = (t, v) =>
+    !v || typeof v !== "object"
+        ? v
+        : "word" in v
+          ? t(v.word)
+          : "words" in v
+            ? v.words.map((key) => t(key)).join(t("flow.list.sep"))
+            : v;
+export const tv = (t, vars) => vars && Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, word(t, v)]));
 const tt = (t, key, vars) => t(key, tv(t, vars), "nodes");
 
 /** 原生 append 会把 null 写成文字“null”：这里统一滤掉空值。 */
@@ -49,10 +62,28 @@ const add = (parent, ...kids) =>
 
 const stepName = (t, id) => t(`flow.step.${STEP_KEY[id]}`);
 
+/**
+ * 增益警告的正文：里面提到的步骤名（底噪、房混、距离）不拆成两行。中文哪两个字之间都能折行，“房 / 混测试”读着费劲。
+ * 只把这几个词包进不折行的 span，文字一个不变。英文、法文句子里写的是小写，和步骤名对不上，照常折行。
+ */
+const wholeNames = (t, text) => {
+    const names = GAIN_LOCKED_STEPS.map((id) => stepName(t, id));
+    return text
+        .split(new RegExp(`(${names.join("|")})`))
+        .map((s) => (names.includes(s) ? el("span", { class: "nobr", text: s }) : s))
+        .filter((s) => s !== "");
+};
+
 // ---------------------------------------------------------------------------------------------------------------------
 // 步骤条
 
-/** 页眉中间的步骤条。当前页覆盖成 current；耳机麦时没有方向步。报告后面挂“录音”（参考句对照）。 */
+/** 还没有有效结果的几种状态：锁着的步骤只在这时画小锁，已经测好的步骤照常写“完成”。 */
+const NO_RESULT = ["todo", "stale", "fail"];
+
+/**
+ * 页眉中间的步骤条。当前页覆盖成 current；耳机麦时没有方向步。报告后面挂“录音”（参考句对照）。
+ * 增益没过关、用户还没按过“仍要继续”时，后面三步里还没有有效结果的加一个小锁；仍然可以点，点了看到的是警告页。
+ */
 export function renderSteps(host, state, view, ctx) {
     const { t } = ctx;
     const ids = [...visibleSteps(state), REPORT, PHRASE];
@@ -60,6 +91,7 @@ export function renderSteps(host, state, view, ctx) {
         const st = id === view ? "current" : id === REPORT || id === PHRASE ? "todo" : stepState(state, id);
         const [icon, tone] = STATE_ICON[st];
         const name = stepName(t, id);
+        const locked = !!ctx.gate(id) && NO_RESULT.includes(stepState(state, id));
         return el(
             "li",
             {},
@@ -68,15 +100,17 @@ export function renderSteps(host, state, view, ctx) {
                 {
                     type: "button",
                     class: "step",
-                    data: { st, step: id, glow: "1" },
+                    data: { st, step: id, glow: "1", locked: locked ? "1" : null },
                     aria: { current: id === view ? "step" : null },
                     on: { click: () => ctx.go(id) },
                 },
                 el("span", { data: { tone }, class: "step__ic" }, ic(icon, 16)),
                 el("span", { class: "step__name", text: name }),
                 id === "direction" ? el("span", { class: "step__adv", text: t("flow.step.adv") }) : null,
+                locked ? el("span", { class: "step__lock" }, ic("lock", 12)) : null,
                 // 状态只靠图标会漏掉读屏用户：可见名字之外补一段只读给读屏的状态
                 el("span", { class: "sr", text: t(`flow.st.${st}`) }),
+                locked ? el("span", { class: "sr", text: t("flow.st.locked") }) : null,
             ),
         );
     });
@@ -258,7 +292,9 @@ function page(state, view, ctx) {
         const m = resultModel(state, view);
         if (m) return resultPage(state, view, m, ctx);
     }
-    return prepPage(state, view, ctx);
+    // 本来要显示准备页的地方，增益没过关时先显示警告页；按过“仍要继续”才到准备页
+    const reason = ctx.gate(view);
+    return reason ? gatePage(state, view, reason, ctx) : prepPage(state, view, ctx);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -607,6 +643,88 @@ function prepPage(state, id, ctx) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// 增益警告页
+
+/** “仍要继续”：和旁边的主按钮一样大，颜色不同。cont 是从报告发起的重测停在增益结果页时，按它就是继续重测。 */
+const goAnyway = (ctx, on, cont = false) =>
+    el("button", {
+        type: "button",
+        class: "sc-btn sc-btn--lg",
+        text: ctx.t("flow.gate.go"),
+        data: { glow: "1", part: "gate-go", retest: cont ? "continue" : null },
+        on: { click: on },
+    });
+
+/**
+ * 增益没过关时，底噪、房混、距离开始之前的警告页，占准备页的位置（不是弹窗，步骤条照常能点）。
+ * 右边画现在的增益落在哪。削波另加一行结论词：削了波的电平常常落在“良好”里，只画图会让人以为警告是误报。
+ * 没测过、过期了，或快照里没有档位边界（旧的原生端）时没有图可画，只写这一行。
+ * 结论词和颜色与增益卡一致：疑似削波只到琥珀，不是红。
+ */
+function gatePage(state, id, reason, ctx) {
+    const { t } = ctx;
+    const g = state.results && state.results.gain;
+    const none = { untested: "flow.w.untested", stale: "flow.cf.stale" }[reason];
+    const verdict = none ? { tone: "gray", word: none } : resultCards.level(state, g);
+    const row = el(
+        "div",
+        { class: "pn__list" },
+        el(
+            "div",
+            { class: "pn__row" },
+            el("span", { class: "k", text: stepName(t, "gain") }),
+            pill(ctx, verdict.tone, verdict.word),
+        ),
+    );
+    const viz = el("div", { class: "pn__viz" });
+    if (none || !state.bands) add(viz, ring("gain"), row);
+    else
+        add(
+            viz,
+            targetEyebrow(state, t),
+            bandsViz(gainViz(state.bands, truePeak(state, g)), ctx),
+            reason === "clip" ? row : null,
+        );
+    return el(
+        "div",
+        { class: "panel sc-glass gate", data: { part: "gate", step: id, reason } },
+        el(
+            "div",
+            { class: "pn__col" },
+            el(
+                "div",
+                { class: "pn__head" },
+                eyebrow(state, ctx, id),
+                el("span", { class: "sc-chip" }, ic(STEPS[id].icon, 12), el("span", { text: stepName(t, id) })),
+            ),
+            el(
+                "div",
+                {
+                    class: "gate__box",
+                    role: "note",
+                    aria: { label: t("flow.qr.warning") },
+                    data: { tone: gateTone(reason) },
+                },
+                el("div", { class: "gate__ic" }, ic("alert", 40)),
+                el(
+                    "div",
+                    { class: "gate__text" },
+                    el("h2", { class: "pn__title", text: t(gateTitle(reason)) }),
+                    el("p", { class: "pn__lead", text: wholeNames(t, t("flow.gate.body")) }),
+                ),
+            ),
+            el(
+                "div",
+                { class: "pn__cta pn__cta--gate" },
+                ctaBtn(ctx, "flow.gate.fix", () => ctx.fixGain(id), { data: { part: "gate-fix" } }),
+                goAnyway(ctx, () => ctx.ackGain()),
+            ),
+        ),
+        viz,
+    );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // 结果页
 
 /** 推荐距离：静态建议，不是测量值；没有（耳机麦）时不画。位置步的准备页与结果页共用（报告的距离卡另有一份短的）。 */
@@ -648,12 +766,17 @@ export function resultCard(card, big, multi, ctx) {
         confText = [t("flow.cf.none")];
     } else if (card.retest || card.why) {
         confTone = "amber";
-        confText = [t("flow.cf.retry"), card.why ? t(card.why, { need: card.need }, "nodes") : null];
+        confText = [
+            t("flow.cf.retry"),
+            card.why ? t(card.why, { need: card.need }, "nodes") : null,
+            // 结果页上既要再测、结论又因增益存疑：卡已经是灰的，原因也写上
+            card.doubtWhy ? t(card.doubtWhy) : null,
+        ];
     } else if (card.doubt) {
-        // 原本会写“可信”的卡，结论本身存疑（增益偏低时的底噪）：底部和卡顶一样写“存疑”、灰色。
-        // 过期、没测、需要重测的分支优先，上面已经处理
+        // 原本会写“可信”的卡，结论本身存疑（增益没调好时的底噪、房混、D/R）：底部写“存疑”、灰色；结果页的卡（带 doubtWhy）
+        // 后面写原因，报告的卡只写“存疑”。过期、没测、需要重测的分支优先，上面已经处理
         confTone = "gray";
-        confText = [t("flow.cf.doubt")];
+        confText = [t(card.doubtWhy || "flow.cf.doubt")];
     }
     return el(
         "div",
@@ -683,6 +806,12 @@ export function resultCard(card, big, multi, ctx) {
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+const targetEyebrow = (state, t, key = "flow.ms.target") =>
+    el("span", {
+        class: "sc-eyebrow sc-eyebrow--units",
+        text: t(key, { lo: fmtDb(state.bands.tpQuietDbfs, 0), hi: fmtDb(state.bands.tpLoudDbfs, 0) }, "nodes"),
+    });
 
 /** 区间条：竖条，上大下小，当前值是外侧的短刻度加读数。 */
 function bandsViz(v, ctx) {
@@ -865,7 +994,16 @@ function resultPage(state, id, m, ctx) {
     const multi = m.cards.length > 1;
     const panel = el(
         "div",
-        { class: "panel sc-glass res", data: { part: "result", step: id, side: m.side ? "1" : "0" } },
+        {
+            class: "panel sc-glass res",
+            data: {
+                part: "result",
+                step: id,
+                side: m.side ? "1" : "0",
+                gate: m.gate ? "1" : null,
+                doubt: m.doubt ? "1" : null,
+            },
+        },
         col,
         viz,
     );
@@ -911,36 +1049,31 @@ function resultPage(state, id, m, ctx) {
         ? el("p", { class: "res__more", data: { part: "acts-more" }, text: tt(t, m.more.key, m.more.vars) })
         : null;
     // 随结果页一起出现的静态警告，读屏按顺序读到名称即可，不打断当前播报。
-    let lowGain = null;
-    if (m.lowGain) {
-        const icon = ic("alert", 16);
+    // gate：增益没过关，和后面几步的警告页说同样的话；doubt：这一步的结论为什么存疑。红还是琥珀由 gateTone 决定
+    const warning = (part, size, tone, text) => {
+        const icon = ic("alert", size);
         icon.classList.add("sc-banner__icon");
-        lowGain = el(
+        return el(
             "div",
             {
-                class: "sc-banner sc-banner--red res__lowgain",
+                class: `sc-banner${tone === "red" ? " sc-banner--red" : ""}`,
                 role: "note",
                 aria: { label: t("flow.qr.warning") },
-                data: { part: "low-gain", tone: "red" },
+                data: { part, tone },
             },
             icon,
-            el("span", { class: "sc-banner__text", text: tt(t, m.lowGain.key, m.lowGain.vars) }),
+            el("div", { class: "sc-banner__text" }, text),
         );
-    }
+    };
+    const gate = m.gate
+        ? warning("gain-gate", 28, m.gate.tone, [
+              el("b", { class: "res__gate-t", text: t(m.gate.title.key) }),
+              el("span", { class: "res__gate-b", text: wholeNames(t, t(m.gate.body.key)) }),
+          ])
+        : null;
+    const doubt = m.doubt ? warning("gain-doubt", 16, m.doubt.tone, tt(t, m.doubt.key, m.doubt.vars)) : null;
     const v = m.viz;
-    if (v && v.kind === "bands")
-        add(
-            viz,
-            el("span", {
-                class: "sc-eyebrow sc-eyebrow--units",
-                text: t(
-                    v.title,
-                    { lo: fmtDb(state.bands.tpQuietDbfs, 0), hi: fmtDb(state.bands.tpLoudDbfs, 0) },
-                    "nodes",
-                ),
-            }),
-            bandsViz(v, ctx),
-        );
+    if (v && v.kind === "bands") add(viz, targetEyebrow(state, t, v.title), bandsViz(v, ctx));
     else if (v && v.kind === "slots")
         add(
             viz,
@@ -971,12 +1104,14 @@ function resultPage(state, id, m, ctx) {
                 m.below ? el("div", { class: "res__note", text: tt(t, m.below.key, m.below.vars) }) : null,
             ),
         );
+    // 距离页右栏已经排满，存疑的说明放在左栏四张卡的下面
+    add(col, gate, m.side ? doubt : null);
     add(
         m.side ? viz : col,
         lead,
         acts,
         more,
-        lowGain,
+        m.side ? null : doubt,
         // 右栏还要放建议、频谱图和推荐距离：高频、低频的警告用短句，和建议一样（完整的原句在条的悬停说明里，读屏读完整的）
         m.voiceBandwidth || m.voiceLowCut
             ? bandwidthNote([m.voiceBandwidth, m.voiceLowCut].filter(Boolean), t, "position-bandwidth", {
@@ -993,12 +1128,13 @@ function resultPage(state, id, m, ctx) {
         col,
         el(
             "div",
-            { class: `pn__cta${ctas.length > 2 ? " pn__cta--wrap" : ""}` },
+            { class: `pn__cta${ctas.length > 2 ? " pn__cta--wrap" : ""}${m.gate ? " pn__cta--gate" : ""}` },
             ctas.map((b) => {
+                if (b.ack) return goAnyway(ctx, () => ctx.ackGain(b.to), !!b.cont);
                 const on = b.cont
                     ? () => ctx.continueRetest()
                     : b.prep
-                      ? () => ctx.openPrep(b.prep)
+                      ? () => ctx.openPrep(b.prep, id)
                       : b.retest
                         ? () => ctx.retest(b.retest)
                         : () => ctx.go(b.to);

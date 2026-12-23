@@ -105,6 +105,7 @@ export const SNAPSHOT_STEP = [
     "evidenceRev",
     "runs",
     "doneAtMs",
+    "badGain",
 ];
 
 // results.<区段>.<字段>：每个区段 = 该结果的连续量 + 档位 + RESULT_COMMON；字段名即 Result 结构的 camelCase 名
@@ -376,8 +377,9 @@ export const ENUM_TAP_STATE = ["valid", "clipped", "unmeasured"];
 export const ENUM_TAKE_AGAIN = ["none", "back", "redo"];
 // 追加（重开窗口回到上次的页面）：根上的 nav 是页面经 setNav 上报、留在处理器里的页面级位置。
 // page 取 ENUM_NAV_PAGE（步骤条上的六页加报告）；retest：这一轮重测是从报告发起的，每一步做完停在这一步的结果页、点继续后走完队列回报告；queue：之后还要做的几步（步骤名）；
-// armed：正停在这一页的准备页等用户点开始。setNav 的参数就是这个形状的对象
-export const SNAPSHOT_NAV = ["page", "retest", "queue", "armed"];
+// armed：正停在这一页的准备页等用户点开始；gainAck：用户在增益警告页按“仍要继续”时那一次增益结果的编号，没按过是 null。
+// setNav 的参数就是这个形状的对象
+export const SNAPSHOT_NAV = ["page", "retest", "queue", "armed", "gainAck"];
 export const ENUM_NAV_PAGE = ["connect", "gain", "quiet", "room", "position", "direction", "report", "phrase"];
 export const RESULT_BANDWIDTH = [
     "state",
