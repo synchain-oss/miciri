@@ -220,7 +220,8 @@ export function renderStack(host, state, view, ctx, fromPx = 0) {
         "div",
         {
             class: "stk__track",
-            data: { banners: banners.length ? "1" : null },
+            // 1 是一条，2 是两条以上：横幅越多面板越矮，写着原因的准备页要收得更紧
+            data: { banners: banners.length ? String(Math.min(banners.length, 2)) : null },
             style: fromPx ? { "--from": `${fromPx}px` } : null,
         },
         banners.length
@@ -528,7 +529,6 @@ function prepPage(state, id, ctx) {
     const { t } = ctx;
     const p = prepModel(state, id);
     const k = STEP_KEY[id];
-    const col = el("div", { class: "pn__col" });
     const viz = el("div", { class: "pn__viz" });
     const how = el(
         "ol",
@@ -551,6 +551,9 @@ function prepPage(state, id, ctx) {
     // 按钮下面写原因；前两种给一个回接通页的按钮，那里写着可能是什么问题
     const m = connectModel(state);
     const why = m.redBlock ? "flow.pp.blocked" : m.offline ? "flow.bn.offline" : m.blocked ? "flow.cn.blocked" : null;
+    // 写着原因时左栏多一段字，距离页（三种语言）和法语的指向页放不下，样式表按 --why 收紧它们的版式；
+    // 两条以上横幅叠在一起时，写着原因的准备页都要再收一档
+    const col = el("div", { class: `pn__col${why ? " pn__col--why" : ""}` });
     const cta = ctaBtn(ctx, "flow.pn.start", () => ctx.start(id), {
         disabled: m.blocked,
         describedby: m.blocked ? "pp-why" : null,
@@ -600,12 +603,7 @@ function prepPage(state, id, ctx) {
         // 左边这一页的步骤已经占满了高度
         p.notes.map((key) => el("p", { class: "pn__sub", data: { part: "prep-note", note: key }, text: t(key) })),
     );
-    return el(
-        "div",
-        { class: "panel sc-glass", data: { part: "prep", step: id, blocked: why ? "1" : null } },
-        col,
-        viz,
-    );
+    return el("div", { class: "panel sc-glass", data: { part: "prep", step: id } }, col, viz);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -58,29 +58,53 @@ try {
     const stackStep = () => page.eval(`${q(".stk")}?.dataset.step ?? null`);
     const mode = () => page.eval(`${FD}.getElementById("shell").dataset.remote`);
     const fontPx = (sel) => page.eval(`parseFloat(getComputedStyle(${q(sel)}).fontSize)`);
-    const motion = (value) =>
-        page.send("Emulation.setEmulatedMedia", {
-            features: value ? [{ name: "prefers-reduced-motion", value }] : [],
-        });
-    const animation = (sel) => page.eval(`getComputedStyle(${q(sel)}).animationName`);
     const prepStart = '[data-part="prep"] .pn__cta .sc-btn--cta';
-    // 红屏也可能带 :wait，单看结构后缀会误把重做提示压暗。
-    const checkRemoteTone = async (tone, dark, label) => {
-        const actual = await page.eval(`(() => {
-            const rm = ${q(".rm")};
-            const style = getComputedStyle(rm);
-            const probe = ${FD}.createElement("i");
-            probe.style.color = "var(--txt-dark-1)";
-            probe.style.backgroundColor = "rgba(var(--void), 0.88)";
-            rm.append(probe);
-            const light = getComputedStyle(probe).color;
-            const shade = getComputedStyle(probe).backgroundColor;
-            probe.remove();
-            return [rm.dataset.rtone, style.backgroundImage.includes(shade),
-                [...rm.querySelectorAll(".rm__cmd, .rm__words, .rm__sub, .rm__need, .rm__aux, .rm__num, .rm__cancel")].every(e => (getComputedStyle(e).color === light) === ${dark}),
-                rm.querySelector(".rm__go") ? getComputedStyle(rm.querySelector(".rm__go")).animationName : "none"];
+    // 准备页的“开始”就是通用主按钮的样子：和准备页之外同类名的探针按钮逐项比计算样式，准备页另加醒目样式就会不同。
+    const checkPlainStart = async (disabled, label) => {
+        const [actual, plain, base, arrow] = await page.eval(`(() => {
+            const start = ${q(prepStart)};
+            const panel = ${FD}.createElement("div");
+            panel.className = "panel sc-glass";
+            const probe = ${FD}.createElement("button");
+            probe.className = start.className;
+            probe.disabled = ${disabled};
+            panel.append(probe);
+            const token = ${FD}.createElement("i");
+            token.style.backgroundColor = "var(--acc-cta)";
+            panel.append(token);
+            ${q("#main")}.append(panel);
+            const look = (n) => {
+                const s = getComputedStyle(n);
+                return ["animationName", "backgroundImage", "backgroundColor", "color", "borderColor", "boxShadow", "filter",
+                    "opacity", "fontSize", "letterSpacing", "padding", "minWidth", "minHeight"].map((k) => k + "=" + s[k]);
+            };
+            const got = [look(start), look(probe),
+                getComputedStyle(start).backgroundColor === getComputedStyle(token).backgroundColor,
+                getComputedStyle(start, "::before").content];
+            panel.remove();
+            return got;
         })()`);
-        run.eq(actual, [tone, dark, true, dark ? "rmGoPulse" : "none"], label);
+        run.eq(actual, plain, `${label}：和通用主按钮一样，没有另加的渐变、光环、呼吸或尺寸`);
+        run.eq([base, arrow], [true, "none"], `${label}：浅紫纯色底，前面没有三角`);
+    };
+    // 大字屏等“开始”和正在录是同一块底、同一套深字，“开始”不呼吸；红、绿屏各有自己的底，字也是深的。
+    // 返回底色，调用处拿来和正在录的那一屏比。
+    const checkRemoteTone = async (tone, label) => {
+        const [actual, background] = await page.eval(`(() => {
+            const rm = ${q(".rm")};
+            const probe = ${FD}.createElement("i");
+            probe.style.color = "var(--txt-1)";
+            ${q("#shell")}.append(probe);
+            const ink = getComputedStyle(probe).color;
+            probe.remove();
+            const words = [...rm.querySelectorAll(".rm__cmd, .rm__words, .rm__sub, .rm__need, .rm__aux, .rm__num, .rm__cancel")];
+            const go = rm.querySelector(".rm__go");
+            const style = getComputedStyle(rm);
+            return [[rm.dataset.rtone, words.length > 0 && words.every((e) => getComputedStyle(e).color === ink),
+                go ? getComputedStyle(go).animationName : "none"], style.backgroundImage + " " + style.borderColor];
+        })()`);
+        run.eq(actual, [tone, true, "none"], label);
+        return background;
     };
     const focused = () => page.eval(`${FD}.activeElement?.dataset.part ?? null`);
     // 自然念的整段用 --fs-remote-passage，整窗横向、纵向都不溢出（改文案、改字号时会变红）
@@ -174,8 +198,7 @@ try {
         "增益准备页：右栏提醒保持录音位置，怎么做里没有例子",
     );
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "没听过时其他步骤的开始不可用");
-    run.eq(await animation(prepStart), "none", "禁用时准备页开始不呼吸");
-    run.eq(await page.eval(`getComputedStyle(${q(prepStart)}).boxShadow`), "none", "禁用时准备页开始没有光环");
+    await checkPlainStart(true, "准备页不能开始时的按钮");
     run.check(
         (await text("#pp-why")).includes("连接") && (await text("#pp-why")).includes("开始"),
         "没听过时原因引导回连接页点“开始”",
@@ -322,12 +345,7 @@ try {
     run.eq(await page.eval(`${M}.sim.runningStep()`), null, "离开连接页不自动开连接步");
     run.eq(await stackStep(), "gain", "停在增益页");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号偏低：准备页的开始可点");
-    await motion("no-preference");
-    run.eq(await animation(prepStart), "ctaBreath", "准备页开始有呼吸光环");
-    await motion("reduce");
-    run.eq(await animation(prepStart), "none", "减少动态效果时准备页开始不呼吸");
-    run.check(await page.eval(`getComputedStyle(${q(prepStart)}).boxShadow !== "none"`), "减少动态效果保留静态光环");
-    await motion();
+    await checkPlainStart(false, "准备页的开始按钮");
     run.eq(await exists("#pp-why"), false, "信号偏低：准备页不写不能开始的原因");
     await click('[data-part="cta"]');
     await page.waitFor(`${M}.sim.runningStep() === "gain"`, { label: "准备页直接开始增益" });
@@ -514,7 +532,7 @@ try {
     await page.waitFor(`${q(".rm")}?.dataset.step === "position"`, { label: "再开始位置步" });
     await call(`sim.advance(20)`);
     await page.waitFor(`${q(".rm")}?.dataset.struct === "notice:redo:wait"`, { label: "轻拍到上限不够：重拍" });
-    await checkRemoteTone("red", false, "等重做的红屏保持浅底且不呼吸");
+    await checkRemoteTone("red", "等重做的红屏：深字，开始不呼吸");
     run.check((await text(".rm__cmd")).includes("重新测量"), "请用户重新测量");
     run.check((await text(".rm")).includes("时间到了"), "说明是时间到了、有效的不够");
     run.eq(await exists('[data-part="start"]'), true, "重拍等用户点“开始”");
@@ -569,33 +587,26 @@ try {
             `方向 ${d}：待开始时底栏写不用担心倒计时、读不完也没关系`,
         );
         if (d === 2) {
-            await motion("no-preference");
-            await checkRemoteTone("violet", true, "方向步等开始才压暗，例句和提示换浅色，开始呼吸");
-            // 用键盘从“回到上一个”走到“取消”，确保测到的是 :focus-visible。
-            await page.eval(`${q('.rm [data-part="back"]')}.focus()`);
-            for (const type of ["keyDown", "keyUp"])
-                await page.send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
-            run.eq(await focused(), "cancel", "方向步等开始时可用 Tab 聚焦取消");
-            run.check(
-                await page.eval(`(() => {
-                    const cancel = ${q('.rm [data-part="cancel"]')};
-                    const probe = ${FD}.createElement("i");
-                    probe.style.color = "var(--focus-on-dark)";
-                    cancel.append(probe);
-                    const matches = cancel.matches(":focus-visible") && getComputedStyle(cancel).outlineColor === getComputedStyle(probe).color;
-                    probe.remove();
-                    return matches;
-                })()`),
-                "深底等开始屏的取消按钮用浅色焦点框",
-            );
-            await motion("reduce");
-            run.eq(await animation(".rm__go"), "none", "减少动态效果时大字屏开始不呼吸");
-            await motion();
+            const waiting = await checkRemoteTone("violet", "方向步等开始：深字，开始不呼吸");
+            const go = await page.eval(`(() => {
+                const s = getComputedStyle(${q(".rm__go")});
+                const probe = ${FD}.createElement("i");
+                probe.style.backgroundColor = "var(--txt-1)";
+                ${q("#shell")}.append(probe);
+                const ink = getComputedStyle(probe).backgroundColor;
+                probe.remove();
+                return [s.backgroundImage, s.backgroundColor === ink, s.borderColor === ink];
+            })()`);
+            run.eq(go, ["none", true, true], "方向步等开始：“开始”是深色实心按钮，没有渐变");
             run.eq(await fits(), [true, true], "方向 2 待开始（提醒与回到上一个都在）：整窗不溢出");
             // 录到一半回到上一个：正在录的和上一个方向都丢掉，回到第一个方向等“开始”
             await click('[data-part="start"]');
             await struct("direction:direction", "方向 2 开始");
-            await checkRemoteTone("violet", false, "同一方向开始录音后恢复浅底且不呼吸");
+            run.eq(
+                await checkRemoteTone("violet", "同一方向开始录音：深字"),
+                waiting,
+                "等开始和正在录是同一块浅底，等开始时不压暗",
+            );
             run.eq(await exists('[data-part="back"]'), true, "录音中也有“回到上一个”");
             await call(`sim.advance(1)`);
             await click('[data-part="back"]');
@@ -668,7 +679,7 @@ try {
     await page.waitFor(`${q(".rm")}?.dataset.step === "gain"`, { label: "重新开始增益" });
     await call(`sim.advance(8)`);
     await page.waitFor(`${q(".rm")}?.dataset.rtone === "green"`, { label: "完成后先显示绿色成功屏" });
-    await checkRemoteTone("green", false, "成功绿屏保持浅底");
+    await checkRemoteTone("green", "成功绿屏：深字");
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, {
         label: "成功屏之后回到主界面",
         timeout: 5000,
@@ -932,6 +943,92 @@ try {
                         label,
                     });
                     await click('[data-part="end"]');
+                }
+            }
+        }
+    }
+
+    // 五个准备页在三种语言、能不能开始的几种情形下，左栏都放得下，原因整句留在面板里，不压到下面那张卡。
+    // 最挤的是两页：指向页按钮最多（开始、返回连接、跳过），距离页多一行推荐距离，还有两条步骤带字表；
+    // 距离页和法语的指向页写着原因时收紧版式。
+    // 能开始时中文和英文不收紧：各页段间距一样，距离页的字表在那一步的下一行；法语只有距离页要收紧段间距才放得下。
+    // 最后两种是几条横幅叠在一起：测试中途换采样率、宿主又在离线渲染，底噪页还多一条设备处理。面板被横幅压矮，
+    // 左栏可以占一点面板的下边距（法语的指向页会占），但原因离底边仍有 12px，也不用滚动。
+    const PREP_STATES = [
+        // [说法, 离线渲染, 信号, 原因, 横幅叠在一起]；相邻两种情形的原因不同，等到新的原因出现就是换好了
+        ["没有声音", false, "all-zero-from-start", "flow.pp.blocked"],
+        ["还没听过声音", false, "waiting", "flow.cn.blocked"],
+        ["没有回调", false, "no-callback", "flow.pp.blocked"],
+        ["宿主离线渲染", true, "ok", "flow.bn.offline"],
+        ["能开始", false, "ok", null],
+        ["离线渲染，采样率也变过", true, "ok", "flow.bn.offline", true],
+        ["采样率变过，离线渲染时没有声音", true, "all-zero-from-start", "flow.pp.blocked", true],
+    ];
+    // over：左栏最后一块（按钮，连同下面的原因）的底边超出左栏多少；whyRoom：原因离面板底边多远；
+    // scroll：有横幅时这一页放不下会出现滚动，要滚多少
+    const prepFit = () =>
+        page.eval(`(() => {
+            const panel = ${q('[data-part="prep"]')};
+            const col = panel.querySelector(".pn__col");
+            const box = col.getBoundingClientRect();
+            const why = panel.querySelector("#pp-why");
+            const steps = panel.querySelector(".pn__steps").getBoundingClientRect();
+            const card = panel.closest(".stk__cur");
+            return {
+                banners: ${FD}.querySelectorAll(".stk__banner .sc-banner").length,
+                scroll: card.scrollHeight - card.clientHeight,
+                over: col.lastElementChild.getBoundingClientRect().bottom - box.bottom,
+                whyRoom: why && panel.getBoundingClientRect().bottom - why.getBoundingClientRect().bottom,
+                gap: getComputedStyle(col).rowGap,
+                stepsExtra: Math.round(steps.right - box.right),
+                wordsBelow: [...col.querySelectorAll(".pn__words")].map(
+                    (w) => w.getBoundingClientRect().top >= w.previousElementSibling.getBoundingClientRect().bottom),
+            };
+        })()`);
+    for (const lang of ["zh", "en", "fr"]) {
+        await loadPage(`?lang=${lang}`);
+        const usualGap = await page.eval(`(() => {
+            const probe = ${FD}.createElement("div");
+            probe.className = "pn__col";
+            ${q("#main")}.append(probe);
+            const gap = getComputedStyle(probe).rowGap;
+            probe.remove();
+            return gap;
+        })()`);
+        for (const step of ["direction", "gain", "quiet", "room", "position"]) {
+            await goStep(step);
+            const crowded = step === "direction" || step === "position";
+            for (const [what, offline, signal, key, stacked = false] of PREP_STATES) {
+                await call(`mutate((s) => {
+                    s.device.offlineRender = ${offline};
+                    s.connect.signalState = ${JSON.stringify(signal)};
+                    s.steps.connect.invalidReason = ${JSON.stringify(stacked ? "rate-changed" : "none")};
+                    s.results.deviceProcessing = ${stacked ? "{ detected: true, longestZeroMs: 120 }" : "null"};
+                })`);
+                const label = `${lang} 准备页 ${step}（${what}）`;
+                await page.waitFor(
+                    `(${q("#pp-why")}?.textContent ?? null) === ${JSON.stringify(key && FLOW_STRINGS[lang][key])}`,
+                    { label },
+                );
+                await page.eval(`${FD}.fonts.ready.then(() => 1)`);
+                run.eq(await page.eval(`${q(prepStart)}.disabled`), !!key, `${label}：开始${key ? "不" : ""}可用`);
+                run.eq(await pageLayoutProblems(page, FD, winBox), [], `${label}：不裁字、不压字`);
+                const fit = await prepFit();
+                const banners = !stacked ? Number(offline) : step === "quiet" ? 3 : 2;
+                run.eq(fit.banners, banners, `${label}：横幅 ${banners} 条`);
+                run.eq(fit.scroll, 0, `${label}：整页放得下，不用滚动`);
+                if (!stacked) run.check(fit.over <= 0.1, `${label}：左栏内容不超出（超出 ${fit.over.toFixed(1)}px）`);
+                if (key) {
+                    run.check(
+                        fit.whyRoom >= 12,
+                        `${label}：原因离面板底边至少 12px（实得 ${fit.whyRoom.toFixed(1)}px）`,
+                    );
+                    // 有的平台把字宽取整，一行会多出几像素：法语这两页的步骤有几行差一点就排满，要多占一点两栏间的空当
+                    if (lang === "fr" && crowded) run.eq(fit.stepsExtra, 12, `${label}：步骤多占 12px，不多折一行`);
+                } else {
+                    if (lang !== "fr" || step !== "position")
+                        run.eq(fit.gap, usualGap, `${label}：段间距和别的页一样，不收紧`);
+                    if (step === "position") run.eq(fit.wordsBelow, [true, true], `${label}：两条字表在那一步的下一行`);
                 }
             }
         }

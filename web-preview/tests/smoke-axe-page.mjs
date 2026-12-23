@@ -245,7 +245,10 @@ try {
                 running ? '#remote .rm[data-step="phrase"]' : '[data-part="phrase-page"]',
             );
             if (scene === "different") {
+                // 没选的项目才列在详细读数里：先熄灭语速
+                await phraseFrame.locator('[data-part="phrase-check-rate"]').click();
                 const rate = phraseFrame.locator('[data-part="phrase-details"] [data-measure="rate"] dd');
+                await rate.waitFor({ state: "attached" });
                 run.eq(await rate.textContent(), lang === "fr" ? "100\u00a0%" : "100%", `${lang}：语速百分比`);
             }
             await phraseFrame.evaluate(axeSource);

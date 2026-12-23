@@ -2,8 +2,9 @@
 
 import { ENUM_PHRASE_CHECK_ITEM, ENUM_PHRASE_CHECK_STATUS } from "../../shared/bridge-api.js";
 
+// 与原生的 kSpeechPhraseChecks、kSingingPhraseChecks 逐项相同：新工程的默认勾选由原生给，两边不同的话一打开就显示“自定义”
 export const PHRASE_PRESETS = {
-    speech: ENUM_PHRASE_CHECK_ITEM.filter((id) => id !== "rate"),
+    speech: [...ENUM_PHRASE_CHECK_ITEM],
     singing: ["distance", "high"],
 };
 
