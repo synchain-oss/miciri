@@ -355,18 +355,19 @@ function cardSlot(card, extra, ctx, state) {
     );
 }
 
-/** 方向未测时，按钮占读数的位置。测过以后由卡角的重测图标负责。 */
-function dirGo(state, ctx) {
-    const sec = state.steps && state.steps.direction ? Math.round(state.steps.direction.durationSec || 0) : 0;
+/** 方向未测时，按钮占读数的位置。测过以后由卡角的重测图标负责。字只写“去测试”，读屏名称后面补上测的是哪一项。 */
+function dirGo(ctx) {
+    const label = ctx.t("report.dir.card");
     return el(
         "button",
         {
             type: "button",
             class: "sc-btn rc-slot__go",
+            aria: { label: `${label} · ${ctx.t("flow.card.dir")}` },
             data: { glow: "1", part: "dir-go" },
             on: { click: () => ctx.openPrep("direction") },
         },
-        el("span", { text: ctx.t(sec > 0 ? "report.dir.card" : "report.dir.go", { n: sec }, "nodes") }),
+        el("span", { text: label }),
     );
 }
 
@@ -433,7 +434,7 @@ export function renderReport(state, ctx) {
         el(
             "div",
             { class: "rp__grid", data: { n: String(cards.length) } },
-            cards.map((c) => cardSlot(c, c.id === "dir" && slot ? dirGo(state, ctx) : null, ctx, state)),
+            cards.map((c) => cardSlot(c, c.id === "dir" && slot ? dirGo(ctx) : null, ctx, state)),
             changeCell(ctx, state),
         ),
     );

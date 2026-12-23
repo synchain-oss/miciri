@@ -325,9 +325,11 @@
     outline: 2px solid var(--focus-on-glass);
     outline-offset: -2px;
 }
+/* 只包住自己的字，不跟着卡拉成整行宽；高度仍有 24 px，好点 */
 .rc-slot__go {
     position: relative;
     flex: none;
+    align-self: flex-start;
     z-index: 2;
 }
 /* 卡右上角的重测：只有图标，叠在“查看详情”按钮之上（同 .rc-slot__go），不占卡里的行，卡的排版不变。

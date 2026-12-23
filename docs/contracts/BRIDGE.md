@@ -8,7 +8,7 @@ status: frozen
 
 ## 版本与扩展
 
-- `BRIDGE_API_VERSION` 当前是 7，快照的 `apiVersion` 带同一个数（`setNav` 与根上的 `nav` 是追加，不升版本，见 `docs/contract-changes/20261130-reopen-page.md`；根末尾的 `langChosen` 同样是追加，见 `docs/contract-changes/20261218-first-run-lang.md`；`nav` 末尾的 `gainAck` 与 `steps.<id>` 末尾的 `badGain` 也是，见 `docs/contract-changes/20261223-gain-lock.md`）。版本 2 删掉了 D/R 的档位、决策表的几种房间建议和
+- `BRIDGE_API_VERSION` 当前是 7，快照的 `apiVersion` 带同一个数（`setNav` 与根上的 `nav` 是追加，不升版本，见 `docs/contract-changes/20261130-reopen-page.md`；根末尾的 `langChosen` 同样是追加，见 `docs/contract-changes/20261218-first-run-lang.md`；`nav` 末尾的 `gainAck` 与 `steps.<id>` 末尾的 `badGain` 也是，见 `docs/contract-changes/20261223-gain-lock.md`；`gainAck` 后面的 `dirSeen` 也是，见 `docs/contract-changes/20261223-direction-intro.md`）。版本 2 删掉了 D/R 的档位、决策表的几种房间建议和
   距离的绝对判断，见 `docs/contract-changes/20261121-calibration-fallbacks.md`；版本 3 让位置步四项分三档，删掉了三项的
   `overReference` 与 `bands` 里的三个参考值，见 `docs/contract-changes/20261128-graded-voice.md`；版本 4 让方向步在手动开始时
   收完四个方向（确认的两遍）先停住，等 `finishPhase` 才分析、往下走，`endPhase` 结束最后一个方向不再直接出结果，
@@ -45,7 +45,7 @@ status: frozen
 | `backPhase`                    | 无                                                       | 版本 4。回到上一段（`live.canBack`）：正在收的这一段（待开始或收到一半）和上一段收到的都丢掉，回到上一段的待开始；不能回时回 `no-phase`。见下文“回到上一段与收完停住”                                                          |
 | `redoPhase`                    | 无                                                       | 版本 4。收完停住时（`live.held`）丢掉最后一段，回到它的待开始；没有停住回 `no-phase`                                                                                                                                           |
 | `finishPhase`                  | 无                                                       | 版本 4。收完停住时完成这一阶段：做这一阶段的分析，往下走或收完这一步；没有停住回 `no-phase`                                                                                                                                    |
-| `setNav`                       | 对象 `{page, retest, queue, armed, gainAck}`（`SNAPSHOT_NAV`）    | 追加。页面每次换了页、“从报告发起的重测”的去处变了、或用户在增益警告页按了“仍要继续”，就把现在的位置报给处理器，窗口关了也留着。只记下，不推快照；不认识的页面、超长的字符串、类型不符、字段互相矛盾回 `bad-arg`，不改已记着的。见下文“重开窗口回到上次的页面” |
+| `setNav`                       | 对象 `{page, retest, queue, armed, gainAck, dirSeen}`（`SNAPSHOT_NAV`） | 追加。页面每次换了页、“从报告发起的重测”的去处变了、用户在增益警告页按了“仍要继续”、或看过了指向的提示卡，就把现在的位置报给处理器，窗口关了也留着。只记下，不推快照；不认识的页面、超长的字符串、类型不符、字段互相矛盾回 `bad-arg`，不改已记着的。见下文“重开窗口回到上次的页面” |
 | `startPhraseRef`               | 无                                                       | 追加。开始参考句建参考（两遍朗读，两遍互比对齐且期间未报改动才保存特征并清掉旧的对照结果）；正忙回 `busy`，此刻不能测试回 `disabled`                                                                                           |
 | `startPhraseCheck`             | 无                                                       | 追加。开始参考句循环对照（每遍朗读，出一次 `results.phrase` 后继续下一遍）；正忙回 `busy`，此刻不能测试回 `disabled`，没有参考回 `no-reference`                                                                                |
 | `stopPhraseLoop`               | 无                                                       | 追加。结束参考句循环对照并保留最近一遍已出的对照结果；没有循环对照在跑回 `no-phase`                                                                                                                                            |
@@ -285,7 +285,7 @@ status: frozen
 编辑器随窗口销毁重建，结果在处理器的会话里、关窗不丢；页面的位置也一样留在处理器里。页面是写的一方：每次导航变化经 `setNav` 上报；
 开窗时从首份快照（`requestInitialState` 的回执）根上的 `nav` 取回，再决定首屏。一个处理器实例一份；新实例（从没开过窗）是接通页。
 其中的 `page` 跟着工程存（插件 state 的 `PAGE` 块，见 `STATE.md`）：重开工程后 `nav` 是存的那一页、不是重测（`retest`、`armed` 为假，
-`queue` 为空，`gainAck` 为 null），没存、读不出、不认得的是接通页；窗口开着时宿主给状态，`nav` 不变。
+`queue` 为空，`gainAck` 为 null，`dirSeen` 为假），没存、读不出、不认得的是接通页；窗口开着时宿主给状态，`nav` 不变。
 
 - `nav`（`SNAPSHOT_NAV`）与 `setNav` 的参数同形：
     - `page`（`ENUM_NAV_PAGE`）：停在哪一页，步骤条上的六页（`connect`、`gain`、`quiet`、`room`、`position`、`direction`）、`report` 或独立页 `phrase`（`phrase` 同样不允许 `retest: true`）。
@@ -294,9 +294,10 @@ status: frozen
     - `armed`：正停在这一页的准备页等用户点开始（队列的下一步，或方向：要先摆好话筒）。
     - `gainAck`（追加，整数或 null）：用户在增益警告页按“仍要继续”时，是哪一次增益结果；没按过是 null。
       用法见下文“增益没过关时的警告页”。它和停在哪一页、是不是重测都无关，任何页面都可以带。
+    - `dirSeen`（追加，布尔）：用户看过指向的“可选”提示卡，或已经打开过指向的准备页。用法见下文“指向的提示卡”。同样任何页面都可以带。
 - 只记页面级位置。详情弹窗、远距离大字模式、成功屏、指南气泡这类瞬时状态不恢复；指南首次启动的自动打开不受影响。
 - 校验（`setNav` 回 `bad-arg`，处理器侧的存取一律经同一套校验）：`page` 必填，必须是 `ENUM_NAV_PAGE` 里的名字，长度不超过 16 个字符；
-  `retest`、`armed` 给了就必须是布尔（缺省为假）；`queue` 给了就必须是步骤名数组（缺省为空，最多 `ENUM_STEP_ID` 的个数项，名字同样不超过 16 个字符）；
+  `retest`、`armed`、`dirSeen` 给了就必须是布尔（缺省为假）；`queue` 给了就必须是步骤名数组（缺省为空，最多 `ENUM_STEP_ID` 的个数项，名字同样不超过 16 个字符）；
   `gainAck` 给了就必须是 null 或不小于 0 的 32 位整数（缺省为 null，小数、布尔、字符串都不收）；
   不是重测时没有 `armed` 与 `queue`；重测时 `page` 不是 `report`，`queue` 里没有重复、没有 `connect`、没有 `page`。多出来的字段忽略。
   处理器的 `setNavState` 存之前过同一套校验，不合格的（页面下标越界、字段互相矛盾）存成接通页、没有重测，不会存下之后出快照时越界读页面名表的状态。
@@ -308,7 +309,7 @@ status: frozen
     - 回到报告页时此刻没有信号：仍回报告，左栏的信号状态与各步“开始”的锁照常（接通观察停在哪一页都在听）。
     - 上报的时机：页面在点了报告里的重测时就把 `{page: 第一步, retest: true, queue}` 报上去，不等第一份“在跑”的快照，这之间关窗也接得上；开始被拒就撤回、报回报告页。
       页面被强制换页（话筒改成耳机麦、方向步没了）时，重测的去处跟着作废，报的是页面落脚的那一页、没有重测。
-- 隐私：只有页面 id、步骤名和增益结果的编号，不含音频、不含路径。存进工程的只有页面 id。
+- 隐私：只有页面 id、步骤名、增益结果的编号和看过提示卡没有，不含音频、不含路径。存进工程的只有页面 id。
 
 ### 增益没过关时的警告页（追加：`nav` 末尾的 `gainAck`）
 
@@ -328,6 +329,19 @@ status: frozen
 - “之前测的”由原生端记在那一步上（`steps.<id>.badGain`，规则在 `Session.cpp` 的 `measuredUnderBadGain`）：做完的那一刻，增益按上面的
   规则没过关，就为真；底噪还包括增益偏低（`quiet`）。增益合格时测的，之后增益再怎么变都不改它。它跟着工程存。
 - 旧的原生端没有 `badGain`：页面当作不是，只按现在的增益标存疑。
+
+### 指向的提示卡（追加：`nav` 末尾的 `dirSeen`）
+
+指向可以不做。第一次进到这一步、本来要显示准备页时，页面先显示一张卡说明它可选，可以跳过去增益，也可以现在就测。
+这是界面的约定，原生端不参与：`startStep("direction")` 照常接受。
+
+- 出的条件（`flow-core.js` 的 `dirIntro`）：`dirSeen` 为假，`steps.direction.status` 是 `idle`，也没有 `results.direction`。
+  有结果、过期、作废、正在测都算测过，不出。耳机麦没有这一步。
+- 页面在这几种时候把 `dirSeen` 记成真：按了卡上任一个按钮；从卡上翻到别的页；没经过卡就打开了指向的准备页
+  （报告的“去测试”、报告顶部的按钮、详情里的按钮、单项重测、重测队列走到指向）；指向开始测了。记成真以后不再清掉。
+- 原生端只校验、保存、带回。关窗再开还在；新实例和重开工程都是假，所以指向还没测过时会再提示一次（工程里存着指向的结果就不出）。
+  停在卡上时关窗再开，还是这张卡。
+- 旧的原生端没有这个字段：页面当作没看过，在本窗口内自己记着，关窗后再提示一次。
 
 ## 首次打开的选语言页（追加：根末尾的 `langChosen`）
 

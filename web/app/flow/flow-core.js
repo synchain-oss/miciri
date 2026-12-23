@@ -290,6 +290,21 @@ export function cardMode(state, id, forcePrep) {
 }
 
 /**
+ * 指向可以不做：第一次进来，准备页之前要不要先显示说明这一步可选的提示卡。
+ * 指向测过就不用（有结果、过期、作废、正在测都算）；看过一次也不用。用户点名要测指向的入口（报告的“去测试”、单项重测等）
+ * 直接打开准备页，由 flow-main 同时记成看过。耳机麦没有这一步，轮不到它。
+ * @param {boolean} seen 看过提示卡，或已经打开过指向的准备页
+ */
+export function dirIntro(state, id, seen) {
+    return (
+        id === "direction" &&
+        !seen &&
+        statusOf(state, id) === "idle" &&
+        !(state && state.results && state.results.direction)
+    );
+}
+
+/**
  * 打开窗口时落在哪一页：接通没通过、或者后面的步骤一个都没做过，是接通页；否则第一个没做完的步骤。
  * 指向是可选的：没测过不算没做完，别把窗口停在它上面；做了但过期、作废的才算。
  */
@@ -338,12 +353,15 @@ export function afterRetest(queue, pages) {
  *   报告页上的重测（刚点了重测、第一步还没开始）不恢复。
  * @param {object} state 首份快照
  * @param {object|null|undefined} nav 快照里的 nav
- * @returns {{view: string, retest: boolean, queue: string[], armed: string|null, prep: boolean, hold: boolean, gainAck: number|null}}
+ * @returns {{view: string, retest: boolean, queue: string[], armed: string|null, prep: boolean, hold: boolean, gainAck: number|null, dirSeen: boolean}}
  */
 export function restoreNav(state, nav) {
     // “仍要继续”按过没有与停在哪一页无关，页面作废时照样带回来；旧的原生端没有这个字段，坏值也当没按过
     const gainAck = nav && Number.isInteger(nav.gainAck) && nav.gainAck >= 0 ? nav.gainAck : null;
-    const plain = (view) => ({ view, retest: false, queue: [], armed: null, prep: false, hold: false, gainAck });
+    // 指向的提示卡看过没有也一样
+    const dirSeen = !!nav && nav.dirSeen === true;
+    const kept = { gainAck, dirSeen };
+    const plain = (view) => ({ view, retest: false, queue: [], armed: null, prep: false, hold: false, ...kept });
     if (nav === undefined) return plain(initialView(state));
     const ids = visibleSteps(state);
     const pages = [...ids, REPORT, PHRASE];
@@ -367,16 +385,16 @@ export function restoreNav(state, nav) {
     const queue = retest ? nav.queue.filter((id) => pages.includes(id)) : [];
     if (running)
         return retest && page === running
-            ? { view: running, retest: true, queue, armed: null, prep: false, hold: false, gainAck }
+            ? { view: running, retest: true, queue, armed: null, prep: false, hold: false, ...kept }
             : plain(running);
     if (!retest) return plain(page);
-    if (nav.armed === true) return { view: page, retest: true, queue, armed: page, prep: true, hold: false, gainAck };
+    if (nav.armed === true) return { view: page, retest: true, queue, armed: page, prep: true, hold: false, ...kept };
     if (statusOf(state, page) !== "done") return plain(page);
-    return { view: page, retest: true, queue, armed: null, prep: false, hold: true, gainAck };
+    return { view: page, retest: true, queue, armed: null, prep: false, hold: true, ...kept };
 }
 
 /** 页面此刻的导航状态，换成 setNav 的参数：队列只留步骤页上还会去的几步。 */
-export function navPayload({ view, retesting, queue, armed, gainAck = null }) {
+export function navPayload({ view, retesting, queue, armed, gainAck = null, dirSeen = false }) {
     // 接通观察可以切换当前页，但它不是重测的一步，上报时也不能带上重测的去处
     const retest = !!retesting && view !== "connect" && view !== REPORT && view !== PHRASE;
     return {
@@ -389,6 +407,7 @@ export function navPayload({ view, retesting, queue, armed, gainAck = null }) {
             : [],
         armed: retest && armed === view,
         gainAck,
+        dirSeen,
     };
 }
 
@@ -542,7 +561,7 @@ export function peekSegments(state, id) {
             // 摘要里只写四项的读数（档位在卡上）；齿音写卡上的主数字（比元音，比不了时是一个频段的电平）
             const sb = r.sibilance;
             return [
-                { key: "flow.sum.dr", vars: { n: signed(r.directRatio.drDb) } },
+                { key: `flow.sum.dr${doubt}`, vars: { n: signed(r.directRatio.drDb) } },
                 r.plosive && { key: "flow.sum.plosive", vars: { n: signed(r.plosive.worstRatioDb) } },
                 sb &&
                     (sibVowel(sb)

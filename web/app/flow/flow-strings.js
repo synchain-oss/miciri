@@ -194,6 +194,11 @@ export default {
             "再按提示依次转到另外 {others} 个方向。每次沿同一个方向转四分之一圈。尽量保持和话筒的距离和朗读音量的一致性。可以移动话筒。",
         "flow.pp.dir.3": "每个方向调整好位置后再点“开始”，保持朗读的一致性。可以返回上一项重录。",
         "flow.pp.dir.opt": "这一步是可选步骤；请适当控制音量以减少测试误差。",
+        // 第一次进指向时先显示的提示卡：另一个按钮是 flow.pn.skip
+        "flow.dirintro.t": "指向测试是可选的",
+        "flow.dirintro.body":
+            "可以先做后面的测试，之后随时回来测；不测也能看报告。如果不确定话筒的哪一面该朝向你，建议现在就测。",
+        "flow.dirintro.go": "测指向",
         "flow.pos.words.p": "怕 跑 拍 炮 / 他 踢 开 哭",
         "flow.pos.words.s": "四 三 丝 / 书 西 七",
         "flow.rm.step": "{name} · 第 {n} 步",
@@ -456,6 +461,7 @@ export default {
         "flow.sum.room": "{w} {v} s",
         "flow.sum.room.doubt": "{w} {v} s · 存疑",
         "flow.sum.dr": "D/R {n} dB",
+        "flow.sum.dr.doubt": "D/R {n} dB · 存疑",
         "flow.sum.plosive": "喷麦 {n} dB",
         "flow.sum.sib": "齿音相比元音 {n} dB",
         "flow.sum.sib.lv": "齿音电平 {n} dBFS",
@@ -729,6 +735,10 @@ export default {
         "flow.pp.dir.3":
             "Press Start once each direction is set, and keep your reading consistent. You can go back to the previous one to record it again.",
         "flow.pp.dir.opt": "This step is optional. Keep your voice at a moderate level to reduce measurement error.",
+        "flow.dirintro.t": "The mic direction test is optional",
+        "flow.dirintro.body":
+            "You can do the other tests first and come back any time. The report works without it. If you are not sure which side of the mic should face you, test it now.",
+        "flow.dirintro.go": "Test the mic direction",
         "flow.pos.words.p": "pop pick pay / top tea key",
         "flow.pos.words.s": "see say so / she shoe show",
         "flow.rm.step": "{name} · Step {n}",
@@ -1015,6 +1025,7 @@ export default {
         "flow.sum.room": "{w} {v} s",
         "flow.sum.room.doubt": "{w} {v} s · uncertain",
         "flow.sum.dr": "D/R {n} dB",
+        "flow.sum.dr.doubt": "D/R {n} dB · uncertain",
         "flow.sum.plosive": "Plosives {n} dB",
         "flow.sum.sib": "Sibilance vs vowel {n} dB",
         "flow.sum.sib.lv": "Sibilance level {n} dBFS",
@@ -1298,6 +1309,10 @@ export default {
             "Cliquez sur «\u202fDémarrer\u202f» une fois chaque orientation en place, en lisant toujours pareil. Vous pouvez revenir à la précédente pour la refaire.",
         "flow.pp.dir.opt":
             "Cette étape est facultative. Gardez un volume de voix modéré pour réduire les erreurs de mesure.",
+        "flow.dirintro.t": "Le test d’orientation du micro est facultatif",
+        "flow.dirintro.body":
+            "Vous pouvez faire d’abord les autres tests et revenir quand vous voulez. Le rapport s’affiche même sans ce test. Si vous ne savez pas quelle face du micro doit être tournée vers vous, faites-le maintenant.",
+        "flow.dirintro.go": "Tester l’orientation du micro",
         "flow.pos.words.p": "pas pain pont / tout thé cou",
         "flow.pos.words.s": "si sa sous / chat chou chez",
         "flow.rm.step": "{name} · Étape {n}",
@@ -1593,6 +1608,7 @@ export default {
         "flow.sum.room": "{w} {v}\u00a0s",
         "flow.sum.room.doubt": "{w} {v}\u00a0s · incertain",
         "flow.sum.dr": "D/R {n}\u00a0dB",
+        "flow.sum.dr.doubt": "D/R {n}\u00a0dB · incertain",
         "flow.sum.plosive": "Plosives {n}\u00a0dB",
         "flow.sum.sib": "Sibilantes/voyelle {n}\u00a0dB",
         "flow.sum.sib.lv": "Niveau des sibilantes {n}\u00a0dBFS",

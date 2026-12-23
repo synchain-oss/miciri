@@ -277,6 +277,21 @@ TEST_CASE("the real page restores the page it was left on and reports its positi
     armed.armed = true;
     armed.queue = {miciri::core::StepId::Room};
     CHECK(runEditorWithNav(armed, false) == armed);
+
+    // 指向的提示卡看过没有：看过的，页面从快照里读回来、报回去还是看过
+    nav::State seen;
+    seen.page = nav::Page::Direction;
+    seen.dirSeen = true;
+    CHECK(runEditorWithNav(seen, false) == seen);
+
+    // 没看过，但停在从报告发起的指向重测的准备页：准备页已经打开了，页面报回来是看过，其余原样
+    nav::State direct;
+    direct.page = nav::Page::Direction;
+    direct.retest = true;
+    direct.armed = true;
+    auto expected = direct;
+    expected.dirSeen = true;
+    CHECK(runEditorWithNav(direct, true) == expected);
 }
 
 TEST_CASE("a project saved on the report opens the window on the report, and a later state leaves the page alone",

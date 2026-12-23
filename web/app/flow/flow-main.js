@@ -9,6 +9,7 @@
 // 其中页面级的两样（停在哪一页、从报告发起的重测去哪）每次变化都经 setNav 报给处理器，窗口关了也留着；
 // 重开窗口时从首份快照的 nav 取回（restoreNav），首屏就是上次停的页面，停在结果页等继续的也接得上。
 // 增益没过关时后面三步的开始先过警告页（stepGate）；用户按过“仍要继续”也随 nav 报上去，重开窗口还算数。
+// 第一次进指向时准备页之前先过一张“这一步可选”的提示卡（dirIntro）；看过没有同样随 nav 报上去。
 // 测试进行中整窗换成远距离模式，主区不重绘，结束后一次补画。
 // 连接步同样由用户点按钮开始，进行中切到远距离大字朗读视图，结束后直接回到连接页看结果（不插成功屏）。
 //
@@ -24,6 +25,7 @@ import shellStrings from "../shell/shell-strings.js";
 import {
     afterRetest,
     connectModel,
+    dirIntro,
     gainIdentity,
     gainMark,
     initialView,
@@ -137,6 +139,14 @@ function start(shell) {
         gainAck = null;
         pagePending = true;
     };
+    // 指向的提示卡看过没有：按了卡上的按钮、从卡上翻走，或者没经过卡就打开了指向的准备页（报告的“去测试”等）
+    let dirSeen = false;
+    const intro = (id) => dirIntro(state, id, dirSeen);
+    /** 这一步接下来显示准备页，不管有没有结果。指向的准备页打开过，提示卡就不用再出 */
+    const showPrep = (id) => {
+        forcePrep.add(id);
+        if (id === "direction") dirSeen = true;
+    };
     // 开窗后的首份快照：先按处理器带回来的 nav 定首屏与重测的去处，再往下走；之后页面级位置一变就报给处理器
     let restored = false;
     let navSent = "";
@@ -148,7 +158,8 @@ function start(shell) {
         armed = r.armed;
         held = r.hold ? r.view : null;
         gainAck = r.gainAck;
-        if (r.prep) forcePrep.add(r.view);
+        dirSeen = r.dirSeen;
+        if (r.prep) showPrep(r.view);
     }
     // 去重后才发；失败（桥调用抛错）不提示、下次渲染再发：记不住页面不影响测试
     function syncNav() {
@@ -159,6 +170,7 @@ function start(shell) {
             queue,
             armed,
             gainAck,
+            dirSeen,
         });
         const sig = JSON.stringify(payload);
         if (sig === navSent) return;
@@ -332,6 +344,7 @@ function start(shell) {
         }
         // 从报告重测时停着等开始、等继续的那一页：翻到别处就不重测了
         if (retesting && id !== armed && id !== held) dropRetest();
+        if (intro(view)) dirSeen = true;
         const from = pages().indexOf(view);
         const to = pages().indexOf(id);
         forcePrep.delete(view);
@@ -364,12 +377,13 @@ function start(shell) {
                 held = null;
                 armed = id;
             }
-            forcePrep.add(id);
+            showPrep(id);
             focusCur = true;
             pagePending = true;
             renderAll();
         },
         gate,
+        intro,
         // 警告页的“仍要继续”：三步一起解锁，留在这一步，换成它的准备页等用户点开始。增益结果页上的同名按钮带 to：
         // 记下之后接着去下一步；从报告发起的重测停在这一页时，去处按队列走（和继续按钮一样）
         ackGain(to = null) {
@@ -414,7 +428,7 @@ function start(shell) {
                 return;
             }
             queue = queue.slice(queue.indexOf(next) + 1);
-            forcePrep.add(next);
+            showPrep(next);
             armed = next;
             go(next);
         },
@@ -481,7 +495,7 @@ function start(shell) {
         // then：做完 id 还要回来做的那一步。从报告发起的重测停在 then 这一页时，它和剩下的队列留着，id 排到前面
         openPrep(id, then = null) {
             if (!state || !pages().includes(id)) return;
-            forcePrep.add(id);
+            showPrep(id);
             if (then && retesting && (armed === then || held === then)) {
                 queue = ahead(id, then);
                 held = null;
@@ -649,6 +663,7 @@ function start(shell) {
             shell.getLang(),
             [...forcePrep],
             gainAck,
+            dirSeen,
             // 停在结果页等继续：继续按钮的去处（队列的下一步，或回报告）变了，页面要重画
             retesting && held ? [held, afterRetest(queue, pages())] : null,
             state.micType,
@@ -783,6 +798,8 @@ function start(shell) {
             toResult = false;
             view = running;
             forcePrep.delete(running);
+            // 没经过页面开始的（宿主测试的探针）也算测过：取消以后不再出提示卡
+            if (running === "direction") dirSeen = true;
         } else if (prevRunning === "connect") {
             // 连接步结束或取消：直接回连接页看结果或诊断，不插成功屏
             cancelSent = false;

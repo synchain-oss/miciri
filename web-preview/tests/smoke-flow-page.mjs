@@ -152,6 +152,12 @@ try {
         await click(`.step[data-step="${id}"]`);
         await page.waitFor(`${q(".stk")}?.dataset.step === ${JSON.stringify(id)}`, { label: `翻到 ${id}` });
     };
+    // 这个实例第一次进指向：先是说明可选的提示卡（见 smoke-dir-intro-page），按“测指向”才到准备页
+    const goDirPrep = async () => {
+        await goStep("direction");
+        await click('[data-part="intro-go"]');
+        await page.waitFor(`${q('[data-part="prep"]')}?.dataset.step === "direction"`, { label: "指向的准备页" });
+    };
     const loadPage = async (query = "") => {
         await page.openPreview(`${server.url}/web-preview/index.html${query}`, { allowBootError: true });
         run.eq(await page.eval(`${FD}.documentElement.dataset.bootError ?? null`), null, "不应有启动错误");
@@ -313,6 +319,7 @@ try {
     await goStep("connect");
     await click('.stk__peek[data-pos="down"]');
     await page.waitFor(`${q(".stk")}?.dataset.step === "direction"`, { label: "点下面露出的卡翻到指向（可选）" });
+    run.eq(await exists('[data-part="intro"]'), true, "第一次进指向：先是说明这一步可选的提示卡");
     run.eq(await page.eval(`${q(".stk__peek[data-pos='up']")}?.dataset.step`), "connect", "上面露出上一步");
     run.eq(await page.eval(`${q(".stk__peek[data-pos='down']")}?.dataset.step`), "gain", "指向的下面露出增益");
     await page.eval(
@@ -353,7 +360,7 @@ try {
     await click('[data-part="cancel"]');
     await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, { label: "取消增益" });
     await goStep("connect");
-    // 有指向步时，连接页的按钮是“下一步：指向（可选）”：翻到指向的准备页，不开始任何测试
+    // 有指向步时，连接页的按钮是“下一步：指向（可选）”：翻到指向（上面看过提示卡了，直接是准备页），不开始任何测试
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), false, "信号偏低：下一步可点");
     run.eq(await text('[data-part="cta"]'), "下一步：指向（可选）", "连接页的按钮写下一步：指向（可选）");
     await click('[data-part="cta"]');
@@ -922,7 +929,7 @@ try {
         for (const auto of [false, true]) {
             await loadPage(`?lang=${lang}${auto ? "&phases=auto" : ""}`);
             await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
-            await goStep("direction");
+            await goDirPrep();
             await click('[data-part="cta"]');
             for (let d = 1; d <= 4; d++) {
                 const label = `${lang} ${auto ? "自动" : "手动"}方向 ${d}`;
@@ -1008,7 +1015,8 @@ try {
         for (const step of ["direction", "gain", "quiet", "room", "position"]) {
             // 后面三步要先有合格的增益结果，否则先到增益警告页（那一页由 smoke-gain-gate-page 管）
             if (step === "quiet") await call(`sim.complete(["gain"])`);
-            await goStep(step);
+            if (step === "direction") await goDirPrep();
+            else await goStep(step);
             const crowded = step === "direction" || step === "position";
             for (const [what, offline, signal, key, stacked = false] of PREP_STATES) {
                 await call(`mutate((s) => {
@@ -1077,7 +1085,7 @@ try {
     run.eq(await page.eval(`${q('[data-part="connect"]')}.dataset.mode`), "zero", "再开窗：连接页仍写没有检测到信号");
     run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "再开窗：下一步按钮仍不可用");
     // 无信号时别的步骤也不能开始：写原因，给回连接页的按钮；步骤条和折叠摘要不说“信号正常”
-    await goStep("direction");
+    await goDirPrep();
     run.eq(await connectStep(), "fail", "全零：步骤条上的连接是失败，不打勾");
     run.check((await connectPeek()).includes("没有检测到信号"), "全零：折叠的连接摘要写诊断");
     run.check(!(await connectPeek()).includes("信号正常"), "全零：折叠的连接摘要不写信号正常");
@@ -1140,7 +1148,7 @@ try {
         await settleNav();
         run.eq(
             await navNow(),
-            { page: "connect", retest: false, queue: [], armed: false, gainAck: null },
+            { page: "connect", retest: false, queue: [], armed: false, gainAck: null, dirSeen: false },
             `${lang}：新实例上报的是接通页，没有重测`,
         );
         await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
