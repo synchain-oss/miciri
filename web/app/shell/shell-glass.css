@@ -267,7 +267,7 @@ button {
 }
 /* 弹窗开着时把后面的页眉、左卡、主区、页脚糊掉。用 filter 加在这几块自己身上，不用遮罩上的 backdrop-filter：
    后者在电平表逐帧重画时会整块掉帧（见 tokens.css 的 --glass-bg）。 */
-#shell:has(> #layer-modal > .sc-scrim:not([hidden])) > :not(.layer, .sc-halo) {
+#shell:has(> #layer-modal > .sc-scrim:not([hidden])) > :is(#hdr, #lcol, #main, #ftr) {
     filter: var(--dark-scrim-blur);
 }
 .sc-modal {

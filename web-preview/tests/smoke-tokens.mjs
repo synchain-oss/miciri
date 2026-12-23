@@ -150,12 +150,13 @@ halos.forEach((h, i) => {
 });
 
 // ---- 不用 backdrop-filter ----
-/** 样式表里声明了 backdrop-filter（含 -webkit- 前缀）的行号；注释不算，值是 none 的不算。 */
+/** 用了 backdrop-filter 的行号：样式声明（含 -webkit- 前缀），以及脚本里的 style.backdropFilter 与 setProperty。
+    注释不算，值是 none 的不算。 */
 export function backdropFilterLines(text) {
     const bare = text.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
     return bare
         .split("\n")
-        .map((line, i) => (/backdrop-filter\s*:(?!\s*none\b)/.test(line) ? i + 1 : 0))
+        .map((line, i) => (/backdrop-?filter["'`]?\s*[:=,](?!\s*["'`]?none\b)/i.test(line) ? i + 1 : 0))
         .filter(Boolean);
 }
 const sheets = listFiles(ROOT, ["web"], [".css", ".html", ".js"]);
@@ -174,6 +175,13 @@ run.eq(
     backdropFilterLines("/* backdrop-filter: blur(1px) */\n.a { filter: blur(3px); backdrop-filter: none; }"),
     [],
     "正例：注释、普通 filter 与 none 不报",
+);
+run.eq(
+    backdropFilterLines(
+        'n.style.backdropFilter = "blur(1px)";\nn.style.webkitBackdropFilter = v;\nn.style.setProperty("backdrop-filter", v);\nn.style.backdropFilter = "none";',
+    ),
+    [1, 2, 3],
+    "反例：脚本里设的也要报出，设成 none 不报",
 );
 
 // 反例

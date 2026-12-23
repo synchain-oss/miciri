@@ -183,7 +183,7 @@
     color: var(--txt-dark-1);
 }
 /* 证据画布：只用 2D canvas，颜色在画布里取自令牌；图例用形状加颜色，不只靠颜色。
-   过期时整块转灰（滤镜加在没有 backdrop-filter 的子节点上）。 */
+   过期时整块转灰。 */
 .dt__ev {
     display: flex;
     flex-direction: column;
