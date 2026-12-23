@@ -2202,6 +2202,17 @@ run.eq(meter.markList(snap()), [], "没有结果时没有标记");
         ["flow.w.doubt", "flow.rr.e.doubt", [], "flow.doubt.bad"],
         "增益过高时的房混：写存疑、不下结论也不给按结论来的建议",
     );
+    // 底噪“差”时才有“关掉风扇”那条；它跟着结论走，结论存疑就不给，只是偏低时照原来的给
+    const noisyActs = (s) => {
+        s.results.noise.band = "bad";
+        s.results.hum = null;
+        return model(s, "quiet").acts.map((a) => a.key);
+    };
+    run.eq(noisyActs(four()), ["flow.qr.bad.a1"], "增益合适、底噪差：给降噪声的建议");
+    run.eq(noisyActs(four({ band: "quiet" })), ["flow.qr.bad.a1"], "增益偏低、底噪差：照样给");
+    for (const gain of [{ band: "too-loud" }, { band: "too-quiet" }, { maybeFlatTop: true }, { stale: true }])
+        run.eq(noisyActs(four(gain)), [], `增益 ${JSON.stringify(gain)}、底噪差：结论存疑，不给`);
+    run.eq(noisyActs(past(["quiet"])), [], "底噪是增益调好之前测的：结论存疑，不给");
     const posPage = model(four({ band: "too-loud" }), "position");
     run.eq(
         [posPage.cards.map((c) => c.word === "flow.w.doubt"), posPage.doubt.vars.items.words],

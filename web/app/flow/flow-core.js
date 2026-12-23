@@ -1658,7 +1658,8 @@ export function resultModel(state, id) {
         if (!expl) {
             // 存疑时这句跟卡一致，不再写原生给的档位
             expl = act("flow.qr.none.e", { w: { word: why ? "flow.w.doubt" : noiseWord(nz) } });
-            acts = nz.band === "bad" ? [act("flow.qr.bad.a1")] : [];
+            // 降噪声的建议是跟着“差”这个结论来的：增益没过关时结论不可信，不给；只是偏低时照给
+            acts = nz.band === "bad" && (!why || why === "quiet") ? [act("flow.qr.bad.a1")] : [];
         }
         const noiseCard = resultCards.noise(nz, why);
         return {
