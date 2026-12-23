@@ -121,10 +121,9 @@
      ========================================================================= */
     --acc: 181, 172, 201; /* 默认强调色:CTA 描边/聚焦/滚动条/曲线/勾选 */
     --acc-strong: rgba(181, 172, 201, 0.95); /* 曲线、勾选实心态 */
-    --acc-cta-rgb: 185, 174, 220;
-    --acc-cta: rgb(var(--acc-cta-rgb)); /* 主按钮底 */
-    /* 强主按钮的紫粉渐变：一屏只有一个去处、要一眼看出该点哪里的那种主按钮用（准备页的开始按钮、
-       录音页的主按钮、第一次打开时选语言页里预选的那一行）。两端取现成的色：深紫的 --acc-link-on-glass 与藕紫的 --dist-far（向 --txt-1 压深一档），
+    --acc-cta: #b9aedc; /* 主按钮底 */
+    /* 强主按钮的紫粉渐变：只给录音页的主按钮和第一次打开时选语言页里预选的那一行用，
+       其余页面的主按钮（包括各项测试准备页的“开始”）都用浅紫纯色的 --acc-cta。两端取现成的色：深紫的 --acc-link-on-glass 与藕紫的 --dist-far（向 --txt-1 压深一档），
        白字落在两端都有 4.5:1 以上的对比；--acc-cta 是浅紫纯色，白字压不住，所以不复用它。 */
     --acc-cta-strong-grad: linear-gradient(
         135deg,
@@ -132,7 +131,6 @@
         color-mix(in srgb, rgb(var(--dist-far)) 86%, var(--txt-1)) 100%
     );
     --acc-cta-ring: 0 0 0 3px rgba(var(--wh), 0.4), 0 8px 20px rgba(var(--acc-link-on-glass-rgb), 0.36);
-    --acc-cta-light-grad: linear-gradient(135deg, #d6cdf0 0%, var(--acc-cta) 100%);
     --acc-cta-shadow: rgba(150, 130, 200, 0.35); /* 主按钮小号投影 */
     --acc-cta-shadow-lg: rgba(150, 130, 200, 0.4); /* 模态主按钮投影 */
     /* --acc-ink：CTA 上的文字色，只有文字角色，不当作任何填充底色用。 */

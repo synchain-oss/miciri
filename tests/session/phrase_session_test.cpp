@@ -1271,6 +1271,7 @@ TEST_CASE("确认项随工程保存，旧工程默认说话并可重判已保存
     const auto old = replaceChunkMatching(replaceChunk(bytes, "SESS", sess), "RSLT", isPhrase, rslt);
     REQUIRE(session::state::decode(old.data(), old.size(), decoded) == session::state::Read::Loaded);
     CHECK(decoded.phraseChecks == kSpeechPhraseChecks);
+    CHECK(decoded.phraseChecks == 0x7F); // 没存过勾选的旧工程按说话预设读回，含语速
 
     session::Session session;
     session.restore(decoded);
@@ -1290,6 +1291,43 @@ TEST_CASE("确认项随工程保存，旧工程默认说话并可重判已保存
     CHECK(after.results.phrase->verdict.state == PhraseState::Consistent);
     CHECK(after.results.phrase->verdict.checkStatuses == r.verdict.checkStatuses);
     CHECK(session.save().phraseChecks == kSingingPhraseChecks);
+}
+
+TEST_CASE("工程里存着的旧说话勾选（没有语速）原样读回，不改成新预设")
+{
+    constexpr auto kSaved = static_cast<PhraseChecks>(kAllPhraseChecks ^ phraseCheckBit(PhraseCheckItem::Rate));
+    STATIC_REQUIRE(kSaved == 0x3F);
+    const auto take = analysePhraseTake(sentenceAudio(kFs, false, 1.0, 0.2, 0.3), kFs);
+    session::SavedState saved;
+    saved.sampleRate = kFs;
+    saved.channels = 1;
+    saved.phraseRef = session::PhraseReference{take, take, 1796284800000, kFs};
+    saved.phraseChecks = kSaved;
+    saved.results.phrase.emplace();
+    auto& r = *saved.results.phrase;
+    r.verdict.state = PhraseState::Consistent;
+    r.verdict.checkStatuses.fill(PhraseCheckStatus::Pass);
+    r.verdict.checkStatuses[static_cast<std::size_t>(PhraseCheckItem::Rate)] = PhraseCheckStatus::Unchecked;
+    // 语速 0.8 倍超出容差：勾选被悄悄换成新预设的话，结论会从一致变成不一致
+    r.measures = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, 2.5, 2.5, 2.5, 3.0, 1, 1.0, 0.25};
+    const auto bytes = session::state::encode(saved);
+    session::SavedState decoded;
+    REQUIRE(session::state::decode(bytes.data(), bytes.size(), decoded) == session::state::Read::Loaded);
+    CHECK(decoded.phraseChecks == kSaved);
+
+    session::Session session;
+    session.restore(decoded);
+    const auto view = session.view();
+    CHECK(view.phrase.checks == kSaved);
+    REQUIRE(view.results.phrase);
+    CHECK(view.results.phrase->verdict.state == PhraseState::Consistent);
+    CHECK(view.results.phrase->verdict.checkStatuses == r.verdict.checkStatuses);
+    CHECK(session.save().phraseChecks == kSaved);
+
+    // 用户点一下“说话”才换成七项，这一遍随即按语速重判
+    CHECK(session.setPhraseChecks(kSpeechPhraseChecks) == session::Session::SetPhraseChecks::Ok);
+    CHECK(session.view().results.phrase->verdict.state == PhraseState::Different);
+    CHECK(session.save().phraseChecks == kAllPhraseChecks);
 }
 
 TEST_CASE("snapshot JSON encodes phrase root and results.phrase keys in contract order with NaN as null")

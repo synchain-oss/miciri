@@ -340,7 +340,8 @@ status: frozen
     - `checks`：当前勾选项数组，按 `ENUM_PHRASE_CHECK_ITEM` 顺序返回。
 - `ENUM_PHRASE_CHECK_ITEM` 顺序为 `level`、`distance`、`low`、`high`、`alpha`、`pitch`、`rate`。
   `ENUM_PHRASE_CHECK_STATUS` 顺序为 `unchecked`、`pass`、`fail`、`unknown`。
-- `setPhraseChecks` 保留两遍参考、最近对照遍数和过期标记。说话为新工程和旧工程的默认勾选，包含除 `rate` 外的六项。唱歌勾选 `distance`、`high`。
+- `setPhraseChecks` 保留两遍参考、最近对照遍数和过期标记。说话为默认勾选（新工程，以及没存过勾选的旧工程），包含全部七项。唱歌勾选 `distance`、`high`。
+  工程里存过的勾选原样读回，不跟着预设改。
 - 每遍只有朗读段 `phrase-speech`（最长 15 s，丢掉开头 `phrase.silence_drop_s` = 0.3 s 避开点击声，最短有效时长 1 s；手动 `endPhase` 需在扣除开头 `phrase.silence_drop_s` 和结尾点击保护 `session.click_guard_s` 后仍满 1 s 才允许结束，或在连续朗读达到 `phrase.speech_vad_min_voice_s` 后检测到约 1 s 连续安静时自动结束）。
 - 建参考共 2 遍（`live.rounds` 为 2），两遍互比通过对齐且特征未超存储上限后存为参考（只存特征）并清掉旧的 `results.phrase`。采样率超出 8–768 kHz（`phrase.sample_rate_hz`）时 `startPhraseRef` 与 `startPhraseCheck` 均回 `disabled`。
 - 对照为连续循环（`live.rounds` 为 0）：每遍完成后立即更新 `results.phrase`、`phrase.takeIndex` 与 `phrase.loopSeq`（新结果覆盖旧结果），继续下一遍；调 `stopPhraseLoop` 结束循环并保留最近一遍结果，调 `cancelStep` 取消并恢复开始前的状态与旧结果（运行期间上报的过期标记保留）。窗口关闭（编辑器析构）时自动停掉进行中的对照循环并保留最后一次对照结果；建参考关窗照旧继续。
