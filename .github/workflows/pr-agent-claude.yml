@@ -3,7 +3,10 @@
 #
 # 交叉验证用的 pr-agent：Claude Haiku 5.5（effort xhigh），走 Claude API credit（org secret
 # CLAUDE_API_KEY_FOR_PR_REVIEW），按量计费。所有 base 的 PR 都跑，PR 每次推送都重跑；晋升 PR（dev → prod）、draft、
-# fork 与 bot 的 PR 由被调用方跳过。只发评论：不是 required check，不进合并判据。
+# fork 与 bot 的 PR 由被调用方跳过。只发评论，不是 required check；合并前检查（scripts/maintainer/pr-merge.mjs）
+# 要求它在当前 head 上成功，评论里的意见由维护者逐条处置。
+# 共享 workflow v2.3.0 起，本次运行没有把评审发到 PR 上（模型超时、空回答、key 失效等）就判红并写明原因，不自动重试
+# （每次调用都计费），要评审就重跑这个 run；没有可审的文件时仍是绿的，另发一条「Not reviewed」评论。
 # describe: false：describe 会把生成的段落接在 PR 正文后面，而本仓 PR 正文的最后一行必须是签名行（branch-gate 与
 # pr-merge 都核对），所以哪个 base 都不跑。review_labels: false：不打 Review effort / Possible security concern
 # 标签（标签以 .github/labels.json 为唯一真源）。secondary_on_bases 列的是「另有一个 pr-agent 当主审」的 base，
@@ -32,7 +35,7 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
-    uses: Synchain-oss/ci-workflows/.github/workflows/pr-agent.yml@746e86640f44c5b0d352b2b27e6f29931e315f45 # v2.2.0
+    uses: Synchain-oss/ci-workflows/.github/workflows/pr-agent.yml@c28af56ef0570f9ef1cc6beecc9d5bdf9a330c87 # v2.3.0
     with:
       provider: anthropic
       reasoning_effort: xhigh
