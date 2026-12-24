@@ -5,8 +5,8 @@
 // 不能与占位渐变同值。
 // 原生侧的开局画面（src/plugin/PlatformWebView.h）同样要与页面同形：色标数组与角度对 --page-gradient，
 // 外圈色对 --page-backdrop，三个柔光球的位置对 shell-glass.css 的 .sc-halo--N、颜色与尺寸对 --halo-*。
-// ② 样式表里不能有 backdrop-filter：电平表逐帧重画时，带它的面板在 WebView2 里偶尔有一帧整块不画（卡片或弹窗闪没一下）。
-//    只有真机的屏幕上看得到，截图测试碰不上，所以在这里静态拦住。
+// ② 样式表里不能有 backdrop-filter：电平表逐帧重画时，从屏幕拷贝的截图和录屏偶尔会缺带它的那一整块（见 tokens.css 的
+//    --glass-bg）。这种情况时有时无，截图测试不容易碰上，所以在这里静态拦住。
 // 再用坏样例证明这些检查会变红。
 //
 // 用法：node web-preview/tests/smoke-tokens.mjs [仓库根]
@@ -164,7 +164,7 @@ run.check(sheets.length > 0, "应能找到界面的样式表");
 run.eq(
     sheets.flatMap((f) => backdropFilterLines(readText(ROOT, f)).map((n) => `${f}:${n}`)),
     [],
-    "界面里不能用 backdrop-filter（电平表重画时整块会闪没一帧）；弹窗后面的模糊用 filter 加在区域自己身上",
+    "界面里不能用 backdrop-filter（电平表重画时截图和录屏会缺一整块）；弹窗后面的模糊用 filter 加在区域自己身上",
 );
 run.eq(
     backdropFilterLines(".a {\n    -webkit-backdrop-filter: blur(9px);\n    backdrop-filter: var(--b);\n}"),
