@@ -190,7 +190,7 @@ run.check(
 }
 
 // 标签错开：三个峰值很接近时按 LABEL_GAP 往上错开；挤到满刻度附近时从管顶往下排，不推出管
-const TUBE = 348;
+const TUBE = 356;
 const gapsOk = (ys) => {
     const s = [...ys].sort((a, b) => a - b);
     return s.every((y, i) => i === 0 || y - s[i - 1] >= LABEL_GAP - 1e-9);
@@ -211,8 +211,28 @@ run.eq(top[3], TUBE_PAD + ratio(-57) * (TUBE - 2 * TUBE_PAD), "离得远的标�
     run.check(ys[2] > TUBE - TUBE_PAD, "反例：只往上推时最上面的标签超出管顶");
 }
 
+// 上次检测没有信号之后，电平表上有没有声音
+{
+    const { liveSound } = meter;
+    const quiet = { peakDbfsL: -80, peakDbfsR: null };
+    let s = liveSound(null, quiet, 0);
+    run.eq(s.heard, false, "没有声音");
+    s = liveSound(s, { ...quiet, peakDbfsL: -62 }, 100);
+    run.eq(s.heard, false, "只有底噪：不算有声音");
+    s = liveSound(s, { ...quiet, peakDbfsL: -11.4 }, 200);
+    run.eq(s.heard, true, "响过 −60 dBTP：有声音");
+    s = liveSound(s, { ...quiet, peakDbfsL: -71 }, 9000);
+    run.eq(s.heard, true, "说话停下、只剩底噪：仍算有声音");
+    s = liveSound(s, quiet, 11900);
+    run.eq(s.heard, true, "落到地板不到 3 秒：还不变");
+    s = liveSound(s, quiet, 12000);
+    run.eq(s.heard, false, "连续 3 秒落在地板：又没有了");
+    run.eq(liveSound(null, { peakDbfsL: -80, peakDbfsR: -20 }, 0).heard, true, "只有右声道有声音也算");
+    run.eq(liveSound(null, null, 0).heard, false, "没有电平事件时没有声音");
+}
+
 // 绕开目标区的标签（−12..−6，中心 −9 dBFS，半高 17 px）：标签中心不落进它上下各加半个 LABEL_GAP 的范围
-const AV = { y: TUBE_PAD + ratio(-9) * TUBE, half: 17 };
+const AV = { y: TUBE_PAD + ratio(-9) * (TUBE - 2 * TUBE_PAD), half: 17 };
 const BELOW = AV.y - AV.half - LABEL_GAP / 2;
 const ABOVE = AV.y + AV.half + LABEL_GAP / 2;
 const clear = (ys) => ys.every((y) => y <= BELOW + 1e-9 || y >= ABOVE - 1e-9);
@@ -225,11 +245,35 @@ run.eq([inZone[0], inZone[2]], [at(-32.4), at(-24.8)], "不碰目标区的标签
 const upper = layoutLabels([{ mean: -7 }], TUBE, AV);
 run.eq(upper[0], ABOVE, "离上沿近：挪到目标区标签的上面");
 const crowded = layoutLabels([{ mean: -14 }, { mean: -9.6 }], TUBE, AV);
-run.check(crowded[0] <= BELOW && crowded[1] === ABOVE, "下面已有标签放不下：挪到上面");
-run.check(clear(crowded) && gapsOk(crowded), "挪到上面后不碰目标区，仍互相错开");
+run.eq(crowded, [BELOW - LABEL_GAP, BELOW], "下面已有标签：往下让出位置，不越过目标区的标签");
+run.check(clear(crowded) && gapsOk(crowded), "让位后不碰目标区，仍互相错开");
 const topZone = layoutLabels([{ mean: -0.3 }, { mean: -0.8 }, { mean: -1.1 }], TUBE, AV);
-run.check(clear(topZone) && gapsOk(topZone), "挤在满刻度附近、从管顶往下排时也跳过目标区的标签");
-run.check(topZone[0] > topZone[1] && topZone[1] > topZone[2], "跳过目标区后次序不变");
+run.check(clear(topZone) && gapsOk(topZone), "挤在满刻度附近时不碰目标区的标签，仍互相错开");
+run.check(topZone[0] > topZone[1] && topZone[1] > topZone[2], "挤在满刻度附近时次序不变");
+run.eq(topZone[2], ABOVE, "三个都比目标区响：都排在目标区标签上面，最上面的可以高出管顶");
+
+// 上下次序总和电平一致：比目标区中心响的在它的标签上面，轻的在下面。−3.5 dBFS 曾被排到“目标电平”下面
+{
+    const wrong = (ms, ys) =>
+        ms.some(
+            (a, i) =>
+                (a.mean > -9 ? ys[i] < AV.y : ys[i] > AV.y) || ms.some((b, j) => a.mean > b.mean && ys[i] <= ys[j]),
+        );
+    const seen = [{ mean: -3.5 }, { mean: -8.2 }, { mean: -25.6 }];
+    run.check(!wrong(seen, layoutLabels(seen, TUBE, AV)), "−3.5 与 −8.2 dBFS 都在目标区标签上面，−25.6 在下面");
+    let bad = 0;
+    for (let a = -30; a <= 0; a += 0.7)
+        for (let b = -30.2; b <= 0; b += 0.9)
+            for (const c of [-26.1, -12.3, -8.9, -1.3]) {
+                const ms = [{ mean: a }, { mean: b }, { mean: c }];
+                if (Math.min(Math.abs(a - b), Math.abs(a - c), Math.abs(b - c)) < 0.01) continue; // 同一电平没有先后
+                const ys = layoutLabels(ms, TUBE, AV);
+                if (wrong(ms, ys) || !clear(ys) || !gapsOk(ys)) bad++;
+            }
+    run.eq(bad, 0, "三个标签的各种电平：次序对、不碰目标区、互相错开");
+    // 反例：哪边近挪哪边、放不下就跳到另一边（旧做法）得到的位置会被认出来
+    run.check(wrong([{ mean: -3.5 }], [BELOW]), "反例：−3.5 dBFS 排到目标区标签下面，判据认得出");
+}
 run.eq(layoutLabels([{ mean: -9.6 }], TUBE), [at(-9.6)], "没有目标区（avoid 缺省）时不挪");
 // 反例：不传 avoid，−9.6 dBFS 的标签就落在目标区标签的范围里
 run.check(!clear(layoutLabels([{ mean: -9.6 }], TUBE)), "反例：不绕开时标签和目标区的标签相交");

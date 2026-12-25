@@ -95,6 +95,11 @@ export function createShell(o) {
     const listeners = new Set();
     let t = makeT(lang);
 
+    // 最近一次操作是不是键盘：翻页后脚本把焦点交给整页（叠卡、报告、录音），整页的焦点框只在这时画。
+    // 不能只靠 :focus-visible：macOS 的 WebKit 里点按钮不给按钮焦点，之后脚本移过去的焦点一律算“可见”，用鼠标也会画出框
+    win.addEventListener("keydown", () => doc.documentElement.setAttribute("data-keys", ""), true);
+    win.addEventListener("pointerdown", () => doc.documentElement.removeAttribute("data-keys"), true);
+
     // ---- 骨架 ----
     const root = doc.getElementById("shell");
     const stepsSlot = el("div", { id: "steps", class: "mc-steps", data: { part: "steps" } });

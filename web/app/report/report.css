@@ -19,8 +19,10 @@
     gap: var(--sp-10);
     min-height: 0;
 }
-.rp:focus-visible {
-    box-shadow: 0 0 0 2px var(--focus-on-glass);
+/* 和叠卡一样：只在用键盘时画，画在里面 */
+:root[data-keys] .rp:focus-visible {
+    outline: 2px solid var(--focus-on-glass);
+    outline-offset: -2px;
     border-radius: var(--r-lg);
 }
 /* 工程里存的上次结果：页顶一行，只在重开工程、还没做完新的一步时有。和顶部一行只隔 4px；

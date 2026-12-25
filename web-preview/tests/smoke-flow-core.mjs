@@ -218,6 +218,29 @@ run.check(
 run.eq(conn({ signalState: "all-zero-from-start" }).mode, "zero", "全零（一开始）");
 run.eq(conn({ signalState: "all-zero-after-signal" }).mode, "zero2", "全零（出过声之后）");
 run.eq(conn({ signalState: "very-low-noise" }).diag.tone, "amber", "信号极低是琥珀色，仍可开始");
+// 上次检测是红色、电平表上现在有声音：连接页换成琥珀的“请重新检测”，锁照旧，步骤条照旧按上次检测
+for (const signalState of ["no-callback", "all-zero-from-start", "all-zero-after-signal"]) {
+    const s = snap();
+    s.connect.signalState = signalState;
+    const m = flow.connectModel(s, true);
+    run.eq(
+        [m.mode, m.diag.tone, m.blocked, m.redBlock],
+        ["back", "amber", true, true],
+        `${signalState}：听到声音后请重新检测`,
+    );
+    run.eq([flow.stepState(s, "connect"), flow.connectModel(s).diag.tone], ["fail", "red"], `${signalState}：结论不变`);
+    run.eq(
+        [meter.signalPill(s, true).key, meter.signalPill(s, true).tone],
+        ["sig.back", "amber"],
+        `${signalState}：药丸写有声音了`,
+    );
+}
+for (const signalState of ["ok", "waiting", "very-low-noise"]) {
+    const s = snap();
+    s.connect.signalState = signalState;
+    run.eq(flow.connectModel(s, true), flow.connectModel(s), `${signalState}：有没有声音都一样`);
+    run.eq(meter.signalPill(s, true), meter.signalPill(s), `${signalState}：药丸也一样`);
+}
 const st = { layout: "stereo" };
 run.eq(conn({ signalState: "ok", channelPrompt: "one-silent" }, st).mode, "st1", "立体声一路无声");
 run.eq(conn({ signalState: "ok", channelPrompt: "one-silent-host" }, st).mode, "st1fl", "宿主把单声道当立体声");

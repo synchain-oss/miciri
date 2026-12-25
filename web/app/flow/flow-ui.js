@@ -10,7 +10,7 @@
 //   intro(step)（这一步要不要先过“可选”的提示卡）, gate(step)（这一步要不要先过增益警告页：原因，或 null）, fixGain(step)（警告页的“去调增益”）,
 //   ackGain(to)（“仍要继续”：记下已知悉，三步一起解锁；给了 to 就接着去那一页） }
 
-import { el, svg, unitGap } from "../../shared/dom.js";
+import { clauseBreaks, el, svg, unitGap } from "../../shared/dom.js";
 import { kHz, withUnit } from "../../shared/numfmt.js";
 import { fmtDb, rateText } from "../meter/meter-core.js";
 import {
@@ -340,7 +340,8 @@ const ring = (icon) => el("div", { class: "pn__ring" }, ic(icon, 64));
 
 function connectPage(state, ctx) {
     const { t } = ctx;
-    const m = connectModel(state);
+    const m = connectModel(state, ctx.heard?.());
+    const back = m.mode === "back";
     const col = el("div", { class: "pn__col" });
     const viz = el("div", { class: "pn__viz" });
     const heard = state.connect?.signalState === "ok";
@@ -402,7 +403,11 @@ function connectPage(state, ctx) {
         const cta = el(
             "div",
             { class: "pn__cta pn__cta--wrap" },
-            heard ? reread() : ghostBtn(ctx, "flow.btn.retry", () => ctx.recheck(), "retry"),
+            heard
+                ? reread()
+                : back
+                  ? ctaBtn(ctx, "flow.btn.retry", () => ctx.recheck(), { data: { part: "connect-retry" } })
+                  : ghostBtn(ctx, "flow.btn.retry", () => ctx.recheck(), "retry"),
             ctaBtn(ctx, forward.key, forward.on, {
                 disabled: m.blocked,
                 describedby: m.blocked ? "dg-why" : null,
@@ -424,7 +429,7 @@ function connectPage(state, ctx) {
                 ? el("p", {
                       class: "pn__sub pn__why",
                       id: "dg-why",
-                      text: t(m.redBlock ? "flow.dg.blocked" : "flow.bn.offline"),
+                      text: t(back ? "flow.dg.back.why" : m.redBlock ? "flow.dg.blocked" : "flow.bn.offline"),
                   })
                 : null,
         );
@@ -682,8 +687,8 @@ function introPage(state, id, ctx) {
                 el(
                     "div",
                     { class: "gate__text" },
-                    el("h2", { class: "pn__title", id: "intro-t", text: t("flow.dirintro.t") }),
-                    el("p", { class: "pn__lead", text: t("flow.dirintro.body") }),
+                    el("h2", { class: "pn__title", id: "intro-t" }, clauseBreaks(t("flow.dirintro.t"))),
+                    el("p", { class: "pn__lead" }, clauseBreaks(t("flow.dirintro.body"))),
                 ),
             ),
             el(
@@ -772,7 +777,7 @@ function gatePage(state, id, reason, ctx) {
                 el(
                     "div",
                     { class: "gate__text" },
-                    el("h2", { class: "pn__title", text: t(gateTitle(reason)) }),
+                    el("h2", { class: "pn__title" }, clauseBreaks(t(gateTitle(reason)))),
                     el("p", { class: "pn__lead", text: wholeNames(t, t("flow.gate.body")) }),
                 ),
             ),

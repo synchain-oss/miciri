@@ -1420,9 +1420,11 @@
     flex: 1;
     min-height: 0;
 }
-.stk__cur:focus-visible {
+/* 翻页后脚本把焦点交给整张卡，方便读屏和键盘接着走；焦点框只在用键盘时画（data-keys，见 shell-app.js）。
+   画在卡片里面：外面有裁切，画在外面左右两边看不见 */
+:root[data-keys] .stk__cur:focus-visible {
     outline: 2px solid var(--acc-cta);
-    outline-offset: 2px;
+    outline-offset: -2px;
     border-radius: var(--r-shell);
 }
 .pn__cta--wrap {
@@ -1483,14 +1485,16 @@
     flex: 1;
     min-width: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-12);
 }
 .gate__box .pn__title {
     color: var(--tn-ink);
 }
-/* 中文标题只在逗号后面折行，不把“测试”拆成两行 */
+/* 中文标题只在逗号后面折行，不把“测试”拆成两行（折行的位置由 clauseBreaks 标出，WebKit 才认）；放不下时才在字中间断 */
 .gate__box .pn__title:lang(zh) {
     word-break: keep-all;
+    overflow-wrap: anywhere;
 }
 .gate__box .pn__lead {
     max-width: none;
@@ -1530,6 +1534,7 @@
 /* 指向的提示卡：中文正文只在标点后面折行，不把“哪一面”拆成两行 */
 [data-part="intro"] .pn__lead:lang(zh) {
     word-break: keep-all;
+    overflow-wrap: anywhere;
 }
 /* 法语的“Tester l’orientation du micro”比别的按钮长：两个按钮的字和左右留白都收一档，仍然一样大 */
 [data-part="intro"] .pn__cta--gate .sc-btn:lang(fr) {

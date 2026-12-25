@@ -384,6 +384,7 @@ function start(shell) {
         },
         gate,
         intro,
+        heard: () => meter.heard(),
         // 警告页的“仍要继续”：三步一起解锁，留在这一步，换成它的准备页等用户点开始。增益结果页上的同名按钮带 to：
         // 记下之后接着去下一步；从报告发起的重测停在这一页时，去处按队列走（和继续按钮一样）
         ackGain(to = null) {
@@ -644,6 +645,10 @@ function start(shell) {
         chModal.show();
     }
     meter.onPillAction(openChannelPrompt);
+    // 上次检测没有信号、电平表上现在有声音时，连接页改成请用户重新检测；声音又没了就换回来
+    meter.onSound(() => {
+        if (view === "connect") renderAll();
+    });
 
     // 刚叫停或收尾的那一步还在释放工作线程时回 busy，稍等再试
     async function retryBusy(command) {
@@ -668,7 +673,10 @@ function start(shell) {
             retesting && held ? [held, afterRetest(queue, pages())] : null,
             state.micType,
             state.device,
-            { ...connectModel(state), sec: view === "connect" ? connectModel(state).sec : 0 },
+            {
+                ...connectModel(state, view === "connect" && ctx.heard()),
+                sec: view === "connect" ? connectModel(state).sec : 0,
+            },
             view === "connect"
                 ? [state.connect?.bandwidth, state.steps?.connect?.status, state.steps?.connect?.durationSec]
                 : null,

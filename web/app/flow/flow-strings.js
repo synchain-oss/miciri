@@ -126,7 +126,7 @@ export default {
         "flow.cn.rate": "采样率",
         "flow.cn.buf": "缓冲",
         "flow.cn.smp": "{n} 个采样",
-        "flow.dg.l.cb": "Callbacks",
+        "flow.dg.l.cb": "音频流",
         "flow.dg.l.smp": "样本",
         "flow.dg.l.lvl": "电平",
         "flow.dg.l.L": "左声道 L",
@@ -150,6 +150,9 @@ export default {
         "flow.dg.zero.b": "收到了音频，但没有检测到信号。可能没开监听、轨道没 arm，或者输入选错了。",
         "flow.dg.zero2.t": "信号已结束传输",
         "flow.dg.zero2.b": "信号中断。可能被静音了、被门限干扰，或者宿主停了。",
+        "flow.dg.back.t": "现在有声音了",
+        "flow.dg.back.b": "上次检测时没有信号，现在有声音进来了。请重新检测。",
+        "flow.dg.back.why": "重新检测之后才能进行下一步。",
         "flow.dg.low.t": "信号极低",
         "flow.dg.low.b": "通路已接通，但电平几乎不动。话筒可能没连接，幻象电源可能没开，或者话筒增益可能是零。",
         "flow.dg.st1.t": "只有一个声道接收到了信号",
@@ -655,7 +658,7 @@ export default {
         "flow.cn.rate": "Sample rate",
         "flow.cn.buf": "Buffer",
         "flow.cn.smp": "{n} samples",
-        "flow.dg.l.cb": "Callbacks",
+        "flow.dg.l.cb": "Audio stream",
         "flow.dg.l.smp": "Samples",
         "flow.dg.l.lvl": "Level",
         "flow.dg.l.L": "Left L",
@@ -682,6 +685,9 @@ export default {
         "flow.dg.zero2.t": "Signal transmission has ended",
         "flow.dg.zero2.b":
             "The signal was interrupted. The input may be muted, disturbed by a gate threshold, or the host may have stopped.",
+        "flow.dg.back.t": "Sound is coming in now",
+        "flow.dg.back.b": "There was no signal at the last check, but sound is coming in now. Please check again.",
+        "flow.dg.back.why": "Check again before you move on.",
         "flow.dg.low.t": "Very low signal",
         "flow.dg.low.b":
             "Connected, but the level barely moves. The mic may be unplugged, phantom power may be off, or the mic gain may be zero.",
@@ -1226,7 +1232,7 @@ export default {
         "flow.cn.rate": "Fréquence d’échantillonnage",
         "flow.cn.buf": "Buffer",
         "flow.cn.smp": "{n} échantillons",
-        "flow.dg.l.cb": "Callbacks",
+        "flow.dg.l.cb": "Flux audio",
         "flow.dg.l.smp": "Échantillons",
         "flow.dg.l.lvl": "Niveau",
         "flow.dg.l.L": "Gauche G",
@@ -1254,6 +1260,10 @@ export default {
         "flow.dg.zero2.t": "La transmission du signal est terminée",
         "flow.dg.zero2.b":
             "Le signal a été interrompu. L’entrée est peut-être coupée, perturbée par le seuil d’une noise gate, ou l’hôte s’est peut-être arrêté.",
+        "flow.dg.back.t": "Du son arrive maintenant",
+        "flow.dg.back.b":
+            "Aucun signal lors de la dernière vérification, mais du son arrive maintenant. Vérifiez à nouveau.",
+        "flow.dg.back.why": "Vérifiez à nouveau avant de continuer.",
         "flow.dg.low.t": "Signal très faible",
         "flow.dg.low.b":
             "Connexion établie, mais le niveau bouge à peine. Le micro est peut-être débranché, l’alimentation fantôme coupée, ou le gain du micro à zéro.",

@@ -10,7 +10,7 @@
 // 键盘用户停在上面，够了直接按），点了不发桥。结构一变就把焦点放到这个按钮上，键盘按 Enter 或空格就能开始、结束。
 // 方向步还有“回到上一个”（待开始与进行中都有，紧挨着主按钮）；收完停住时底栏是大的“完成”和“重测最后一个”。
 
-import { el, unitGap } from "../../shared/dom.js";
+import { clauseBreaks, el, unitGap } from "../../shared/dom.js";
 import { withUnit } from "../../shared/numfmt.js";
 import { advance, BAR_FLOOR, fmtDb, rest, ratio } from "../meter/meter-core.js";
 import { slotEl, tv } from "./flow-ui.js";
@@ -20,7 +20,7 @@ import { STEP_KEY } from "./flow-core.js";
 const SILENT_MS = 250;
 
 const setText = (node, text) => {
-    if (node && node.textContent !== text) node.textContent = text;
+    if (node && node.textContent !== text) node.replaceChildren(...clauseBreaks(text));
 };
 const setAttr = (node, name, value) => {
     if (node.getAttribute(name) !== value) node.setAttribute(name, value);
@@ -45,7 +45,9 @@ export function createRemote(o) {
     const tr = (m) => (m ? t(m.key, tv(t, m.vars)) : "");
     // 轮询时只在整句变动后重建，避免反复触发读屏公告。
     const setMessage = (node, m) => {
-        if (node && node.textContent !== tr(m)) node.replaceChildren(...(m ? t(m.key, tv(t, m.vars), "nodes") : []));
+        // 大字按标点折行（flow.css 的 keep-all）
+        if (node && node.textContent !== tr(m))
+            node.replaceChildren(...(m ? clauseBreaks(t(m.key, tv(t, m.vars), "nodes")) : []));
     };
     let shape = "";
     let refs = null;
