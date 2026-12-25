@@ -9,7 +9,7 @@
 | 宿主 | 平台与格式 | 状态 | 版本 | 验证日期 | 证据 |
 |---|---|---|---|---|---|
 | REAPER | Windows，VST3 | 音频与界面启动都已进入自动化测试（界面：开窗保持 10 秒，页面完成启动，开窗后截图；有合成输入时电平表与削波灯的截图也看过）；手测未做 | 7.82 (x64) | 2026-11-26 | 见下面“REAPER（Windows，VST3）” |
-| REAPER | macOS，VST3 / AU | 未测 | | | |
+| REAPER | macOS，VST3 / AU | 自动测试通过：窗口能打开、开关 20 次、播放时电平表会动、音频逐样本直通、存盘重开，中文界面从连接走到报告；走带、arm、监听各状态、静音轨和真话筒未测 | 7.86 | 2026-12-25 | 见下面“REAPER（macOS，VST3 / AU）” |
 | Cubase | Windows，VST3 | 界面启动缺陷（所有宿主共有）已修复，界面已复测通过（单声道轨，提交 `d79e994`）：测试流程能走完；走带、arm、监听各状态与离线导出未测 | 15 | 2026-11-24 | 见下面“Cubase（Windows，VST3）” |
 | FL Studio | | 未测 | | | |
 | GarageBand / Logic | macOS，AU | 未测 | | | |
@@ -67,7 +67,19 @@
 - 偏好关时靠“收到的音频明显快于实时”作废离线渲染这一支：宿主测试里没法开始一步，只能手测（见下）。
 - 界面的手动操作（点步骤、切语言）：在 REAPER 里没测。自动化只判页面完成启动、桥通了，图要人看；截图只在 96 DPI 下量过。电平表只在合成输入下截图看过（见上），没有用真实录音和真实硬件输入测。
 - 真实硬件输入、运行中改采样率、48 kHz / 512 以外的采样率与缓冲大小：未测。
-- macOS 上的 REAPER、其他格式（AU）：未测。
+- macOS 上的 REAPER 与 AU 格式：见下一节。
+
+## REAPER（macOS，VST3 / AU）
+
+2026-12-25 在一台 Apple M1（macOS 15.6.1）上用 REAPER 7.86 自动测了提交 `c6fbc0c` 的安装包，VST3 和 AU 各跑一遍，截图由人看过：
+
+- **安装与校验：** 安装、卸载、重新安装正常；`auval` 通过；pluginval 带界面跑 strictness 10，VST3 与 AU 都通过。
+- **音频直通：** 44.1、48、96 kHz，单声道与立体声，输出和输入逐样本相同；上报延迟 0。
+- **界面：** 窗口打开后页面完成启动，开关 20 次没有变慢；播放时电平表会动。
+- **测试流程：** 用录音代替话筒，在中文界面里从连接走到报告。好、坏两份录音的数值都和已知值相符，VST3 与 AU 的报告一致。
+- **找到的问题：** 插件包的签名没有封住全部文件（`codesign --verify` 不过，但能照常加载），之后的构建已改；另有几处界面问题，见 [CHANGELOG.md](../CHANGELOG.md)。
+
+没有测：走带、arm、监听各状态，静音轨自动旁路，离线渲染，真话筒，英文与法文界面。
 
 ## Cubase（Windows，VST3）
 
@@ -84,7 +96,7 @@
 | REAPER 关掉“Inform plug-ins of offline rendering state”后，开始一步的同时渲染 | 应该看到这一步作废，原因显示为离线渲染 | 待测 |
 | 静音轨自动旁路 | 把挂着 Miciri 的轨静音，看测试能不能照常收音 | 待测 |
 | Cubase 15（Windows）界面复测 | 用修复后的构建打开插件窗口，等页面完成启动；切一次语言；万一还出兜底面板，把诊断行（含 `script … > frame … > bridge … > ready …` 那一行）发回来 | 已完成（2026-11-24，提交 `d79e994`，单声道轨：界面正常启动，测试流程能走完） |
-| Cubase、FL Studio、GarageBand / Logic、macOS 上的 REAPER | 走带、arm、监听各状态下能否收到音频，开关编辑器 20 次，离线导出（Cubase 里这三项仍未测） | 待测 |
+| Cubase、FL Studio、GarageBand / Logic、macOS 上的 REAPER | 走带、arm、监听各状态下能否收到音频，开关编辑器 20 次，离线导出（Cubase 里这三项仍未测；macOS 上的 REAPER 只测过开关编辑器） | 待测 |
 
 ## 没有单声道轨的宿主：提示文案
 
@@ -106,7 +118,7 @@ This table is checked by `scripts/checks.d/compat-table.mjs`: a tested row must 
 | Host | Platform and format | Status | Version | Date | Evidence |
 |---|---|---|---|---|---|
 | REAPER | Windows, VST3 | Both audio and UI start-up are in the automated tests (UI: window held open for 10 s, the page finishes starting, screenshots after opening; the meters and the clip lamp with a synthetic input were also checked in screenshots); manual test not done | 7.82 (x64) | 2026-11-26 | See "REAPER (Windows, VST3)" below |
-| REAPER | macOS, VST3 / AU | Untested | | | |
+| REAPER | macOS, VST3 / AU | Automated tests passed: the window opens, 20 window toggles, the meters move during playback, audio passes through sample for sample, save and reopen, and the Chinese UI from Connect to the report; transport, arm and monitoring states, muted tracks and a real microphone untested | 7.86 | 2026-12-25 | See "REAPER (macOS, VST3 / AU)" below |
 | Cubase | Windows, VST3 | The UI start-up defect (shared by all hosts) is fixed and the UI re-test passed (mono track, commit `d79e994`): the test flow runs to the end; transport, arm and monitoring states and offline export untested | 15 | 2026-11-24 | See "Cubase (Windows, VST3)" below |
 | FL Studio | | Untested | | | |
 | GarageBand / Logic | macOS, AU | Untested | | | |
@@ -164,7 +176,19 @@ In about 190 blocks per cell, the tool's probe and the plug-in's own counts of a
 - The branch that voids an offline render because the audio arrives clearly faster than real time, with the preference off: a host test cannot start a step, so this needs a manual test (below).
 - Manual use of the UI (clicking through the steps, switching the language): not tested in REAPER. The automated check judges only that the page finished starting and the bridge works; the images are for a person to look at, and screenshots have only been measured at 96 DPI. The meters have been looked at in screenshots only with synthetic input (above), not with a real recording or real hardware input.
 - Real hardware input, changing the sample rate while running, sample rates and buffer sizes other than 48 kHz / 512: untested.
-- REAPER on macOS and the AU format: untested.
+- REAPER on macOS and the AU format: see the next section.
+
+## REAPER (macOS, VST3 / AU)
+
+On 2026-12-25 the installer built from commit `c6fbc0c` was tested automatically in REAPER 7.86 on an Apple M1 (macOS 15.6.1), once as a VST3 and once as an AU; a person looked at the screenshots:
+
+- **Install and validation:** installing, uninstalling and reinstalling work; `auval` passes; pluginval with its GUI tests at strictness 10 passes for the VST3 and the AU.
+- **Audio passthrough:** at 44.1, 48 and 96 kHz, mono and stereo, the output equals the input sample for sample; the reported latency is 0.
+- **UI:** the page finishes starting after the window opens, 20 window toggles do not get slower, and the meters move during playback.
+- **Test flow:** with recordings in place of a microphone, the Chinese UI was walked from Connect to the report. The readings for a good and a bad recording match the known values, and the VST3 and AU reports agree.
+- **Problems found:** the signature of the plug-in bundles did not cover every file (`codesign --verify` failed, although they load normally), which later builds fix; and some UI problems, see [CHANGELOG.md](../CHANGELOG.md).
+
+Not tested: transport, arm and monitoring states, automatic bypass of muted tracks, offline rendering, a real microphone, and the English and French UI.
 
 ## Cubase (Windows, VST3)
 
@@ -181,7 +205,7 @@ In about 190 blocks per cell, the tool's probe and the plug-in's own counts of a
 | Turn off "Inform plug-ins of offline rendering state" in REAPER, start a step and render at the same time | The step should be voided, with offline rendering shown as the reason | To do |
 | Automatic bypass of muted tracks | Mute the track with Miciri and see whether a test still receives audio | To do |
 | Cubase 15 (Windows) UI re-test | Open the plug-in window with the fixed build and wait for the page to finish starting; switch the language once; if the fallback panel still appears, send back the diagnostics (including the `script … > frame … > bridge … > ready …` line) | Done (2026-11-24, commit `d79e994`, mono track: the UI starts normally and the test flow runs to the end) |
-| Cubase, FL Studio, GarageBand / Logic, REAPER on macOS | Audio received in each transport, arm and monitoring state, opening the editor 20 times, offline export (these three are still untested in Cubase) | To do |
+| Cubase, FL Studio, GarageBand / Logic, REAPER on macOS | Audio received in each transport, arm and monitoring state, opening the editor 20 times, offline export (these three are still untested in Cubase; in REAPER on macOS only the editor toggles have been tested) | To do |
 
 ## Hosts without mono tracks: suggested wording
 

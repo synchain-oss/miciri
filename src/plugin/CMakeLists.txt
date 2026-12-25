@@ -44,6 +44,21 @@ juce_add_plugin(Miciri
   NEEDS_WEB_BROWSER TRUE
   NEEDS_WEBVIEW2 TRUE)
 
+# macOS：bundle 里的文件都放好之后，最后一步再对整个 bundle 做 ad-hoc 签名。JUCE 给 VST3 签名在前、写 moduleinfo.json 在后，
+# 封印少算了这个文件；AU 在不复制到系统目录时根本不签，只有链接器给主程序打的签名。两种在 codesign --verify 下都不过，
+# 系统照样能加载，但以后做正式签名和公证会卡住。同一个目标的 POST_BUILD 按添加的先后执行，所以这一段要放在 juce_add_plugin 之后。
+# scripts/package.ps1 打包时逐个核对签名，漏签或签完又改了文件就停下。
+if(APPLE)
+  foreach(_miciri_format IN ITEMS VST3 AU)
+    if(TARGET Miciri_${_miciri_format})
+      add_custom_command(TARGET Miciri_${_miciri_format} POST_BUILD
+        COMMAND codesign --force --sign - --timestamp=none "$<TARGET_BUNDLE_DIR:Miciri_${_miciri_format}>"
+        COMMENT "ad-hoc 签名：Miciri ${_miciri_format}"
+        VERBATIM)
+    endif()
+  endforeach()
+endif()
+
 # 编辑器一侧的源码清单：编辑器开关测试也编这些（它要自己的 WebView2 链接）。
 set(MICIRI_PLUGIN_UI_SOURCES
   "${CMAKE_CURRENT_LIST_DIR}/BridgeBase.cpp"

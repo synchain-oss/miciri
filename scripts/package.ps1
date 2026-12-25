@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Derived from synchain-oss/rinne; see upstream/packaging.json
 #
-# 发行打包：Windows x64 出 Inno Setup 安装包，macOS arm64 出 pkg（VST3 + AU）。不签名、不公证。
+# 发行打包：Windows x64 出 Inno Setup 安装包，macOS arm64 出 pkg（VST3 + AU）。不做发行者签名、不公证。
 #   pwsh scripts/package.ps1 [-BuildDir build] [-OutDir <目录>] [-Iscc <ISCC.exe>] [-Verify] [-Release] [-NoReconfigure]
 #   pwsh scripts/package.ps1 -Collect <目录> -Tag vX.Y.Z [-Notes <文件>]     汇总两个平台的安装包：核清单、写 SHA256SUMS 与发布说明
 #   pwsh scripts/package.ps1 -SelfTest
@@ -12,6 +12,7 @@
 #   ② 构建目录里重新配置一次 -DMICIRI_HOST_PROBE=OFF 并增量构建（正常是空操作），再核缓存：必须是 Release、探针 OFF、不是只建 core。
 #   ③ 构建树里恰好一个 Miciri.vst3（macOS 另有恰好一个 Miciri.component，且只含 arm64）；多一个（比如探针变体）就拒。
 #   ④ 暂存到 build/package/<平台>/：插件原样复制，许可与第三方声明、INSTALL.txt 放在插件包之外（macOS 的包体改动会破坏签名封印）。
+#      macOS 的 bundle 在构建的最后一步做 ad-hoc 签名；这里用 codesign 核对暂存、zip 展开、pkg 展开三处的签名都完整。
 #   ⑤ 暂存的根条目与 packaging/manifest-*.txt 逐项比对，多一个少一个都红。
 #   ⑥ zip：暂存目录（插件包 + 许可 + 第三方声明 + 手动安装用的 INSTALL.txt）按 packaging/manifest-*.txt 的 [zip] 比对根条目，
 #      再用可重现的写法打包（条目按序数排序、时间与属性写死、只写文件），重新打开逐条核哈希并重打一次比字节。
@@ -298,11 +299,23 @@ else {
         $bv = "$(plutil -extract CFBundleShortVersionString raw -o - $plist 2>$null)".Trim()
         if ($bv -and $bv -cne $version) { throw "$(Split-Path -Leaf $b) 的 CFBundleShortVersionString 是 $bv，工程版本是 $version" }
     }
+    # 签名要封住整个 bundle（src/plugin/CMakeLists.txt 的最后一步 ad-hoc 签）：漏签，或签完又往里放了文件，都在这里停下
+    function Get-SealError([string]$Bundle, [string]$Where) {
+        $leaf = Split-Path -Leaf $Bundle
+        if (-not (Test-Path -LiteralPath (Join-Path $Bundle 'Contents/_CodeSignature/CodeResources'))) { return "$Where 的 $leaf 没有 _CodeSignature/CodeResources，只有主程序的签名" }
+        $out = @(codesign --verify --deep --strict --verbose=2 $Bundle 2>&1 | ForEach-Object { "$_" })
+        if ($LASTEXITCODE -ne 0) { return "$Where 的 $leaf 没过 codesign --verify：$($out -join '；')" }
+    }
+    function Assert-Sealed([string]$Vst3Dir, [string]$AuDir, [string]$Where) {
+        Assert-NoErrors "签名（$Where）" @(@((Join-Path $Vst3Dir 'Miciri.vst3'), (Join-Path $AuDir 'Miciri.component')) | ForEach-Object { Get-SealError $_ $Where })
+        Write-Host "签名核对通过（$Where）：VST3 与 AU 都封住了整个 bundle"
+    }
     $payload = Join-Path $stageRoot 'payload'
     $areas = [ordered]@{ vst3 = 'Library/Audio/Plug-Ins/VST3'; au = 'Library/Audio/Plug-Ins/Components'; docs = 'Library/Application Support/Synchain/Miciri' }
     foreach ($a in $areas.Values) { $null = New-Item -ItemType Directory -Force -Path (Join-Path $payload $a) }
     Invoke-Native ditto @($vst3, (Join-Path $payload "$($areas.vst3)/Miciri.vst3"))
     Invoke-Native ditto @($comp, (Join-Path $payload "$($areas.au)/Miciri.component"))
+    Assert-Sealed (Join-Path $payload $areas.vst3) (Join-Path $payload $areas.au) 'pkg 暂存'
     Copy-Compliance (Join-Path $payload $areas.docs) 'packaging/macos/INSTALL.txt.in'
     foreach ($a in $areas.Keys) { Test-StageRoots $a (Join-Path $payload $areas[$a]) }
 
@@ -352,6 +365,14 @@ else {
     Write-Host "已生成 $($names.Mac)（$((Get-Item -LiteralPath $installer).Length) 字节）"
 
     if ($Verify) {
+        # 反例：签好之后再往 Resources 里放一个文件，核对必须失败（moduleinfo.json 以前就是这样漏在封印外面的）
+        $broken = Join-Path $stageRoot 'seal-broken/Miciri.vst3'
+        $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $broken)
+        Invoke-Native ditto @($vst3, $broken)
+        [IO.File]::WriteAllText((Join-Path $broken 'Contents/Resources/added-after-signing.txt'), 'x')
+        if (-not (Get-SealError $broken '反例')) { throw '反例失效：签名之后多放了一个文件，codesign --verify 仍然通过' }
+        Write-Host '签名反例通过：签名之后再放进文件，核对会失败'
+
         # zip：用系统自带的 unzip 展开（用户双击 zip 走的是同一类实现），核哈希与可执行位
         $unzipDir = Join-Path $stageRoot 'zip-unzipped'
         $null = New-Item -ItemType Directory -Force -Path $unzipDir
@@ -365,6 +386,7 @@ else {
         if ($listing.Count -ne 2) { $zerrs += "unzip -Z 里 Contents/MacOS 下应有 2 个条目，现在是 $($listing.Count)" }
         foreach ($l in $listing) { if ($l -notmatch '^-rwxr-xr-x') { $zerrs += "zip 里的可执行位丢了：$l" } }
         Assert-NoErrors 'zip 的可执行位' $zerrs
+        Assert-Sealed $unzipDir $unzipDir 'zip 展开'
         Write-Host 'zip 展开核对通过：unzip 展开后与暂存逐文件一致，Contents/MacOS 下 2 个文件带可执行位'
 
         $expanded = Join-Path $stageRoot 'expanded'
@@ -372,6 +394,7 @@ else {
         $payloads = @(Get-ChildItem -LiteralPath $expanded -Recurse -Directory -Filter 'Payload')
         if ($payloads.Count -ne 1) { throw "展开后应当恰好一个 Payload 目录，现在是 $($payloads.Count)" }
         Assert-NoErrors '展开的 pkg' (Compare-Trees (Get-TreeHashes $payload) (Get-TreeHashes $payloads[0].FullName) 'pkg-payload')
+        Assert-Sealed (Join-Path $payloads[0].FullName $areas.vst3) (Join-Path $payloads[0].FullName $areas.au) 'pkg 展开'
         $info = Get-Content -LiteralPath (Join-Path $payloads[0].Parent.FullName 'PackageInfo') -Raw
         $errs = @()
         if ($info -notmatch ('identifier="{0}"' -f [regex]::Escape($id))) { $errs += "PackageInfo 里没有 identifier=$id" }
