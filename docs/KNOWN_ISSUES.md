@@ -175,8 +175,9 @@ tested again and passes, until that result itself is measured again. The plug-in
 the gain was fine, you changed it, and you measured these results without testing the gain again or pressing "I changed the gain" on
 the report. After changing the gain, test it again first. The noise floor has one more case: if you measured it while the gain was
 too low, too high or clipped, then tested only the gain again and it came out low, the noise floor is marked as measured at a low
-gain, with the reason and advice for a low gain. When the gain comes out low, re-test the noise floor as well. Projects saved by earlier versions do not have this mark, so the results in
-them are judged only by the current gain.
+gain, with the reason and advice for a low gain, and nothing shows that it was measured at a worse gain. When the gain comes out
+low, re-test the noise floor as well. Projects saved by earlier versions do not have this mark, so the results in them are judged
+only by the current gain.
 
 ## 判档的数值大多还没有用真实录音标定
 
