@@ -93,7 +93,7 @@ export function liveSound(prev, meters, nowMs) {
 
 /**
  * 信号状态药丸。优先级：没收到音频或全零（红）> 信号极低（琥珀）> 等你出声（灰）> 声道提示（琥珀，可点）> 信号正常（绿）。
- * heard 是电平表上现在有声音（liveSound）：上次检测是红色时不再写“无信号”，换成琥珀的“有声音了”，结论仍等用户重新检测。
+ * heard 是电平表上现在有声音（liveSound）：上次检测是红色时不再写“无信号”，换成琥珀的“检测到信号”，结论仍等用户重新检测。
  * @returns {{tone: string, key: string, act: boolean, ch: "left"|"right"|null}}
  */
 export function signalPill(state, heard = false) {

@@ -232,7 +232,7 @@ for (const signalState of ["no-callback", "all-zero-from-start", "all-zero-after
     run.eq(
         [meter.signalPill(s, true).key, meter.signalPill(s, true).tone],
         ["sig.back", "amber"],
-        `${signalState}：药丸写有声音了`,
+        `${signalState}：药丸写检测到信号`,
     );
 }
 for (const signalState of ["ok", "waiting", "very-low-noise"]) {

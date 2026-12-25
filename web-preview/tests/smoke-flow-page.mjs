@@ -278,7 +278,7 @@ try {
     await call(`emitMeters({ peakDbfsL: -11.4, levelDbfsL: -24 })`);
     await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "back"`, { label: "又有声音了的提示" });
     run.eq(await page.eval(`${q(".dg__ic")}.dataset.tone`), "amber", "又有声音了：琥珀色图标");
-    run.check((await text('[data-part="signal-pill"]')).includes("有声音了"), "又有声音了：药丸不再写没有信号");
+    run.check((await text('[data-part="signal-pill"]')).includes("检测到信号"), "又有声音了：药丸不再写没有信号");
     run.eq(
         await page.eval(
             `[${q('[data-part="cta"]')}.disabled, ${q('[data-part="connect-retry"]')}.classList.contains("sc-btn--cta")]`,
