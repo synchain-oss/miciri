@@ -238,24 +238,26 @@ people's.
 
 v1 提供 Windows x64 的 VST3，以及 macOS arm64 的 VST3 与 Audio Unit。没有 Intel Mac、Windows ARM、Linux、AAX（Pro Tools）和独立运行版。
 插件只接受输入输出相同的单声道或立体声布局，其他布局宿主会拒绝加载；这两种之外的情形未测。
-macOS 的 VST3 与 Audio Unit 目前只在持续集成的 macOS 构建机上通过了 pluginval（strictness 10）和 `auval`，没有在真机的宿主里测过。
+macOS 的 VST3 与 Audio Unit 在一台 Apple M1 上用 REAPER 测过一轮（范围见 [DAW_COMPATIBILITY.md](DAW_COMPATIBILITY.md)），
+其他宿主和其他 Mac 没有测过。
 
 ## Supported platforms and channel layouts
 
 v1 ships a VST3 for Windows x64, and a VST3 and an Audio Unit for macOS arm64. There is no Intel Mac, Windows ARM, Linux, AAX
 (Pro Tools) or standalone build. The plug-in accepts only a mono or a stereo layout with the same input and output; a host is
-refused any other layout, and anything outside those two layouts is untested. The macOS VST3 and Audio Unit have so far only passed
-pluginval (strictness 10) and `auval` on the continuous-integration macOS runner; they have not been tested in a host on a real Mac.
+refused any other layout, and anything outside those two layouts is untested. The macOS VST3 and Audio Unit have been tested once in
+REAPER on an Apple M1 (what was covered is in [DAW_COMPATIBILITY.md](DAW_COMPATIBILITY.md)); other hosts and other Macs are untested.
 
 ## 没有签名和公证
 
-macOS 的安装包和插件没有签名，也没有公证，下载后系统会拦截，需要手动解除隔离，步骤见 [USER_GUIDE.zh-CN.md](USER_GUIDE.zh-CN.md)。
+macOS 的安装包没有签名，插件只有不带发行者身份的 ad-hoc 签名，两者都没有公证，下载后系统会拦截，需要手动解除隔离，步骤见
+[USER_GUIDE.zh-CN.md](USER_GUIDE.zh-CN.md)。
 Windows 的安装包同样没有签名，SmartScreen 可能提示“未知发布者”。
 
 ## Not signed or notarized
 
-The macOS package and plug-ins are not signed or notarized, so macOS blocks them after a download and you have to clear the
-quarantine flag yourself; the steps are in [USER_GUIDE.md](USER_GUIDE.md). The Windows installer is not signed either, and
+The macOS package is not signed, the plug-ins only carry an ad-hoc signature that names no publisher, and neither is notarized, so
+macOS blocks them after a download and you have to clear the quarantine flag yourself; the steps are in [USER_GUIDE.md](USER_GUIDE.md). The Windows installer is not signed either, and
 SmartScreen may show "unknown publisher".
 
 ## 插件窗口停在兜底面板
