@@ -187,6 +187,17 @@ try {
                     `${label}：两个按钮，没有开始`,
                 );
                 run.eq(await pageLayoutProblems(page, FD, win), [], `${label}：不溢出、不重叠`);
+                // macOS 的 WebKit 在 keep-all 下不在中文标点后折行，要靠标点后的 <wbr>（见 dom.js 的 clauseBreaks）
+                if (lang === "zh")
+                    run.eq(
+                        await page.eval(`(() => {
+                            const n = ${q(".gate__box .pn__title")};
+                            const marks = (n.textContent.match(/[，。；：！？、](?=.)/g) || []).length;
+                            return [getComputedStyle(n).wordBreak, n.querySelectorAll("wbr").length === marks, marks > 0];
+                        })()`),
+                        ["keep-all", true, true],
+                        `${label}：标题的标点后面有折行点`,
+                    );
                 if (lang === "zh")
                     run.eq(
                         await splitNames(".gate__box .pn__lead"),

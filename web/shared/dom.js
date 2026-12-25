@@ -133,6 +133,28 @@ function append(node, kids) {
     }
 }
 
+/**
+ * 中文句子里标点后面的折行机会：文字原样，只在标点后插 <wbr>。给 word-break: keep-all 的文字用。
+ * Chromium 在 keep-all 下仍会在中文标点后折行，macOS 的 WebKit 不会：整句当成一个词，撑出卡片，或从字中间断开。
+ * 标点后面紧跟着收尾的引号、括号或别的标点时不插，免得它们落到行首。kids 是字符串、节点或它们的数组。
+ */
+export function clauseBreaks(...kids) {
+    const out = [];
+    for (const kid of kids.flat(Infinity)) {
+        if (typeof kid !== "string") {
+            out.push(kid);
+            continue;
+        }
+        // split 带捕获组：奇数位是“一段文字加标点”，偶数位是剩下的文字
+        kid.split(/([^，。；：！？、]*[，。；：！？、]+[”’」』）》】]*)/).forEach((part, i) => {
+            if (part) out.push(part);
+            if (i % 2 === 1) out.push(document.createElement("wbr"));
+        });
+    }
+    if (out.at(-1)?.tagName === "WBR") out.pop();
+    return out;
+}
+
 /** 建 HTML 元素。kids 可以是节点、字符串或它们的数组，假值被忽略。 */
 export function el(tag, attrs, ...kids) {
     const node = document.createElement(tag);

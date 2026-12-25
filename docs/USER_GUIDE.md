@@ -310,6 +310,8 @@ The very-low-noise case cannot be told apart from a very quiet room with nobody 
 the button that moves on from the Connect page ("Next: Mic direction (optional)", or "Start the gain test" with a headset) stays usable. When no audio callbacks arrive, when the signal is exactly zero from the start, or when it was
 there and then turned exactly zero, the button is locked until sound arrives; "Start" on the other steps is locked as well,
 with "Back to Connect" next to it.
+If sound comes back after such a check, the page says so and asks you to press "Check again"; the button unlocks once that check
+hears you.
 
 ## Glossary
 

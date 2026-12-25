@@ -19,6 +19,7 @@ import {
     atRest,
     fmtDb,
     layoutLabels,
+    liveSound,
     markList,
     ratio,
     rateText,
@@ -53,7 +54,10 @@ export function createMeterCard(o) {
     const t = (...args) => shell.t(...args);
     let state = null;
     let pillAction = () => {};
+    let soundChanged = () => {};
     let signature = "";
+    let sound = null; // 这一次检测结论之后电平表上有没有声音（liveSound）
+    let verdict = "";
 
     // ---- 骨架 ----
     const lanes = {};
@@ -258,6 +262,12 @@ export function createMeterCard(o) {
             lanes[id].lamp.setAttribute("data-on", lanes[id].clip ? "1" : "0");
             lanes[id].lamp.setAttribute("aria-pressed", String(lanes[id].clip));
         }
+        const heard = !!sound?.heard;
+        sound = liveSound(sound, { ...m, peakDbfsR: mono ? null : m.peakDbfsR }, lastEvent);
+        if (sound.heard !== heard) {
+            paintPill();
+            soundChanged();
+        }
         kick();
     });
 
@@ -323,13 +333,16 @@ export function createMeterCard(o) {
         const zone = targetZone(state && state.bands);
         const avoid =
             zone && !zoneText.hidden
-                ? { y: 4 + ratio((zone.lo + zone.hi) / 2) * (tubeH - 8), half: zoneText.offsetHeight / 2 }
+                ? {
+                      y: TUBE_PAD + ratio((zone.lo + zone.hi) / 2) * (tubeH - 2 * TUBE_PAD),
+                      half: zoneText.offsetHeight / 2,
+                  }
                 : null;
         const sig = JSON.stringify([list, analysedLane(state), tubeH, avoid]);
         if (sig === signature) return;
         signature = sig;
         hideTip();
-        const ys = layoutLabels(list, tubeH - 8, avoid);
+        const ys = layoutLabels(list, tubeH, avoid);
         currentMarks = list.map((m, i) => ({ ...m, y: ys[i] }));
         marks.replaceChildren();
         for (const id of LANES) lanes[id].bands.replaceChildren();
@@ -368,10 +381,30 @@ export function createMeterCard(o) {
             });
     }
 
+    // ---- 信号状态药丸 ----
+    // 快照变了，或电平表上的声音出现、消失时重画
+    function paintPill() {
+        if (!state) return;
+        pillInfo = signalPill(state, !!sound?.heard);
+        const chName = pillInfo.ch ? t(`meter.ch.${pillInfo.ch}`) : "";
+        pill.dataset.tone = pillInfo.tone;
+        pillDot.dataset.pulse = pillInfo.pulse ? "1" : "0";
+        pill.dataset.act = pillInfo.act ? "1" : "0";
+        pillText.textContent = t(`meter.${pillInfo.key}`, { ch: chName });
+        pillAct.hidden = !pillInfo.act;
+        // 隐藏时按钮也要有名字（读屏和冒烟都按“按钮必有名字”核对）：不可点时取药丸自己的文字
+        const ariaKey = { "sig.one": "meter.sig.one.aria", "sig.anti": "meter.sig.anti.aria" }[pillInfo.key];
+        pillAct.setAttribute("aria-label", ariaKey ? t(ariaKey, { ch: chName }) : pillText.textContent);
+    }
+
     // ---- 渲染 ----
     function setState(next) {
         if (!next) return;
         state = next;
+        // 结论刚换（刚测完、刚开始测）：之前听到的不算数，只看之后有没有声音
+        const now = `${next.connect?.signalState} ${next.steps?.connect?.status}`;
+        if (now !== verdict) sound = null;
+        verdict = now;
         const bw = next.results?.bandwidth;
         const high = bw?.stale ? null : bw;
         const voice = high?.source === "sentence" || high?.source === "speech";
@@ -435,17 +468,7 @@ export function createMeterCard(o) {
                 el("div", { class: "sc-num", text: `${fmtDb(zone.lo, 0)}..${fmtDb(zone.hi, 0)}` }),
             );
         }
-        // 药丸
-        pillInfo = signalPill(next);
-        const chName = pillInfo.ch ? t(`meter.ch.${pillInfo.ch}`) : "";
-        pill.dataset.tone = pillInfo.tone;
-        pillDot.dataset.pulse = pillInfo.pulse ? "1" : "0";
-        pill.dataset.act = pillInfo.act ? "1" : "0";
-        pillText.textContent = t(`meter.${pillInfo.key}`, { ch: chName });
-        pillAct.hidden = !pillInfo.act;
-        // 隐藏时按钮也要有名字（读屏和冒烟都按“按钮必有名字”核对）：不可点时取药丸自己的文字
-        const ariaKey = { "sig.one": "meter.sig.one.aria", "sig.anti": "meter.sig.anti.aria" }[pillInfo.key];
-        pillAct.setAttribute("aria-label", ariaKey ? t(ariaKey, { ch: chName }) : pillText.textContent);
+        paintPill();
         // 小标签
         const dev = next.device || {};
         // 让整句只占一个弹性项，芯片的 gap 不介入词内间距（读数与单位之间的 .num__gap 也不能自成弹性项）。
@@ -475,6 +498,11 @@ export function createMeterCard(o) {
         setState,
         onPillAction: (cb) => {
             pillAction = cb;
+        },
+        /** 上次检测之后电平表上有没有声音；onSound 在它变化时回调 */
+        heard: () => !!sound?.heard,
+        onSound: (cb) => {
+            soundChanged = cb;
         },
         pillButton: pillAct,
     };

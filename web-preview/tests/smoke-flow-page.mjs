@@ -274,6 +274,25 @@ try {
         true,
         "不可用的按钮指向原因",
     );
+    // 上次检测没有信号，电平表上又有了声音：红色页换成“请重新检测”，药丸不再写无信号；仍要测过才能往下走
+    await call(`emitMeters({ peakDbfsL: -11.4, levelDbfsL: -24 })`);
+    await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "back"`, { label: "又有声音了的提示" });
+    run.eq(await page.eval(`${q(".dg__ic")}.dataset.tone`), "amber", "又有声音了：琥珀色图标");
+    run.check((await text('[data-part="signal-pill"]')).includes("检测到信号"), "又有声音了：药丸不再写没有信号");
+    run.eq(
+        await page.eval(
+            `[${q('[data-part="cta"]')}.disabled, ${q('[data-part="connect-retry"]')}.classList.contains("sc-btn--cta")]`,
+        ),
+        [true, true],
+        "又有声音了：下一步仍锁着，重新检测是主按钮",
+    );
+    await checkLegibility(run, page, FD, "连接页（又有声音了）");
+    run.eq(await pageLayoutProblems(page, FD, winBox), [], "连接页（又有声音了）不裁字、不压字");
+    await call(`mutate((s) => { s.connect.signalState = "all-zero-after-signal"; })`);
+    await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "zero2"`, {
+        label: "换了结论：之前听到的不算数",
+    });
+    await call(`emitMeters({ peakDbfsL: -80, levelDbfsL: -80 })`);
     await call(
         `mutate((s) => { s.connect.signalState = "ok"; s.device.layout = "stereo"; s.connect.channelStatusL = "signal"; s.connect.channelStatusR = "silent"; s.connect.channelPrompt = "one-silent"; })`,
     );
@@ -297,6 +316,28 @@ try {
     await call(`mutate((s) => { s.device.layout = "mono"; s.connect.channelPrompt = "none"; })`);
 
     // ---- ② 叠卡与步骤条 ----
+    // 整张卡的焦点框只在用键盘时画，画在卡片里面（外面有裁切）。脚本移过去的焦点，:focus-visible 一律成立
+    await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    const cardRing = () =>
+        page.eval(`(() => {
+            const n = ${q(".stk__cur")};
+            document.getElementById("frame").contentWindow.focus();
+            n.blur();
+            n.focus({ focusVisible: true });
+            const s = getComputedStyle(n);
+            return [n.matches(":focus-visible"), s.outlineStyle, parseFloat(s.outlineOffset) < 0];
+        })()`);
+    const press = (type, key) =>
+        page.eval(
+            `(${FD}.body.dispatchEvent(new (document.getElementById("frame").contentWindow).${type}("${key}", { bubbles: true, key: "Shift" })), true)`,
+        );
+    await press("PointerEvent", "pointerdown");
+    run.eq((await cardRing()).slice(0, 2), [true, "none"], "用鼠标翻页：整张卡不画焦点框");
+    await press("KeyboardEvent", "keydown");
+    run.eq(await cardRing(), [true, "solid", true], "用键盘时：整张卡画焦点框，画在里面");
+    await press("PointerEvent", "pointerdown");
+    run.eq((await cardRing()).slice(0, 2), [true, "none"], "又用鼠标：焦点框收起");
+    await page.send("Emulation.setFocusEmulationEnabled", { enabled: false });
     const names = await page.eval(`[...${FD}.querySelectorAll(".step")].map((b) => b.dataset.step)`);
     run.eq(
         names,
@@ -823,6 +864,27 @@ try {
         return n;
     })()`);
     run.eq(overlaps, 0, "三个圆点电平很接近：标签互相错开，不压住");
+    // 离得远、不用错开时，标签和自己的圆点同高（管高的留边曾被扣两次，越靠近满刻度标签越低）
+    await call(
+        `mutate((s) => { s.results.click.loudestDbfs = -44; s.results.plosive.loudestDbfs = -2; s.results.sibilance.loudestDbfs = -18; })`,
+    );
+    await page.waitFor(`${q('.lt-mk__lb[data-k="sibilance"]')}?.textContent.includes("18.0")`, {
+        label: "改成离得很远的三个峰值",
+    });
+    const offDot = await page.eval(`["mouth", "sibilance"].map((k) => {
+        const mid = (s) => { const r = ${FD}.querySelector(s + '[data-k="' + k + '"]').getBoundingClientRect(); return r.top + r.height / 2; };
+        return Math.round(Math.abs(mid(".lt-mk") - mid(".lt-mk__lb")));
+    })`);
+    run.check(
+        offDot.every((d) => d <= 1),
+        `标签和圆点同高（差 ${offDot.join("、")} px）`,
+    );
+    run.check(
+        await page.eval(
+            `${q('.lt-mk__lb[data-k="plosive"]')}.getBoundingClientRect().bottom <= ${q(".lt-zonelbl > span")}.getBoundingClientRect().top + 0.5`,
+        ),
+        "比目标区响的喷麦：标签在“目标电平”上面",
+    );
     // 圆点落在目标区里：和“目标电平 −12..−6”同高，也不压住那两行字（负号最靠左，最容易被压）
     await call(`mutate((s) => { s.results.plosive.loudestDbfs = -9.6; })`);
     await page.waitFor(`${q('.lt-mk__lb[data-k="plosive"]')}?.textContent.includes("9.6")`, {

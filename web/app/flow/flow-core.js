@@ -617,6 +617,17 @@ const DIAG = {
             ["flow.dg.l.smp", "flow.dg.v.zero2"],
         ],
     },
+    // 上次检测是上面三种红色之一，电平表上现在有声音：不替用户下结论，请重新检测；测过之前不能往下走
+    back: {
+        tone: "amber",
+        icon: "info",
+        t: "flow.dg.back.t",
+        b: "flow.dg.back.b",
+        seen: [
+            ["flow.dg.l.cb", "flow.dg.v.normal"],
+            ["flow.dg.l.sig", "flow.dg.v.sig"],
+        ],
+    },
     lownoise: {
         tone: "amber",
         icon: "info",
@@ -657,10 +668,11 @@ const CHANNEL_VALUE = {
 };
 
 /**
- * 接通页的数据。
+ * 接通页的数据。heard 是电平表上现在有声音（meter-core 的 liveSound）：只把红色诊断的页面换成“请重新检测”，
+ * redBlock 与 blocked 照旧按上次检测算，步骤条、摘要卡和各步的开始按钮都不受影响。
  * @returns {{mode: string, diag: object|null, ok: boolean, stereo: boolean, blocked: boolean, offline: boolean, seen: Array, lane: string, other: string}}
  */
-export function connectModel(state) {
+export function connectModel(state, heard = false) {
     const c = state.connect || {};
     const stereo = !!state.device && state.device.layout === "stereo";
     let mode;
@@ -670,6 +682,8 @@ export function connectModel(state) {
         mode = (stereo && PROMPT_MODE[c.channelPrompt]) || "ok";
         if (mode === "same" && c.channelPromptDismissed) mode = "ok";
     }
+    const redBlock = DIAG[mode]?.tone === "red";
+    if (redBlock && heard) mode = "back";
     const diag = DIAG[mode] || null;
     const offline = !!(state.device && state.device.offlineRender);
     const lane = laneOf(state);
@@ -686,8 +700,8 @@ export function connectModel(state) {
         diag,
         ok: mode === "ok" || mode === "same",
         stereo,
-        blocked: !!diag && diag.tone === "red" ? true : mode === "first" || offline,
-        redBlock: !!diag && diag.tone === "red",
+        blocked: redBlock || mode === "first" || offline,
+        redBlock,
         offline,
         seen: rows,
         // 说明正文里的声道名：有声音（或较响）的那一路，和另一路

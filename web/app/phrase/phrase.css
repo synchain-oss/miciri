@@ -14,7 +14,8 @@
     font-weight: var(--fw-ui);
     line-height: 1.4;
 }
-.phr:focus-visible {
+/* 和叠卡一样：只在用键盘时画 */
+:root[data-keys] .phr:focus-visible {
     outline: 2px solid var(--focus-on-glass);
     outline-offset: -2px;
 }
