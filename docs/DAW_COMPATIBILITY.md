@@ -9,7 +9,7 @@
 | 宿主 | 平台与格式 | 状态 | 版本 | 验证日期 | 证据 |
 |---|---|---|---|---|---|
 | REAPER | Windows，VST3 | 音频与界面启动都已进入自动化测试（界面：开窗保持 10 秒，页面完成启动，开窗后截图；有合成输入时电平表与削波灯的截图也看过）；手测未做 | 7.82 (x64) | 2026-11-26 | 见下面“REAPER（Windows，VST3）” |
-| REAPER | macOS，VST3 / AU | 自动测试通过：窗口能打开、开关 20 次、播放时电平表会动、音频逐样本直通、存盘重开，中文界面从连接走到报告；走带、arm、监听各状态、静音轨和真话筒未测 | 7.86 | 2026-12-25 | 见下面“REAPER（macOS，VST3 / AU）” |
+| REAPER | macOS，VST3 / AU | 自动测试通过：窗口能打开、开关 20 次、播放时电平表会动、音频逐样本直通，中文界面从连接走到报告；存盘重开只测了刚插上的默认状态；走带、arm、监听各状态、静音轨和真话筒未测 | 7.86 | 2026-12-25 | 见下面“REAPER（macOS，VST3 / AU）” |
 | Cubase | Windows，VST3 | 界面启动缺陷（所有宿主共有）已修复，界面已复测通过（单声道轨，提交 `d79e994`）：测试流程能走完；走带、arm、监听各状态与离线导出未测 | 15 | 2026-11-24 | 见下面“Cubase（Windows，VST3）” |
 | FL Studio | | 未测 | | | |
 | GarageBand / Logic | macOS，AU | 未测 | | | |
@@ -71,15 +71,15 @@
 
 ## REAPER（macOS，VST3 / AU）
 
-2026-12-25 在一台 Apple M1（macOS 15.6.1）上用 REAPER 7.86 自动测了提交 `c6fbc0c` 的安装包，VST3 和 AU 各跑一遍，截图由人看过：
+2026-12-25 在一台 Apple M1（macOS 15.6.1）上用 REAPER 7.86 自动测了提交 `c6fbc0c` 的安装包，VST3 和 AU 各跑一遍，截图逐张看过：
 
-- **安装与校验：** 安装、卸载、重新安装正常；`auval` 通过；pluginval 带界面跑 strictness 10，VST3 与 AU 都通过。
+- **安装与校验：** 安装、卸载、重新安装正常；`auval` 通过；pluginval 带界面跑 strictness 10，VST3 与 AU 都通过（AU 的日志里有一条“当前预设号是 −1”的警告，不影响结果）。
 - **音频直通：** 44.1、48、96 kHz，单声道与立体声，输出和输入逐样本相同；上报延迟 0。
 - **界面：** 窗口打开后页面完成启动，开关 20 次没有变慢；播放时电平表会动。
 - **测试流程：** 用录音代替话筒，在中文界面里从连接走到报告。好、坏两份录音的数值都和已知值相符，VST3 与 AU 的报告一致。
-- **找到的问题：** 插件包的签名没有封住全部文件（`codesign --verify` 不过，但能照常加载），之后的构建已改；另有几处界面问题，见 [CHANGELOG.md](../CHANGELOG.md)。
+- **找到的问题：** 插件包的签名没有封住全部文件（`codesign --verify` 不过，但能照常加载），之后的构建已改；界面上有几处问题：警告页的中文标题超出卡片、电平表标签的次序不对、检测结果里有没翻译的词。改没改见 [CHANGELOG.md](../CHANGELOG.md)。
 
-没有测：走带、arm、监听各状态，静音轨自动旁路，离线渲染，真话筒，英文与法文界面。
+没有测：测过一步之后再存盘重开，走带、arm、监听各状态，静音轨自动旁路，离线渲染，真话筒，英文与法文界面。
 
 ## Cubase（Windows，VST3）
 
@@ -118,7 +118,7 @@ This table is checked by `scripts/checks.d/compat-table.mjs`: a tested row must 
 | Host | Platform and format | Status | Version | Date | Evidence |
 |---|---|---|---|---|---|
 | REAPER | Windows, VST3 | Both audio and UI start-up are in the automated tests (UI: window held open for 10 s, the page finishes starting, screenshots after opening; the meters and the clip lamp with a synthetic input were also checked in screenshots); manual test not done | 7.82 (x64) | 2026-11-26 | See "REAPER (Windows, VST3)" below |
-| REAPER | macOS, VST3 / AU | Automated tests passed: the window opens, 20 window toggles, the meters move during playback, audio passes through sample for sample, save and reopen, and the Chinese UI from Connect to the report; transport, arm and monitoring states, muted tracks and a real microphone untested | 7.86 | 2026-12-25 | See "REAPER (macOS, VST3 / AU)" below |
+| REAPER | macOS, VST3 / AU | Automated tests passed: the window opens, 20 window toggles, the meters move during playback, audio passes through sample for sample, and the Chinese UI works from Connect to the report; save and reopen was tested only with the default state of a freshly inserted plug-in; transport, arm and monitoring states, muted tracks and a real microphone untested | 7.86 | 2026-12-25 | See "REAPER (macOS, VST3 / AU)" below |
 | Cubase | Windows, VST3 | The UI start-up defect (shared by all hosts) is fixed and the UI re-test passed (mono track, commit `d79e994`): the test flow runs to the end; transport, arm and monitoring states and offline export untested | 15 | 2026-11-24 | See "Cubase (Windows, VST3)" below |
 | FL Studio | | Untested | | | |
 | GarageBand / Logic | macOS, AU | Untested | | | |
@@ -180,15 +180,15 @@ In about 190 blocks per cell, the tool's probe and the plug-in's own counts of a
 
 ## REAPER (macOS, VST3 / AU)
 
-On 2026-12-25 the installer built from commit `c6fbc0c` was tested automatically in REAPER 7.86 on an Apple M1 (macOS 15.6.1), once as a VST3 and once as an AU; a person looked at the screenshots:
+On 2026-12-25 the installer built from commit `c6fbc0c` was tested automatically in REAPER 7.86 on an Apple M1 (macOS 15.6.1), once as a VST3 and once as an AU; every screenshot was looked at:
 
-- **Install and validation:** installing, uninstalling and reinstalling work; `auval` passes; pluginval with its GUI tests at strictness 10 passes for the VST3 and the AU.
+- **Install and validation:** installing, uninstalling and reinstalling work; `auval` passes; pluginval with its GUI tests at strictness 10 passes for the VST3 and the AU (the AU log has one warning, "Current program is -1", which does not affect the result).
 - **Audio passthrough:** at 44.1, 48 and 96 kHz, mono and stereo, the output equals the input sample for sample; the reported latency is 0.
 - **UI:** the page finishes starting after the window opens, 20 window toggles do not get slower, and the meters move during playback.
 - **Test flow:** with recordings in place of a microphone, the Chinese UI was walked from Connect to the report. The readings for a good and a bad recording match the known values, and the VST3 and AU reports agree.
-- **Problems found:** the signature of the plug-in bundles did not cover every file (`codesign --verify` failed, although they load normally), which later builds fix; and some UI problems, see [CHANGELOG.md](../CHANGELOG.md).
+- **Problems found:** the signature of the plug-in bundles did not cover every file (`codesign --verify` failed, although they load normally), which later builds fix; and some UI problems: the Chinese title of the warning page ran out of its card, the level-meter labels were in the wrong order, and one word in the check results was left untranslated. See [CHANGELOG.md](../CHANGELOG.md) for what has been fixed since.
 
-Not tested: transport, arm and monitoring states, automatic bypass of muted tracks, offline rendering, a real microphone, and the English and French UI.
+Not tested: saving and reopening after a step has been measured, transport, arm and monitoring states, automatic bypass of muted tracks, offline rendering, a real microphone, and the English and French UI.
 
 ## Cubase (Windows, VST3)
 
