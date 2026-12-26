@@ -266,7 +266,7 @@ macOS 版的 Miciri 没有签名和公证，Gatekeeper 会拦下载来的文件�
 先确认戴了耳机、这条轨道的输入选好了、需要监听的宿主里监听开了、插件没有被旁路。然后看[收不到信号时](#收不到信号时)。Miciri 看不到那些 DAW 设置，所以只能说“可能”。
 
 **它能在我的 DAW 里用吗？**
-能加载 VST3（Windows、macOS）或 Audio Unit（macOS）的宿主都可以尝试加载，但目前只有 REAPER（Windows，VST3）有自动化测试记录，
+能加载 VST3（Windows、macOS）或 Audio Unit（macOS）的宿主都可以尝试加载，但目前只有 REAPER 有自动化测试记录（Windows 的 VST3，macOS 的 VST3 与 AU），
 手测只有 Cubase 15（Windows）试过（界面能正常启动、测试流程能走完）。兼容表在 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)，详细记录在 [DAW_COMPATIBILITY.md](DAW_COMPATIBILITY.md)，
 没测过的宿主都写着“未测”。
 

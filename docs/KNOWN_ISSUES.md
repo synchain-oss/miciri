@@ -44,14 +44,14 @@ off, where audio arriving faster than real time voids the step: it is covered by
 ## 宿主兼容（DAW）
 
 下表是摘要，只写实测过的结果。**没测过的一律写“未测”**；测完后每行补上宿主版本、日期和证据，超过 6 个月没有重测的行降回“未验证”。
-目前只有 REAPER（Windows，VST3）有自动化测试记录；Cubase 15（Windows）由维护者手动试过：先发现了界面启动的问题，修复后复测通过，测试流程能走完；
+目前只有 REAPER 有自动化测试记录（Windows 的 VST3，macOS 的 VST3 与 AU）；Cubase 15（Windows）由维护者手动试过：先发现了界面启动的问题，修复后复测通过，测试流程能走完；
 其余都没有做过手测。每一行的版本、日期、证据和没有测到的部分，
 见 [DAW_COMPATIBILITY.md](DAW_COMPATIBILITY.md)。开发中用 pluginval 检查插件的基本行为（持续集成用 strictness 10，本机快速检查用 5），那是格式校验，不等于在宿主里能用。
 
 | 宿主 | 系统与格式 | 状态 |
 |---|---|---|
 | REAPER | Windows，VST3 | 音频与界面启动都已进入自动化测试（REAPER 7.82，2026-11-26）：界面开窗保持 10 秒、页面完成启动，有合成输入时电平表与削波灯的截图也看过；手测未做 |
-| REAPER | macOS，VST3 与 AU | 未测 |
+| REAPER | macOS，VST3 与 AU | 自动测试通过（REAPER 7.86，2026-12-25，一台 Apple M1，提交 `c6fbc0c`，之后的改动还没有在 Mac 上复测）：窗口能打开、开关 20 次、播放时电平表会动、离线导出的音频逐样本直通，中文界面从连接走到报告；测过一步后存盘重开，走带、arm、监听各状态、静音轨和真话筒未测；手测未做 |
 | Cubase | Windows，VST3 | 界面启动的缺陷（所有宿主共有的打包缺陷）已修复，界面已复测通过：测试流程能走完，各项都出了读数；走带、arm、监听各状态与离线导出未测（Cubase 15，单声道轨，复测日期 2026-11-24） |
 | Cubase | macOS，VST3 | 未测 |
 | FL Studio | Windows 与 macOS，VST3 | 未测 |
@@ -65,8 +65,8 @@ off, where audio arriving faster than real time voids the step: it is covered by
 
 The table is a summary and records results that were actually observed. **A host that has not been tested is listed as "Not
 tested".** When a host is tested, its row gets the host version, the date and the evidence, and a row that has not been retested
-for 6 months goes back to "Unverified". At the moment only REAPER on Windows (VST3) has automated test results; Cubase 15 on
-Windows was tried by hand by a maintainer, which first found a UI start-up problem and, after the fix, passed the re-test (the UI
+for 6 months goes back to "Unverified". At the moment only REAPER has automated test results (the VST3 on Windows, the VST3 and
+the AU on macOS); Cubase 15 on Windows was tried by hand by a maintainer, which first found a UI start-up problem and, after the fix, passed the re-test (the UI
 starts and the test flow runs through); nothing else has been tested by hand. The version, date, evidence and the parts that were
 not covered for each row are in
 [DAW_COMPATIBILITY.md](DAW_COMPATIBILITY.md). During development the plug-in is checked with pluginval (strictness 10 in continuous integration, 5 for quick local checks); that
@@ -75,7 +75,7 @@ validates the plug-in format and does not mean it works in a host.
 | Host | OS and format | Status |
 |---|---|---|
 | REAPER | Windows, VST3 | Both audio and UI start-up are in the automated tests (REAPER 7.82, 2026-11-26): the window is held open for 10 s and the page finishes starting; the meters and the clip lamp with a synthetic input were also checked in screenshots; manual test not done |
-| REAPER | macOS, VST3 and AU | Not tested |
+| REAPER | macOS, VST3 and AU | Automated tests passed (REAPER 7.86, 2026-12-25, one Apple M1, commit `c6fbc0c`; later changes have not been re-tested on a Mac yet): the window opens, 20 window toggles, the meters move during playback, audio passes through sample for sample in an offline export, and the Chinese UI works from Connect to the report; saving and reopening after a step has been measured, transport, arm and monitoring states, muted tracks and a real microphone not tested; manual test not done |
 | Cubase | Windows, VST3 | The UI start-up defect (a packaging defect shared by all hosts) is fixed and the UI passed the re-test: the test flow runs through and every item gave a reading; transport, arm and monitoring states and offline export not tested (Cubase 15, mono track, re-test date 2026-11-24) |
 | Cubase | macOS, VST3 | Not tested |
 | FL Studio | Windows and macOS, VST3 | Not tested |
@@ -92,8 +92,8 @@ so it can only say "possibly". How to set that up in each host is not covered he
 
 - 宿主把挂着 Miciri 的轨静音时的自动旁路；
 - 真实的硬件输入（自动化测试用的是 REAPER 自带的虚拟音频设备）；
-- 运行中改采样率，以及 48 kHz、512 个样本以外的采样率和缓冲大小；
-- macOS 上的任何宿主，包括 Audio Unit 格式；
+- 运行中改采样率，以及 48 kHz、512 个样本以外的采样率和缓冲大小（例外：macOS 的 REAPER 里用离线导出核对过 44.1、48、96 kHz 的音频直通，测试流程没有）；
+- macOS 上 REAPER 以外的宿主；在 macOS 的 REAPER 里，英文与法文界面、测过一步后存盘重开、离线渲染时测试作废也没有测过；
 - 关掉宿主的离线通知后，靠“收到的音频明显快于实时”作废离线渲染的那一支：只有单元测试，没有在宿主里试过；
 - 所有宿主上的手测：走带、arm、监听的各种状态，反复开关编辑器，离线导出；
 - 结果与停的页面存进工程：在 Windows 的 REAPER（VST3）里只试过“读”这一半：载入一份带着已存结果的工程，结果、话筒类型和
@@ -107,8 +107,10 @@ None of the following has been tested. Please do not read it as "should work":
 
 - The automatic bypass a host applies when it mutes the track that holds Miciri.
 - Real hardware input (the automated tests use REAPER's built-in virtual audio device).
-- Changing the sample rate while running, and any sample rate or buffer size other than 48 kHz and 512 samples.
-- Any host on macOS, including the Audio Unit format.
+- Changing the sample rate while running, and any sample rate or buffer size other than 48 kHz and 512 samples (except that audio
+  passthrough was checked at 44.1, 48 and 96 kHz through an offline export in REAPER on macOS; the test flow was not).
+- Any host on macOS other than REAPER. In REAPER on macOS, the English and French UI, saving and reopening after a step has been
+  measured, and voiding a test during offline rendering have not been tested either.
 - The branch that voids an offline render when the host's offline notice is turned off and the audio arrives clearly faster than
   real time: it has unit tests only and has not been tried in a host.
 - Manual tests in any host: every transport, arm and monitoring state, opening and closing the editor repeatedly, offline export.

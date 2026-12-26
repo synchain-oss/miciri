@@ -75,7 +75,7 @@ jobs:
            不插值进 run；远程 action 钉 40 位 SHA；不得引入 VST2 / AAX SDK。
       extra_prompt: |
         ## 本仓说明
-        你在审查 Synchain Miciri（见切）：一个开源的录音检查插件（Win VST3；mac VST3 + AU），帮刚开始录人声的人
+        你在审查 Synchain Miciri（見切り）：一个开源的录音检查插件（Win VST3；mac VST3 + AU），帮刚开始录人声的人
         检查增益、距离、麦克风方向、房间与噪声，并只给出最值得先改的一件事和背后的数值。插件永远不改声音（逐位直通）；
         音频只在内存里，不落盘、不联网。`src/core/` 不依赖 JUCE、double 精度、纯函数；音频线程只做直通、心跳、原子 meter、
         削波锁存与推 SPSC；UI 是 WebView 里的单页。
