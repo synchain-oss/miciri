@@ -7,6 +7,8 @@
 #include "voice/VoiceBandwidthDetail.h"
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
+
 namespace thr = miciri::thr;
 
 TEST_CASE("thresholds keep their bands in order")
@@ -27,6 +29,9 @@ TEST_CASE("thresholds keep their bands in order")
 
     CHECK(thr::no_signal::abs_dbfs < 0.0);
     CHECK(thr::no_signal::strict_zero_window_s < thr::no_signal::low_flat_window_s);
+    // 高过 24 位的一格（抖动也算听不见），又低于安静接口的底噪
+    CHECK(thr::no_signal::silent_amplitude > 1.0 / 8388608.0);
+    CHECK(20.0 * std::log10(thr::no_signal::silent_amplitude) < thr::device_processing::false_alarm_floor_16bit_dbfs);
     CHECK(thr::channel_check::one_quiet_delta_db < thr::channel_check::one_sided_delta_db);
 
     CHECK(thr::hum::buzz_above_hz < thr::hum::whistle_min_hz);

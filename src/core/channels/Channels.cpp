@@ -29,7 +29,8 @@ double mean(const std::vector<double>& v, const std::vector<std::size_t>& indice
 
 bool allZero(const std::vector<double>& x, std::size_t n)
 {
-    return std::all_of(x.begin(), x.begin() + static_cast<std::ptrdiff_t>(n), [](double v) { return v == 0.0; });
+    return std::all_of(x.begin(), x.begin() + static_cast<std::ptrdiff_t>(n),
+                       [](double v) { return dsp::audibleOrZero(v) == 0.0; });
 }
 
 void setStatuses(ChannelsVerdict& v, ChannelCase kind, ChannelStatus left, ChannelStatus right, AnalysedChannel who)

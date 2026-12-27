@@ -28,7 +28,8 @@ std::vector<double> toDb(const std::vector<double>& powers)
 NoiseAnalyser::NoiseAnalyser(double sampleRate, NoiseContext ctx)
     : ctx_(ctx), input_(sampleRate, thr::noise::analysis_rate_max_hz), weighting_(dsp::makeAWeighting(input_.rate())),
       weighted_(frameLength(thr::noise::frame_ms, input_.rate())),
-      plain_(frameLength(thr::noise::frame_ms, input_.rate()))
+      plain_(frameLength(thr::noise::frame_ms, input_.rate())),
+      audible_(frameLength(thr::noise::frame_ms, input_.rate()))
 {
 }
 
@@ -39,6 +40,7 @@ void NoiseAnalyser::push(const double* samples, std::size_t count)
     for (double s : decimated_)
     {
         plain_.add(s);
+        audible_.add(dsp::audibleOrZero(s));
         weighted_.add(weighting_.process(s));
     }
 }
@@ -53,13 +55,14 @@ NoiseResult NoiseAnalyser::finish() const
     }
     const std::vector<double> plainPower = plain_.frames();
     const std::vector<double> weightedPower = weighted_.frames();
-    // 整帧严格零不计入底噪：门限或降噪把一段压成零时，那不是“底噪很低”，只会把 P10 拖到 -300 dB，
+    // 整帧都是零（或只有听不见的残留）不计入底噪：门限或降噪把一段压成零时，那不是“底噪很低”，只会把 P10 拖到 -300 dB，
     // 还会让设备处理把真正的零段当成量化零而漏报。以未加权的帧为准，A 加权滤波器在零段里的拖尾不算。
+    const std::vector<double> audiblePower = audible_.frames();
     std::vector<double> livePlain;
     std::vector<double> liveWeighted;
     for (std::size_t i = 0; i < plainPower.size(); ++i)
     {
-        if (plainPower[i] > 0.0)
+        if (audiblePower[i] > 0.0)
         {
             livePlain.push_back(plainPower[i]);
             liveWeighted.push_back(weightedPower[i]);

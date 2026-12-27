@@ -45,7 +45,7 @@ NoSignalResult analyseNoSignal(const std::vector<double>& input, double sampleRa
     for (std::size_t i = 0; i < n; ++i)
         samples[i] = dsp::audibleOrZero(input[i]);
 
-    // 末尾连续严格零的长度；整段相同的非零常数（直流）和全零同样处理
+    // 末尾连续零的长度（听不见的样本已经当作 0）；整段相同的非零常数（直流）和全零同样处理
     std::size_t trailingZeros = 0;
     while (trailingZeros < n && samples[n - 1 - trailingZeros] == 0.0)
         ++trailingZeros;

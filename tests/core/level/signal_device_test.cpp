@@ -38,8 +38,8 @@ TEST_CASE("ZeroWatch: all-zero analysed audio gives the same verdict as analyseN
     x[0] = -0.0;
     x[1] = std::numeric_limits<double>::quiet_NaN();
     x[2] = std::numeric_limits<double>::infinity();
-    x[3] = 1e-20; // 电平落在 -300 dB 下限之下，按 0 算
-    x[4] = -1e-15;
+    x[3] = 1e-20;
+    x[4] = -thr::no_signal::silent_amplitude; // 幅度不超过它的都按 0 算
     core::ZeroWatch watch;
     for (std::size_t i = 0; i < x.size() - 1; i += 517)
         watch.push(x.data() + i, std::min<std::size_t>(517, x.size() - 1 - i));
@@ -61,9 +61,9 @@ TEST_CASE("ZeroWatch: all-zero analysed audio gives the same verdict as analyseN
         CHECK(ns->evidence.marks.empty());
     }
 
-    // 刚高过下限的一个样本就算有信号
+    // 刚高过它的一个样本就算有信号
     core::ZeroWatch heard;
-    const double sample = 2e-15;
+    const double sample = 1.01 * thr::no_signal::silent_amplitude;
     heard.push(&sample, 1);
     heard.push(clean.data(), clean.size());
     CHECK_FALSE(heard.verdict(kFs, {}));
@@ -96,12 +96,35 @@ TEST_CASE("ZeroWatch: a constant DC input is no signal, as in analyseNoSignal")
     CHECK_FALSE(watch.verdict(kFs, {}));
 }
 
-TEST_CASE("no-signal: samples under the dB floor count as zero")
+TEST_CASE("no-signal: a residue nobody can hear counts as zero")
 {
-    auto x = whiteNoise(static_cast<std::size_t>(1.5 * kFs), 1e-17, 3);
-    const auto r = core::analyseNoSignal(x, kFs);
-    CHECK(r.verdict.state == core::SignalState::AllZeroFromStart);
-    CHECK(r.measures.zeroSeconds == Catch::Approx(1.5));
+    // -200 dBFS：前面的插件旁通之后实测留下的残留；-140 dBFS：24 位抖动的量级
+    for (double dbfs : {-340.0, -200.0, -140.0})
+    {
+        CAPTURE(dbfs);
+        const auto x = whiteNoise(static_cast<std::size_t>(1.5 * kFs), fromDb(dbfs), 3);
+        const auto r = core::analyseNoSignal(x, kFs);
+        CHECK(r.verdict.state == core::SignalState::AllZeroFromStart);
+        CHECK(r.measures.zeroSeconds == Catch::Approx(1.5));
+        CHECK(core::analyseNoSignal(x, kFs, {true}).verdict.state == core::SignalState::AllZeroAfterSignal);
+        core::ZeroWatch watch;
+        watch.push(x.data(), x.size());
+        REQUIRE(watch.verdict(kFs, {}));
+        CHECK(watch.verdict(kFs, {})->verdict.state == core::SignalState::AllZeroFromStart);
+        // 先有声音，后来只剩残留
+        CHECK(core::analyseNoSignal(concat(voice(kFs, 3.0, 0.05, 1), x), kFs).verdict.state ==
+              core::SignalState::AllZeroAfterSignal);
+    }
+    // 接着的声卡总有底噪，再安静的也不会被当成没有信号
+    for (double dbfs : {-90.0, -115.0, -125.0})
+    {
+        CAPTURE(dbfs);
+        const auto x = whiteNoise(static_cast<std::size_t>(6 * kFs), fromDb(dbfs), 3);
+        CHECK(core::analyseNoSignal(x, kFs).verdict.state == core::SignalState::VeryLowNoise);
+        core::ZeroWatch watch;
+        watch.push(x.data(), x.size());
+        CHECK_FALSE(watch.verdict(kFs, {}));
+    }
 }
 
 TEST_CASE("no-signal: strictly all zero")
@@ -223,8 +246,23 @@ TEST_CASE("device processing: zeros that 16-bit quantisation of a very quiet flo
     const core::DeviceProcessingResult quantised = core::analyseDeviceProcessing(sparse(1.0 / 32768.0), kFs);
     CHECK(quantised.measures.zeroRuns > 0); // 连续量照常给出
     CHECK_FALSE(quantised.verdict.detected);
-    // 同样的稀疏分布但不在 16 bit 格点上（24 bit 的最小一档）：防护不适用
-    CHECK(core::analyseDeviceProcessing(sparse(1.0 / 8388608.0), kFs).verdict.detected);
+    // 同样的稀疏分布但不在 16 bit 格点上（20 bit 的最小一档）：防护不适用
+    CHECK(core::analyseDeviceProcessing(sparse(1.0 / 524288.0), kFs).verdict.detected);
+    // 24 bit 的最小一档听不见，整段当作零，不是设备处理的证据
+    CHECK_FALSE(core::analyseDeviceProcessing(sparse(1.0 / 8388608.0), kFs).verdict.detected);
+}
+
+TEST_CASE("device processing: a gate is still seen when a residue nobody can hear sits in its zeros")
+{
+    core::DeviceProcessingContext context;
+    context.noiseFloorDbfs = -60.0;
+    const std::vector<double> body(static_cast<std::size_t>(kFs), 0.1);
+    std::vector<double> x = concat(concat(body, zeros(0.3)), body);
+    mix(x, whiteNoise(x.size(), fromDb(-200.0), 5));
+    const core::DeviceProcessingResult r = core::analyseDeviceProcessing(x, kFs, context);
+    CHECK(r.verdict.detected);
+    CHECK(r.measures.zeroRuns == 1);
+    CHECK(r.measures.longestZeroMs == within(300.0, 0.1));
 }
 
 TEST_CASE("no-signal: a quiet talker who speaks most of the time is not mistaken for a dead input")

@@ -10,6 +10,8 @@
 #include <cstddef>
 #include <vector>
 
+#include "config/Thresholds.h"
+
 namespace miciri::core::dsp
 {
 inline constexpr double kPi = 3.14159265358979323846264338327950288;
@@ -21,11 +23,13 @@ inline double finiteOrZero(double x)
 {
     return std::isfinite(x) ? x : 0.0;
 }
-// 无信号诊断用：先按上面处理，功率不超过 kPowerFloor（幅度不超过 1e-15，电平落在 -300 dB 下限）的样本也当作 0
+// 找“全零”的地方用（无信号、单个声道没声音、设备降噪的零段、底噪跳过的零帧）：先按上面处理，
+// 幅度不超过 no_signal.silent_amplitude 的样本也当作 0。前面的插件旁通之后可能留下约 -200 dBFS 的残留，
+// 它不是 0，但也不可能来自声卡（24 位的一格约 -138 dBFS）。只用来判断有没有声音，不用来算电平。
 inline double audibleOrZero(double x)
 {
     x = finiteOrZero(x);
-    return x * x > kPowerFloor ? x : 0.0;
+    return std::fabs(x) > thr::no_signal::silent_amplitude ? x : 0.0;
 }
 
 double powerToDb(double power); // 10 log10，下限 -300

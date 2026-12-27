@@ -80,7 +80,9 @@
 ### 无信号与声道检查
 
 - **无信号。** 按 100 ms 帧看电平：没有回调（编辑器的定时器按墙钟判断，不进分析）、从一开始全零、之前有信号后来全零、
-  极低且说话时电平不上升。整段同一个直流值按全零算；电平落在 −300 dB 下限的样本（幅度不超过 1e-15）当作 0。
+  极低且说话时电平不上升。整段同一个直流值按全零算。
+  幅度不超过 `no_signal.silent_amplitude`（约 −120 dBFS）的样本当作 0：轨道上前面的插件即使旁通，也可能留下约 −200 dBFS 的残留，
+  它不是 0，但不可能来自声卡。声道检查的“一个声道全零”、设备降噪的零段、拍手里的零段、底噪跳过的零帧用同一条规则。
   测量步（增益、安静、房间、位置、指向）收完至少一段后，分析的那个声道从头到尾全零或同一个直流值也按全零停测。
   文案一律写“可能”，因为插件看不到宿主的监听与布防状态。
 - **声道检查。** 只在立体声轨上做，不拦测试。20 ms 帧，每个声道的底噪取帧功率的 P5；“差”（L−R）与“和”（L+R）都和两个声道的底噪之和比。
@@ -265,7 +267,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 
 <!-- prettier-ignore-start -->
 <!-- thresholds:begin 以下由 scripts/gen-algorithms.mjs 按 thresholds.json 生成，不要手改 -->
-共 613 项，分 21 组：合成验证 235 项、待标定 371 项、实录标定 7 项。
+共 614 项，分 21 组：合成验证 235 项、待标定 372 项、实录标定 7 项。
 
 ### `no_signal`
 
@@ -273,6 +275,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 |---|---|---|---|---|
 | `no_callback_s` | 2 | 待标定 | 规格起始值 | wall clock, the only wall-clock threshold; read by the editor timer |
 | `strict_zero_window_s` | 1 | 待标定 | 规格起始值 |  |
+| `silent_amplitude` | 0.000001 | 待标定 | 工程起始值：24 位转换器的一格约 −138 dBFS；实测旁通的前级插件留下约 −200 dBFS 的残留 | about -120 dBFS; samples at or below it count as zero wherever strict zeros are looked for |
 | `low_flat_window_s` | 6 | 合成验证 2026-11-02 | 合成验证 | observation window after the user is asked to speak |
 | `connect_tail_s` | 0.3 | 待标定 | 维护者规格 |  |
 | `connect_pause_s` | 0.4 | 待标定 | 维护者规格 |  |

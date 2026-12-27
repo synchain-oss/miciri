@@ -140,13 +140,15 @@ once a manual test confirms it.
 话筒没接好、幻象电源没开、增益为零时，插件收到的是极低的噪声；房间很安静又没人说话时，信号看起来也一样。两种情况在信号上分不开，
 所以这一种提示只写“可能”，连接页往下走的按钮（“下一步：指向（可选）”，耳机麦时是“开始增益测试”）不锁，可以照常往下测。
 完全没收到音频、收到的全是零、先有声音后变成全零这三种情形分得清：这时按钮会锁住，直到收到声音。
+“全是零”也包括低于约 −120 dBFS 的残留：轨道上前面的插件即使旁通，也可能留下这样听不见的声音。
 
 ## No signal and a very quiet room look the same
 
 A microphone that is not connected, a missing phantom power or a gain at zero gives the plug-in a very low noise; so does a very
 quiet room with nobody speaking. The two cannot be told apart from the signal, so that hint only says "possibly" and the button that moves on from the Connect page ("Next: Mic direction (optional)", or "Start the gain test" with a headset) is not
 locked: you can carry on testing as usual. When no audio arrives at all, when everything received is exactly zero, or when the
-signal was there and then turned exactly zero, the case is clear and the button is locked until sound arrives.
+signal was there and then turned exactly zero, the case is clear and the button is locked until sound arrives. "Exactly zero"
+includes a residue below about −120 dBFS, which another plug-in earlier on the track can leave even when it is bypassed.
 
 ## 没有增益结果时，拍手前的小声音可能算成一下
 

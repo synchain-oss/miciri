@@ -119,6 +119,14 @@ TEST_CASE("digital zeros in one tail void only that clap, not the whole set")
     CHECK(a.result.confidence.level == core::Reliability::Trusted);
     CHECK(a.result.verdict.gated == false);
     CHECK(a.result.measures.tMidSec == within(0.4, 0.02));
+
+    // 零段里留着前级插件的极小残留（约 -200 dBFS）：照样认得出
+    mix(x, whiteNoise(x.size(), fromDb(-200.0), 7));
+    const core::ReverbAnalysis residue = core::analyseReverb(x, c.fs);
+    REQUIRE(residue.claps.size() == a.claps.size());
+    for (std::size_t i = 0; i < residue.claps.size(); ++i)
+        for (const auto& b : residue.claps[i].bands)
+            CHECK((b.status == ClapBandStatus::Gated) == (i == 3));
 }
 
 TEST_CASE("a gate in one band voids only that band")
