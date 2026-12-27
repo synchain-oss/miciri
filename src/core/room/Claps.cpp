@@ -43,7 +43,7 @@ void ClapCapture::push(const double* samples, std::size_t count)
     {
         const double x = dsp::finiteOrZero(samples[i]);
         track(std::fabs(x) >= thr::gain::clip_digital_threshold, received_, minClipRun_, clipOpen_, clips_);
-        track(x == 0.0, received_, minZeroRun_, zeroOpen_, zeros_);
+        track(dsp::audibleOrZero(x) == 0.0, received_, minZeroRun_, zeroOpen_, zeros_);
     }
     input_.push(samples, count, analysed_);
 }

@@ -94,6 +94,64 @@ std::vector<std::string> withCommon(const std::array<std::string_view, N>& t)
 }
 } // namespace
 
+TEST_CASE("connect hands the gain step a noise floor only when the pauses were heard")
+{
+    const double fs = 48000.0;
+    const auto connect = [&](const std::vector<double>& x) {
+        auto s = session::makeScript(StepId::Connect, mono(fs), nullptr);
+        feedAll(*s, x);
+        REQUIRE(s->done());
+        return s->finish().noiseFloorRms;
+    };
+    const auto speech = [&](double floorRms) {
+        auto x = voice(fs, 4.0, 0.1, 21);
+        x.resize(static_cast<std::size_t>(fs * (thr::no_signal::low_flat_window_s + 5.0)));
+        mix(x, whiteNoise(x.size(), floorRms, 22));
+        return x;
+    };
+    const auto open = connect(speech(fromDb(-80.0)));
+    REQUIRE(open);
+    CHECK(20.0 * std::log10(*open) == within(-80.0, 3.0));
+
+    // 停顿被噪声门关成零、或只剩前级插件的残留：剩下的帧只有说话声，不当底噪
+    for (const double residue : {0.0, 1e-10})
+    {
+        CAPTURE(residue);
+        CHECK_FALSE(connect(speech(residue)));
+    }
+
+    // 只有开头是零（监听开得晚），后面的停顿都有底噪：照常给
+    auto late = speech(fromDb(-80.0));
+    std::fill(late.begin(), late.begin() + static_cast<std::ptrdiff_t>(0.8 * fs), 0.0);
+    const auto afterLead = connect(late);
+    REQUIRE(afterLead);
+    CHECK(20.0 * std::log10(*afterLead) == within(-80.0, 3.0));
+}
+
+TEST_CASE("connect stops soon after speech when an upstream gate fades to nothing")
+{
+    // 门限先关着，读到快满 6 秒才停，之后按指数慢慢关到零。尾巴低到听不见就算停了，不能一直等到末尾攒够一秒的零
+    const double fs = 48000.0;
+    for (const double release : {0.05, 0.1, 0.15, 0.2, 0.3})
+        for (const double end : {5.1, 5.4, 5.8})
+        {
+            CAPTURE(release, end);
+            auto x = voice(fs, 11.0, 0.1, 31);
+            mix(x, whiteNoise(x.size(), fromDb(-65.0), 32));
+            for (std::size_t i = 0; i < x.size(); ++i)
+            {
+                const double t = static_cast<double>(i) / fs;
+                x[i] *= t < 0.9 ? 0.0 : (t < end ? 1.0 : std::exp(-(t - end) / release));
+            }
+            auto s = session::makeScript(StepId::Connect, mono(fs), nullptr);
+            feedAll(*s, x);
+            REQUIRE(s->done());
+            const auto out = s->finish();
+            REQUIRE(out.results.noSignal);
+            CHECK(out.results.noSignal->verdict.state == core::SignalState::Ok);
+        }
+}
+
 TEST_CASE("a measurement step fed digital silence reports no signal once a segment closes")
 {
     const double fs = 16000.0;

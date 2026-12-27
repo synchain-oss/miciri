@@ -85,7 +85,7 @@ struct Result
 // 距上次回调的秒数在桥快照的 connect.callbackAgeSec，由编辑器的定时器读心跳得出，state 的 no-callback 也由那一侧给出。
 struct NoSignalMeasures
 {
-    double zeroSeconds = 0.0; // 严格全 0 的累计时长
+    double zeroSeconds = 0.0; // 末尾全 0 的时长（幅度不超过 no_signal.silent_amplitude 的当作 0）
     double maxFrameDbfs = 0.0;
     double p10FrameDbfs = 0.0;
     double riseDb = 0.0; // maxFrame 减 P10
@@ -176,7 +176,7 @@ using HumResult = Result<HumMeasures, HumVerdict>;
 // ---- 设备处理：只作横幅，不进“最该改” ----
 struct DeviceProcessingMeasures
 {
-    double longestZeroMs = 0.0; // 夹在非零样本之间的最长严格数字零
+    double longestZeroMs = 0.0; // 夹在非零样本之间的最长数字零（听不见的样本当作 0）
     std::int64_t zeroRuns = 0;
 };
 struct DeviceProcessingVerdict

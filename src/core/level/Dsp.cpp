@@ -26,6 +26,22 @@ double dbToPower(double db)
     return std::pow(10.0, db / 10.0);
 }
 
+std::vector<double> audibleFrames(const std::vector<double>& x, std::size_t frameLength)
+{
+    FrameMeanSquare level(frameLength);
+    FrameMeanSquare audible(frameLength);
+    for (double s : x)
+    {
+        level.add(finiteOrZero(s));
+        audible.add(audibleOrZero(s));
+    }
+    std::vector<double> out;
+    for (std::size_t i = 0; i < level.frames().size(); ++i)
+        if (audible.frames()[i] > 0.0)
+            out.push_back(level.frames()[i]);
+    return out;
+}
+
 double percentile(std::vector<double> values, double pct)
 {
     if (values.empty())

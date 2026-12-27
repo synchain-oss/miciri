@@ -33,6 +33,7 @@ private:
     dsp::BiquadCascade weighting_;
     dsp::FrameMeanSquare weighted_;
     dsp::FrameMeanSquare plain_;
+    dsp::FrameMeanSquare audible_; // 听不见的样本当作 0 之后的帧，只用来认出零帧
     std::vector<double> decimated_;
 };
 NoiseResult analyseNoise(const std::vector<double>& samples, double sampleRate, const NoiseContext& ctx = {});

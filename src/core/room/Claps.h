@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// 拍手录音的公共部分：逐块收样本，抽取到分析采样率后留在内存里；数字削波段和严格数字零段在原采样率上
+// 拍手录音的公共部分：逐块收样本，抽取到分析采样率后留在内存里；数字削波段和数字零段（听不见的样本当作 0）在原采样率上
 // 边收边记（只记起止时间）。找拍手：只看有起音的样本，每次取剩下的最响处，抹掉它前后各半个最小间隔，
 // 直到低于门槛：“最响一下减 rel_db”、绝对下限，以及给了说话电平时的一条固定的线（见 findClaps），取最高的。
 // 结果只取决于样本序列，与分块方式无关。
@@ -37,7 +37,7 @@ public:
     std::vector<ClapEvent> findClaps(std::optional<double> voiceBarDbfs = std::nullopt) const;
     // findClaps 每拣一下抹掉它前后各这么多个样本（半个 clap.min_gap_s）
     std::size_t maskHalfSamples() const;
-    // [startSec, endSec) 与某个削波段或严格数字零段有重叠（时间从第一个样本算起）
+    // [startSec, endSec) 与某个削波段或数字零段有重叠（时间从第一个样本算起）
     bool clipWithin(double startSec, double endSec) const
     {
         return overlaps(clips_, clipOpen_, minClipRun_, startSec, endSec);

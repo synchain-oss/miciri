@@ -134,6 +134,7 @@ TEST_CASE("a step paced like real time completes, runs the analyses, and later e
     CHECK(s.startStep(StepId::Gain) == session::Session::Start::Busy);
     auto x = voice(fs, thr::no_signal::low_flat_window_s - 0.5, 0.1, 5);
     x.resize(static_cast<std::size_t>(fs * (thr::no_signal::low_flat_window_s + 0.5)));
+    mix(x, whiteNoise(x.size(), fromDb(-80.0), 7));
     pump(s.tap(), x, 2, fs, 1.3);
     REQUIRE(waitFor([&] { return !s.running(); }));
     CHECK(stepOf(s, StepId::Connect).status == StepStatus::Done);
@@ -144,6 +145,7 @@ TEST_CASE("a step paced like real time completes, runs the analyses, and later e
     CHECK_FALSE(s.tap().armed());
     REQUIRE(s.view().results.channels.has_value());
     CHECK(s.context().noiseFloorRms > 0.0);
+    CHECK(s.context().noiseFloorRms < fromDb(-60.0)); // 是停顿里的底噪，不是说话声
 
     // 调了增益：旧链路上量的底噪不再留给增益步
     s.reportChange(core::ChangeKind::Gain);
@@ -173,6 +175,7 @@ TEST_CASE("a change reported while a step runs leaves that step's output stale a
     REQUIRE(s.startStep(StepId::Connect) == session::Session::Start::Ok);
     auto x = voice(fs, thr::no_signal::low_flat_window_s - 0.5, 0.1, 6);
     x.resize(static_cast<std::size_t>(fs * (thr::no_signal::low_flat_window_s + 0.5)));
+    mix(x, whiteNoise(x.size(), fromDb(-80.0), 7));
     std::thread audio([&] { pump(s.tap(), x, 1, fs, 1.3); });
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
     REQUIRE(s.running()); // 改动必须落在这一步进行中，否则测的是收尾后的过期

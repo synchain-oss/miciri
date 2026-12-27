@@ -16,7 +16,7 @@ void ZeroWatch::push(const double* samples, std::size_t frames) noexcept
         if (frames_ == 0 && i == 0)
             first_ = x;
         else
-            heard_ = x != first_;
+            heard_ = std::fabs(x - first_) > thr::no_signal::silent_amplitude;
     }
     frames_ += frames;
 }
@@ -45,21 +45,19 @@ NoSignalResult analyseNoSignal(const std::vector<double>& input, double sampleRa
     for (std::size_t i = 0; i < n; ++i)
         samples[i] = dsp::audibleOrZero(input[i]);
 
-    // 末尾连续严格零的长度；整段相同的非零常数（直流）和全零同样处理
+    // 末尾连续零的长度（听不见的样本已经当作 0）；整段相同的非零常数（直流，差别听不见也算相同）和全零同样处理
     std::size_t trailingZeros = 0;
     while (trailingZeros < n && samples[n - 1 - trailingZeros] == 0.0)
         ++trailingZeros;
-    const bool constant = std::all_of(samples.begin(), samples.end(), [&](double x) { return x == samples[0]; });
+    const bool constant = std::all_of(samples.begin(), samples.end(), [&](double x) {
+        return std::fabs(x - samples[0]) <= thr::no_signal::silent_amplitude;
+    });
     result.measures.zeroSeconds = static_cast<double>(trailingZeros) / sampleRate;
 
-    // 只看非零帧的电平：整帧严格零的不算
-    dsp::FrameMeanSquare meter(frameLength);
-    for (double x : samples)
-        meter.add(x);
+    // 只看有声音的帧，电平按原样本算
     std::vector<double> levels;
-    for (double p : meter.frames())
-        if (p > 0.0)
-            levels.push_back(dsp::powerToDb(p));
+    for (double p : dsp::audibleFrames(input, frameLength))
+        levels.push_back(dsp::powerToDb(p));
     if (levels.empty())
     {
         result.measures.maxFrameDbfs = dsp::powerToDb(0.0);

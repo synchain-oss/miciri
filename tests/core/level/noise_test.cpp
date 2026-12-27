@@ -191,4 +191,11 @@ TEST_CASE("strictly zero frames are not a quiet floor: a gated recording keeps i
     const core::DeviceProcessingResult device = core::analyseDeviceProcessing(gated, fs, context);
     CHECK(device.measures.zeroRuns == 3);
     CHECK(device.verdict.detected);
+
+    // 零段里留着前级插件的极小残留（约 -200 dBFS）时，读数不变
+    std::vector<double> residue = gated;
+    mix(residue, whiteNoise(residue.size(), fromDb(-200.0), 43));
+    const core::NoiseResult same = core::analyseNoise(residue, fs);
+    CHECK(same.measures.noiseDbfs == within(r.measures.noiseDbfs, 1e-6));
+    CHECK(same.measures.noiseDbfsA == within(r.measures.noiseDbfsA, 1e-6));
 }

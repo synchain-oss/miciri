@@ -9,6 +9,13 @@
       "note": "wall clock, the only wall-clock threshold; read by the editor timer"
     },
     "strict_zero_window_s": { "value": 1.0, "state": "pending", "source": "规格起始值", "date": null },
+    "silent_amplitude": {
+      "value": 0.00000001,
+      "state": "pending",
+      "source": "工程起始值：24 位转换器的一格约 −138 dBFS；实测旁通的前级插件留下约 −200 dBFS 的残留",
+      "date": null,
+      "note": "about -160 dBFS, below one 24-bit step, so no non-zero sample from a converter counts as zero; samples at or below it count as zero when looking for missing signal, a silent channel, gated runs and silent noise frames; the voice analyses still skip exact zeros only"
+    },
     "low_flat_window_s": {
       "value": 6.0,
       "state": "synthetic",

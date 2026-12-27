@@ -60,6 +60,13 @@ TEST_CASE("channels: one strictly silent channel")
     CHECK(leftSilent.verdict.kind == core::ChannelCase::OneSilent);
     CHECK(leftSilent.verdict.statusL == core::ChannelStatus::Silent);
     CHECK(leftSilent.verdict.analysedChannel == core::AnalysedChannel::Right);
+
+    // 前面的插件留下约 -200 dBFS 的残留：听不见，仍算没有声音
+    const std::vector<double> residue = whiteNoise(sound.size(), fromDb(-200.0), 3);
+    const core::ChannelsResult rightResidue = core::analyseChannels(sound, residue, kFs);
+    CHECK(rightResidue.verdict.kind == core::ChannelCase::OneSilent);
+    CHECK(rightResidue.verdict.statusR == core::ChannelStatus::Silent);
+    CHECK(core::analyseChannels(residue, residue, kFs).verdict.statusL == core::ChannelStatus::Silent);
 }
 
 TEST_CASE("channels: one channel that only carries its floor or a faint crosstalk of the other")

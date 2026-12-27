@@ -509,6 +509,7 @@ public:
         }
         out.signalSeen = best.verdict.state == core::SignalState::Ok;
         out.results.noSignal = best;
+        out.noiseFloorRms = noiseFloor(*louder, best);
         if (*out.signalSeen)
         {
             out.results.bandwidth = voiceBandwidth(*louder, ctx_.sampleRate, core::BandwidthSource::Sentence);
@@ -550,14 +551,33 @@ private:
         return quietFrames_ >= pause ? 0 : std::min({frame, end - seg.frames, pause - quietFrames_});
     }
 
+    // 给增益步平顶容差用的底噪：诊断读数里的 P10。诊断跳过了没有声音的帧，所以从第一帧有声音的开始，
+    // 后面只要还有静音帧（噪声门把停顿关掉了），P10 就是说话声的电平，不当底噪给出去。
+    // 开头的静音不算：可能只是监听开得晚
+    std::optional<double> noiseFloor(const std::vector<double>& x, const core::NoSignalResult& r) const
+    {
+        const auto frame = framesFor(thr::no_signal::frame_ms * 1e-3);
+        const auto heard =
+            std::find_if(x.begin(), x.end(), [](double v) { return core::dsp::audibleOrZero(v) != 0.0; });
+        if (frame == 0 || heard == x.end())
+            return std::nullopt;
+        const auto lead = static_cast<std::size_t>(heard - x.begin()) / frame;
+        if (core::dsp::audibleFrames(x, frame).size() < x.size() / frame - lead)
+            return std::nullopt;
+        return std::sqrt(core::dsp::dbToPower(r.measures.p10FrameDbfs));
+    }
+
     // 用观察窗内的低百分位估计各路底噪，沿用声道检查的分帧、相对门限。
+    // 门限不低于诊断当作没有声音的那条线：噪声门慢慢关上时，低到听不见的尾巴不算还在说话，
+    // 否则窗口一直延长，末尾攒够一段零就成了“信号断了”
     static double activityFloor(const std::vector<double>& samples, std::size_t frame)
     {
         core::dsp::FrameMeanSquare meter(frame);
         for (double x : samples)
             meter.add(core::dsp::finiteOrZero(x));
-        return core::dsp::percentile(meter.frames(), thr::channel_check::floor_percentile) *
-               core::dsp::dbToPower(thr::channel_check::active_over_floor_db);
+        return std::max(core::dsp::percentile(meter.frames(), thr::channel_check::floor_percentile) *
+                            core::dsp::dbToPower(thr::channel_check::active_over_floor_db),
+                        thr::no_signal::silent_amplitude * thr::no_signal::silent_amplitude);
     }
 
     static bool active(const std::vector<double>& samples, std::size_t start, std::size_t end, double floor)
@@ -1262,9 +1282,10 @@ private:
         {
             const double windowPower = vadPower_ / static_cast<double>(vadUsed_);
             const double windowDb = core::dsp::powerToDb(windowPower);
-            // 数字静音的窗（宿主送零、上游噪声门、被归零的 NaN）不更新最安静一窗，否则门限会一直落在绝对下限，
+            // 数字静音的窗（宿主送零、上游噪声门、被归零的
+            // NaN、只有听不见的残留）不更新最安静一窗，否则门限会一直落在绝对下限，
             // 底噪高于绝对下限时之后每一遍都等不到安静。它仍按安静窗计入。
-            if (windowPower > core::dsp::kPowerFloor)
+            if (windowPower > thr::no_signal::silent_amplitude * thr::no_signal::silent_amplitude)
                 quietestVadDb_ = std::min(quietestVadDb_, windowDb);
             else
                 sawDigitalSilence_ = true;
