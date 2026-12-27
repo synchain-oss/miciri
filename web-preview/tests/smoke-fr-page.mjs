@@ -129,7 +129,13 @@ try {
     await scan("接通页（话筒菜单）", { popup: true });
     await click('[data-part="mic-button"]');
     await sleep(150);
-    for (const sig of ["very-low-noise", "no-callback", "all-zero-from-start", "all-zero-after-signal"]) {
+    for (const sig of [
+        "very-low-noise",
+        "near-silence",
+        "no-callback",
+        "all-zero-from-start",
+        "all-zero-after-signal",
+    ]) {
         await mutate(`s.connect.signalState = ${JSON.stringify(sig)}; s.connect.callbackAgeSec = 3;`);
         await sleep(450);
         await scan(`接通页（${sig}）`);

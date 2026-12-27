@@ -302,14 +302,16 @@ Miciri cannot read your DAW's monitoring or arm state, so these hints always say
 | No audio callbacks for about 2 seconds | Monitoring may be off, or the plug-in may be asleep or bypassed |
 | Audio arrives but is silent from the start (exactly zero, or only a residue below about −160 dBFS) | Monitoring may be off, the track may not be armed, or the wrong input is selected |
 | Signal was there, then silence (as above) | The sound may have been muted, a noise gate may have closed, or the host may have stopped |
+| Audio arrives, but there is almost no sound (even the loudest moment of the check is below about −80 dBFS) | The microphone may be disconnected, phantom power may be off, or the mic gain may be at its lowest; or you were simply not speaking during the check |
 | Very low noise that does not rise when you speak | The path works, but the microphone may be disconnected, phantom power may be off, or the gain may be at zero |
 | Only one channel on a stereo track | The recording may only land on one side: use a mono track, or check the input |
 | The two channels are opposite in phase | The two channels carry the same voice but one is inverted; a mono mix-down could cancel. Check the cable and the interface's phase switch |
 
-The very-low-noise case cannot be told apart from a very quiet room with nobody speaking, so it only says "possibly" and
-the button that moves on from the Connect page ("Next: Mic direction (optional)", or "Start the gain test" with a headset) stays usable. When no audio callbacks arrive, when the input is silent from the start, or when a signal was
-there and then went silent, the button is locked until sound arrives; "Start" on the other steps is locked as well,
-with "Back to Connect" next to it.
+The almost-no-sound and very-low-noise cases cannot be told apart from a very quiet room with nobody speaking, so they only say "possibly".
+With very low noise, the button that moves on from the Connect page ("Next: Mic direction (optional)", or "Start the gain test" with a headset) stays usable.
+With almost no sound it is locked until sound arrives, just as when no audio callbacks arrive, when the input is silent from the start, or when a signal was
+there and then went silent. If you were simply not speaking, press "Check again" and read the example sentence aloud.
+While the button is locked, "Start" on the other steps is locked as well, with "Back to Connect" next to it.
 If sound comes back after such a check, the page says so and asks you to press "Check again"; the button unlocks once that check
 hears you.
 

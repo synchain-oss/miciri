@@ -148,6 +148,8 @@ export default {
         "flow.dg.nocb.b": "已经约 {sec} 秒没有收到音频。可能没开监听，或者插件被宿主休眠了。",
         "flow.dg.zero.t": "没有检测到信号",
         "flow.dg.zero.b": "收到了音频，但没有检测到信号。可能没开监听、轨道没 arm，或者输入选错了。",
+        "flow.dg.near.b":
+            "收到了音频，但几乎没有声音。话筒可能没连接，幻象电源可能没开，或者话筒增益可能在最低。如果刚才没有说话，请重新检测并朗读例句。",
         "flow.dg.zero2.t": "信号已结束传输",
         "flow.dg.zero2.b": "信号中断。可能被静音了、被门限干扰，或者宿主停了。",
         "flow.dg.back.t": "已检测到声音",
@@ -682,6 +684,8 @@ export default {
         "flow.dg.zero.t": "No signal detected",
         "flow.dg.zero.b":
             "Audio is arriving, but no signal was detected. Monitoring may be off, the track may not be armed, or the wrong input may be selected.",
+        "flow.dg.near.b":
+            "Audio is arriving, but there is almost no sound. The mic may be unplugged, phantom power may be off, or the mic gain may be at its lowest. If you were not speaking, please check again and read the example sentence aloud.",
         "flow.dg.zero2.t": "Signal transmission has ended",
         "flow.dg.zero2.b":
             "The signal was interrupted. The input may be muted, disturbed by a gate threshold, or the host may have stopped.",
@@ -1257,6 +1261,8 @@ export default {
         "flow.dg.zero.t": "Aucun signal détecté",
         "flow.dg.zero.b":
             "L’audio arrive, mais aucun signal n’a été détecté. L’écoute de contrôle est peut-être désactivée, la piste n’est peut-être pas armée, ou la mauvaise entrée est sélectionnée.",
+        "flow.dg.near.b":
+            "L’audio arrive, mais il n’y a presque aucun son. Le micro est peut-être débranché, l’alimentation fantôme coupée, ou le gain du micro au minimum. Si vous ne parliez pas, vérifiez à nouveau en lisant la phrase d’exemple à voix haute.",
         "flow.dg.zero2.t": "La transmission du signal est terminée",
         "flow.dg.zero2.b":
             "Le signal a été interrompu. L’entrée est peut-être coupée, perturbée par le seuil d’une noise gate, ou l’hôte s’est peut-être arrêté.",

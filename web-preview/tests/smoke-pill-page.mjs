@@ -6,7 +6,7 @@
 //   ② 药丸的左缘与卡头标签（“输入”）的文字之间留得出空隙，不压住；
 //   ③ 药丸的字高不超过一行（不折行）；
 //   ④ 页上每个药丸（左栏的、连接页右侧“请出声测试话筒”那种）都在所在面板的内容区里，不顶进面板的内边距。
-// 状态：等待（idle）、没收到音频、全零、极低噪声、信号正常（单声道）、立体声只有左或右一个声道有声音、两个声道相位相反。
+// 状态：等待（idle）、没收到音频、全零、极低噪声、几乎没有声音、信号正常（单声道）、立体声只有左或右一个声道有声音、两个声道相位相反。
 // 没有浏览器时整套跳过（退出码 2），不是通过。
 //
 // 用法：node web-preview/tests/smoke-pill-page.mjs [仓库根]
@@ -113,6 +113,7 @@ const STATES = [
     ["no-callback", `s.connect.signalState = "no-callback"; s.connect.callbackAgeSec = 3;`],
     ["all-zero", `s.connect.signalState = "all-zero-from-start"; s.connect.callbackAgeSec = 3;`],
     ["very-low-noise", `s.connect.signalState = "very-low-noise"; s.connect.callbackAgeSec = 3;`],
+    ["near-silence", `s.connect.signalState = "near-silence"; s.connect.callbackAgeSec = 3;`],
     ["ok-mono", `s.connect.signalState = "ok"; s.device.layout = "mono"; s.connect.channelPrompt = "none";`],
     [
         "one-left",

@@ -18,6 +18,10 @@ struct NoSignalContext
     // 观察窗之前（同一次接通里）是否听到过信号：区分“从一开始全零”与“之前有信号后来全零”
     bool signalSeenBefore = false;
 };
+// 最响一帧（no_signal.frame_ms）去掉直流之后的电平（dBFS），没有声音时是 -300。有的声卡带着比底噪高得多的直流偏移，
+// NoSignalMeasures 里的帧电平把它算在内；这里每帧减掉自己的平均值，只剩听得见的部分，人声不受影响。
+// 无信号的判定用它，读数不用。
+double loudestFrameDbfs(const std::vector<double>& samples, double sampleRate);
 // samples 是用户被要求说话之后的观察窗，单声道。“没有回调”由墙钟判断，不在这里。
 NoSignalResult analyseNoSignal(const std::vector<double>& samples, double sampleRate, const NoSignalContext& ctx = {});
 

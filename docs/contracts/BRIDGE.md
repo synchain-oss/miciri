@@ -86,6 +86,9 @@ status: frozen
   时长达到 `no_signal.strict_zero_window_s` 秒，就停测。倒数、待开始和点击保护丢掉的样本不算；阶段重来、回到上一段
   或重测时丢掉的样本里有信号，这些样本和丢掉的段都不算（丢掉的也全是静音时照样算进去）。接通观察和测量步都把
   幅度不超过 `no_signal.silent_amplitude`（约 −160 dBFS）的样本当作 0。之前接通时听到过信号是 `all-zero-after-signal`，否则是 `all-zero-from-start`。
+  接通观察里末尾全 0、前面有过信号也是 `all-zero-after-signal`；前面最响也低于 `no_signal.near_silence_dbfs` 的不算有过信号。
+  整个观察窗不是全 0，但最响一帧去掉直流后低于 `no_signal.near_silence_dbfs`（−80 dBFS）时是 `near-silence`（追加的取值，
+  见 `docs/contract-changes/20261227-near-silence.md`）：和全零一样算没有信号，界面锁住开始；只由接通观察给出，测量步不因此停测。
   `noiseDbfs` 是帧电平的 P10，`allZero` 表示全 0 达到上述时长且没有正常信号。还没有诊断时 `signalState` 是 `waiting`、`noiseDbfs` 是 `null`。
 - `steps`：键是 `ENUM_STEP_ID`，值有 `SNAPSHOT_STEP` 的字段；`status` 取 `ENUM_STEP_STATUS`，`invalidReason` 取 `ENUM_RETEST_REASON`。
   全零停测按取消处理，恢复这一步开始前的状态，不写新的 `invalidReason`。这一步的结果、上次结果、证据、`runs` 和 `doneAtMs` 不变，

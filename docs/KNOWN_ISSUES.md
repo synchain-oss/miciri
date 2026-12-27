@@ -137,17 +137,26 @@ once a manual test confirms it.
 
 ## 没有信号和很安静分不开
 
-话筒没接好、幻象电源没开、增益为零时，插件收到的是极低的噪声；房间很安静又没人说话时，信号看起来也一样。两种情况在信号上分不开，
-所以这一种提示只写“可能”，连接页往下走的按钮（“下一步：指向（可选）”，耳机麦时是“开始增益测试”）不锁，可以照常往下测。
-完全没收到音频、收到的全是零、先有声音后变成全零这三种情形分得清：这时按钮会锁住，直到收到声音。
+话筒没接好、幻象电源没开、增益在最低时，插件收到的是极低的噪声；房间很安静又没人说话时，信号看起来也一样。两种情况在信号上分不开，
+所以提示只写“可能”。
+检测时最响也低于约 −80 dBFS（按 100 毫秒的平均电平），连接页就写“没有检测到信号”，往下走的按钮（“下一步：指向（可选）”，耳机麦时是“开始增益测试”）锁住。
+话筒正常、房间安静，但检测时没人说话，也可能看到它：点“重新检测”，把例句读出来就行，正常说话比这条线响得多。
+比它响、但仍低于约 −70 dBFS，说话也不上升的，写“信号极低”，按钮不锁，可以照常往下测。
+完全没收到音频、收到的全是零、先有声音后变成全零这三种情形分得清：这时按钮也会锁住，直到收到声音。
 “全是零”也包括低于约 −160 dBFS 的残留：轨道上前面的插件即使旁通，也可能留下这样听不见的声音。
 
 ## No signal and a very quiet room look the same
 
-A microphone that is not connected, a missing phantom power or a gain at zero gives the plug-in a very low noise; so does a very
-quiet room with nobody speaking. The two cannot be told apart from the signal, so that hint only says "possibly" and the button that moves on from the Connect page ("Next: Mic direction (optional)", or "Start the gain test" with a headset) is not
-locked: you can carry on testing as usual. When no audio arrives at all, when everything received is exactly zero, or when the
-signal was there and then turned exactly zero, the case is clear and the button is locked until sound arrives. "Exactly zero"
+A microphone that is not connected, a missing phantom power or a gain at its lowest gives the plug-in a very low noise; so does a very
+quiet room with nobody speaking. The two cannot be told apart from the signal, so these hints only say "possibly".
+When even the loudest moment of the check stays below about −80 dBFS (average level over 100 ms), the Connect page says "No signal detected" and
+locks the button that moves on ("Next: Mic direction (optional)", or "Start the gain test" with a headset). You can also see this with a
+working microphone in a quiet room if nobody spoke during the check: press "Check again" and read the example sentence aloud. Normal
+speech is far above that line.
+When the level is above it but still below about −70 dBFS and does not rise as you speak, the page says "Very low signal" and the button
+is not locked: you can carry on testing as usual.
+When no audio arrives at all, when everything received is exactly zero, or when the
+signal was there and then turned exactly zero, the case is clear, and the button is locked as well until sound arrives. "Exactly zero"
 includes a residue below about −160 dBFS, which another plug-in earlier on the track can leave even when it is bypassed.
 
 ## 没有增益结果时，拍手前的小声音可能算成一下

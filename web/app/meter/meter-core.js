@@ -74,9 +74,18 @@ export function targetZone(bands) {
     return { lo: bands.tpQuietDbfs, hi: bands.tpLoudDbfs };
 }
 
-/** 真峰值高过它（dBTP）才算“有声音”；听到之后，电平一直停在刻度地板满这么久（ms）才算又没有了。 */
+/** 响过它（dBTP）才算“有声音”；听到之后，电平一直停在刻度地板满这么久（ms）才算又没有了。 */
 const HEARD_DBTP = -60;
 const HEARD_LOST_MS = 3000;
+
+/**
+ * 一个声道上除了直流还有多响：真峰值减去同一段的均方根（按幅度减）。声卡恒定的直流两个读数一样大，减完只剩叠在上面的声音；
+ * 没有直流的说话声只比真峰值低几 dB，稳定的单音低约 11 dB。检测的结论不算直流，这里也不能算，否则偏移大的声卡一测完就成了“已检测到声音”。
+ */
+function soundDb(peakDb, rmsDb) {
+    const amp = (db) => (Number.isFinite(db) ? 10 ** (db / 20) : 0);
+    return 20 * Math.log10(Math.max(0, amp(peakDb) - amp(rmsDb)));
+}
 
 /**
  * 上次检测没有信号之后，电平表上现在有没有声音。只看电平事件，不改检测结论：插件只在用户点了按钮之后才检测。
@@ -85,14 +94,14 @@ const HEARD_LOST_MS = 3000;
  * @param {object|null} meters miciri.meters 的载荷
  */
 export function liveSound(prev, meters, nowMs) {
-    const pk = Math.max(...[meters?.peakDbfsL, meters?.peakDbfsR].map((v) => (Number.isFinite(v) ? v : FLOOR)));
+    const db = Math.max(soundDb(meters?.peakDbfsL, meters?.levelDbfsL), soundDb(meters?.peakDbfsR, meters?.levelDbfsR));
     const heard = !!prev?.heard;
-    if (pk > (heard ? FLOOR : HEARD_DBTP)) return { heard: true, atMs: nowMs };
+    if (db > (heard ? FLOOR : HEARD_DBTP)) return { heard: true, atMs: nowMs };
     return heard && nowMs - prev.atMs < HEARD_LOST_MS ? prev : { heard: false, atMs: nowMs };
 }
 
 /**
- * 信号状态药丸。优先级：没收到音频或全零（红）> 信号极低（琥珀）> 等你出声（灰）> 声道提示（琥珀，可点）> 信号正常（绿）。
+ * 信号状态药丸。优先级：没收到音频、全零或几乎没有声音（红）> 信号极低（琥珀）> 等你出声（灰）> 声道提示（琥珀，可点）> 信号正常（绿）。
  * heard 是电平表上现在有声音（liveSound）：上次检测是红色时不再写“无信号”，换成琥珀的“检测到信号”，结论仍等用户重新检测。
  * @returns {{tone: string, key: string, act: boolean, ch: "left"|"right"|null}}
  */
@@ -100,12 +109,17 @@ export function signalPill(state, heard = false) {
     const c = (state && state.connect) || {};
     const stereo = state && state.device && state.device.layout === "stereo";
     const back = { tone: "amber", key: "sig.back", act: false, ch: null, pulse: false };
-    if (heard && ["no-callback", "all-zero-from-start", "all-zero-after-signal"].includes(c.signalState)) return back;
+    if (
+        heard &&
+        ["no-callback", "all-zero-from-start", "all-zero-after-signal", "near-silence"].includes(c.signalState)
+    )
+        return back;
     switch (c.signalState) {
         case "no-callback":
             return { tone: "red", key: "sig.nocb", act: false, ch: null, pulse: false };
         case "all-zero-from-start":
         case "all-zero-after-signal":
+        case "near-silence":
             return { tone: "red", key: "sig.zero", act: false, ch: null, pulse: false };
         case "very-low-noise":
             return { tone: "amber", key: "sig.low", act: false, ch: null, pulse: false };
