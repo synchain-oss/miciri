@@ -287,6 +287,27 @@ TEST_CASE("the meter reads the true peak between samples", "[plugin]")
     }
 }
 
+TEST_CASE("a constant DC offset reads the same as a peak and as a level", "[plugin]")
+{
+    // 界面拿真峰值减均方根，分开直流和叠在上面的声音，所以恒定的直流两个读数必须一样
+    for (double rate : {48000.0, 192000.0})
+    {
+        CAPTURE(rate);
+        MiciriProcessor p;
+        configure(p, 1, 256, rate);
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> buffer(1, 256);
+        for (int block = 0; block < 4; ++block)
+        {
+            juce::FloatVectorOperations::fill(buffer.getWritePointer(0), -0.1f, 256);
+            p.processBlock(buffer, midi);
+        }
+        const auto m = p.readMeters(0);
+        CHECK(m.levelDbfs[0] == Catch::Approx(-20.0).margin(1e-4));
+        CHECK(m.peakDbfs[0] == Catch::Approx(m.levelDbfs[0]).margin(1e-4));
+    }
+}
+
 TEST_CASE("the interpolation factor follows the sample rate: 4x up to 96 kHz, 2x above", "[plugin]")
 {
     // 四分之一采样率的正弦、相位 45 度：样本全是 ±0.707 A。两倍插值的点正好落在波峰上（读到 A），四倍也读到 A；

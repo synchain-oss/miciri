@@ -26,6 +26,7 @@ TEST_CASE("thresholds keep their bands in order")
     CHECK(thr::direct_ratio::direct_window_start_ms < thr::direct_ratio::direct_window_end_ms);
 
     CHECK(thr::no_signal::abs_dbfs < 0.0);
+    CHECK(thr::no_signal::near_silence_dbfs < thr::no_signal::abs_dbfs);
     CHECK(thr::no_signal::strict_zero_window_s < thr::no_signal::low_flat_window_s);
     // 低于 24 位的一格：声卡给的非零样本都不当作 0，设备处理判 16 位格点的容差也认不错 24 位的样本。
     // 又比实测的插件残留（约 -200 dBFS）高出 20 dB 以上

@@ -80,13 +80,19 @@
 ### 无信号与声道检查
 
 - **无信号。** 按 100 ms 帧看电平：没有回调（编辑器的定时器按墙钟判断，不进分析）、从一开始全零、之前有信号后来全零、
-  极低且说话时电平不上升。整段同一个直流值按全零算。
+  几乎没有声音、极低且说话时电平不上升。整段同一个直流值按全零算。
   幅度不超过 `no_signal.silent_amplitude`（约 −160 dBFS）的样本当作 0：轨道上前面的插件即使旁通，也可能留下约 −200 dBFS 的残留，
   它不是 0，但不可能来自声卡。这条线低于 24 位的一格（约 −138 dBFS），声卡给的非零样本都算有声音；
   也低于噪声门、降噪在停顿里常留下的电平，说完停几秒不会被当成信号断了。
   声道检查的“一个声道全零”、设备降噪的零段、拍手里的零段、底噪跳过的零帧、录音时判断读完没有，用同一条规则。
   带宽、喷麦、齿音、口水音和参考句不用它，仍只跳过真正的数字零。
-  测量步（增益、安静、房间、位置、指向）收完至少一段后，分析的那个声道从头到尾全零或同一个直流值也按全零停测。
+  几乎没有声音：“连接”这一步的整个观察窗里，最响一帧的平均电平低于 `no_signal.near_silence_dbfs`（−80 dBFS），起伏多大都算。
+  话筒没接、幻象电源没开、增益在最低时是这样，安静的房间里没人说话也可能是这样，所以提示没有检测到信号，正文请刚才没说话的用户重测。
+  按平均电平判，不按峰值：空输入的峰值比平均电平高十几 dB。每帧先减掉自己的平均值再比：有的声卡带着比底噪高得多的直流偏移。
+  极低不上升的电平和起伏、立体声轨上看哪个声道有声音，也按去掉直流后的电平算。快照里的读数（最响一帧、P10、起伏）仍按原样本算。
+  窗口末尾是全零、前面最响也低于这条线时按从一开始全零算，不说成信号断了。
+  测量步（增益、安静、房间、位置、指向）收完至少一段后，分析的那个声道从头到尾全零或同一个直流值也按全零停测；
+  低电平不停测，安静步读到 −90 dBFS 的底噪是正常结果。
   文案一律写“可能”，因为插件看不到宿主的监听与布防状态。
 - **声道检查。** 只在立体声轨上做，不拦测试。20 ms 帧，每个声道的底噪取帧功率的 P5；“差”（L−R）与“和”（L+R）都和两个声道的底噪之和比。
   按这个顺序判：一个声道全零、一个声道明显更响、两个声道相位相反、两个声道相同、真立体声。分析哪个声道由界面里的选择决定，不把两个声道相加。
@@ -270,7 +276,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 
 <!-- prettier-ignore-start -->
 <!-- thresholds:begin 以下由 scripts/gen-algorithms.mjs 按 thresholds.json 生成，不要手改 -->
-共 614 项，分 21 组：合成验证 235 项、待标定 372 项、实录标定 7 项。
+共 615 项，分 21 组：合成验证 235 项、待标定 373 项、实录标定 7 项。
 
 ### `no_signal`
 
@@ -279,6 +285,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 | `no_callback_s` | 2 | 待标定 | 规格起始值 | wall clock, the only wall-clock threshold; read by the editor timer |
 | `strict_zero_window_s` | 1 | 待标定 | 规格起始值 |  |
 | `silent_amplitude` | 1e-8 | 待标定 | 工程起始值：24 位转换器的一格约 −138 dBFS；实测旁通的前级插件留下约 −200 dBFS 的残留 | about -160 dBFS, below one 24-bit step, so no non-zero sample from a converter counts as zero; samples at or below it count as zero when looking for missing signal, a silent channel, gated runs and silent noise frames; the voice analyses still skip exact zeros only |
+| `near_silence_dbfs` | -80 | 待标定 | 维护者决定：低于它直接说没有检测到信号。维护者的实录里，6 秒内最响一帧：话筒增益最低且没开幻象电源约 −116 dBFS；增益较高的空输入约 −80 到 −82 dBFS，增益再高 2.5 dB 就在线以上；话筒正常但没人说话，随增益从约 −86 到 −59 dBFS；说话时高于 −50 dBFS。还缺别的声卡 | loudest 100 ms frame of the connect window with its DC removed, mean level and not peak; an empty input can still peak at -68 dBFS |
 | `low_flat_window_s` | 6 | 合成验证 2026-11-02 | 合成验证 | observation window after the user is asked to speak |
 | `connect_tail_s` | 0.3 | 待标定 | 维护者规格 |  |
 | `connect_pause_s` | 0.4 | 待标定 | 维护者规格 |  |

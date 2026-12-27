@@ -16,6 +16,13 @@
       "date": null,
       "note": "about -160 dBFS, below one 24-bit step, so no non-zero sample from a converter counts as zero; samples at or below it count as zero when looking for missing signal, a silent channel, gated runs and silent noise frames; the voice analyses still skip exact zeros only"
     },
+    "near_silence_dbfs": {
+      "value": -80.0,
+      "state": "pending",
+      "source": "维护者决定：低于它直接说没有检测到信号。维护者的实录里，6 秒内最响一帧：话筒增益最低且没开幻象电源约 −116 dBFS；增益较高的空输入约 −80 到 −82 dBFS，增益再高 2.5 dB 就在线以上；话筒正常但没人说话，随增益从约 −86 到 −59 dBFS；说话时高于 −50 dBFS。还缺别的声卡",
+      "date": null,
+      "note": "loudest 100 ms frame of the connect window with its DC removed, mean level and not peak; an empty input can still peak at -68 dBFS"
+    },
     "low_flat_window_s": {
       "value": 6.0,
       "state": "synthetic",

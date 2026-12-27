@@ -44,7 +44,8 @@ namespace miciri::core
     X(NoCallback, "no-callback")                   \
     X(AllZeroFromStart, "all-zero-from-start")     \
     X(AllZeroAfterSignal, "all-zero-after-signal") \
-    X(VeryLowNoise, "very-low-noise")
+    X(VeryLowNoise, "very-low-noise")              \
+    X(NearSilence, "near-silence")
 MICIRI_DEFINE_ENUM(SignalState, MICIRI_ENUM_SignalState)
 
 // 声道布局与声道检查

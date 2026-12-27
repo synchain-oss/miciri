@@ -23,6 +23,7 @@ Tone toneOf(const NoSignalVerdict& v)
     case SignalState::NoCallback:
     case SignalState::AllZeroFromStart:
     case SignalState::AllZeroAfterSignal:
+    case SignalState::NearSilence:
         return Tone::Red; // 主按钮禁用
     }
     return Tone::None;

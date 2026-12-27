@@ -490,20 +490,15 @@ public:
     StepOutput finish() override
     {
         StepOutput out;
-        const core::NoSignalContext nctx{ctx_.signalSeenBefore};
-        const auto* louder = &left_;
-        auto best = core::analyseNoSignal(left_, ctx_.sampleRate, nctx);
+        // 无信号看有声音的那一路：取最响一帧更高的那一路。比的是去掉直流之后的电平，
+        // 否则没声音但直流偏移大的一路会盖过正在说话的那一路
+        const double fs = ctx_.sampleRate;
+        const bool rightLouder = ctx_.stereo && core::loudestFrameDbfs(right_, fs) > core::loudestFrameDbfs(left_, fs);
+        const auto* louder = rightLouder ? &right_ : &left_;
+        const auto best = core::analyseNoSignal(*louder, fs, {ctx_.signalSeenBefore});
         analysed();
         if (ctx_.stereo)
         {
-            // 无信号看有声音的那一路：取最响一帧更高的那一路
-            auto other = core::analyseNoSignal(right_, ctx_.sampleRate, nctx);
-            analysed();
-            if (other.measures.maxFrameDbfs > best.measures.maxFrameDbfs)
-            {
-                best = other;
-                louder = &right_;
-            }
             out.results.channels = core::analyseChannels(left_, right_, ctx_.sampleRate);
             analysed();
         }

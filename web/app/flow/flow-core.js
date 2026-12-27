@@ -136,7 +136,7 @@ export function visibleSteps(state) {
 /**
  * 步骤条与摘要卡用的五态：todo、current、done、stale、fail。current 由调用方按当前页覆盖。
  * 接通只看此刻的信号判断，不看步骤状态：接通观察每做完一轮都记 done，不管听到的是什么。
- * 信号正常或只是极低（琥珀，不挡“开始”）算通过；没收到音频、全零是 fail；还没听到声音是 todo。
+ * 信号正常或只是极低（琥珀，不挡“开始”）算通过；没收到音频、全零、几乎没有声音是 fail；还没听到声音是 todo。
  */
 export function stepState(state, id) {
     if (id === "connect") {
@@ -617,7 +617,18 @@ const DIAG = {
             ["flow.dg.l.smp", "flow.dg.v.zero2"],
         ],
     },
-    // 上次检测是上面三种红色之一，电平表上现在有声音：不替用户下结论，请重新检测；测过之前不能往下走
+    // 收到的不是零，但整轮最响也低到不算信号：和全零同一个标题，一样锁住；也可能只是没人说话，所以正文请用户重测
+    near: {
+        tone: "red",
+        icon: "alert",
+        t: "flow.dg.zero.t",
+        b: "flow.dg.near.b",
+        seen: [
+            ["flow.dg.l.cb", "flow.dg.v.normal"],
+            ["flow.dg.l.lvl", "flow.dg.v.nosig"],
+        ],
+    },
+    // 上次检测是上面几种红色之一，电平表上现在有声音：不替用户下结论，请重新检测；测过之前不能往下走
     back: {
         tone: "amber",
         icon: "info",
@@ -656,6 +667,7 @@ const SIGNAL_MODE = {
     "all-zero-from-start": "zero",
     "all-zero-after-signal": "zero2",
     "very-low-noise": "lownoise",
+    "near-silence": "near",
 };
 /** 声道行的值词条：按每一路的判定。 */
 const CHANNEL_VALUE = {

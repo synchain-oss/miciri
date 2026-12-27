@@ -98,6 +98,9 @@ TEST_CASE("result contract: names, plain measures and tone mapping")
     checkNames(kSpectrumToneNames);
 
     CHECK(toString(SignalState::AllZeroAfterSignal) == "all-zero-after-signal");
+    // 工程里按序号存：追加的取值在末尾，原来的序号不变
+    CHECK(static_cast<int>(SignalState::VeryLowNoise) == 5);
+    CHECK(static_cast<int>(SignalState::NearSilence) == 6);
     CHECK(toString(ChannelPrompt::OneSilentHost) == "one-silent-host");
 
     // 置信度：可信不带原因，再测必须带原因
@@ -110,8 +113,9 @@ TEST_CASE("result contract: names, plain measures and tone mapping")
     CHECK(!isConsistent(Confidence{Reliability::Retest, RetestReason::None}));
     CHECK(!isConsistent(Confidence{Reliability::Trusted, RetestReason::Overflow}));
 
-    // 无信号：没收到音频三种是红（主按钮禁用），底噪极低是琥珀（主按钮可点）
-    for (auto s : {SignalState::NoCallback, SignalState::AllZeroFromStart, SignalState::AllZeroAfterSignal})
+    // 无信号：没收到音频三种与几乎没有声音是红（主按钮禁用），底噪极低是琥珀（主按钮可点）
+    for (auto s : {SignalState::NoCallback, SignalState::AllZeroFromStart, SignalState::AllZeroAfterSignal,
+                   SignalState::NearSilence})
         CHECK(toneOf(NoSignalVerdict{s}) == Tone::Red);
     CHECK(toneOf(NoSignalVerdict{SignalState::VeryLowNoise}) == Tone::Amber);
     CHECK(toneOf(NoSignalVerdict{SignalState::Ok}) == Tone::Green);

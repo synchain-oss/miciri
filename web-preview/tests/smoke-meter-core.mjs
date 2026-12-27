@@ -229,6 +229,29 @@ run.eq(top[3], TUBE_PAD + ratio(-57) * (TUBE - 2 * TUBE_PAD), "离得远的标�
     run.eq(s.heard, false, "连续 3 秒落在地板：又没有了");
     run.eq(liveSound(null, { peakDbfsL: -80, peakDbfsR: -20 }, 0).heard, true, "只有右声道有声音也算");
     run.eq(liveSound(null, null, 0).heard, false, "没有电平事件时没有声音");
+
+    // 声卡恒定的直流不是声音：真峰值和均方根一样高。直流上叠着说话声仍要听得到，说完又回到没有声音
+    const amp = (db) => 10 ** (db / 20);
+    const over = (dc, peak, rms) => ({
+        peakDbfsL: 20 * Math.log10(amp(dc) + amp(peak)),
+        levelDbfsL: 10 * Math.log10(amp(dc) ** 2 + amp(rms) ** 2),
+        peakDbfsR: null,
+        levelDbfsR: -80,
+    });
+    for (const dc of [-94.3, -60, -40, -20]) {
+        const idle = over(dc, -88, -100);
+        let d = null;
+        for (let ms = 0; ms <= 20000; ms += 50) d = liveSound(d, idle, ms);
+        run.eq(d.heard, false, `直流 ${dc} dBFS：只有直流和底噪，不算有声音`);
+        d = liveSound(d, over(dc, -30, -45), 20050);
+        run.eq(d.heard, true, `直流 ${dc} dBFS：叠着说话声，算有声音`);
+        run.eq(liveSound(d, idle, 23050).heard, false, `直流 ${dc} dBFS：说完满 3 秒，又没有了`);
+    }
+    run.eq(
+        liveSound(null, { peakDbfsL: -20, levelDbfsL: -20, peakDbfsR: -30, levelDbfsR: -45 }, 0).heard,
+        true,
+        "左声道只有直流、右声道有声音：算有声音",
+    );
 }
 
 // 绕开目标区的标签（−12..−6，中心 −9 dBFS，半高 17 px）：标签中心不落进它上下各加半个 LABEL_GAP 的范围

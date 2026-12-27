@@ -361,6 +361,38 @@ TEST_CASE("a no-signal stop keeps earlier results and flips the connect diagnosi
     sameEvidence(s, restored);
 }
 
+TEST_CASE("a connect check that heard almost nothing is a no-signal diagnosis, and reads back as it was")
+{
+    session::Session s;
+    s.prepare(kFs, 1);
+    const auto connect = [&](const std::vector<double>& x) {
+        SessionTestAccess::complete(s, StepId::Connect, run(StepId::Connect, x, s.context()));
+        return JsonReader(session::snapshotJson(s.view())).parse();
+    };
+    const auto dead =
+        whiteNoise(static_cast<std::size_t>((thr::no_signal::low_flat_window_s + 0.5) * kFs), fromDb(-90.0), 5);
+    const auto check = [](const JsonNode& j) {
+        CHECK(j["connect"]["signalState"].text == "near-silence");
+        CHECK_FALSE(j["connect"]["allZero"].flag);
+        CHECK(j["results"]["noSignal"]["tone"].text == "red");
+        REQUIRE_FALSE(j["fixes"].items.empty());
+        CHECK(j["fixes"].items.front().text == "no-signal");
+    };
+    check(connect(dead));
+    CHECK_FALSE(s.context().signalSeenBefore);
+
+    session::Session restored;
+    restored.restore(s.save());
+    CHECK(comparable(restored, core::MicType::Dynamic) == comparable(s, core::MicType::Dynamic));
+    check(JsonReader(session::snapshotJson(restored.view())).parse());
+
+    // 听到过信号之后再测，仍是几乎没有声音，不说成信号断了；以前听到过的记录留着
+    connect(voice(kFs, thr::no_signal::low_flat_window_s + 0.5, 0.1, 5));
+    CHECK(s.context().signalSeenBefore);
+    check(connect(dead));
+    CHECK(s.context().signalSeenBefore);
+}
+
 TEST_CASE("a state with every step done reads back into a new session with the same snapshot and evidence")
 {
     session::Session a;
@@ -1617,10 +1649,16 @@ TEST_CASE("an enum value or a header flag this version does not know means a new
     const Bytes rslt{0, static_cast<std::uint8_t>(session::Section::Gain), 0,
                      static_cast<std::uint8_t>(core::Reliability::Retest),
                      static_cast<std::uint8_t>(core::enumCount(core::RetestReason{}))};
+    // 没有这个取值的版本读到追加的信号状态，走的也是这条路
+    Bytes signal{0, static_cast<std::uint8_t>(session::Section::NoSignal), 0,
+                 static_cast<std::uint8_t>(core::Reliability::Trusted), 0};
+    signal.resize(signal.size() + 4 * 8, 0); // 四个读数
+    signal.push_back(static_cast<std::uint8_t>(core::enumCount(core::SignalState{})));
     Bytes flagged = small;
     put32(flagged, 8, 2);
-    for (const Bytes& newer : {withChunk(small, "STEP", step), withChunk(small, "SESS", sess),
-                               withChunk(small, "EVID", evid), withChunk(small, "RSLT", rslt), flagged})
+    for (const Bytes& newer :
+         {withChunk(small, "STEP", step), withChunk(small, "SESS", sess), withChunk(small, "EVID", evid),
+          withChunk(small, "RSLT", rslt), withChunk(small, "RSLT", signal), flagged})
     {
         session::SavedState out;
         CHECK(session::state::decode(newer.data(), newer.size(), out) == session::state::Read::Newer);

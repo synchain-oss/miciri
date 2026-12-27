@@ -128,7 +128,7 @@ run.eq(
     "quiet",
     "信号极低（不挡开始）也算通过：落在第一个没做完的步骤",
 );
-for (const bad of ["all-zero-from-start", "all-zero-after-signal", "no-callback", "waiting"]) {
+for (const bad of ["all-zero-from-start", "all-zero-after-signal", "near-silence", "no-callback", "waiting"]) {
     run.eq(flow.initialView(sig(snap(), bad)), "connect", `接通做完一轮但信号是 ${bad}：再开窗落在接通页`);
     run.eq(
         flow.initialView(sig(done(snap(), ["gain", "quiet"]), bad)),
@@ -140,7 +140,7 @@ const connectState = (signalState, connectStatus) => flow.stepState(sig(snap(), 
 run.eq(connectState("ok"), "done", "步骤条：信号正常的接通打勾");
 run.eq(connectState("very-low-noise"), "done", "步骤条：信号极低也算通过");
 run.eq(connectState("ok", "idle"), "done", "步骤条：信号正常就算通过，不看接通步自己的状态");
-for (const bad of ["all-zero-from-start", "all-zero-after-signal", "no-callback"])
+for (const bad of ["all-zero-from-start", "all-zero-after-signal", "near-silence", "no-callback"])
     run.eq(connectState(bad), "fail", `步骤条：${bad} 是失败，不打勾`);
 run.eq(connectState("waiting", "idle"), "todo", "步骤条：还没听到声音是未做");
 run.eq(
@@ -159,6 +159,7 @@ run.eq(connectSum("all-zero-from-start"), ["flow.dg.zero.t"], "接通摘要：�
 run.eq(connectSum("all-zero-after-signal"), ["flow.dg.zero2.t"], "接通摘要：先有后零");
 run.eq(connectSum("no-callback"), ["flow.dg.nocb.t"], "接通摘要：没收到音频");
 run.eq(connectSum("very-low-noise"), ["flow.dg.low.t"], "接通摘要：信号极低");
+run.eq(connectSum("near-silence"), ["flow.dg.zero.t"], "接通摘要：几乎没有声音，和全零同一句");
 run.eq(connectSum("waiting"), ["flow.w.untested"], "连接摘要：还没测过");
 run.eq(
     connectSum("ok", { layout: "stereo" }, { channelPrompt: "one-silent" }),
@@ -218,8 +219,35 @@ run.check(
 run.eq(conn({ signalState: "all-zero-from-start" }).mode, "zero", "全零（一开始）");
 run.eq(conn({ signalState: "all-zero-after-signal" }).mode, "zero2", "全零（出过声之后）");
 run.eq(conn({ signalState: "very-low-noise" }).diag.tone, "amber", "信号极低是琥珀色，仍可开始");
+{
+    const near = conn({ signalState: "near-silence" });
+    run.eq(
+        [near.mode, near.diag.tone, near.diag.t, near.diag.b, near.blocked, near.redBlock],
+        ["near", "red", "flow.dg.zero.t", "flow.dg.near.b", true, true],
+        "几乎没有声音：红色，标题同全零，正文另写，开始按钮不可用",
+    );
+    run.eq(
+        near.seen,
+        [
+            ["flow.dg.l.cb", "flow.dg.v.normal"],
+            ["flow.dg.l.lvl", "flow.dg.v.nosig"],
+        ],
+        "几乎没有声音：检测结果写音频流正常、电平没有信号",
+    );
+}
+// 桥上每个信号状态都有自己的页面，以后追加的取值不会悄悄落回“还没有声音”；红色的几种听到声音后药丸与页面一起换
+for (const signalState of api.ENUM_SIGNAL_STATE) {
+    const s = snap();
+    s.connect.signalState = signalState;
+    run.eq(flow.connectModel(s).mode === "first", signalState === "waiting", `${signalState}：有对应的连接页`);
+    run.eq(
+        meter.signalPill(s, true).key === "sig.back",
+        flow.connectModel(s, true).mode === "back",
+        `${signalState}：听到声音后药丸与连接页一致`,
+    );
+}
 // 上次检测是红色、电平表上现在有声音：连接页换成琥珀的“请重新检测”，锁照旧，步骤条照旧按上次检测
-for (const signalState of ["no-callback", "all-zero-from-start", "all-zero-after-signal"]) {
+for (const signalState of ["no-callback", "all-zero-from-start", "all-zero-after-signal", "near-silence"]) {
     const s = snap();
     s.connect.signalState = signalState;
     const m = flow.connectModel(s, true);
@@ -1874,6 +1902,11 @@ const pill = (c, device) => {
 };
 run.eq(pill({ signalState: "no-callback" }).tone, "red", "药丸：没收到音频是红色");
 run.eq(pill({ signalState: "very-low-noise" }).tone, "amber", "药丸：信号极低是琥珀色");
+run.eq(
+    pill({ signalState: "near-silence" }),
+    pill({ signalState: "all-zero-from-start" }),
+    "药丸：几乎没有声音和全零一样，红色、同一句",
+);
 run.eq(pill({ signalState: "waiting" }).tone, "gray", "药丸：等你出声是灰色");
 run.check(
     pill({ signalState: "ok", channelPrompt: "one-silent", analysedChannel: "right" }, st).act,

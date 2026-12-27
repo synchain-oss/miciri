@@ -258,6 +258,25 @@ try {
         await page.waitFor(`${FD}.getElementById("shell").dataset.remote === "0"`, {
             label: `${lang}：退出连接运行视图`,
         });
+        // 几乎没有声音的正文是诊断里较长的一段：三种语言都放得下，按钮和不能往下走的原因都在面板里
+        await call(`mutate((s) => { s.connect.signalState = "near-silence"; })`);
+        await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "near"`, {
+            label: `${lang}：near-silence`,
+        });
+        run.eq(await pageLayoutProblems(page, FD, winBox), [], `${lang}：连接页（几乎没有声音）不裁字、不压字`);
+        run.eq(
+            await page.eval(`(() => {
+                const card = ${q(".stk__cur")};
+                const box = ${q('[data-part="connect"]')}.getBoundingClientRect();
+                const inside = [...card.querySelectorAll(".pn__cta .sc-btn, #dg-why, .pn__lead")].every((n) => {
+                    const r = n.getBoundingClientRect();
+                    return r.top >= box.top && r.bottom <= box.bottom && r.left >= box.left && r.right <= box.right;
+                });
+                return [inside, card.scrollHeight - card.clientHeight];
+            })()`),
+            [true, 0],
+            `${lang}：连接页（几乎没有声音）的正文与按钮都在面板里，不用滚动`,
+        );
     }
     await loadPage();
     await call(`mutate((s) => { s.connect.signalState = "ok"; })`);
@@ -292,6 +311,49 @@ try {
     await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "zero2"`, {
         label: "换了结论：之前听到的不算数",
     });
+    await call(`emitMeters({ peakDbfsL: -80, levelDbfsL: -80 })`);
+    // 几乎没有声音：标题与药丸同全零，下一步锁着；空输入的峰值不算声音，说了话才换成“请重新检测”
+    await call(`mutate((s) => { s.connect.signalState = "near-silence"; })`);
+    await call(`emitMeters({ peakDbfsL: -69, levelDbfsL: -82 })`);
+    await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "near"`, { label: "几乎没有声音的诊断" });
+    run.eq(
+        [
+            await text(".dg__title"),
+            await page.eval(`${q(".dg__ic")}.dataset.tone`),
+            await text(".pn__lead"),
+            await page.eval(`[...${FD}.querySelectorAll(".pn__viz .pn__row")].map((r) => r.innerText.split(/\\s+/))`),
+        ],
+        [
+            "没有检测到信号",
+            "red",
+            FLOW_STRINGS.zh["flow.dg.near.b"],
+            [
+                ["音频流", "正常"],
+                ["电平", "没有信号"],
+            ],
+        ],
+        "几乎没有声音：红色，标题、正文与检测结果",
+    );
+    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "几乎没有声音：下一步按钮不可用");
+    run.check((await text('[data-part="signal-pill"]')).includes("无信号"), "几乎没有声音：药丸写无信号");
+    await checkLegibility(run, page, FD, "连接页（几乎没有声音）");
+    // 声卡带着 −60 dBFS 的直流：电平表停在那里，但不是声音，原因说明不能被“已检测到声音”换掉
+    await call(`emitMeters({ peakDbfsL: -59.7, levelDbfsL: -60 })`);
+    await sleep(300);
+    run.eq(
+        [
+            await page.eval(`${q('[data-part="connect"]')}.dataset.mode`),
+            await text(".pn__lead"),
+            (await text('[data-part="signal-pill"]')).includes("无信号"),
+        ],
+        ["near", FLOW_STRINGS.zh["flow.dg.near.b"], true],
+        "几乎没有声音：声卡的直流偏移不算又有了声音",
+    );
+    await call(`emitMeters({ peakDbfsL: -11.4, levelDbfsL: -24 })`);
+    await page.waitFor(`${q('[data-part="connect"]')}?.dataset.mode === "back"`, {
+        label: "几乎没有声音之后又有声音的提示",
+    });
+    run.eq(await page.eval(`${q('[data-part="cta"]')}.disabled`), true, "又有声音了：重新检测之前仍锁着");
     await call(`emitMeters({ peakDbfsL: -80, levelDbfsL: -80 })`);
     await call(
         `mutate((s) => { s.connect.signalState = "ok"; s.device.layout = "stereo"; s.connect.channelStatusL = "signal"; s.connect.channelStatusR = "silent"; s.connect.channelPrompt = "one-silent"; })`,
@@ -385,6 +447,16 @@ try {
     await page.waitFor(`!${q(".step[data-step='direction']")}`, { label: "耳机麦：步骤条没有方向步" });
     await call(`mutate((s) => { s.micType = "unknown"; })`);
     await page.waitFor(`!!${q(".step[data-step='direction']")}`, { label: "换回别的话筒，方向步回来" });
+
+    // 几乎没有声音（红色诊断）：和全零一样，别的步骤的开始也锁着
+    await call(`mutate((s) => { s.connect.signalState = "near-silence"; })`);
+    await goStep("gain");
+    run.eq(
+        [await page.eval(`${q('[data-part="cta"]')}.disabled`), await text("#pp-why")],
+        [true, FLOW_STRINGS.zh["flow.pp.blocked"]],
+        "几乎没有声音：准备页的开始不可用，写着原因",
+    );
+    await goStep("connect");
 
     // 信号偏低（琥珀诊断，不挡按钮）：不会自动开连接步，去增益页可以直接点“开始”
     await call(`mutate((s) => { s.connect.signalState = "very-low-noise"; })`);

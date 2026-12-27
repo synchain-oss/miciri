@@ -229,6 +229,7 @@ export const ENUM_SIGNAL_STATE = [
     "all-zero-from-start",
     "all-zero-after-signal",
     "very-low-noise",
+    "near-silence",
 ];
 export const ENUM_CHANNEL_LAYOUT = ["mono", "stereo"];
 export const ENUM_CHANNEL_STATUS = ["signal", "floor-only", "silent", "same-as-left", "unknown", "inverted-from-left"];

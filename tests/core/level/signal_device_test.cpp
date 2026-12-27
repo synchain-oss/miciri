@@ -5,11 +5,13 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <map>
 
 #include "config/Thresholds.h"
 #include "core/level/Synth.h"
+#include "level/Dsp.h"
 #include "level/Level.h"
 
 using namespace miciri;
@@ -115,13 +117,13 @@ TEST_CASE("no-signal: a residue nobody can hear counts as zero")
         CHECK(core::analyseNoSignal(concat(voice(kFs, 3.0, 0.05, 1), x), kFs).verdict.state ==
               core::SignalState::AllZeroAfterSignal);
     }
-    // 接着的声卡总有底噪，再安静的也不会被当成没有信号
+    // 接着的声卡总有底噪，再安静的也不会被当成全零，测量步更不能因此停测（安静步读到 -90 dBFS 是正常结果）
     for (double dbfs : {-90.0, -115.0, -125.0, -133.0, -140.0})
     {
         CAPTURE(dbfs);
         const auto x = whiteNoise(static_cast<std::size_t>(6 * kFs), fromDb(dbfs), 3);
         const auto r = core::analyseNoSignal(x, kFs);
-        CHECK(r.verdict.state == core::SignalState::VeryLowNoise);
+        CHECK(r.verdict.state == core::SignalState::NearSilence);
         CHECK(r.measures.p10FrameDbfs == within(dbfs, 0.5)); // 电平按原样本算，不因为有的样本听不见而偏低
         core::ZeroWatch watch;
         watch.push(x.data(), x.size());
@@ -195,14 +197,154 @@ TEST_CASE("no-signal: a quiet but alive input is not all-zero")
     for (std::size_t i = 1; i <= 11; ++i)
         sparse[i * static_cast<std::size_t>(kFs / 2)] = (i % 2 ? 1.0 : -1.0) / 32768.0;
     const core::NoSignalResult r = core::analyseNoSignal(sparse, kFs);
-    CHECK(r.verdict.state == core::SignalState::VeryLowNoise);
+    CHECK(r.verdict.state == core::SignalState::NearSilence);
     CHECK(r.measures.zeroSeconds < 1.0);
 
-    // 底噪 -90 dBFS、没人说话：整窗 6 秒才下结论
-    const std::vector<double> floorOnly = whiteNoise(static_cast<std::size_t>(6 * kFs), fromDb(-90.0), 1);
-    CHECK(core::analyseNoSignal(floorOnly, kFs).verdict.state == core::SignalState::VeryLowNoise);
-    const std::vector<double> shortWindow(floorOnly.begin(), floorOnly.begin() + static_cast<std::ptrdiff_t>(3 * kFs));
-    CHECK(core::analyseNoSignal(shortWindow, kFs).verdict.state == core::SignalState::Waiting);
+    // 只有底噪、没人说话：整窗 6 秒才下结论。-75 dBFS 是极低不上升，-90 dBFS 是几乎没有声音
+    for (const auto& [dbfs, state] : std::map<double, core::SignalState>{{-75.0, core::SignalState::VeryLowNoise},
+                                                                         {-90.0, core::SignalState::NearSilence}})
+    {
+        CAPTURE(dbfs);
+        const std::vector<double> floorOnly = whiteNoise(static_cast<std::size_t>(6 * kFs), fromDb(dbfs), 1);
+        CHECK(core::analyseNoSignal(floorOnly, kFs).verdict.state == state);
+        const std::vector<double> shortWindow(floorOnly.begin(),
+                                              floorOnly.begin() + static_cast<std::ptrdiff_t>(3 * kFs));
+        CHECK(core::analyseNoSignal(shortWindow, kFs).verdict.state == core::SignalState::Waiting);
+    }
+}
+
+TEST_CASE("no-signal: near silence starts just below its threshold, whatever the rise")
+{
+    // 正弦的帧电平没有起伏，正好用来卡边界；开头的淡入、听没听到过信号都不影响
+    for (double fs : kRates)
+    {
+        CAPTURE(fs);
+        const auto at = [&](double offsetDb, const core::NoSignalContext& ctx = {}) {
+            const double rms = fromDb(thr::no_signal::near_silence_dbfs + offsetDb);
+            return core::analyseNoSignal(sine(fs, 1000.0, std::sqrt(2.0) * rms, 6.0), fs, ctx).verdict.state;
+        };
+        CHECK(at(0.1) == core::SignalState::VeryLowNoise);
+        CHECK(at(-0.1) == core::SignalState::NearSilence);
+        CHECK(at(-0.1, {true}) == core::SignalState::NearSilence);
+    }
+
+    // 起伏 20 dB 以上，但最响也低于这条线
+    std::vector<double> x = whiteNoise(static_cast<std::size_t>(6 * kFs), fromDb(-110.0), 1);
+    const std::vector<double> bursts = whiteNoise(x.size(), fromDb(-84.0), 2);
+    for (std::size_t i = 0; i < x.size(); ++i)
+        if (std::fmod(static_cast<double>(i) / kFs, 2.0) < 1.0)
+            x[i] += bursts[i];
+    const core::NoSignalResult r = core::analyseNoSignal(x, kFs);
+    CHECK(r.measures.riseDb > 20.0);
+    CHECK(r.verdict.state == core::SignalState::NearSilence);
+
+    // 空输入的峰值常比平均电平高 15 dB：按平均电平判，不按峰值
+    std::vector<double> peaky = whiteNoise(static_cast<std::size_t>(6 * kFs), fromDb(-90.0), 3);
+    for (std::size_t i = 0; i < peaky.size(); i += static_cast<std::size_t>(kFs / 10.0))
+        peaky[i] = fromDb(-69.0);
+    CHECK(core::analyseNoSignal(peaky, kFs).verdict.state == core::SignalState::NearSilence);
+}
+
+TEST_CASE("no-signal: a converter's DC offset does not hide that nothing is there")
+{
+    struct Case
+    {
+        double offset, noise;
+    };
+    // 第一组是声卡增益最低、没开幻象电源时实测的偏移与底噪
+    for (const Case& c : {Case{-94.3, -116.5}, Case{-60.0, -100.0}, Case{-20.0, -90.0}})
+    {
+        CAPTURE(c.offset, c.noise);
+        std::vector<double> x = whiteNoise(static_cast<std::size_t>(6 * kFs), fromDb(c.noise), 5);
+        for (double& v : x)
+            v -= fromDb(c.offset);
+        const core::NoSignalResult r = core::analyseNoSignal(x, kFs);
+        CHECK(r.verdict.state == core::SignalState::NearSilence);
+        CHECK(r.measures.maxFrameDbfs == within(c.offset, 0.1)); // 读数仍按原样本算
+        CHECK(core::loudestFrameDbfs(x, kFs) == within(c.noise, 0.5));
+
+        // 监听开得晚、收得早，中间掉样、关了又开：偏移从静音跳起、又跳回静音，跳变不算声音
+        std::vector<double> gated = x;
+        const auto mute = [&](double from, double to) {
+            const auto at = [&](double s) { return gated.begin() + static_cast<std::ptrdiff_t>(s * kFs); };
+            std::fill(at(from), at(to), 0.0);
+        };
+        mute(0.0, 1.23);
+        mute(2.04, 2.05);
+        mute(3.17, 3.67);
+        mute(5.23, 6.0);
+        CHECK(core::analyseNoSignal(gated, kFs).verdict.state == core::SignalState::NearSilence);
+        CHECK(core::loudestFrameDbfs(gated, kFs) == within(c.noise, 0.5));
+
+        // 同样的偏移上有人说话：信号正常
+        const std::vector<double> speech = voice(kFs, 6.0, fromDb(-45.0), 3, 1.0);
+        mix(x, speech);
+        CHECK(core::analyseNoSignal(x, kFs).verdict.state == core::SignalState::Ok);
+        CHECK(core::loudestFrameDbfs(x, kFs) == within(core::loudestFrameDbfs(speech, kFs), 0.2));
+    }
+}
+
+TEST_CASE("no-signal: a large DC offset leaves the low-and-flat verdict as it is without one")
+{
+    // 只有底噪是极低不上升，底噪上有人轻声说话是信号正常：偏移比底噪和说话都高时也一样。
+    // 起伏要用去掉直流之后的电平量，原样本的帧电平被偏移压平了
+    const std::vector<double> flat = whiteNoise(static_cast<std::size_t>(6 * kFs), fromDb(-75.0), 1);
+    std::vector<double> talking = whiteNoise(flat.size(), fromDb(-85.0), 1);
+    const std::vector<double> talk = whiteNoise(flat.size(), fromDb(-73.0), 2);
+    for (std::size_t i = 0; i < talking.size(); ++i)
+        if (std::fmod(static_cast<double>(i) / kFs, 1.0) < 0.7)
+            talking[i] += talk[i];
+    for (double offset : {0.0, fromDb(-70.0), fromDb(-60.0), fromDb(-20.0)})
+    {
+        CAPTURE(offset);
+        const auto on = [&](std::vector<double> x) {
+            for (double& v : x)
+                v += offset;
+            return core::analyseNoSignal(x, kFs);
+        };
+        CHECK(on(flat).verdict.state == core::SignalState::VeryLowNoise);
+        CHECK(on(talking).verdict.state == core::SignalState::Ok);
+    }
+}
+
+TEST_CASE("no-signal: taking the DC out leaves speech as loud as it was, at every rate")
+{
+    for (double fs : kRates)
+    {
+        CAPTURE(fs);
+        const std::vector<double> x = voice(fs, 6.0, fromDb(-45.0), 3, 1.0);
+        const core::NoSignalResult r = core::analyseNoSignal(x, fs);
+        CHECK(r.verdict.state == core::SignalState::Ok);
+        CHECK(core::loudestFrameDbfs(x, fs) == within(r.measures.maxFrameDbfs, 0.5));
+    }
+    CHECK(core::loudestFrameDbfs({}, kFs) == core::dsp::powerToDb(0.0));
+    CHECK(core::loudestFrameDbfs(zeros(1.0), kFs) == core::dsp::powerToDb(0.0));
+    CHECK(core::loudestFrameDbfs({0.0, std::numeric_limits<double>::quiet_NaN(), 0.0}, kFs) ==
+          core::dsp::powerToDb(0.0));
+}
+
+TEST_CASE("no-signal: ending in zeros is a lost signal only if there was one")
+{
+    const auto state = [](const std::vector<double>& before, bool seen) {
+        const core::NoSignalResult r = core::analyseNoSignal(concat(before, zeros(2.0)), kFs, {seen});
+        CHECK(r.measures.zeroSeconds >= 2.0);
+        return r.verdict.state;
+    };
+    const auto noise = [](double dbfs) { return whiteNoise(static_cast<std::size_t>(4 * kFs), fromDb(dbfs), 7); };
+
+    // 前面只有低到不算信号的底噪，或再叠着直流偏移：不写“信号断了”；以前接通时听到过信号的才算
+    std::vector<double> offset = noise(-100.0);
+    for (double& v : offset)
+        v += fromDb(-60.0);
+    for (const auto& before : {noise(-90.0), offset})
+    {
+        CHECK(state(before, false) == core::SignalState::AllZeroFromStart);
+        CHECK(state(before, true) == core::SignalState::AllZeroAfterSignal);
+    }
+    // 前面有过声音：和原来一样。不满一帧的一声也算
+    CHECK(state(noise(-75.0), false) == core::SignalState::AllZeroAfterSignal);
+    CHECK(state(voice(kFs, 3.0, 0.05, 1), false) == core::SignalState::AllZeroAfterSignal);
+    CHECK(state(sine(kFs, 1000.0, 0.05, 0.05), false) == core::SignalState::AllZeroAfterSignal);
 }
 
 TEST_CASE("no-signal: speech over a floor is fine, at every rate")
@@ -319,13 +461,13 @@ TEST_CASE("device processing: a gate is still seen when a residue nobody can hea
 
 TEST_CASE("no-signal: a quiet talker who speaks most of the time is not mistaken for a dead input")
 {
-    // 底噪 -90 dBFS，说话只比底噪高约 10 dB（仍低于绝对阈值），并且七成时间都在说：
+    // 底噪 -85 dBFS，说话只比底噪高约 12 dB（仍低于绝对阈值），并且七成时间都在说：
     // 起伏要对着 P10 量；对着中位数量，“一直在说话”就成了“没有起伏”
     for (double fs : {44100.0, 48000.0, 96000.0})
     {
         INFO("fs " << fs);
-        std::vector<double> x = whiteNoise(static_cast<std::size_t>(6.0 * fs), fromDb(-90.0), 1);
-        const std::vector<double> talk = whiteNoise(x.size(), fromDb(-80.0), 2);
+        std::vector<double> x = whiteNoise(static_cast<std::size_t>(6.0 * fs), fromDb(-85.0), 1);
+        const std::vector<double> talk = whiteNoise(x.size(), fromDb(-73.0), 2);
         for (std::size_t i = 0; i < x.size(); ++i)
             if (std::fmod(static_cast<double>(i) / fs, 1.0) < 0.7)
                 x[i] += talk[i];
@@ -334,7 +476,7 @@ TEST_CASE("no-signal: a quiet talker who speaks most of the time is not mistaken
         CHECK(r.measures.riseDb > 9.0);
         CHECK(r.verdict.state == core::SignalState::Ok);
         // 对照：只有底噪、没人说话，才是“可能没接话筒”
-        CHECK(core::analyseNoSignal(whiteNoise(x.size(), fromDb(-90.0), 1), fs).verdict.state ==
+        CHECK(core::analyseNoSignal(whiteNoise(x.size(), fromDb(-75.0), 1), fs).verdict.state ==
               core::SignalState::VeryLowNoise);
     }
 }

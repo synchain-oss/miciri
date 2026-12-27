@@ -128,6 +128,57 @@ TEST_CASE("connect hands the gain step a noise floor only when the pauses were h
     CHECK(20.0 * std::log10(*afterLead) == within(-80.0, 3.0));
 }
 
+TEST_CASE("connect judges the channel that has sound, even when the other one sits on a larger DC offset")
+{
+    const double fs = 48000.0;
+    const double seconds = thr::no_signal::low_flat_window_s + 1.0;
+    auto speech = voice(fs, seconds, fromDb(-45.0), 21, 1.0);
+    mix(speech, whiteNoise(speech.size(), fromDb(-80.0), 22));
+    auto dead = whiteNoise(speech.size(), fromDb(-100.0), 23);
+    auto offset = dead;
+    for (double& v : offset)
+        v += 0.1; // 直流比说话最响的一帧还高
+    const auto connect = [&](const std::vector<double>& left, const std::vector<double>& right) {
+        auto ctx = mono(fs);
+        ctx.stereo = true;
+        auto s = session::makeScript(StepId::Connect, ctx, nullptr);
+        for (std::size_t i = 0; i < left.size() && !s->done(); i += 517)
+            s->feed(left.data() + i, right.data() + i, std::min<std::size_t>(517, left.size() - i));
+        REQUIRE(s->done());
+        return s->finish();
+    };
+    for (const auto& quiet : {dead, offset})
+        for (const auto& out : {connect(speech, quiet), connect(quiet, speech)})
+        {
+            CHECK(out.results.noSignal->verdict.state == core::SignalState::Ok);
+            CHECK(out.signalSeen == true);
+        }
+
+    // 两个声道都几乎没有声音：没听到信号，也不分析带宽
+    const auto out = connect(dead, offset);
+    CHECK(out.results.noSignal->verdict.state == core::SignalState::NearSilence);
+    CHECK(out.signalSeen == false);
+    CHECK_FALSE(out.results.bandwidth);
+}
+
+TEST_CASE("the noise step keeps measuring a room whose floor is below the near-silence line")
+{
+    // 安静步里 -90 dBFS 的底噪是正常结果：只有全零才停测
+    const double fs = 48000.0;
+    auto s = session::makeScript(StepId::Quiet, mono(fs), nullptr);
+    const auto x = whiteNoise(static_cast<std::size_t>(s->live().phaseDurationSec * fs), fromDb(-90.0), 24);
+    for (std::size_t i = 0; i < x.size() && !s->done(); i += 517)
+    {
+        s->feed(x.data() + i, nullptr, std::min<std::size_t>(517, x.size() - i));
+        REQUIRE_FALSE(s->noSignal());
+    }
+    REQUIRE(s->done());
+    const auto out = s->finish();
+    REQUIRE(out.results.noise);
+    CHECK(out.results.noise->measures.noiseDbfs == within(-90.0, 0.5));
+    CHECK_FALSE(out.results.noSignal);
+}
+
 TEST_CASE("connect stops soon after speech when an upstream gate fades to nothing")
 {
     // 门限先关着，读到快满 6 秒才停，之后按指数慢慢关到零。尾巴低到听不见就算停了，不能一直等到末尾攒够一秒的零
