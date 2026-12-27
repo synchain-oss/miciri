@@ -568,13 +568,16 @@ private:
     }
 
     // 用观察窗内的低百分位估计各路底噪，沿用声道检查的分帧、相对门限。
+    // 门限不低于诊断当作没有声音的那条线：噪声门慢慢关上时，低到听不见的尾巴不算还在说话，
+    // 否则窗口一直延长，末尾攒够一段零就成了“信号断了”
     static double activityFloor(const std::vector<double>& samples, std::size_t frame)
     {
         core::dsp::FrameMeanSquare meter(frame);
         for (double x : samples)
             meter.add(core::dsp::finiteOrZero(x));
-        return core::dsp::percentile(meter.frames(), thr::channel_check::floor_percentile) *
-               core::dsp::dbToPower(thr::channel_check::active_over_floor_db);
+        return std::max(core::dsp::percentile(meter.frames(), thr::channel_check::floor_percentile) *
+                            core::dsp::dbToPower(thr::channel_check::active_over_floor_db),
+                        thr::no_signal::silent_amplitude * thr::no_signal::silent_amplitude);
     }
 
     static bool active(const std::vector<double>& samples, std::size_t start, std::size_t end, double floor)

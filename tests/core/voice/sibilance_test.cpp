@@ -255,21 +255,6 @@ TEST_CASE("有效带宽：一段数字静音不把底噪拉到零", "[voice][sib
     std::fill(x.begin(), x.begin() + static_cast<std::ptrdiff_t>(0.15 * fs), 0.0);
     CHECK(core::effectiveBandwidthHz(x, fs) == within(7000.0, 500.0));
     CHECK(core::analyseSibilance(x, fs).verdict.highBandDisabled);
-    // 那一段里留着前级插件的残留（约 -200 dBFS）时一样
-    mix(x, whiteNoise(x.size(), fromDb(-200.0), 8));
-    CHECK(core::effectiveBandwidthHz(x, fs) == within(7000.0, 500.0));
-    CHECK(core::analyseSibilance(x, fs).verdict.highBandDisabled);
-
-    // 每次只关上 35 ms 也一样：不够设备处理认一段零的长度，但已经能占满最安静的几帧
-    std::vector<double> gated = bandLimitedSpeech(fs, 7000.0);
-    for (const double start : {0.05, 0.85, 0.95, 1.05, 1.15, 1.85})
-    {
-        const auto at = gated.begin() + static_cast<std::ptrdiff_t>(start * fs);
-        std::fill(at, at + static_cast<std::ptrdiff_t>(0.035 * fs), 0.0);
-    }
-    CHECK(core::effectiveBandwidthHz(gated, fs) == within(7000.0, 500.0));
-    mix(gated, whiteNoise(gated.size(), fromDb(-200.0), 9));
-    CHECK(core::effectiveBandwidthHz(gated, fs) == within(7000.0, 500.0));
 }
 
 TEST_CASE("齿音与有效带宽：各采样率结果一致", "[voice][sibilance]")

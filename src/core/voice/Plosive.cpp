@@ -67,13 +67,9 @@ std::vector<PlosiveEvent> plosiveEvents(const std::vector<double>& samples, doub
         voice::filtered(voice::bandpass(order, p::vowel_band_hz[0], p::vowel_band_hz[1], rate), x), n, hop);
     if (wide.empty())
         return {};
-    // 停顿全是数字静音时底噪不能落到 -300 dB：滤波器的拖尾要很久才降到那里，间隔短的字会漏掉起音
-    const auto floorOf = [](const std::vector<double>& db) {
-        return std::max(dsp::percentile(db, p::floor_percentile), dsp::amplitudeToDb(thr::no_signal::silent_amplitude));
-    };
-    const double floorDb = floorOf(wide);
-    const double lowFloorDb = floorOf(low);
-    const double vowelFloorDb = floorOf(vowel);
+    const double floorDb = dsp::percentile(wide, p::floor_percentile);
+    const double lowFloorDb = dsp::percentile(low, p::floor_percentile);
+    const double vowelFloorDb = dsp::percentile(vowel, p::floor_percentile);
     const auto size = static_cast<long long>(wide.size());
     const long long frameSpan = std::llround(static_cast<double>(n) / static_cast<double>(hop));
 

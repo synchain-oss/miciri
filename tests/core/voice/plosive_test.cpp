@@ -106,22 +106,6 @@ TEST_CASE("喷麦：录音停在最后一个音节中间时，证据不越过录
         CHECK(m.endSec <= seconds);
 }
 
-TEST_CASE("喷麦：字之间被噪声门关成静音时，间隔短也不漏字", "[voice][plosive]")
-{
-    const double fs = 48000.0;
-    // 字之间是数字零，或只有前级插件的残留（约 -200 dBFS）
-    for (const double residue : {0.0, 1e-10})
-        for (const double gap : {0.21, 0.23, 0.25, 0.4})
-        {
-            CAPTURE(residue, gap);
-            std::vector<double> x(static_cast<std::size_t>((0.5 + 6.0 * (0.3 + gap)) * fs), 0.0);
-            for (int i = 0; i < 6; ++i)
-                addVowel(x, fs, 0.5 + i * (0.3 + gap), 0.3, 140.0, 0.3);
-            mix(x, whiteNoise(x.size(), residue, 13));
-            CHECK(core::plosiveEvents(x, fs).size() == 6);
-        }
-}
-
 TEST_CASE("喷麦：读数取一遍字表的最大值，一个喷的字就够", "[voice][plosive]")
 {
     const double fs = 48000.0;

@@ -7,8 +7,6 @@
 #include "voice/VoiceBandwidthDetail.h"
 #include <catch2/catch_test_macros.hpp>
 
-#include <cmath>
-
 namespace thr = miciri::thr;
 
 TEST_CASE("thresholds keep their bands in order")

@@ -128,6 +128,30 @@ TEST_CASE("connect hands the gain step a noise floor only when the pauses were h
     CHECK(20.0 * std::log10(*afterLead) == within(-80.0, 3.0));
 }
 
+TEST_CASE("connect stops soon after speech when an upstream gate fades to nothing")
+{
+    // 门限先关着，读到快满 6 秒才停，之后按指数慢慢关到零。尾巴低到听不见就算停了，不能一直等到末尾攒够一秒的零
+    const double fs = 48000.0;
+    for (const double release : {0.05, 0.1, 0.15, 0.2, 0.3})
+        for (const double end : {5.1, 5.4, 5.8})
+        {
+            CAPTURE(release, end);
+            auto x = voice(fs, 11.0, 0.1, 31);
+            mix(x, whiteNoise(x.size(), fromDb(-65.0), 32));
+            for (std::size_t i = 0; i < x.size(); ++i)
+            {
+                const double t = static_cast<double>(i) / fs;
+                x[i] *= t < 0.9 ? 0.0 : (t < end ? 1.0 : std::exp(-(t - end) / release));
+            }
+            auto s = session::makeScript(StepId::Connect, mono(fs), nullptr);
+            feedAll(*s, x);
+            REQUIRE(s->done());
+            const auto out = s->finish();
+            REQUIRE(out.results.noSignal);
+            CHECK(out.results.noSignal->verdict.state == core::SignalState::Ok);
+        }
+}
+
 TEST_CASE("a measurement step fed digital silence reports no signal once a segment closes")
 {
     const double fs = 16000.0;

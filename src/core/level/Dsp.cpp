@@ -42,12 +42,6 @@ std::vector<double> audibleFrames(const std::vector<double>& x, std::size_t fram
     return out;
 }
 
-std::vector<double> clearSilence(std::vector<double> x)
-{
-    std::transform(x.begin(), x.end(), x.begin(), audibleOrZero);
-    return x;
-}
-
 double percentile(std::vector<double> values, double pct)
 {
     if (values.empty())

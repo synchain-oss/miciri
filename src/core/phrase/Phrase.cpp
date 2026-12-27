@@ -270,12 +270,11 @@ bool enoughActivity(const PhraseTake& x)
 
 } // namespace
 
-PhraseTake analysePhraseTake(const std::vector<double>& input, double sampleRate)
+PhraseTake analysePhraseTake(const std::vector<double>& speech, double sampleRate)
 {
     PhraseTake out;
     if (!std::isfinite(sampleRate) || sampleRate < p::sample_rate_hz[0] || sampleRate > p::sample_rate_hz[1])
         return out;
-    const std::vector<double> speech = dsp::clearSilence(input);
 
     const auto win = samplesFor(p::frame_ms, sampleRate), hop = samplesFor(p::hop_ms, sampleRate);
     const auto pad = samplesFor(p::pitch_pad_ms, sampleRate);

@@ -85,7 +85,7 @@
   它不是 0，但不可能来自声卡。这条线低于 24 位的一格（约 −138 dBFS），声卡给的非零样本都算有声音；
   也低于噪声门、降噪在停顿里常留下的电平，说完停几秒不会被当成信号断了。
   声道检查的“一个声道全零”、设备降噪的零段、拍手里的零段、底噪跳过的零帧、录音时判断读完没有，用同一条规则。
-  安静步的带宽、喷麦、齿音、口水音和参考句先按它把听不见的样本清成 0，再照常分析。
+  带宽、喷麦、齿音、口水音和参考句不用它，仍只跳过真正的数字零。
   测量步（增益、安静、房间、位置、指向）收完至少一段后，分析的那个声道从头到尾全零或同一个直流值也按全零停测。
   文案一律写“可能”，因为插件看不到宿主的监听与布防状态。
 - **声道检查。** 只在立体声轨上做，不拦测试。20 ms 帧，每个声道的底噪取帧功率的 P5；“差”（L−R）与“和”（L+R）都和两个声道的底噪之和比。
@@ -95,7 +95,7 @@
 
 - 峰值取**真峰值**（过采样后取最大；96 kHz 以内 4 倍，更高 2 倍），响度按 BS.1770：K 加权，400 ms 块、100 ms 跳，绝对门限与相对门限。
 - **数字削波**：连续样本达到削波阈值，并且连续至少 `max(最少样本数, 最短时长 × 采样率)`。**模拟平顶**另计：只看高出全局峰值一定比例的片段，
-  平台的容差随底噪的标准差放宽，样本峰值太低的声道不查。数字削波红并点亮削波灯；平顶最多到琥珀的“可能削波”。
+  平台的容差随底噪的标准差放宽（底噪来自接通步；那时停顿被噪声门关成静音就没有底噪可用，只用相对容差），样本峰值太低的声道不查。数字削波红并点亮削波灯；平顶最多到琥珀的“可能削波”。
 - **档位**由真峰值与四个界（过低、偏低、偏高、过高）比出；目标峰值用来写“把输入音量调多少 dB”。
 
 ### 噪声
@@ -278,7 +278,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 |---|---|---|---|---|
 | `no_callback_s` | 2 | 待标定 | 规格起始值 | wall clock, the only wall-clock threshold; read by the editor timer |
 | `strict_zero_window_s` | 1 | 待标定 | 规格起始值 |  |
-| `silent_amplitude` | 1e-8 | 待标定 | 工程起始值：24 位转换器的一格约 −138 dBFS；实测旁通的前级插件留下约 −200 dBFS 的残留 | about -160 dBFS, below one 24-bit step, so no non-zero sample from a converter counts as zero; samples at or below it count as zero wherever strict zeros are looked for |
+| `silent_amplitude` | 1e-8 | 待标定 | 工程起始值：24 位转换器的一格约 −138 dBFS；实测旁通的前级插件留下约 −200 dBFS 的残留 | about -160 dBFS, below one 24-bit step, so no non-zero sample from a converter counts as zero; samples at or below it count as zero when looking for missing signal, a silent channel, gated runs and silent noise frames; the voice analyses still skip exact zeros only |
 | `low_flat_window_s` | 6 | 合成验证 2026-11-02 | 合成验证 | observation window after the user is asked to speak |
 | `connect_tail_s` | 0.3 | 待标定 | 维护者规格 |  |
 | `connect_pause_s` | 0.4 | 待标定 | 维护者规格 |  |

@@ -27,6 +27,7 @@ inline double finiteOrZero(double x)
 // 幅度不超过 no_signal.silent_amplitude 的样本也当作 0。前面的插件旁通之后可能留下约 -200 dBFS 的残留，
 // 它不是 0，但也不可能来自声卡。这条线低于 24 位的一格（约 -138 dBFS），声卡给的非零样本都不会被当成 0；
 // 也低于噪声门、降噪在停顿里常留下的电平，那样的停顿仍算有声音。
+// 不要拿它逐个样本清零再做频谱或包络：停顿的电平正好在这条线上下时，剩下的零星样本会变成一个个脉冲。
 inline double audibleOrZero(double x)
 {
     x = finiteOrZero(x);
@@ -43,9 +44,6 @@ double median(std::vector<double> values);
 
 // 定长帧的均方，只留有声音的帧：一帧里的样本全都听不见（见 audibleOrZero）就跳过。留下的帧按原样本算。
 std::vector<double> audibleFrames(const std::vector<double>& x, std::size_t frameLength);
-// 逐个样本用 audibleOrZero。后面按“数字静音”跳过零帧的分析靠它：门限关上的一段里留着前级插件的残留时，
-// 和真正的零读数一样，不会把残留当成底噪。
-std::vector<double> clearSilence(std::vector<double> x);
 
 // 互相重叠的帧均方：帧长 parts × hop 个样本，每 hop 个样本一帧（parts 为 1 时不重叠）。
 // 先求每 hop 个样本的平方和，每帧再把相邻 parts 个加起来：每帧都从头加，不靠滑动相减，长输入也没有累积误差。

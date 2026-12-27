@@ -292,7 +292,7 @@ TEST_CASE("device processing: zeros that 16-bit quantisation of a very quiet flo
 
 TEST_CASE("device processing: a live floor far below any interface is not a gate")
 {
-    // 24 bit 量化的白噪声，RMS 只有一两格：样本大多很小，但没有成段的零
+    // 24 bit 量化的白噪声，RMS 只有两三格：样本大多很小，但没有成段的零
     for (double dbfs : {-129.0, -131.0, -133.0})
     {
         CAPTURE(dbfs);
@@ -303,15 +303,6 @@ TEST_CASE("device processing: a live floor far below any interface is not a gate
         CHECK(r.measures.zeroRuns == 0);
         CHECK_FALSE(r.verdict.detected);
     }
-}
-
-TEST_CASE("clearing silence zeroes inaudible samples and leaves the rest alone")
-{
-    const double t = thr::no_signal::silent_amplitude;
-    const std::vector<double> x{0.1, t, -t, 1.01 * t, -1.01 * t, 1e-10, 0.0, std::nan(""), HUGE_VAL, -1.0 / 8388608.0};
-    CHECK(core::dsp::clearSilence(x) ==
-          std::vector<double>{0.1, 0.0, 0.0, 1.01 * t, -1.01 * t, 0.0, 0.0, 0.0, 0.0, -1.0 / 8388608.0});
-    CHECK(core::dsp::clearSilence({}).empty());
 }
 
 TEST_CASE("device processing: a gate is still seen when a residue nobody can hear sits in its zeros")
