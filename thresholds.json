@@ -39,14 +39,14 @@
       "state": "synthetic",
       "source": "合成验证",
       "date": "2026-11-02",
-      "note": "absolute level still needs real interface noise floors"
+      "note": "loudest frame, judged with the DC removed from each frame; the reported maxFrameDbfs keeps it; absolute level still needs real interface noise floors"
     },
     "rise_db": {
       "value": 6.0,
       "state": "synthetic",
       "source": "合成验证",
       "date": "2026-11-02",
-      "note": "max frame minus P10 of non-zero frames"
+      "note": "max frame minus P10 of non-zero frames, judged with the DC removed from each frame; the reported riseDb keeps it"
     },
     "frame_percentile": {
       "value": 10,

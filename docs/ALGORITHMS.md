@@ -291,8 +291,8 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 | `connect_pause_s` | 0.4 | 待标定 | 维护者规格 |  |
 | `connect_max_extra_s` | 4 | 待标定 | 维护者规格 |  |
 | `frame_ms` | 100 | 合成验证 2026-11-02 | 合成验证 |  |
-| `abs_dbfs` | -70 | 合成验证 2026-11-02 | 合成验证 | absolute level still needs real interface noise floors |
-| `rise_db` | 6 | 合成验证 2026-11-02 | 合成验证 | max frame minus P10 of non-zero frames |
+| `abs_dbfs` | -70 | 合成验证 2026-11-02 | 合成验证 | loudest frame, judged with the DC removed from each frame; the reported maxFrameDbfs keeps it; absolute level still needs real interface noise floors |
+| `rise_db` | 6 | 合成验证 2026-11-02 | 合成验证 | max frame minus P10 of non-zero frames, judged with the DC removed from each frame; the reported riseDb keeps it |
 | `frame_percentile` | 10 | 合成验证 2026-11-02 | 合成验证 | of the non-zero frame power; the same P10 the rise is measured against |
 
 ### `channel_check`
