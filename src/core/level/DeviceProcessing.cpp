@@ -10,7 +10,7 @@ namespace miciri::core
 {
 namespace
 {
-// 样本是否全部落在 16 bit 的量化格点上。偏离不超过听不见的幅度（约 0.03 格）时仍算在格点上：
+// 样本是否全部落在 16 bit 的量化格点上。偏离不超过听不见的幅度（约 0.0003 格）时仍算在格点上：
 // 前级插件的残留叠在每个样本上，不能让量化零的防护失效
 bool onSixteenBitGrid(const std::vector<double>& samples)
 {

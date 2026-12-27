@@ -19,8 +19,7 @@ dsp::BiquadCascade highpass(int order, double hz, double sampleRate);
 dsp::BiquadCascade bandpass(int order, double loHz, double hiHz, double sampleRate);
 std::vector<double> filtered(dsp::BiquadCascade cascade, const std::vector<double>& x);
 
-// 整段输入先把 NaN、Inf 当 0、把听不见的长段清成 0（dsp::clearSilentRuns），再抽取到不超过 maxRate；rate
-// 写回分析采样率。
+// 整段输入先把 NaN、Inf 和听不见的样本当 0（dsp::clearSilence），再抽取到不超过 maxRate；rate 写回分析采样率。
 std::vector<double> prepare(const std::vector<double>& samples, double sampleRate, double maxRate, double& rate);
 
 // 毫秒换成最接近的整数个样本（可为负，用于“尖峰之前”的窗口）

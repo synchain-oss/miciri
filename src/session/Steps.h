@@ -95,6 +95,7 @@ struct StepOutput
     core::AllResults results;
     std::optional<double> speechLevelDbfsA;
     std::optional<bool> signalSeen;
+    std::optional<double> noiseFloorRms; // 接通步的底噪（线性）；停顿里有静音帧时没有值，见 GainContext
     std::optional<core::DirectionAnalysis> direction; // 方向步：含确认的那一对与较小的优势，“最该改”要用
     std::shared_ptr<EvidencePack> evidence; // 证据波形（见 Evidence.h），工作线程在 finish() 之后生成
     std::optional<PhraseReference> phraseRef; // 参考句建参考成功时的两遍参考特征

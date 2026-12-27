@@ -81,9 +81,11 @@
 
 - **无信号。** 按 100 ms 帧看电平：没有回调（编辑器的定时器按墙钟判断，不进分析）、从一开始全零、之前有信号后来全零、
   极低且说话时电平不上升。整段同一个直流值按全零算。
-  幅度不超过 `no_signal.silent_amplitude`（约 −120 dBFS）的样本当作 0：轨道上前面的插件即使旁通，也可能留下约 −200 dBFS 的残留，
-  它不是 0，但不可能来自声卡。声道检查的“一个声道全零”、设备降噪的零段、拍手里的零段，以及底噪、带宽、喷麦、齿音、口水音和参考句跳过的零帧用同一条规则。
-  电平仍按原样本算。
+  幅度不超过 `no_signal.silent_amplitude`（约 −160 dBFS）的样本当作 0：轨道上前面的插件即使旁通，也可能留下约 −200 dBFS 的残留，
+  它不是 0，但不可能来自声卡。这条线低于 24 位的一格（约 −138 dBFS），声卡给的非零样本都算有声音；
+  也低于噪声门、降噪在停顿里常留下的电平，说完停几秒不会被当成信号断了。
+  声道检查的“一个声道全零”、设备降噪的零段、拍手里的零段、底噪跳过的零帧、录音时判断读完没有，用同一条规则。
+  安静步的带宽、喷麦、齿音、口水音和参考句先按它把听不见的样本清成 0，再照常分析。
   测量步（增益、安静、房间、位置、指向）收完至少一段后，分析的那个声道从头到尾全零或同一个直流值也按全零停测。
   文案一律写“可能”，因为插件看不到宿主的监听与布防状态。
 - **声道检查。** 只在立体声轨上做，不拦测试。20 ms 帧，每个声道的底噪取帧功率的 P5；“差”（L−R）与“和”（L+R）都和两个声道的底噪之和比。
@@ -109,8 +111,8 @@ Welch 谱（2 秒汉宁窗、50% 重叠）里找市电基频（50 或 60 Hz）�
 
 ### 设备处理
 
-只作提示横幅：录音中间有没有一段数字零（幅度不超过 `no_signal.silent_amplitude` 的样本当作 0；噪声门的迹象，首尾的零不算），以及样本是否都落在 16 bit 的量化格点上（处理链的迹象）。
-底噪低于误报下限，或处在“极低不上升”状态时不显示。不进“最该改”。
+只作提示横幅：录音中间有没有一段数字零（幅度不超过 `no_signal.silent_amplitude` 的样本当作 0；噪声门的迹象，首尾的零不算）。
+底噪低于误报下限、样本又都落在 16 bit 的量化格点上时，零段是量化的结果，不显示；处在“极低不上升”状态时也不显示。不进“最该改”。
 
 ### 房间：T20
 
@@ -276,7 +278,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 |---|---|---|---|---|
 | `no_callback_s` | 2 | 待标定 | 规格起始值 | wall clock, the only wall-clock threshold; read by the editor timer |
 | `strict_zero_window_s` | 1 | 待标定 | 规格起始值 |  |
-| `silent_amplitude` | 0.000001 | 待标定 | 工程起始值：24 位转换器的一格约 −138 dBFS；实测旁通的前级插件留下约 −200 dBFS 的残留 | about -120 dBFS; samples at or below it count as zero wherever strict zeros are looked for |
+| `silent_amplitude` | 1e-8 | 待标定 | 工程起始值：24 位转换器的一格约 −138 dBFS；实测旁通的前级插件留下约 −200 dBFS 的残留 | about -160 dBFS, below one 24-bit step, so no non-zero sample from a converter counts as zero; samples at or below it count as zero wherever strict zeros are looked for |
 | `low_flat_window_s` | 6 | 合成验证 2026-11-02 | 合成验证 | observation window after the user is asked to speak |
 | `connect_tail_s` | 0.3 | 待标定 | 维护者规格 |  |
 | `connect_pause_s` | 0.4 | 待标定 | 维护者规格 |  |

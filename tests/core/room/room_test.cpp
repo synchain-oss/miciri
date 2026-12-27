@@ -120,7 +120,14 @@ TEST_CASE("digital zeros in one tail void only that clap, not the whole set")
     CHECK(a.result.verdict.gated == false);
     CHECK(a.result.measures.tMidSec == within(0.4, 0.02));
 
-    // 零段里留着前级插件的极小残留（约 -200 dBFS）：照样认得出
+    // 零段里留着前级插件的极小残留（约 -200 dBFS）：照样认得出。整套结果里尾巴突然掉下去也会判门限，
+    // 所以零段本身另外核对；没有零段的那几下不受影响
+    core::ClapCapture capture(c.fs);
+    std::vector<double> tail = x;
+    mix(tail, whiteNoise(tail.size(), fromDb(-200.0), 7));
+    capture.push(tail.data(), tail.size());
+    CHECK(capture.zeroRunWithin(clapTime(c, 3) + 0.2, clapTime(c, 3) + 0.9));
+    CHECK_FALSE(capture.zeroRunWithin(clapTime(c, 2), clapTime(c, 3)));
     mix(x, whiteNoise(x.size(), fromDb(-200.0), 7));
     const core::ReverbAnalysis residue = core::analyseReverb(x, c.fs);
     REQUIRE(residue.claps.size() == a.claps.size());

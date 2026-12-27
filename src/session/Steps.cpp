@@ -509,6 +509,7 @@ public:
         }
         out.signalSeen = best.verdict.state == core::SignalState::Ok;
         out.results.noSignal = best;
+        out.noiseFloorRms = noiseFloor(*louder, best);
         if (*out.signalSeen)
         {
             out.results.bandwidth = voiceBandwidth(*louder, ctx_.sampleRate, core::BandwidthSource::Sentence);
@@ -548,6 +549,22 @@ private:
         checked_ = seg.frames;
         const auto pause = framesFor(n::connect_pause_s);
         return quietFrames_ >= pause ? 0 : std::min({frame, end - seg.frames, pause - quietFrames_});
+    }
+
+    // 给增益步平顶容差用的底噪：诊断读数里的 P10。诊断跳过了没有声音的帧，所以从第一帧有声音的开始，
+    // 后面只要还有静音帧（噪声门把停顿关掉了），P10 就是说话声的电平，不当底噪给出去。
+    // 开头的静音不算：可能只是监听开得晚
+    std::optional<double> noiseFloor(const std::vector<double>& x, const core::NoSignalResult& r) const
+    {
+        const auto frame = framesFor(thr::no_signal::frame_ms * 1e-3);
+        const auto heard =
+            std::find_if(x.begin(), x.end(), [](double v) { return core::dsp::audibleOrZero(v) != 0.0; });
+        if (frame == 0 || heard == x.end())
+            return std::nullopt;
+        const auto lead = static_cast<std::size_t>(heard - x.begin()) / frame;
+        if (core::dsp::audibleFrames(x, frame).size() < x.size() / frame - lead)
+            return std::nullopt;
+        return std::sqrt(core::dsp::dbToPower(r.measures.p10FrameDbfs));
     }
 
     // 用观察窗内的低百分位估计各路底噪，沿用声道检查的分帧、相对门限。

@@ -300,7 +300,7 @@ Miciri cannot read your DAW's monitoring or arm state, so these hints always say
 | What the connect card sees | What it may mean |
 |---|---|
 | No audio callbacks for about 2 seconds | Monitoring may be off, or the plug-in may be asleep or bypassed |
-| Audio arrives but is silent from the start (exactly zero, or only a residue below about −120 dBFS) | Monitoring may be off, the track may not be armed, or the wrong input is selected |
+| Audio arrives but is silent from the start (exactly zero, or only a residue below about −160 dBFS) | Monitoring may be off, the track may not be armed, or the wrong input is selected |
 | Signal was there, then silence (as above) | The sound may have been muted, a noise gate may have closed, or the host may have stopped |
 | Very low noise that does not rise when you speak | The path works, but the microphone may be disconnected, phantom power may be off, or the gain may be at zero |
 | Only one channel on a stereo track | The recording may only land on one side: use a mono track, or check the input |

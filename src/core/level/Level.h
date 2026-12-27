@@ -29,18 +29,19 @@ class ZeroWatch
 public:
     void push(const double* samples, std::size_t frames) noexcept;
     std::optional<NoSignalResult> verdict(double fs, const NoSignalContext& ctx) const;
-    bool heard() const noexcept { return heard_; } // 到目前为止出现过信号（和第一个样本不同的值）
+    bool heard() const noexcept { return heard_; } // 到目前为止出现过信号（和第一个样本的差别听得见）
 
 private:
     std::size_t frames_ = 0;
     double first_ = 0.0;
-    bool heard_ = false; // 出现过和第一个样本不同的值
+    bool heard_ = false; // 出现过和第一个样本差别听得见的值
 };
 
 // ---- 增益 ----
 struct GainContext
 {
     // 接通步读到的底噪 RMS（线性幅度）。模拟平顶的容差随它放宽；读不到（0）时只用相对容差，宁可漏报。
+    // 停顿被噪声门关成静音时也算读不到：剩下的帧只有说话声，拿它当底噪会把圆的波峰认成平顶。
     // 样本峰值低于 gain.flat_min_peak_dbfs 的声道不查平顶。
     double noiseFloorRms = 0.0;
 };

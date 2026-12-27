@@ -51,7 +51,7 @@ std::vector<double> prepare(const std::vector<double>& samples, double sampleRat
     dsp::AnalysisInput input(sampleRate, maxRate);
     rate = input.rate();
     std::vector<double> out;
-    const std::vector<double> cleared = dsp::clearSilentRuns(samples, sampleRate);
+    const std::vector<double> cleared = dsp::clearSilence(samples);
     input.push(cleared.data(), cleared.size(), out);
     return out;
 }

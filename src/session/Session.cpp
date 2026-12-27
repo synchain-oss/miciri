@@ -1426,9 +1426,7 @@ void Session::complete(StepId id, StepOutput&& out)
         context_.signalSeenBefore = true;
     if (id == StepId::Connect)
     {
-        context_.noiseFloorRms = levelsHold && trusted(r.noSignal)
-                                     ? std::sqrt(core::dsp::dbToPower(r.noSignal->measures.p10FrameDbfs))
-                                     : 0.0;
+        context_.noiseFloorRms = levelsHold && trusted(r.noSignal) ? out.noiseFloorRms.value_or(0.0) : 0.0;
         context_.channel = trusted(r.channels) ? r.channels->verdict.analysedChannel : core::AnalysedChannel::Left;
     }
 
