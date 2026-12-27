@@ -10,27 +10,25 @@ namespace miciri::core
 {
 namespace
 {
-// 样本是否全部落在 16 bit 的量化格点上
+// 样本是否全部落在 16 bit 的量化格点上。偏离不超过听不见的幅度（约 0.03 格）时仍算在格点上：
+// 前级插件的残留叠在每个样本上，不能让量化零的防护失效
 bool onSixteenBitGrid(const std::vector<double>& samples)
 {
     constexpr double scale = 32768.0;
-    constexpr double gridTolerance = 1e-6;
+    constexpr double gridTolerance = thr::no_signal::silent_amplitude * scale;
     return std::all_of(samples.begin(), samples.end(), [&](double x) {
         const double scaled = x * scale;
         return std::fabs(scaled - std::round(scaled)) < gridTolerance;
     });
 }
 
-// 没有外部底噪读数时，用非零 100 ms 帧电平的 P10 估
+// 没有外部底噪读数时，用有声音的 100 ms 帧电平的 P10 估
 double estimateFloorDbfs(const std::vector<double>& samples, double sampleRate)
 {
-    dsp::FrameMeanSquare meter(static_cast<std::size_t>(std::llround(thr::no_signal::frame_ms * 1e-3 * sampleRate)));
-    for (double x : samples)
-        meter.add(dsp::finiteOrZero(x));
     std::vector<double> levels;
-    for (double p : meter.frames())
-        if (p > 0.0)
-            levels.push_back(dsp::powerToDb(p));
+    for (double p : dsp::audibleFrames(
+             samples, static_cast<std::size_t>(std::llround(thr::no_signal::frame_ms * 1e-3 * sampleRate))))
+        levels.push_back(dsp::powerToDb(p));
     return levels.empty() ? dsp::powerToDb(0.0) : dsp::percentile(levels, thr::no_signal::frame_percentile);
 }
 } // namespace
@@ -92,7 +90,7 @@ DeviceProcessingResult analyseDeviceProcessing(const std::vector<double>& input,
     if (result.measures.zeroRuns == 0)
         return result;
     // 16 bit 且底噪低到会被量化成零：零段是量化的结果，不是设备处理
-    const double floorDbfs = ctx.noiseFloorDbfs ? *ctx.noiseFloorDbfs : estimateFloorDbfs(samples, sampleRate);
+    const double floorDbfs = ctx.noiseFloorDbfs ? *ctx.noiseFloorDbfs : estimateFloorDbfs(input, sampleRate);
     if (floorDbfs < thr::device_processing::false_alarm_floor_16bit_dbfs && onSixteenBitGrid(samples))
         return result;
     result.verdict.detected = true;

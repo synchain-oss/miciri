@@ -10,6 +10,7 @@
 
 #include "config/Thresholds.h"
 #include "core/level/Synth.h"
+#include "level/Dsp.h"
 #include "level/Level.h"
 
 using namespace miciri;
@@ -120,7 +121,9 @@ TEST_CASE("no-signal: a residue nobody can hear counts as zero")
     {
         CAPTURE(dbfs);
         const auto x = whiteNoise(static_cast<std::size_t>(6 * kFs), fromDb(dbfs), 3);
-        CHECK(core::analyseNoSignal(x, kFs).verdict.state == core::SignalState::VeryLowNoise);
+        const auto r = core::analyseNoSignal(x, kFs);
+        CHECK(r.verdict.state == core::SignalState::VeryLowNoise);
+        CHECK(r.measures.p10FrameDbfs == within(dbfs, 0.5)); // 电平按原样本算，不因为有的样本听不见而偏低
         core::ZeroWatch watch;
         watch.push(x.data(), x.size());
         CHECK_FALSE(watch.verdict(kFs, {}));
@@ -248,8 +251,30 @@ TEST_CASE("device processing: zeros that 16-bit quantisation of a very quiet flo
     CHECK_FALSE(quantised.verdict.detected);
     // 同样的稀疏分布但不在 16 bit 格点上（20 bit 的最小一档）：防护不适用
     CHECK(core::analyseDeviceProcessing(sparse(1.0 / 524288.0), kFs).verdict.detected);
+    // 样本上叠着前级插件的残留（约 -200 dBFS）时，量化零的防护照样有效
+    std::vector<double> residue = sparse(1.0 / 32768.0);
+    mix(residue, whiteNoise(residue.size(), fromDb(-200.0), 6));
+    const core::DeviceProcessingResult withResidue = core::analyseDeviceProcessing(residue, kFs);
+    CHECK(withResidue.measures.zeroRuns == quantised.measures.zeroRuns);
+    CHECK_FALSE(withResidue.verdict.detected);
     // 24 bit 的最小一档听不见，整段当作零，不是设备处理的证据
     CHECK_FALSE(core::analyseDeviceProcessing(sparse(1.0 / 8388608.0), kFs).verdict.detected);
+}
+
+TEST_CASE("clearing silent runs touches nothing but long inaudible runs")
+{
+    const auto run = static_cast<std::size_t>(thr::device_processing::zero_run_ms * kFs / 1000.0);
+    std::vector<double> x(100, 0.1);
+    x.insert(x.end(), run - 1, 1e-10); // 差一个样本，不清
+    x.push_back(-0.1);
+    x.insert(x.end(), run, -1e-10);
+    x.push_back(2e-6);
+    const std::vector<double> y = core::dsp::clearSilentRuns(x, kFs);
+    REQUIRE(y.size() == x.size());
+    for (std::size_t i = 0; i < x.size(); ++i)
+        if (y[i] != (i >= 100 + run && i < 100 + 2 * run ? 0.0 : x[i]))
+            FAIL_CHECK("sample " << i);
+    CHECK(core::dsp::clearSilentRuns(std::vector<double>(run, 1e-10), kFs) == std::vector<double>(run, 0.0));
 }
 
 TEST_CASE("device processing: a gate is still seen when a residue nobody can hear sits in its zeros")

@@ -255,6 +255,10 @@ TEST_CASE("有效带宽：一段数字静音不把底噪拉到零", "[voice][sib
     std::fill(x.begin(), x.begin() + static_cast<std::ptrdiff_t>(0.15 * fs), 0.0);
     CHECK(core::effectiveBandwidthHz(x, fs) == within(7000.0, 500.0));
     CHECK(core::analyseSibilance(x, fs).verdict.highBandDisabled);
+    // 那一段里留着前级插件的残留（约 -200 dBFS）时一样
+    mix(x, whiteNoise(x.size(), fromDb(-200.0), 8));
+    CHECK(core::effectiveBandwidthHz(x, fs) == within(7000.0, 500.0));
+    CHECK(core::analyseSibilance(x, fs).verdict.highBandDisabled);
 }
 
 TEST_CASE("齿音与有效带宽：各采样率结果一致", "[voice][sibilance]")

@@ -482,40 +482,50 @@ TEST_CASE("phrase auto-end requires continuous voice and full 1 s trailing silen
 
     SECTION("a stretch of digital silence does not pin the gate to the absolute floor")
     {
-        // 底噪约 -55 dBFS，中途有一段宿主送零：零不能当成最安静一窗，否则底噪之后都算有声，说完也不结束
-        const auto noisy = [](double seconds, unsigned seed) {
-            return whiteNoise(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0018, seed);
-        };
-        const auto zeros = [](double seconds) {
-            return std::vector<double>(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0);
-        };
-        auto script = session::makePhraseReferenceScript(ctx, nullptr);
-        feedBlocks(*script, concat({noisy(thr::phrase::silence_drop_s, 61), zeros(0.3), noisy(0.5, 62)}));
-        auto spoken = noisy(0.75, 63);
-        addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.15);
-        feedBlocks(*script, concat({spoken, noisy(0.75, 64)}));
-        CHECK(script->live().round == 1);
-        feedBlocks(*script, noisy(0.35, 65));
-        CHECK(script->live().round == 2);
+        // 残留（约 -200 dBFS）听不见，和零一样
+        for (const double fill : {0.0, 1e-10})
+        {
+            CAPTURE(fill);
+            // 底噪约 -55 dBFS，中途有一段宿主送零：零不能当成最安静一窗，否则底噪之后都算有声，说完也不结束
+            const auto noisy = [](double seconds, unsigned seed) {
+                return whiteNoise(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0018, seed);
+            };
+            const auto zeros = [fill](double seconds) {
+                return std::vector<double>(static_cast<std::size_t>(std::llround(seconds * kFs)), fill);
+            };
+            auto script = session::makePhraseReferenceScript(ctx, nullptr);
+            feedBlocks(*script, concat({noisy(thr::phrase::silence_drop_s, 61), zeros(0.3), noisy(0.5, 62)}));
+            auto spoken = noisy(0.75, 63);
+            addVowel(spoken, kFs, 0.0, 0.75, 150.0, 0.15);
+            feedBlocks(*script, concat({spoken, noisy(0.75, 64)}));
+            CHECK(script->live().round == 1);
+            feedBlocks(*script, noisy(0.35, 65));
+            CHECK(script->live().round == 2);
+        }
     }
 
     SECTION("pauses gated to exact zeros by an upstream noise gate still end the take")
     {
-        // 上游噪声门：开口前、两个词之间和说完后都是精确的零，非零的只有平稳的人声
-        const auto zeros = [](double seconds) {
-            return std::vector<double>(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0);
-        };
-        const auto word = [](double seconds, double hz) {
-            std::vector<double> x(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0);
-            addVowel(x, kFs, 0.0, seconds, hz, 0.15);
-            return x;
-        };
-        auto script = session::makePhraseReferenceScript(ctx, nullptr);
-        feedBlocks(*script, concat({zeros(thr::phrase::silence_drop_s + 0.3), word(0.75, 150.0), zeros(0.15),
-                                    word(0.75, 170.0), zeros(0.75)}));
-        CHECK(script->live().round == 1);
-        feedBlocks(*script, zeros(0.35));
-        CHECK(script->live().round == 2);
+        // 残留（约 -200 dBFS）听不见，和零一样
+        for (const double fill : {0.0, 1e-10})
+        {
+            CAPTURE(fill);
+            // 上游噪声门：开口前、两个词之间和说完后都是精确的零，非零的只有平稳的人声
+            const auto zeros = [fill](double seconds) {
+                return std::vector<double>(static_cast<std::size_t>(std::llround(seconds * kFs)), fill);
+            };
+            const auto word = [](double seconds, double hz) {
+                std::vector<double> x(static_cast<std::size_t>(std::llround(seconds * kFs)), 0.0);
+                addVowel(x, kFs, 0.0, seconds, hz, 0.15);
+                return x;
+            };
+            auto script = session::makePhraseReferenceScript(ctx, nullptr);
+            feedBlocks(*script, concat({zeros(thr::phrase::silence_drop_s + 0.3), word(0.75, 150.0), zeros(0.15),
+                                        word(0.75, 170.0), zeros(0.75)}));
+            CHECK(script->live().round == 1);
+            feedBlocks(*script, zeros(0.35));
+            CHECK(script->live().round == 2);
+        }
     }
 
     SECTION("one window of digital silence does not stop a low-SNR take from ending")

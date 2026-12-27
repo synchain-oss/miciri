@@ -26,6 +26,37 @@ double dbToPower(double db)
     return std::pow(10.0, db / 10.0);
 }
 
+std::vector<double> audibleFrames(const std::vector<double>& x, std::size_t frameLength)
+{
+    FrameMeanSquare level(frameLength);
+    FrameMeanSquare audible(frameLength);
+    for (double s : x)
+    {
+        level.add(finiteOrZero(s));
+        audible.add(audibleOrZero(s));
+    }
+    std::vector<double> out;
+    for (std::size_t i = 0; i < level.frames().size(); ++i)
+        if (audible.frames()[i] > 0.0)
+            out.push_back(level.frames()[i]);
+    return out;
+}
+
+std::vector<double> clearSilentRuns(std::vector<double> x, double sampleRate)
+{
+    const double minRun = std::max(1.0, thr::device_processing::zero_run_ms * sampleRate / 1000.0);
+    for (std::size_t i = 0; i < x.size();)
+    {
+        std::size_t j = i;
+        while (j < x.size() && audibleOrZero(x[j]) == 0.0)
+            ++j;
+        if (static_cast<double>(j - i) >= minRun)
+            std::fill(x.begin() + static_cast<std::ptrdiff_t>(i), x.begin() + static_cast<std::ptrdiff_t>(j), 0.0);
+        i = j + 1;
+    }
+    return x;
+}
+
 double percentile(std::vector<double> values, double pct)
 {
     if (values.empty())

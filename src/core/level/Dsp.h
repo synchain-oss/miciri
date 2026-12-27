@@ -40,6 +40,12 @@ double dbToPower(double db);
 double percentile(std::vector<double> values, double pct);
 double median(std::vector<double> values);
 
+// 定长帧的均方，只留有声音的帧：一帧里的样本全都听不见（见 audibleOrZero）就跳过。留下的帧按原样本算。
+std::vector<double> audibleFrames(const std::vector<double>& x, std::size_t frameLength);
+// 连续听不见的样本至少有设备处理认一段零的长度（device_processing.zero_run_ms）时，整段清成 0，其余样本原样不动。
+// 后面按“数字静音”跳过零帧的分析靠它：门限关上的一段里留着前级插件的残留时，不会把残留当成底噪。
+std::vector<double> clearSilentRuns(std::vector<double> x, double sampleRate);
+
 // 互相重叠的帧均方：帧长 parts × hop 个样本，每 hop 个样本一帧（parts 为 1 时不重叠）。
 // 先求每 hop 个样本的平方和，每帧再把相邻 parts 个加起来：每帧都从头加，不靠滑动相减，长输入也没有累积误差。
 // 帧数为 长度 / hop - parts + 1，不够一帧时为空。

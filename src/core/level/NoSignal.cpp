@@ -52,14 +52,10 @@ NoSignalResult analyseNoSignal(const std::vector<double>& input, double sampleRa
     const bool constant = std::all_of(samples.begin(), samples.end(), [&](double x) { return x == samples[0]; });
     result.measures.zeroSeconds = static_cast<double>(trailingZeros) / sampleRate;
 
-    // 只看非零帧的电平：整帧严格零的不算
-    dsp::FrameMeanSquare meter(frameLength);
-    for (double x : samples)
-        meter.add(x);
+    // 只看有声音的帧，电平按原样本算
     std::vector<double> levels;
-    for (double p : meter.frames())
-        if (p > 0.0)
-            levels.push_back(dsp::powerToDb(p));
+    for (double p : dsp::audibleFrames(input, frameLength))
+        levels.push_back(dsp::powerToDb(p));
     if (levels.empty())
     {
         result.measures.maxFrameDbfs = dsp::powerToDb(0.0);

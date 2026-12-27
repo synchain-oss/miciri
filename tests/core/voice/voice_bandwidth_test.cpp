@@ -522,6 +522,11 @@ TEST_CASE("路径截断检测、高频异常档与 30 段频谱色调")
         const auto r = analyseVoiceBandwidth(zeroed, fs);
         CHECK(r.measures.cutoffHz == 0.0);
         CHECK(r.state != VoiceBandwidthState::Cutoff);
+        // 停顿里只有前级插件的残留（约 -200 dBFS）时，结论一样
+        mix(zeroed, whiteNoise(zeroed.size(), fromDb(-200.0), 405));
+        const auto residue = analyseVoiceBandwidth(zeroed, fs);
+        CHECK(residue.state == r.state);
+        CHECK(residue.measures.cutoffHz == r.measures.cutoffHz);
     }
 
     SECTION("44.1 kHz 下超过 0.45*fs 的频段为 NaN 且色调为 none")

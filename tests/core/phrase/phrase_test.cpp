@@ -354,14 +354,20 @@ TEST_CASE("参考句底噪高于绝对下限时纯底噪建不成参考，底噪
     SECTION("digital silence inside a pure noise take does not make the floor look visible")
     {
         // 开头 10% 是宿主送的零：零不进底噪估计，否则第 5 百分位落到 -300 dB，底噪又会全判成活跃
-        const auto withZeros = [&](std::uint64_t seed) {
-            auto x = noise(3.0, seed);
-            std::fill(x.begin(), x.begin() + static_cast<std::ptrdiff_t>(0.3 * fs), 0.0);
-            return x;
-        };
-        const auto a = analysePhraseTake(withZeros(74), fs);
-        const auto b = analysePhraseTake(withZeros(75), fs);
-        CHECK(alignPhrase(a, b).match == PhraseMatch::InsufficientPoints);
+        // 第二遍换成前级插件的残留（约 -200 dBFS），听不见，一样不进
+        for (const double fill : {0.0, 1e-10})
+        {
+            CAPTURE(fill);
+            const auto withZeros = [&](std::uint64_t seed) {
+                auto x = noise(3.0, seed);
+                for (std::size_t i = 0; i < static_cast<std::size_t>(0.3 * fs); ++i)
+                    x[i] = i % 2 ? fill : -fill;
+                return x;
+            };
+            const auto a = analysePhraseTake(withZeros(74), fs);
+            const auto b = analysePhraseTake(withZeros(75), fs);
+            CHECK(alignPhrase(a, b).match == PhraseMatch::InsufficientPoints);
+        }
     }
 
     SECTION("reading with pauses gated to exact zeros by an upstream noise gate stays consistent")

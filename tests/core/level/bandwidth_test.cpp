@@ -90,6 +90,24 @@ TEST_CASE("安静步能估计陡峭的高频截止")
     CHECK(r.measures.cutoffHz == within(8000.0, 400.0));
 }
 
+TEST_CASE("安静步：门限关上的一段里有前级插件的残留时，带宽读数不变")
+{
+    constexpr double fs = 48000.0;
+    auto gated = lowpass(whiteNoise(static_cast<std::size_t>(2.0 * fs), 0.001, 42), fs, 8000.0);
+    quantize(gated);
+    std::fill(gated.begin() + static_cast<std::ptrdiff_t>(0.5 * fs),
+              gated.begin() + static_cast<std::ptrdiff_t>(1.7 * fs), 0.0);
+    auto residue = gated;
+    mix(residue, whiteNoise(residue.size(), fromDb(-200.0), 43));
+    const auto want = analyseNoiseBandwidth(gated, fs);
+    const auto got = analyseNoiseBandwidth(residue, fs);
+    REQUIRE(want.verdict.state == BandwidthState::Cutoff);
+    CHECK(got.verdict.state == want.verdict.state);
+    CHECK(got.measures.cutoffHz == within(want.measures.cutoffHz, 1.0));
+    for (std::size_t i = 0; i < want.measures.levelDb.size(); ++i)
+        CHECK(got.measures.levelDb[i] == within(want.measures.levelDb[i], 0.01));
+}
+
 TEST_CASE("安静步按测量余量给结论")
 {
     constexpr double fs = 48000.0;

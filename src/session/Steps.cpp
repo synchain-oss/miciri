@@ -1262,9 +1262,10 @@ private:
         {
             const double windowPower = vadPower_ / static_cast<double>(vadUsed_);
             const double windowDb = core::dsp::powerToDb(windowPower);
-            // 数字静音的窗（宿主送零、上游噪声门、被归零的 NaN）不更新最安静一窗，否则门限会一直落在绝对下限，
+            // 数字静音的窗（宿主送零、上游噪声门、被归零的
+            // NaN、只有听不见的残留）不更新最安静一窗，否则门限会一直落在绝对下限，
             // 底噪高于绝对下限时之后每一遍都等不到安静。它仍按安静窗计入。
-            if (windowPower > core::dsp::kPowerFloor)
+            if (windowPower > thr::no_signal::silent_amplitude * thr::no_signal::silent_amplitude)
                 quietestVadDb_ = std::min(quietestVadDb_, windowDb);
             else
                 sawDigitalSilence_ = true;
