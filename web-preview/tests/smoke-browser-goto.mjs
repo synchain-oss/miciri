@@ -202,7 +202,7 @@ function fakePage(navigate, initialFrame = blank) {
     try {
         await page.openPreview(url);
         run.eq(waitFor.mock.calls[0].arguments[1].timeout, 10000, "导航用掉 20 秒后，只剩 10 秒等首个快照");
-        run.eq(evalTimeouts, [10000], "读取快照状态的 CDP 命令也应受剩余时限约束");
+        run.eq(evalTimeouts, [10000, 10000], "读取快照状态、等字体的 CDP 命令也应受剩余时限约束");
 
         navigationMs = 30000;
         const error = await page.openPreview(url).catch((e) => e);
@@ -240,6 +240,24 @@ function fakePage(navigate, initialFrame = blank) {
     reads = 0;
     await page.openPreview(url, { allowBootError: true });
     run.eq(reads, 1, "允许启动错误时，读到 bootError 即可结束等待");
+}
+
+// 快照到了、字体还在加载：等字体落定才算打开，不然紧接着量到的高度会差一两个像素
+{
+    const page = new Page(new EventTarget());
+    let settle;
+    const fonts = { ready: new Promise((resolve) => (settle = resolve)) };
+    const contentDocument = { documentElement: { dataset: { ready: "1" } }, fonts };
+    page.goto = async () => {};
+    page.eval = async (expression) =>
+        runInNewContext(expression, { document: { getElementById: () => ({ contentDocument }) } });
+    let opened = false;
+    const done = page.openPreview(url).then(() => (opened = true));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    run.eq(opened, false, "字体还在加载时不算打开");
+    settle();
+    await done;
+    run.eq(opened, true, "字体落定后才算打开");
 }
 
 // 系统分到浏览器禁用的端口时，静态服务器要换一个
