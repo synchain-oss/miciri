@@ -38,8 +38,10 @@ private:
 };
 NoiseResult analyseNoise(const std::vector<double>& samples, double sampleRate, const NoiseContext& ctx = {});
 
-// 说话的 A 加权活跃电平：50 ms 帧，取落在第 95 百分位帧电平 15 dB 以内、且比帧 P10 高 10 dB 以上的帧的平均功率。
+// 说话的 A 加权活跃电平：50 ms 帧，取落在第 95 百分位帧电平 15 dB 以内、且比底线高 10 dB 以上的帧的平均功率。
 // 参照第 95 百分位而不是最响的一帧，是为了不让一声咳嗽或碰麦把“说话电平”拽高。
+// 底线平时是帧 P10。连着说、停顿不到一成时 P10 落在说话上，底线换成 P1；要同时满足三条才换：
+// P95 比 P10 高 8 dB 以上，P1 比 P10 低 3 dB 以上，电平落下 6 dB 又升回 6 dB 至少 8 次。
 class SpeechLevelAnalyser
 {
 public:
