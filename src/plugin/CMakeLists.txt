@@ -71,6 +71,11 @@ set(MICIRI_PLUGIN_UI_SOURCES
   "${CMAKE_CURRENT_LIST_DIR}/StartupText.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/UiDefaultsStore.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/WebViewHost.cpp")
+# macOS 一侧的 Objective-C++。和 JUCE 自己的 .mm 模块一样由 C++ 编译器按扩展名编（没有另开 OBJCXX 语言，也没有开 ARC）；
+# WebKit 与 Cocoa 框架由 juce_gui_extra、juce_gui_basics 带进来。
+if(APPLE)
+  list(APPEND MICIRI_PLUGIN_UI_SOURCES "${CMAKE_CURRENT_LIST_DIR}/PlatformWebViewMac.mm")
+endif()
 set_property(GLOBAL PROPERTY MICIRI_PLUGIN_UI_SOURCES "${MICIRI_PLUGIN_UI_SOURCES}")
 
 target_sources(Miciri PRIVATE

@@ -96,6 +96,9 @@ std::string toJson(const Snapshot& s, long long pid)
       << "  \"uiReady\": " << s.uiReady << ",\n"
       << "  \"uiFallback\": " << s.uiFallback << ",\n"
       << "  \"bridgeRoundTrips\": " << s.bridgeRoundTrips << ",\n"
+      << "  \"uiLostProcess\": " << s.uiLostProcess << ",\n"
+      << "  \"uiLostNoReply\": " << s.uiLostNoReply << ",\n"
+      << "  \"uiLostBlank\": " << s.uiLostBlank << ",\n"
       << "  \"lastIsNonRealtime\": " << (s.lastIsNonRealtime ? "true" : "false") << "\n"
       << "}\n";
     return o.str();

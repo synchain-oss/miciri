@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Derived from synchain-oss/rinne; see upstream/plugin.json
 //
-// 兜底面板：WebView 起不来（缺运行时、运行时过旧、页面缺失、加载超时、前端启动失败）时盖在编辑器上，
+// 兜底面板：WebView
+// 起不来（缺运行时、运行时过旧、页面缺失、加载超时、前端启动失败），或界面起来后反复没了时盖在编辑器上，
 // 用原生控件说明原因，给出重试，缺运行时时给出安装入口，并附一行不含路径的诊断。
 #pragma once
 

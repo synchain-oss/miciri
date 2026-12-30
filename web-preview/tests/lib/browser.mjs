@@ -318,6 +318,12 @@ export class Page {
         );
         // waitFor 会捕获轮询里的异常，所以先带出启动错误，再在这里抛出。
         if (result.bootError !== undefined) throw new Error(`预览启动失败：${label}；bootError：${result.bootError}`);
+        if (allowBootError) return;
+        // 首个快照里才用到的字体这时可能还在加载，换上之后高度会差一两个像素：等字体落定，调用方打开后就能量版面
+        await this.eval(
+            `document.getElementById("frame").contentDocument.fonts.ready.then(() => 1)`,
+            Math.max(1, deadline - Date.now()),
+        );
     }
 
     /** 在页面里求值（可返回 Promise），按值返回；页面抛异常时这里也抛。 */

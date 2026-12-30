@@ -29,7 +29,9 @@ public:
 protected:
 #ifdef MICIRI_HOST_PROBE
     void onUiEvent(UiEvent event) override;
+    void onPageLost(webview::PageLoss why) override;
 #endif
+    bool pageMayAnswerLate() const override { return processor_.offlineRendering(); }
     juce::var buildSnapshot() override;
     void emitTick() override;
     void handleBridgeCall(const juce::String& name, const juce::Array<juce::var>& args,

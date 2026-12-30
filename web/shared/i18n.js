@@ -65,13 +65,16 @@ export function format(text, vals, defaults) {
     return formatParts(text, vals, defaults).join("");
 }
 
+/** 自有属性。不用 Object.hasOwn：macOS 上较旧的系统 WebKit（Safari 15.4 之前）没有它，调到就抛错，界面起不来。 */
+export const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
 // 奇数位是占位符，偶数位是原文。只读取用到的自有属性（含不可枚举项），每次出现只读一次。
 export function formatParts(text, vals, defaults, convert = String) {
     const parts = String(text).split(/(\{\w+\})/g);
     for (let i = 1; i < parts.length; i += 2) {
         const key = parts[i].slice(1, -1);
-        if (vals != null && Object.hasOwn(vals, key)) parts[i] = convert(vals[key]);
-        else if (defaults != null && Object.hasOwn(defaults, key)) parts[i] = convert(defaults[key]);
+        if (vals != null && hasOwn(vals, key)) parts[i] = convert(vals[key]);
+        else if (defaults != null && hasOwn(defaults, key)) parts[i] = convert(defaults[key]);
     }
     return parts;
 }

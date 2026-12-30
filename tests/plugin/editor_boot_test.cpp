@@ -6,27 +6,24 @@
 // 另有两个反例：把外壳的启动脚本换成“应用快照后抛错”与“应用快照后不报 ready”，桥已经调通、界面却没起来，
 // 宿主必须切兜底面板，诊断里的阶段停在 bridge 之后、ready 之前，uiReady 不计数。
 // 重开工程：处理器从工程读回结果与存的页面（报告），开窗后真页面落在报告；窗口开着时宿主再给状态，页面不跳、处理器记着的也不变。
-// 只在 Windows 上跑（WebView2）；没有显示器或没有 WebView2 运行时时 SKIP。macOS 的系统 WebKit 在宿主里人工验证。
+// Windows 用 WebView2，macOS 用系统的 WebKit；没有显示器或没有 WebView2 运行时时 SKIP。
 #include <catch2/catch_test_macros.hpp>
 
 #include <juce_gui_extra/juce_gui_extra.h>
 
-#if JUCE_WINDOWS && defined(MICIRI_HAVE_WEB_ASSETS)
+#if defined(MICIRI_HAVE_WEB_ASSETS)
 #include <memory>
 #include <string>
 #include <utility>
 
-#include <MiciriWebData.h>
-
-#include "plugin/HostProbe.h"
-#include "plugin/MiciriEditor.h"
-#include "plugin/MiciriProcessor.h"
-#include "plugin/PlatformWebView.h"
-#include "plugin/UiDefaultsStore.h"
+#include "EditorTestSupport.h"
 #include "session/ProjectState.h"
 
 namespace
 {
+using miciri::editor_test::canOpenWebView;
+using miciri::editor_test::kNoWindow;
+using miciri::editor_test::kReadyWaitMs;
 using miciri::webview::StartupTrace;
 
 // 外壳启动脚本的替换：from 换成 to，其余资源原样。函数指针接口拿不到闭包，所以用文件内的静态量。
@@ -35,7 +32,7 @@ struct ShellPatch
     juce::String from;
     juce::String to;
     int hits = 0;
-    std::string text;
+    std::string text{};
 };
 ShellPatch gPatch;
 
@@ -142,7 +139,7 @@ miciri::nav::State runEditorWithNav(const miciri::nav::State& seed, bool expectC
     editor->addToDesktop(0);
 
     constexpr int kSliceMs = 100;
-    for (int waited = 0; waited < 40000; waited += kSliceMs)
+    for (int waited = 0; waited < kReadyWaitMs; waited += kSliceMs)
     {
         juce::MessageManager::getInstance()->runDispatchLoopUntil(kSliceMs);
         processor.processBlock(audio, midi);
@@ -213,7 +210,7 @@ std::pair<miciri::nav::State, miciri::nav::State> runEditorAfterLoad(const juce:
                 break;
         }
     };
-    pump(40000, true);
+    pump(kReadyWaitMs, true);
     REQUIRE(editor->uiReady());
     pump(2000, false);
     const auto opened = processor.navState();
@@ -224,22 +221,16 @@ std::pair<miciri::nav::State, miciri::nav::State> runEditorAfterLoad(const juce:
     juce::MessageManager::getInstance()->runDispatchLoopUntil(kSliceMs);
     return {opened, after};
 }
-
-bool canOpenWebView()
-{
-    return !juce::Desktop::getInstance().getDisplays().displays.isEmpty() &&
-           miciri::webview::PlatformWebView::runtimeAvailable();
-}
 } // namespace
 
 TEST_CASE("the real page finishes starting up through the real bridge", "[plugin][editor][boot]")
 {
     juce::ScopedJuceInitialiser_GUI gui;
     if (!canOpenWebView())
-        SKIP("没有显示器或没有 WebView2 运行时，无法开窗");
+        SKIP(kNoWindow);
 
-    // 冷启动的 WebView2 要几秒；看门狗 15 秒后会切兜底面板，所以等到页面就绪或兜底出现为止，最多 40 秒。
-    const auto run = runEditor(false, 40000);
+    // 冷启动的 WebView2 要几秒；看门狗到点会切兜底面板，所以等到页面就绪或兜底出现为止。
+    const auto run = runEditor(false, kReadyWaitMs);
     INFO(run.stages);
     CHECK_FALSE(run.fallback);
     CHECK(run.bridgeReady);
@@ -255,7 +246,7 @@ TEST_CASE("the real page restores the page it was left on and reports its positi
 {
     juce::ScopedJuceInitialiser_GUI gui;
     if (!canOpenWebView())
-        SKIP("没有显示器或没有 WebView2 运行时，无法开窗");
+        SKIP(kNoWindow);
     namespace nav = miciri::nav;
 
     // 处理器记着“停在增益、从报告发起的重测、队列里还有安静”，但此刻没有步骤在跑，增益也没做完过，也不是等着开始的准备页：
@@ -299,7 +290,7 @@ TEST_CASE("a project saved on the report opens the window on the report, and a l
 {
     juce::ScopedJuceInitialiser_GUI gui;
     if (!canOpenWebView())
-        SKIP("没有显示器或没有 WebView2 运行时，无法开窗");
+        SKIP(kNoWindow);
     namespace nav = miciri::nav;
 
     // 工程里存的是报告页：首屏是报告（页面报回来的仍是报告，没有被纠正到接通页）。
@@ -315,11 +306,11 @@ TEST_CASE("an error while applying the first snapshot switches to the fallback p
 {
     juce::ScopedJuceInitialiser_GUI gui;
     if (!canOpenWebView())
-        SKIP("没有显示器或没有 WebView2 运行时，无法开窗");
+        SKIP(kNoWindow);
 
     gPatch = {"shell.setState(snap);", "shell.setState(snap); throw new Error(\"snapshot apply failed in test\");"};
-    // 报错会立刻切兜底面板，远早于看门狗；等 25 秒只是给冷启动留足余量，修复前这里会一直等到底。
-    const auto run = runEditor(true, 25000);
+    // 报错会立刻切兜底面板，远早于看门狗；等这么久只是给冷启动留足余量。
+    const auto run = runEditor(true, kReadyWaitMs);
     INFO(run.stages);
     REQUIRE(gPatch.hits >= 1);
     CHECK(run.fallback);
@@ -335,11 +326,11 @@ TEST_CASE("the watchdog keeps running until the page reports it is ready", "[plu
 {
     juce::ScopedJuceInitialiser_GUI gui;
     if (!canOpenWebView())
-        SKIP("没有显示器或没有 WebView2 运行时，无法开窗");
+        SKIP(kNoWindow);
 
     // 页面拿到快照却始终不报 ready、也不报错：只有看门狗能发现（冷启动 15 秒，导航开始后至少再给 5 秒）。
     gPatch = {"signal.ready();", "void 0;"};
-    const auto run = runEditor(true, 40000);
+    const auto run = runEditor(true, kReadyWaitMs);
     INFO(run.stages);
     REQUIRE(gPatch.hits >= 1);
     CHECK(run.fallback);

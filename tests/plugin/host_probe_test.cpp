@@ -29,10 +29,10 @@ namespace probe = miciri::probe;
 using namespace miciri::probe_test;
 
 const char* const kFieldNames[] = {
-    "schema",           "pid",          "sampleRate",        "maxBlockSize",   "numInputChannels", "numOutputChannels",
-    "prepareCount",     "blocksTotal",  "blocksNonRealtime", "blocksRealtime", "blocksAllZero",    "blocksNonZero",
-    "editorOpens",      "editorCloses", "analysisCount",     "uiReady",        "uiFallback",       "bridgeRoundTrips",
-    "lastIsNonRealtime"};
+    "schema",        "pid",           "sampleRate",        "maxBlockSize",     "numInputChannels", "numOutputChannels",
+    "prepareCount",  "blocksTotal",   "blocksNonRealtime", "blocksRealtime",   "blocksAllZero",    "blocksNonZero",
+    "editorOpens",   "editorCloses",  "analysisCount",     "uiReady",          "uiFallback",       "bridgeRoundTrips",
+    "uiLostProcess", "uiLostNoReply", "uiLostBlank",       "lastIsNonRealtime"};
 } // namespace
 
 TEMPLATE_TEST_CASE("isAllZero: plus and minus zero are silence, anything else is content", "[plugin][probe]", float,
@@ -115,6 +115,9 @@ TEST_CASE("Counters start at zero", "[plugin][probe]")
     CHECK(s.uiReady == 0);
     CHECK(s.uiFallback == 0);
     CHECK(s.bridgeRoundTrips == 0);
+    CHECK(s.uiLostProcess == 0);
+    CHECK(s.uiLostNoReply == 0);
+    CHECK(s.uiLostBlank == 0);
     CHECK_FALSE(s.lastIsNonRealtime);
 }
 
@@ -176,6 +179,12 @@ TEST_CASE("prepare, editor and analysis counters", "[plugin][probe]")
     c.noteBridgeRoundTrip();
     c.noteBridgeRoundTrip();
     c.noteBridgeRoundTrip();
+    c.noteUiLostProcess();
+    c.noteUiLostNoReply();
+    c.noteUiLostNoReply();
+    c.noteUiLostBlank();
+    c.noteUiLostBlank();
+    c.noteUiLostBlank();
 
     const auto s = c.snapshot();
     CHECK(s.prepareCount == 2);
@@ -189,6 +198,9 @@ TEST_CASE("prepare, editor and analysis counters", "[plugin][probe]")
     CHECK(s.uiReady == 1);
     CHECK(s.uiFallback == 2);
     CHECK(s.bridgeRoundTrips == 3);
+    CHECK(s.uiLostProcess == 1);
+    CHECK(s.uiLostNoReply == 2);
+    CHECK(s.uiLostBlank == 3);
 }
 
 TEST_CASE("the JSON is a flat object with exactly the documented fields", "[plugin][probe]")
@@ -203,6 +215,9 @@ TEST_CASE("the JSON is a flat object with exactly the documented fields", "[plug
     c.noteUiReady();
     c.noteBridgeRoundTrip();
     c.noteBridgeRoundTrip();
+    c.noteUiLostProcess();
+    c.noteUiLostBlank();
+    c.noteUiLostBlank();
 
     const auto json = probe::toJson(c.snapshot(), 4242);
     const juce::var v = parseJson(json);
@@ -232,6 +247,9 @@ TEST_CASE("the JSON is a flat object with exactly the documented fields", "[plug
     CHECK(intField(v, "uiReady") == 1);
     CHECK(intField(v, "uiFallback") == 0);
     CHECK(intField(v, "bridgeRoundTrips") == 2);
+    CHECK(intField(v, "uiLostProcess") == 1);
+    CHECK(intField(v, "uiLostNoReply") == 0);
+    CHECK(intField(v, "uiLostBlank") == 2);
     CHECK(v.getProperty("lastIsNonRealtime", juce::var(1)).isBool());
     CHECK_FALSE(static_cast<bool>(v.getProperty("lastIsNonRealtime", juce::var(true))));
 }

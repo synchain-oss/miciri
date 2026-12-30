@@ -6,6 +6,7 @@
 // 步骤表（STEPS、POSITION_PHASES）是流程的唯一编排数据：增减一个子步骤只改这里，组件不动。
 // 位置步的“轻拍 3 次”就是 POSITION_PHASES 里独立的一行，删掉那一行，准备页、测试中视图和部分计数都跟着变。
 
+import { hasOwn } from "../../shared/i18n.js";
 import { decimal, fixed, integer, kHz, withUnit } from "../../shared/numfmt.js";
 import { fmtDb, rateText } from "../meter/meter-core.js";
 import { hasVoiceSpectrum, lowCutFrequency } from "./voice-spectrum.js";
@@ -486,7 +487,7 @@ const VOICE_WORD = { light: "flow.w.v.good", moderate: "flow.w.v.fair", heavy: "
 export const voiceWord = (r) =>
     r.reliability === "retest"
         ? "flow.w.unk"
-        : r.graded === false || !Object.hasOwn(VOICE_WORD, r.severity)
+        : r.graded === false || !hasOwn(VOICE_WORD, r.severity)
           ? UNGRADED_WORD
           : VOICE_WORD[r.severity];
 /**
@@ -1172,7 +1173,7 @@ export const plosiveOverHeavy = (p) => p.severity === "heavy" || p.eventsOverHea
  * 这张卡下不了结论（要再测，或 severity 不在三档里）时不写，免得和卡上的词对不上；计数不是数（旧的原生端）时也不写。
  */
 function plosiveCount(p) {
-    if (p.reliability === "retest" || !Object.hasOwn(VOICE_WORD, p.severity)) return null;
+    if (p.reliability === "retest" || !hasOwn(VOICE_WORD, p.severity)) return null;
     const heavy = plosiveOverHeavy(p);
     const k = heavy ? p.eventsOverHeavy : p.eventsOverModerate;
     if (!Number.isFinite(k) || !Number.isFinite(p.events) || p.events <= 0) return null;
@@ -1213,7 +1214,7 @@ function voiceExtras(id, r, advice, x) {
     // 上次（previous）的卡不带提示：D/R 的提示不靠建议键，所以这里也要看是不是当前结果
     const poor = x.current !== false && !r.stale && r.reliability !== "retest" && r.tone === "red";
     // advice 来自原生端：只认自己的键（不认 constructor、__proto__ 这类原型上的名字）
-    const mapTip = poor && advice && Object.hasOwn(TIP_ID, advice) ? TIP_ID[advice] : null;
+    const mapTip = poor && advice && hasOwn(TIP_ID, advice) ? TIP_ID[advice] : null;
     const tipId = id === "dr" ? (poor ? "dr" : null) : mapTip ? mapTip(x.noDistance) : null;
     return {
         // 要再测的卡没有结论（词是“无法判断”），不写线
@@ -1627,7 +1628,7 @@ const BANDWIDTH_SHORT = {
  * 变量沿用原句。只有真问题有短句：高频正常不是问题，照原句做普通文字；无法判断不在距离页出现。没有短句时返回 null。
  */
 export function shortBandwidthMessage(m) {
-    const key = m && Object.hasOwn(BANDWIDTH_SHORT, m.key) ? BANDWIDTH_SHORT[m.key] : null;
+    const key = m && hasOwn(BANDWIDTH_SHORT, m.key) ? BANDWIDTH_SHORT[m.key] : null;
     return key ? { key, vars: m.vars } : null;
 }
 

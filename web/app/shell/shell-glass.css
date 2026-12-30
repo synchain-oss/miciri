@@ -25,9 +25,11 @@ body {
         "liga" 1,
         "calt" 1;
 }
+/* margin：macOS 的 WebKit 给这几种控件默认加 2px 外边距，别的引擎没有。不清掉的话每个按钮都多占 4px，英文的步骤条会顶到两边 */
 button,
 select,
 input {
+    margin: 0;
     font: inherit;
     color: inherit;
 }

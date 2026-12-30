@@ -120,7 +120,7 @@ if (routesOk && !process.argv.includes("--routes-only")) {
                 return t.bottom <= g.top || t.top >= g.bottom;
             })()`);
         // 真的把鼠标移到元素上（:hover 只认真实的指针位置，派发 mouseover 事件不算）。
-        // 只滚录音页自己的滚动区，不用 scrollIntoView：它会连外壳一起滚，页眉被滚出窗口
+        // 只滚录音页自己的滚动区，把它放到正中
         const hoverPart = async (name) => {
             const [x, y] = await page.eval(`(() => {
                 const f = document.getElementById("frame").getBoundingClientRect();

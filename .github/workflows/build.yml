@@ -27,7 +27,7 @@
 #   并且紧接在克隆之后。PR 不写；在受保护分支上 dispatch 别的提交也不写，那份代码改不到之后的运行会读到的 JUCE 目录。
 # 两个 job 都上传安装包和手动安装用的 zip（Miciri-packages-*，每个平台一个，里面各两个文件），release.yml 在 build 通过后取回它们建草稿 Release；打包脚本是 scripts/package.ps1。
 # core-sanitizers（ubuntu、clang-18）：asan_ubsan 与 tsan 两个配置各自配置、构建、跑全部 ctest；不需要 JUCE。
-# web-smoke：先按 web-preview/tests/axe/ 的锁文件装钉版 playwright、axe-core 与 chromium，再跑 web-preview/tests/run-all.mjs（页面冒烟与 axe 无障碍检查在里面；axe 缺包即失败），run-all 不存在时打印注记并通过。
+# web-smoke：先按 web-preview/tests/axe/ 的锁文件装钉版 playwright、axe-core、chromium 与 webkit，再跑 web-preview/tests/run-all.mjs（页面冒烟与 axe 无障碍检查在里面；axe 缺包、翻页冒烟缺 webkit 都即失败），run-all 不存在时打印注记并通过。
 name: Build & Validate
 run-name: Build & Validate ${{ github.event_name }} ${{ inputs.ref || github.sha }}
 
@@ -430,7 +430,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -454,14 +454,16 @@ jobs:
           mkdir -p "$MICIRI_AXE_DEPS"
           cp web-preview/tests/axe/package.json web-preview/tests/axe/package-lock.json "$MICIRI_AXE_DEPS/"
           (cd "$MICIRI_AXE_DEPS" && npm ci --ignore-scripts --no-audit --no-fund)
-          "$MICIRI_AXE_DEPS/node_modules/.bin/playwright" install --with-deps chromium
+          "$MICIRI_AXE_DEPS/node_modules/.bin/playwright" install --with-deps chromium webkit
 
-      # MICIRI_REQUIRE_AXE=1：axe 缺包时判失败而不是跳过，免得安装步骤被删后它悄悄空转
+      # webkit 只给 smoke-webkit-paging-page 用：macOS 的插件窗口由系统的 WebKit 画，有的问题在 chromium 里不出现。
+      # MICIRI_REQUIRE_AXE=1、MICIRI_REQUIRE_WEBKIT=1：缺包时判失败而不是跳过，免得安装步骤被删后它们悄悄空转
       - name: Web smoke
         env:
           MICIRI_AXE_DEPS: ${{ runner.temp }}/axe-deps
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/pw-browsers
           MICIRI_REQUIRE_AXE: '1'
+          MICIRI_REQUIRE_WEBKIT: '1'
         run: |
           set -euo pipefail
           if [ ! -f web-preview/tests/run-all.mjs ]; then

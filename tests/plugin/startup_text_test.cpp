@@ -13,8 +13,8 @@ using miciri::webview::WebEngine;
 namespace
 {
 constexpr FallbackKind kAllKinds[] = {
-    FallbackKind::missingRuntime, FallbackKind::runtimeTooOld, FallbackKind::pageMissing,  FallbackKind::bootError,
-    FallbackKind::envNotStarted,  FallbackKind::navStalled,    FallbackKind::bridgeStalled};
+    FallbackKind::missingRuntime, FallbackKind::runtimeTooOld, FallbackKind::pageMissing,   FallbackKind::bootError,
+    FallbackKind::envNotStarted,  FallbackKind::navStalled,    FallbackKind::bridgeStalled, FallbackKind::pageLost};
 
 bool hasCjk(const juce::String& s)
 {
@@ -118,6 +118,14 @@ TEST_CASE("each diagnostics note stays on the line it belongs to", "[plugin][sta
     REQUIRE(plain.size() == 2);
     CHECK(plain[0] == "udf WebView2");
     CHECK(plain[1] == stage);
+
+    // 页面没了几次：在启动阶段下面、页面报错上面；一次都没有时不占一行（上面两例）
+    const auto lost = juce::StringArray::fromLines(
+        diagnosticsTail("udf WebView2", {}, stage, "boot shell: x", "page lost 3 (blank page 3)"));
+    REQUIRE(lost.size() == 4);
+    CHECK(lost[1] == stage);
+    CHECK(lost[2] == "page lost 3 (blank page 3)");
+    CHECK(lost[3] == "boot shell: x");
 }
 
 TEST_CASE("the startup trace names every stage and shows the ones never reached", "[plugin][startup]")

@@ -29,8 +29,11 @@ const UNSAFE_PORTS = new Set([
 ]);
 export const isUnsafePort = (port) => UNSAFE_PORTS.has(port);
 
-/** 启动服务器，返回 { url, close() }。port 缺省 0（系统分配临时端口，避开浏览器禁用的）；指定端口被占用时抛错。 */
-export async function startStaticServer(root, { port: wanted = 0 } = {}) {
+/**
+ * 启动服务器，返回 { url, close() }。port 缺省 0（系统分配临时端口，避开浏览器禁用的）；指定端口被占用时抛错。
+ * rewrite(路径, 文件内容) 可以改发出去的内容（例如 lib/clip.mjs 用它演不认 overflow: clip 的旧引擎），磁盘上的文件不动。
+ */
+export async function startStaticServer(root, { port: wanted = 0, rewrite = null } = {}) {
     const base = path.resolve(root);
     const server = http.createServer((req, res) => {
         let rel;
@@ -56,7 +59,8 @@ export async function startStaticServer(root, { port: wanted = 0 } = {}) {
         }
         try {
             if (fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
-            const body = fs.readFileSync(file);
+            const raw = fs.readFileSync(file);
+            const body = rewrite ? rewrite(rel, raw) : raw;
             res.writeHead(200, {
                 "Content-Type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream",
                 "Cache-Control": "no-store",

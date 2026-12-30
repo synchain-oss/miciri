@@ -2,10 +2,13 @@
 /* 流程页：步骤条、叠卡、接通与准备页、结果页（结果卡、区间条、雷达）、远距离模式。
    2D 变换与渐隐用 mask；不用 backdrop-filter（原因见 tokens.css 的 --glass-bg）。 */
 
+/* 只裁切，谁都滚不动它（理由见 shell.css 开头）。翻页动画开头，新卡片在画面下方约一整页处，下面露出的那张卡也比露出的部分高：
+   能滚的话，焦点落在新卡片上时整张卡会被滚出画面 */
 .main > .stk {
     display: block;
     position: relative;
     overflow: hidden;
+    overflow: clip;
     --peek: 50px;
     --stk-gap: var(--sp-8);
     --stk-scale: 0.96;
@@ -90,6 +93,16 @@
     -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 32px, transparent 58px);
     mask-image: linear-gradient(to bottom, #000 0, #000 32px, transparent 58px);
 }
+/* 不认 overflow: clip 的旧引擎里只有 hidden，它仍然能被滚走：让叠卡里没有东西伸出下边，也就无处可滚。
+   翻页不放位移动画（和“减少动态效果”时一样），下面那张卡只画露出来的那一截 */
+@supports not (overflow: clip) {
+    .stk__track {
+        animation: none;
+    }
+    .stk__peek[data-pos="down"] {
+        height: calc(var(--peek) / var(--stk-scale));
+    }
+}
 .stk__peek[data-st="stale"] {
     border-style: dashed;
     color: var(--ink-gray);
@@ -148,6 +161,10 @@
     transition:
         background var(--dur-slate) var(--ease),
         border-color var(--dur-slate) var(--ease);
+}
+/* 法语的步骤名最长：每枚左右各收 1px，步骤条和品牌名、语言切换之间留出的空隙与英文一样 */
+.step:lang(fr) {
+    padding-inline: var(--sp-6);
 }
 .step svg {
     flex: none;
@@ -1121,6 +1138,10 @@
     font-weight: 600;
     color: var(--txt-1);
 }
+/* 中文只在标点后面折行：每一小句（“不大于 30 cm”）整个在一行里。英法照常在词之间折 */
+.recd__part:lang(zh) {
+    white-space: nowrap;
+}
 /* 英法的整句和里面的 .num（Medium，字重随 --fw-ui）统一走 --fw-ui，不让 600 的整句夹一个 500 的数字；
    做法与报告里的 .dist__rec b 一致。中文没有 .num 的特殊样式，数字继承整句的 600。 */
 .recd b:is(:lang(en), :lang(fr)) {
@@ -1499,10 +1520,6 @@
 .gate__box .pn__lead {
     max-width: none;
     font-size: var(--fs-160);
-}
-/* 警告正文里的步骤名：不拆成两行 */
-.nobr {
-    white-space: nowrap;
 }
 /* “去调增益 / 重新测试”与“仍要继续”：两个按钮一样大，只有颜色不同。主按钮用强主按钮的紫粉渐变。
    指向的提示卡（data-part="intro"）用同样的版式与按钮，颜色是淡紫，不是警告的颜色 */

@@ -936,6 +936,22 @@ try {
         return n;
     })()`);
     run.eq(overlaps, 0, "三个圆点电平很接近：标签互相错开，不压住");
+    // 三个都紧挨在目标电平下面：“目标电平”那两行字和下面第一个标签之间，比标签彼此之间空得更开，看得出是两组
+    await call(
+        `mutate((s) => { s.results.click.loudestDbfs = -15.1; s.results.plosive.loudestDbfs = -15.5; s.results.sibilance.loudestDbfs = -15.1; })`,
+    );
+    await page.waitFor(`${q('.lt-mk__lb[data-k="plosive"]')}?.textContent.includes("15.5")`, {
+        label: "三个峰值都紧挨在目标电平下面",
+    });
+    const zoneGaps = await page.eval(`(() => {
+        const zone = Math.max(...[...${FD}.querySelectorAll(".lt-zonelbl > span")].map((e) => e.getBoundingClientRect().bottom));
+        const r = [...${FD}.querySelectorAll(".lt-mk__lb")].map((e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+        return [r[0].top - zone, r[1].top - r[0].bottom, r[2].top - r[1].bottom];
+    })()`);
+    run.check(
+        zoneGaps[0] >= 4 && zoneGaps[0] - zoneGaps[1] >= 3 && zoneGaps[1] > 0 && zoneGaps[2] > 0,
+        `目标电平与下面的标签、标签之间都有空隙（${zoneGaps.map((g) => g.toFixed(1)).join("、")} px）`,
+    );
     // 离得远、不用错开时，标签和自己的圆点同高（管高的留边曾被扣两次，越靠近满刻度标签越低）
     await call(
         `mutate((s) => { s.results.click.loudestDbfs = -44; s.results.plosive.loudestDbfs = -2; s.results.sibilance.loudestDbfs = -18; })`,
