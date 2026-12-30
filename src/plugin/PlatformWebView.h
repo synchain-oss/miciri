@@ -247,7 +247,12 @@ public:
 
     static juce::String backgroundColourDiagnostics(const RuntimeInfo& info, Engine engine = kEngine);
 
-    static constexpr bool revealGateEnabled(Engine engine = kEngine) { return engine == Engine::webView2; }
+    // 首帧之前怎么把网页视图藏起来，免得露出白底。WebView2 是盖在上面的独立子窗口，变透明不管用，要挪到可视区外；
+    // WKWebView 是窗口里的一个 NSView，原地变透明就露出下面的占位底色。
+    static constexpr bool parksBeforeFirstFrame(Engine engine = kEngine) { return engine == Engine::webView2; }
+
+    // 组件所在的窗口此刻是不是真的露在屏幕上：没有最小化、没有隐藏；macOS 上还包括没有被别的窗口完全盖住。
+    static bool windowOnScreen(const juce::Component& component);
 
     static constexpr bool offersRuntimeDownload(Engine engine = kEngine) { return engine == Engine::webView2; }
 

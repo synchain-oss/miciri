@@ -7,7 +7,11 @@
 
 #if JUCE_WINDOWS
 
+struct HWND__;
 extern "C" unsigned long __stdcall GetCurrentProcessId();
+extern "C" int __stdcall IsWindowVisible(HWND__* window);
+extern "C" int __stdcall IsIconic(HWND__* window);
+extern "C" HWND__* __stdcall GetAncestor(HWND__* window, unsigned int flags);
 #else
 #include <unistd.h>
 #endif
@@ -30,6 +34,24 @@ int PlatformWebView::processId()
 {
     return currentProcessId();
 }
+
+#if !JUCE_MAC
+// Windows：插件窗口是宿主窗口的子窗口，最小化要看最外层的那个（IsWindowVisible 已经包括各级父窗口有没有隐藏）。
+// 被别的窗口盖住时不管：WebView2 照常执行脚本、照常回执。macOS 的实现在 PlatformWebViewMac.mm。
+bool PlatformWebView::windowOnScreen(const juce::Component& component)
+{
+    if (!component.isShowing())
+        return false;
+#if JUCE_WINDOWS
+    constexpr unsigned int kRootWindow = 2; // GA_ROOT
+    const auto* peer = component.getPeer();
+    auto* window = peer != nullptr ? static_cast<HWND__*>(peer->getNativeHandle()) : nullptr;
+    return window != nullptr && IsWindowVisible(window) != 0 && IsIconic(GetAncestor(window, kRootWindow)) == 0;
+#else
+    return true;
+#endif
+}
+#endif
 
 // 用户数据目录固定在本机应用数据下：所有实例、所有宿主进程共用这一个，不按进程拆开。
 //

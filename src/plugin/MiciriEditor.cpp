@@ -131,6 +131,23 @@ void MiciriEditor::onUiEvent(UiEvent event)
         break;
     }
 }
+
+// 测试构建：页面没了，按原因各记各的。
+void MiciriEditor::onPageLost(webview::PageLoss why)
+{
+    switch (why)
+    {
+    case webview::PageLoss::processEnded:
+        probe::counters().noteUiLostProcess();
+        break;
+    case webview::PageLoss::noReply:
+        probe::counters().noteUiLostNoReply();
+        break;
+    case webview::PageLoss::blank:
+        probe::counters().noteUiLostBlank();
+        break;
+    }
+}
 #endif
 
 double MiciriEditor::observeCallbackAgeSec()

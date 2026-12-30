@@ -76,7 +76,10 @@ public:
     bool pageAboutToLoad(const juce::String& url) override
     {
         if (miciri::webview::ResourceProvider::isBlankPage(url))
+        {
+            owner_.onBlankPage("started");
             return true;
+        }
         if (!miciri::webview::ResourceProvider::isRootNavigation(url, WBC::getResourceProviderRoot()))
         {
             owner_.logDiag("blocked navigation: " + miciri::webview::ResourceProvider::urlForLog(url));
@@ -89,7 +92,10 @@ public:
     void pageFinishedLoading(const juce::String& url) override
     {
         if (miciri::webview::ResourceProvider::isBlankPage(url))
+        {
+            owner_.onBlankPage("finished");
             return;
+        }
         owner_.onNavigationFinished(url);
     }
 
@@ -118,7 +124,8 @@ private:
 WebViewHost::WebViewHost(juce::AudioProcessor& processor, Config config)
     : juce::AudioProcessorEditor(&processor), config_(std::move(config)), provider_(config_.resourceSource),
       scale_(bridge::scaleFromStoredPercent(uidefaults::uiScalePercent())), lang_(initialLang()),
-      langChosen_(uidefaults::langChosenGlobal())
+      langChosen_(uidefaults::langChosenGlobal()), clock_(juce::Time::getMillisecondCounter()),
+      losses_(config_.recoveryWindowMs)
 {
     setOpaque(true);
 
@@ -131,8 +138,7 @@ WebViewHost::WebViewHost(juce::AudioProcessor& processor, Config config)
         logDiag("user-data folder problem: " + userDataFolderIssue_ + " (" +
                 PlatformWebView::userDataFolderDisplay(userDataFolder_, false) + ")");
 
-    webView_ = std::make_unique<HostWebView>(*this, makeOptions());
-    addAndMakeVisible(*webView_);
+    createWebView();
 
     setResizable(false, false); // 尺寸只经缩放档位编程改变，不开自由拖角
     resizeToDesignBox();
@@ -143,16 +149,45 @@ WebViewHost::~WebViewHost()
 {
     stopTimer();
     logDiag("window closed after " + juce::String(static_cast<int>(juce::Time::getMillisecondCounter() - startMs_)) +
-            " ms");
-    releaseReadyBridge();
+            " ms" + (losses_.total() > 0 ? ", " + losses_.line() : juce::String()));
+    dropWebView();
 }
 
-// 一次加载尝试的起点（构造与重试共用）：重置状态、探测运行时、检查入口页、开始导航。
-void WebViewHost::beginLoadAttempt()
+juce::WebBrowserComponent* WebViewHost::browserForTests() const
 {
+    return webView_.get();
+}
+
+// 丢掉网页视图。不能在它自己的回调里调用。
+void WebViewHost::dropWebView()
+{
+    // 销毁网页视图时，系统会把还没完成的脚本都以出错回执，可能就在销毁的过程里回：先让回执和通知都找不到人
+    pageWatch_.reset();
+    processWatch_.reset();
+    webView_.reset();
+    // 放在销毁之后：销毁途中页面还可能送来最后几条消息。视图没了，网页环境也可能跟着退出，
+    // 这扇窗口不再算“桥就绪”，不然同一进程里新开的窗口会按热启动只给短预算
     releaseReadyBridge();
     bridgeReady_ = false;
     uiReady_ = false;
+}
+
+// 建一个新的网页视图，换掉旧的。恢复与重试都从新的开始，不在旧的上重新导航：旧的可能连脚本都执行不了
+// （页面卡死时同源的新导航会排在卡住的页面后面；运行时的浏览器进程没了，旧视图再也用不了）。
+void WebViewHost::createWebView()
+{
+    dropWebView();
+    webView_ = std::make_unique<HostWebView>(*this, makeOptions());
+    pageWatch_ = std::make_shared<PageWatch>();
+    processEnded_ = false;
+    if (config_.recoverPage)
+        processWatch_ = std::make_unique<WebProcessWatch>(*webView_, [this] { processEnded_ = true; });
+    addAndMakeVisible(*webView_);
+}
+
+// 一次加载尝试的起点（构造、重试与自动恢复共用，都刚建好新的网页视图）：重置状态、探测运行时、检查入口页、开始导航。
+void WebViewHost::beginLoadAttempt()
+{
     navState_ = NavState::notStarted;
     navDetail_ = {};
     bootError_ = {};
@@ -185,22 +220,26 @@ void WebViewHost::beginLoadAttempt()
         return;
     }
 
-    const bool warm = readyBridgeCount().load() > 0;
+    // 自动恢复一律按冷启动给时间：页面刚没了，网页进程要重新起，机器多半也正吃紧
+    const bool warm = !recovering_ && readyBridgeCount().load() > 0;
     const int budget = warm ? kWarmLoadBudgetMs : kColdLoadBudgetMs;
-    deadlineMs_ = startMs_ + static_cast<juce::uint32>(budget);
+    deadlineMs_ = runningMs() + static_cast<juce::uint32>(budget);
     logDiag(juce::String(warm ? "warm" : "cold") + " start, budget " + juce::String(budget) + " ms");
 
     const auto bgLine = PlatformWebView::backgroundColourDiagnostics(runtime_);
     if (bgLine.isNotEmpty())
         logDiag(bgLine);
 
-    if (PlatformWebView::revealGateEnabled())
-    {
-        revealGate_.holdBeforeNavigation();
-        applyRevealGate();
-    }
+    revealGate_.holdBeforeNavigation();
+    applyRevealGate();
     webView_->setVisible(true);
     webView_->goToURL(entryUrl());
+}
+
+// 看门狗与遮挡闸用的钟：消息线程被卡住的时间不算（RunningClock.h）。日志与诊断行里的毫秒数仍是墙钟。
+juce::uint32 WebViewHost::runningMs() const
+{
+    return clock_.at(juce::Time::getMillisecondCounter());
 }
 
 juce::String WebViewHost::entryUrl() const
@@ -230,7 +269,9 @@ void WebViewHost::paintPlaceholder(juce::Graphics& g, juce::Rectangle<float> are
 void WebViewHost::resized()
 {
     if (webView_ != nullptr)
-        webView_->setBounds(revealGate_.parked() ? parkedBounds(getLocalBounds()) : getLocalBounds());
+        webView_->setBounds(revealGate_.parked() && PlatformWebView::parksBeforeFirstFrame()
+                                ? parkedBounds(getLocalBounds())
+                                : getLocalBounds());
     if (fallback_ != nullptr)
         fallback_->setBounds(getLocalBounds());
 }
@@ -239,8 +280,13 @@ void WebViewHost::applyRevealGate()
 {
     if (webView_ == nullptr)
         return;
+    // 不挪位置的平台（macOS）：把原生视图变透明，露出下面的占位底色。透明度要设在 JUCE 包着原生视图的那个子组件上，
+    // 由它转给原生视图；网页组件自己的透明度到不了原生一侧
+    if (!PlatformWebView::parksBeforeFirstFrame())
+        for (auto* child : webView_->getChildren())
+            child->setAlpha(revealGate_.parked() ? 0.0f : 1.0f);
     resized();
-    repaint(); // 挪走的那一刻要让占位底色立刻补上
+    repaint(); // 藏起来的那一刻要让占位底色立刻补上
 }
 
 void WebViewHost::noteRevealed()
@@ -323,7 +369,7 @@ juce::String WebViewHost::buildDiagnostics(bool basenameOnly) const
       << juce::String(PlatformWebView::processId());
     d << "\n"
       << diagnosticsTail("udf " + PlatformWebView::userDataFolderDisplay(userDataFolder_, basenameOnly),
-                         userDataFolderIssue_, trace_.line(), bootError_);
+                         userDataFolderIssue_, trace_.line(), bootError_, losses_.line());
     return d;
 }
 
@@ -332,6 +378,7 @@ void WebViewHost::logDiag(const juce::String& line) const
     juce::Logger::writeToLog("Miciri: " + line);
 }
 
+// 这里只把网页视图藏起来，下一个定时器节拍再丢掉它（timerCallback）：页面报启动错误时，这里就在它的回调里面。
 void WebViewHost::showFallback(FallbackReason reason)
 {
     if (fallback_ != nullptr)
@@ -364,6 +411,12 @@ void WebViewHost::showFallback(FallbackReason reason)
     {
         kind = FallbackKind::bootError;
         tag = "bootError";
+    }
+    else if (reason == FallbackReason::PageLost)
+    {
+        // 页面起来过，又反复没了。用户能做的和“加载完了却起不来”一样，文字用同一份；诊断行里写着次数与原因
+        kind = FallbackKind::bridgeStalled;
+        tag = "pageLost";
     }
     else if (navState_ == NavState::notStarted)
     {
@@ -405,8 +458,66 @@ void WebViewHost::showFallback(FallbackReason reason)
 void WebViewHost::retryWebView()
 {
     fallback_.reset();
+    losses_.forgive();
+    recovering_ = false;
+    createWebView();
     resizeToDesignBox();
     beginLoadAttempt(); // 重新探测运行时并重置看门狗；仍然缺失会就地再切兜底
+    resized();
+}
+
+// 每个定时器节拍看一次页面还在不在；发现没了就恢复。只从定时器里调用：这里会销毁网页视图，不能在它的回调里做。
+void WebViewHost::watchPage()
+{
+    if (!config_.recoverPage || fallback_ != nullptr || !webView_->isShowing())
+        return;
+    // 终止是系统说的，不用再探问：页面还在加载、窗口被盖住时一样处理
+    if (processEnded_)
+    {
+        recoverPage(PageLoss::processEnded);
+        return;
+    }
+    auto attention = PageWatch::Attention::off;
+    if (uiReady_ && PlatformWebView::windowOnScreen(*this))
+        attention = pageMayAnswerLate() ? PageWatch::Attention::repliesOnly : PageWatch::Attention::full;
+    const auto step = pageWatch_->onTick(attention);
+    if (step.loss.has_value())
+        recoverPage(*step.loss);
+    else if (step.ask)
+        probePage(step.ticket);
+}
+
+// 发一次探问。两个平台的回执都在消息线程上到；视图被销毁、网页进程没了时，回执带错误，或者根本不到。
+// 回调只碰判定对象，而且先确认它还在：回执可能在编辑器关掉、网页视图换掉之后才到。
+void WebViewHost::probePage(int ticket)
+{
+    webView_->evaluateJavascript(
+        kPageProbeScript, [weak = std::weak_ptr<PageWatch>(pageWatch_), ticket](const WBC::EvaluationResult& result) {
+            const auto watch = weak.lock();
+            if (watch == nullptr)
+                return;
+            const auto* value = result.getResult();
+            watch->onReply(ticket,
+                           value != nullptr ? PageWatch::replyFromPage(value->toString()) : PageWatch::Reply::failed);
+        });
+}
+
+// 页面没了：丢掉旧的网页视图，换一个新的，按开窗那一套重新加载（占位底色、首帧之后再露出来、看门狗）。
+// 短时间里反复没了就不再试，切兜底面板。
+void WebViewHost::recoverPage(PageLoss why)
+{
+    const bool again = losses_.note(why, juce::Time::getMillisecondCounter());
+    logDiag(juce::String("page lost: ") + pageLossName(why) + (uiReady_ ? " after ready" : " while loading") +
+            (again ? "; loading it again" : "; giving up") + " -- " + losses_.line());
+    onPageLost(why);
+    if (!again)
+    {
+        showFallback(FallbackReason::PageLost);
+        return;
+    }
+    recovering_ = true;
+    createWebView();
+    beginLoadAttempt();
     resized();
 }
 
@@ -417,15 +528,12 @@ void WebViewHost::onNavigationStarted(const juce::String& url)
     if (!navBudgetApplied_)
     {
         navBudgetApplied_ = true; // 只顺延一次：页面反复导航不许无限推迟看门狗
-        const auto extended = juce::Time::getMillisecondCounter() + static_cast<juce::uint32>(kAfterNavBudgetMs);
+        const auto extended = runningMs() + static_cast<juce::uint32>(kAfterNavBudgetMs);
         if (static_cast<juce::int32>(extended - deadlineMs_) > 0) // 回绕安全的“更晚吗”
             deadlineMs_ = extended;
     }
-    if (PlatformWebView::revealGateEnabled())
-    {
-        revealGate_.onNavigationStarted(juce::Time::getMillisecondCounter());
-        applyRevealGate();
-    }
+    revealGate_.onNavigationStarted(runningMs());
+    applyRevealGate();
     logDiag("navigation started: " + ResourceProvider::urlForLog(url, kNavUrlLogMaxChars));
 }
 
@@ -434,6 +542,13 @@ void WebViewHost::onNavigationFinished(const juce::String& url)
     navState_ = NavState::finished;
     revealGate_.onNavigationFinished();
     logDiag("navigation finished: " + ResourceProvider::urlForLog(url, kNavUrlLogMaxChars));
+}
+
+// 界面开着却去了空白页：只记日志，恢复由定期探问发现之后做。
+void WebViewHost::onBlankPage(const char* what)
+{
+    if (uiReady_)
+        logDiag(juce::String("navigation to a blank page ") + what + " while the UI is open");
 }
 
 void WebViewHost::onNavigationError(const juce::String& errorInfo)
@@ -454,7 +569,8 @@ void WebViewHost::handleBootError(const juce::var& payload)
     logDiag("front-end " + bootError_);
     // 启动完成以页面报告 ready 为准（第一份快照已应用），不以桥调通为准：桥调通之后、快照应用之前出错，
     // 界面停在只有外壳的半成品，必须切兜底面板。ready 之后的运行期错误归界面自己处理，不砸掉一个能用的界面。
-    if (uiReady_ || fallback_ != nullptr)
+    // 网页视图正在销毁时送来的不管：没有视图可藏，接下来要么是新的一次加载，要么关窗。
+    if (uiReady_ || fallback_ != nullptr || webView_ == nullptr)
         return;
     showFallback(FallbackReason::BootError);
 }
@@ -491,11 +607,9 @@ void WebViewHost::handleFirstFrame(const juce::var& payload)
     trace_.note(StartupTrace::Stage::firstFrame, static_cast<int>(juce::Time::getMillisecondCounter() - startMs_));
     logDiag(juce::String("first-frame signal after ") +
             juce::String(static_cast<int>(juce::Time::getMillisecondCounter() - startMs_)) + " ms" +
-            (revealGate_.parked()                   ? " (still parked)"
-             : PlatformWebView::revealGateEnabled() ? " (already revealed)"
-                                                    : " (reveal gate off)") +
+            (revealGate_.parked() ? " (still parked)" : " (already revealed)") +
             bridge::paintDeltaNote(payload, kPaintDeltaField));
-    revealGate_.onFirstFrame(juce::Time::getMillisecondCounter());
+    revealGate_.onFirstFrame(runningMs());
     applyRevealGate();
     noteRevealed();
 }
@@ -505,6 +619,9 @@ void WebViewHost::handleFirstFrame(const juce::var& payload)
 juce::WebBrowserComponent::Options WebViewHost::makeOptions()
 {
     auto options = PlatformWebView::makeWebViewOptions(WBC::Options{}, userDataFolder_);
+    // 组件不可见时页面留着。JUCE 的缺省做法是换成 about:blank，再显示时靠“后退”回来：历史里没有我们的页面、
+    // 或后退与重新加载撞在一起时，会停在空白页。切到兜底面板时整个网页视图都丢掉（timerCallback）
+    options = options.withKeepPageLoadedWhenBrowserIsHidden();
     options = options.withNativeIntegrationEnabled().withResourceProvider(
         [this](const juce::String& url) { return provider_.provide(url); },
         juce::URL(WBC::getResourceProviderRoot()).getOrigin());
@@ -550,7 +667,13 @@ void WebViewHost::dispatchBridgeCall(const juce::String& name, const juce::Array
         complete(bridge::respondNotReady());
         return;
     }
+    // 有的桥函数里面会嵌着跑一段消息循环（比如让系统打开浏览器），定时器照走，网页视图却在等这次调用返回：
+    // 记着深度，这段时间不判页面，也不在它的回调里销毁它
+    const juce::Component::SafePointer<WebViewHost> safeThis(this);
+    ++bridgeCallDepth_;
     handleBridgeCall(name, args, std::move(complete));
+    if (safeThis != nullptr)
+        --bridgeCallDepth_;
 }
 
 void WebViewHost::handleBridgeCall(const juce::String& name, const juce::Array<juce::var>& args,
@@ -560,7 +683,7 @@ void WebViewHost::handleBridgeCall(const juce::String& name, const juce::Array<j
     {
         bridgeReady_ = true; // 前端确认就绪，此后定时器才允许推送事件
         trace_.note(StartupTrace::Stage::bridge, static_cast<int>(juce::Time::getMillisecondCounter() - startMs_));
-        if (revealGate_.onBridgeReady(juce::Time::getMillisecondCounter()))
+        if (revealGate_.onBridgeReady(runningMs()))
             logDiag("bridge ready while still held before navigation; reveal deadline starts now");
         if (!countedAsReady_)
         {
@@ -608,24 +731,26 @@ void WebViewHost::handleBridgeCall(const juce::String& name, const juce::Array<j
 
 void WebViewHost::timerCallback()
 {
+    clock_.tick(juce::Time::getMillisecondCounter());
     if (revealGate_.parked())
     {
         if (revealGate_.holdingBeforeNavigation())
             webView_->pumpControllerCreation();
-        revealGate_.onTick(juce::Time::getMillisecondCounter());
+        revealGate_.onTick(runningMs());
         if (!revealGate_.parked())
         {
             applyRevealGate();
             noteRevealed();
         }
     }
+    if (bridgeCallDepth_ == 0)
+        watchPage();
     // 看门狗一直跑到页面报告启动完成：桥调通了但快照没应用上（页面卡住、没报错）同样要切兜底面板
-    if (!uiReady_ && fallback_ == nullptr &&
-        static_cast<juce::int32>(juce::Time::getMillisecondCounter() - deadlineMs_) > 0)
-    {
+    if (!uiReady_ && fallback_ == nullptr && static_cast<juce::int32>(runningMs() - deadlineMs_) > 0)
         showFallback(FallbackReason::LoadTimeout);
-        return;
-    }
+    // 面板盖着的时候不留着出了问题的页面：脚本卡死的页面连导航都不理，会在后面一直占满一个核。重试时另建新的
+    if (fallback_ != nullptr && bridgeCallDepth_ == 0)
+        dropWebView();
     if (!bridgeReady_)
         return;
     emitTick();

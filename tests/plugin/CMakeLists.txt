@@ -50,6 +50,11 @@ miciri_add_test(NAME plugin_startup_text
   SOURCES startup_text_test.cpp "${_plugin_src}/StartupText.cpp"
   LINK juce::juce_core)
 
+# 页面活性检查的判定、自动恢复的次数上限，和看门狗用的钟（不计消息线程被卡住的时间）：纯计算，只用 juce_core 的字符串。
+miciri_add_test(NAME plugin_page_watch
+  SOURCES page_watch_test.cpp
+  LINK juce::juce_core)
+
 # 界面语言：桥的 setLang 只认 zh、en、fr，首次启动按系统语言选语言，用户级默认值里存下来的语言读得回。
 # 默认值的存储借用测试目录，不碰用户真实的设置文件。
 miciri_add_test(NAME plugin_bridge_lang
@@ -77,7 +82,7 @@ miciri_add_test(NAME alloc_processblock_host_probe
   LABELS alloc)
 
 # 编辑器开关与真页面启动：编辑器源码要自己的 WebView2 链接，所以用 juce_add_console_app 建目标，不走 miciri_add_test。
-# 没有显示器（无法开窗）时测试自己 SKIP，退出码 4 登记为“跳过”而不是失败。
+# 没有显示器（无法开窗）时测试自己 SKIP，登记为“跳过”而不是失败（见文件末尾）。
 get_property(_ui_sources GLOBAL PROPERTY MICIRI_PLUGIN_UI_SOURCES)
 # JUCE 前端桥脚本的资源测试：用与插件相同的暂存函数（src/plugin/CMakeLists.txt）把脚本编进测试自己的二进制数据，
 # 再让 ResourceProvider 按页面路径取。它和编辑器开关共用这个可执行文件（同样需要 ResourceProvider 与 JUCE 的 gui_extra）。
@@ -97,12 +102,16 @@ juce_add_console_app(plugin_editor_open_close
 target_sources(plugin_editor_open_close PRIVATE
   editor_open_close_test.cpp
   editor_boot_test.cpp
+  editor_recovery_test.cpp
   frontend_resource_test.cpp
   "${_plugin_src}/MiciriProcessor.cpp"
   "${_plugin_src}/HostProbe.cpp"
   "${_plugin_src}/HostProbeScript.cpp"
   "${_plugin_src}/HostProbeRunner.cpp"
   ${_ui_sources})
+if(APPLE)
+  target_sources(plugin_editor_open_close PRIVATE editor_recovery_mac_test.mm)
+endif()
 target_include_directories(plugin_editor_open_close PRIVATE
   "${_plugin_src}" "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests")
 # 测试里要自己跑一会儿消息循环（runDispatchLoopUntil），需要放开模态循环。
@@ -124,5 +133,28 @@ if(TARGET MiciriWebData)
 endif()
 miciri_target_warnings(plugin_editor_open_close PRIVATE)
 miciri_warnings_as_errors(plugin_editor_open_close)
-add_test(NAME plugin_editor_open_close COMMAND plugin_editor_open_close WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
-set_tests_properties(plugin_editor_open_close PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 4)
+# 同一个可执行文件登记成几条：开关与启动；页面没了之后的恢复（每例要等判定的那几秒，慢得多）；macOS 上另有一条对照。
+# 都开真窗口，不同时跑。CI 的 macOS 机器慢，页面启动的等待上限也放宽了（EditorTestSupport.h），所以时间给得多。
+add_test(NAME plugin_editor_open_close COMMAND plugin_editor_open_close "~[recovery]~[webkit-default]"
+  WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+add_test(NAME plugin_editor_recovery COMMAND plugin_editor_open_close "[recovery]"
+  WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+set(_editor_tests plugin_editor_open_close plugin_editor_recovery)
+if(APPLE)
+  set(_editor_timeout 600)
+  set(_recovery_timeout 1200)
+  # WebKit 自己怎么处理网页进程终止：只打印，不判红。必须独占一个进程：别的用例开窗时给 JUCE 的代理类补过方法，
+  # 补上就拿不掉，同一个进程里再量，得到的不是 WebKit 自己的做法。
+  add_test(NAME plugin_editor_webkit_default COMMAND plugin_editor_open_close "[webkit-default]"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+  set_tests_properties(plugin_editor_webkit_default PROPERTIES TIMEOUT 300)
+  list(APPEND _editor_tests plugin_editor_webkit_default)
+else()
+  set(_editor_timeout 180)
+  set(_recovery_timeout 600)
+endif()
+set_tests_properties(plugin_editor_open_close PROPERTIES TIMEOUT ${_editor_timeout})
+set_tests_properties(plugin_editor_recovery PROPERTIES TIMEOUT ${_recovery_timeout})
+# 整条跳过看输出里的汇总行，不看退出码 4：Catch2 的退出码也是失败断言的个数，恰好失败 4 条会被当成跳过。
+set_tests_properties(${_editor_tests} PROPERTIES
+  SKIP_REGULAR_EXPRESSION "test cases: *[0-9]+ \\| *[0-9]+ skipped" RESOURCE_LOCK editor_window)

@@ -180,12 +180,14 @@ FallbackText fallbackText(FallbackKind kind, UiLang lang, WebEngine engine)
 }
 
 juce::String diagnosticsTail(const juce::String& udfLine, const juce::String& udfIssue, const juce::String& stageLine,
-                             const juce::String& bootError)
+                             const juce::String& bootError, const juce::String& pageLosses)
 {
     juce::String d = udfLine;
     if (udfIssue.isNotEmpty())
         d << "  [" << udfIssue << "]";
     d << "\n" << stageLine;
+    if (pageLosses.isNotEmpty())
+        d << "\n" << pageLosses;
     if (bootError.isNotEmpty())
         d << "\n" << bootError;
     return d;

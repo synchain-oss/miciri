@@ -294,6 +294,40 @@ Builds before 2026-11-24 (including the preview build `bd472d4`) have a packagin
 plug-in was missing a file, so the UI could not start in **any host**; after the shell appeared the main area stayed empty, and
 after 15 s the window switched to this panel. Builds with the fix do not have this problem.
 
+## 插件窗口开着时页面没了
+
+页面由系统的网页组件显示。它的进程可能崩溃，或者在内存紧张时被系统收走；macOS 上实测出现过一次整个窗口变白、不再恢复，
+那一次的原因没有查清。
+现在插件会发现，并自己重新加载：窗口先显示占位底色，过几秒页面回来，停在原来那一页。结果和正在进行的测量都在插件里，不受影响；
+开着的弹窗、没确认的选择这类临时状态不恢复。
+
+- macOS 上收到系统的通知就立刻重来。页面变成空白要一两秒、页面卡住没有反应要六七秒才会发现，所以不会马上恢复。
+- 窗口最小化、隐藏时不检查，macOS 上被别的窗口完全盖住时也不检查；窗口重新露出来以后才会发现并恢复。
+- 一分钟里第三次没了就不再自动重来，改显示上面说的兜底面板，点“重试”再加载。诊断信息里会多一行 `page lost …`，
+  写着这扇窗口开着期间一共几次、每种原因各几次：`web process ended`（网页进程终止，只有 macOS 分得出）、`no reply`（没有反应）、
+  `blank page`（空白页）。Windows 上网页进程崩溃会记成后两种之一。反馈问题时请连这一行一起发来。
+
+Windows 上网页进程真的崩溃时能不能恢复没有实测过，只测过页面变空白、跳到空白页和卡住。
+
+## The page disappears while the plug-in window is open
+
+The page is shown by the system's web component. Its process can crash, or be ended by the system when memory runs low; on macOS
+we once saw the whole window turn white and stay that way, and have not found out why. The plug-in now notices and loads the page again by itself: the window
+shows the placeholder background, and a few seconds later the page is back where it was. Results and a measurement in progress live
+in the plug-in and are not affected; temporary state such as an open dialog or an unconfirmed choice is not restored.
+
+- On macOS the plug-in reloads as soon as the system reports that the process ended. A page that turned blank is noticed after a
+  second or two, and a page that hangs after six or seven seconds, so these do not recover at once.
+- Nothing is checked while the window is minimised or hidden, or, on macOS, completely covered by other windows; the page is
+  noticed and recovered once the window can be seen again.
+- When this happens for the third time within a minute, the plug-in stops reloading and shows the fallback panel described above;
+  Retry loads the page again. The diagnostics then have an extra line, `page lost …`, with the total for this window and the count
+  per cause: `web process ended` (only macOS can tell), `no reply` and `blank page`. On Windows a crashed web process is counted as
+  one of the last two. When you report a problem, please include this line.
+
+Recovery after a real crash of the web process has not been tested on Windows; only a page that turns blank, goes to a blank page or
+hangs has.
+
 ## Windows 上缺 WebView2 运行时
 
 插件窗口用 Microsoft Edge WebView2 运行时绘制，新版 Windows 10 和 11 自带。缺它时插件显示一块说明面板，而不是正常窗口；
