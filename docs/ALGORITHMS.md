@@ -107,7 +107,12 @@
 ### 噪声
 
 A 加权后 100 ms 帧功率的 P10 作底噪；A 加权 SNR（说话时的活跃电平减底噪）是唯一的分档依据，全频电平只作信息。
-活跃帧是落在第 95 百分位帧电平以内一定 dB、且高出底噪帧 P10 一定 dB 的帧。采样率高于分析上限时先整数倍抽取。
+活跃帧是离第 95 百分位帧电平不超过 `noise.speech_within_top_db`、又比底线高 `noise.speech_over_p10_db` 以上的帧；说话电平是它们的平均功率，
+有声秒数按它们的个数算。底线平时是帧电平的 P10。连着说、停顿不到一成时，P10 落在说话上，只剩最响的几帧：说话电平读高，有声秒数不够。
+这时底线换成 `noise.speech_low_percentile`（P1），要三条都满足：第 95 百分位比 P10 高 `noise.speech_min_range_db` 以上，断得很短的电流声不满足；
+P1 比 P10 低 `noise.speech_low_below_p10_db` 以上，每次起伏深浅一样的噪声不满足；按时间顺序，电平落下 `noise.speech_dip_db` 以上再升回这么多，
+至少 `noise.speech_dip_min_count` 次，只断几下的长音不满足，段尾落下没升回的不算。忽大忽小、没有规律的噪声和音乐可能三条都满足，这时也会算成有声。
+采样率高于分析上限时先整数倍抽取。
 
 ### 电流声与啸叫
 
@@ -276,7 +281,7 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 
 <!-- prettier-ignore-start -->
 <!-- thresholds:begin 以下由 scripts/gen-algorithms.mjs 按 thresholds.json 生成，不要手改 -->
-共 615 项，分 21 组：合成验证 235 项、待标定 373 项、实录标定 7 项。
+共 620 项，分 21 组：合成验证 235 项、待标定 378 项、实录标定 7 项。
 
 ### `no_signal`
 
@@ -364,7 +369,12 @@ D/R 与齿音不分档时 `graded` 为 `false`，这时 `severity` 不是判定�
 | `speech_frame_ms` | 50 | 合成验证 2026-11-02 | 合成验证 |  |
 | `speech_top_percentile` | 95 | 合成验证 2026-11-02 | 合成验证 |  |
 | `speech_within_top_db` | 15 | 合成验证 2026-11-02 | 合成验证 | active speech frames lie within this many dB of the top percentile |
-| `speech_over_p10_db` | 10 | 合成验证 2026-11-02 | 合成验证 | and at least this far above the frame P10 |
+| `speech_over_p10_db` | 10 | 合成验证 2026-11-02 | 合成验证 | and at least this far above the floor: the frame P10, or the lower percentile below when the speech has almost no pauses |
+| `speech_low_percentile` | 1 | 待标定 | 工程起始值：维护者连着说的 5 份实录上，P1 读出的电平比 P2 更接近不看底线、只按最响往下 15 dB 取帧时的读数；待更多实录标定 | floor used instead of the P10 when the pauses take less than a tenth of the take, so the P10 sits on speech. Only when all of the next conditions hold |
+| `speech_low_below_p10_db` | 3 | 待标定 | 工程起始值：维护者连着说的实录里，8 秒一段的 P1 几乎都比 P10 低 3 dB 以上；合成的噪声每秒起伏两次、每次都深 12 dB 时只低约 1 dB | the lower percentile must sit at least this far below the P10; noise that swells evenly has no such quiet frames, but noise that swells unevenly, or music, can |
+| `speech_min_range_db` | 8 | 待标定 | 工程起始值：维护者连着说的实录里，最响与 P10 相差都在 10 dB 以上；合成的电流声每半秒断 60 毫秒时最多差 7.7 dB | the top percentile must stand at least this far above the P10; a steady hum with very short dropouts does not |
+| `speech_dip_db` | 6 | 待标定 | 工程起始值：维护者连着说的实录里，8 秒至少有 13 个这么深的谷 | a dip is a fall of this much below the running peak followed by a rise of this much from the lowest point |
+| `speech_dip_min_count` | 8 | 待标定 | 工程起始值：维护者连着说的实录里，5 秒内大多有 8 个以上；只录底噪的实录 8 秒内最多 7 个，只断三处的合成长音 3 到 4 个 | at least this many dips in the take; a long tone with a few dropouts has fewer |
 | `min_frames` | 10 | 待标定 | 规格起始值 | fewer frames than this and the percentile is not trusted |
 
 ### `hum`

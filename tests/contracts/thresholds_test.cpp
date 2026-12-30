@@ -20,6 +20,13 @@ TEST_CASE("thresholds keep their bands in order")
     CHECK(thr::gain::true_peak_oversample_le_96k >= thr::gain::true_peak_oversample_gt_96k);
 
     CHECK(thr::noise::snr_bad_below_db < thr::noise::snr_good_above_db);
+    // 说话的底线换成更低的百分位才有用；跨度不小于 speech_over_p10_db 时，被 P10 削掉一截的说话就进不了这条判断
+    CHECK(thr::noise::speech_low_percentile < thr::noise::percentile);
+    CHECK(thr::noise::speech_low_percentile > 0.0);
+    CHECK(thr::noise::speech_min_range_db < thr::noise::speech_over_p10_db);
+    CHECK(thr::noise::speech_low_below_p10_db > 0.0);
+    CHECK(thr::noise::speech_dip_db > 0.0);
+    CHECK(thr::noise::speech_dip_min_count > 0);
     CHECK(thr::reverb::dry_below_s < thr::reverb::normal_below_s);
     CHECK(thr::reverb::normal_below_s < thr::reverb::boomy_below_s);
     CHECK(thr::reverb::fit_end_db < thr::reverb::fit_start_db);
