@@ -506,6 +506,7 @@ void WebViewHost::probePage(int ticket)
 // 短时间里反复没了就不再试，切兜底面板。
 void WebViewHost::recoverPage(PageLoss why)
 {
+    // 时间窗按墙钟，不用 runningMs()：消息线程卡住的时间也算过去了，前后两次不会因此显得更近
     const bool again = losses_.note(why, juce::Time::getMillisecondCounter());
     logDiag(juce::String("page lost: ") + pageLossName(why) + (uiReady_ ? " after ready" : " while loading") +
             (again ? "; loading it again" : "; giving up") + " -- " + losses_.line());

@@ -800,7 +800,7 @@ const clauseParts = (kids) => {
     const parts = [[]];
     for (const kid of clauseBreaks(kids))
         if (kid.tagName === "WBR") parts.push([]);
-        else parts.at(-1).push(kid);
+        else parts[parts.length - 1].push(kid);
     return parts.flatMap((p, i) => [i ? el("wbr") : null, el("span", { class: "recd__part" }, p)]);
 };
 

@@ -4,6 +4,7 @@
 // 正则后行断言（(?<= 与 (?<!）要到 Safari 16.4 才支持：旧版在解析模块时就抛 SyntaxError，import 它的页面整个起不来。
 // 页面冒烟用的 Chromium 和 WebKit 都是新版，测不到这一点，所以这里静态扫一遍 web/ 下的脚本（不需要浏览器）。
 // 命名捕获组 (?<name> 在 Safari 11.1 起就支持，不算。
+// 旧版没有的内建方法（Object.hasOwn、数组的 at 等，要 Safari 15.4 或更新）调到才抛错，同样扫一遍。
 // 样式里的 overflow: clip 要到 Safari 16 才支持：旧版整条不认，盒子就不裁切了。前面要先写一条 overflow: hidden 兜底。
 //
 // 用法：node web-preview/tests/smoke-webkit-syntax.mjs [仓库根]
@@ -40,7 +41,31 @@ run.eq(files.length > 0, true, "web/ 下找到了脚本");
 const hits = files.flatMap((rel) => lookbehindLines(readText(ROOT, rel)).map((l) => `${rel}:${l}`));
 run.eq(hits, [], "web/ 的脚本里不能有正则后行断言（旧版 WebKit 解析不了）");
 
-// ③ 样式：overflow: clip 紧跟在同一条规则的 overflow: hidden 后面
+// ③ 旧版 WebKit 没有的内建方法：Safari 15.4 起才有的，和更晚的
+const NEW_BUILTINS =
+    /\bObject\.(?:hasOwn|groupBy)\(|\bArray\.fromAsync\(|\bstructuredClone\(|\.(?:at|findLast|findLastIndex|toSorted|toReversed|toSpliced)\(/;
+/** 返回用到这些方法的行（"行号：内容"）；注释里提到的不算。 */
+export function newBuiltinLines(text) {
+    const plain = text.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " ")).replace(/(^|\s)\/\/.*$/gm, "$1");
+    return plain.split(/\r?\n/).flatMap((line, i) => (NEW_BUILTINS.test(line) ? [`${i + 1}：${line.trim()}`] : []));
+}
+run.eq(
+    newBuiltinLines("const a = b.at(-1);\nif (Object.hasOwn(o, k)) f();\nlist.findLast(g);"),
+    ["1：const a = b.at(-1);", "2：if (Object.hasOwn(o, k)) f();", "3：list.findLast(g);"],
+    "旧版没有的内建方法要报出",
+);
+run.eq(
+    newBuiltinLines("// 不用 Object.hasOwn(o, k)\n/* x.at(1) */ const c = format(x) + s.charAt(0) + hasOwn(o, k);"),
+    [],
+    "注释里提到的、名字相近的不报",
+);
+run.eq(
+    files.flatMap((rel) => newBuiltinLines(readText(ROOT, rel)).map((l) => `${rel}:${l}`)),
+    [],
+    "web/ 的脚本里不能用旧版 WebKit 没有的内建方法",
+);
+
+// ④ 样式：overflow: clip 紧跟在同一条规则的 overflow: hidden 后面
 /** 返回没有兜底的 overflow: clip 所在的规则（选择器：声明块）。@supports 条件里的不算声明。 */
 export function bareClips(css) {
     const plain = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@supports[^{]*/g, "@supports ");

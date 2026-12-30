@@ -162,7 +162,7 @@ export function clauseBreaks(...kids) {
             if (i % 2 === 1) out.push(document.createElement("wbr"));
         });
     }
-    if (out.at(-1)?.tagName === "WBR") out.pop();
+    if (out[out.length - 1]?.tagName === "WBR") out.pop();
     return out;
 }
 
