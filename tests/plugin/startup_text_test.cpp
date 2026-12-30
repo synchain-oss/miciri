@@ -13,8 +13,8 @@ using miciri::webview::WebEngine;
 namespace
 {
 constexpr FallbackKind kAllKinds[] = {
-    FallbackKind::missingRuntime, FallbackKind::runtimeTooOld, FallbackKind::pageMissing,  FallbackKind::bootError,
-    FallbackKind::envNotStarted,  FallbackKind::navStalled,    FallbackKind::bridgeStalled};
+    FallbackKind::missingRuntime, FallbackKind::runtimeTooOld, FallbackKind::pageMissing,   FallbackKind::bootError,
+    FallbackKind::envNotStarted,  FallbackKind::navStalled,    FallbackKind::bridgeStalled, FallbackKind::pageLost};
 
 bool hasCjk(const juce::String& s)
 {

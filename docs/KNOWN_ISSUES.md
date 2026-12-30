@@ -58,7 +58,7 @@ off, where audio arriving faster than real time voids the step: it is covered by
 | GarageBand、Logic | macOS，AU | 未测 |
 | 其他宿主 | - | 未测 |
 
-插件收到的是宿主送来的音频：宿主没开监听、轨道没 arm、或把轨道静音时，插件收不到信号，连接页会提示“可能”是这些原因。
+插件收到的是宿主送来的音频：宿主没开监听、轨道没有开启录音准备（arm）、或把轨道静音时，插件收不到信号，连接页会提示“可能”是这些原因。
 插件读不到宿主的监听和 arm 状态，所以这类提示只能写“可能”。具体到每个宿主怎么设置，本项目不教，请看宿主自己的说明。
 
 ## Host compatibility (DAWs)

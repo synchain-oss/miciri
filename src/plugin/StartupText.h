@@ -20,7 +20,8 @@ enum class FallbackKind
     bootError,
     envNotStarted,
     navStalled,
-    bridgeStalled
+    bridgeStalled,
+    pageLost // 起来以后反复没了，不再自动重新加载
 };
 
 // 平台网页引擎：Windows 是 WebView2，macOS 是系统 WebKit。文案里点名的东西不同。

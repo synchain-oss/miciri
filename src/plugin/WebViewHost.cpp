@@ -414,8 +414,7 @@ void WebViewHost::showFallback(FallbackReason reason)
     }
     else if (reason == FallbackReason::PageLost)
     {
-        // 页面起来过，又反复没了。用户能做的和“加载完了却起不来”一样，文字用同一份；诊断行里写着次数与原因
-        kind = FallbackKind::bridgeStalled;
+        kind = FallbackKind::pageLost;
         tag = "pageLost";
     }
     else if (navState_ == NavState::notStarted)

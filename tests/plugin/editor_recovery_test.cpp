@@ -16,7 +16,10 @@
 namespace
 {
 using namespace miciri::editor_test;
+using miciri::webview::FallbackKind;
 using miciri::webview::PageLoss;
+using miciri::webview::PlatformWebView;
+using miciri::webview::UiLang;
 namespace nav = miciri::nav;
 namespace probe = miciri::probe;
 
@@ -150,6 +153,12 @@ TEST_CASE("a page that keeps getting lost ends on the fallback panel, and retry 
     CHECK(probes.of(&probe::Snapshot::uiLostNoReply) == 1);
     CHECK(probes.of(&probe::Snapshot::uiFallback) == 1);
     CHECK(open.fallbackText("fallback.title").isNotEmpty());
+    // 写的是“反复中断”，不是“加载完了却起不来”
+    const auto message = open.fallbackText("fallback.message");
+    const auto isPageLost = [&](UiLang lang) {
+        return message == fallbackText(FallbackKind::pageLost, lang, PlatformWebView::kEngine).message;
+    };
+    CHECK((isPageLost(UiLang::zh) || isPageLost(UiLang::en) || isPageLost(UiLang::fr)));
     const auto details = open.fallbackText("fallback.details");
     CHECK(details.contains("page lost 3 (web process ended 0, no reply 1, blank page 2)"));
     CHECK_FALSE(details.contains("\\"));

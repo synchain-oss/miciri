@@ -46,6 +46,9 @@ juce::String messageZh(FallbackKind kind, WebEngine engine)
     case FallbackKind::navStalled:
         return utf8("页面开始加载了，但无法完成加载。\n"
                     "点“重试”，或关掉插件窗口再打开。");
+    case FallbackKind::pageLost:
+        return utf8("插件界面反复中断，已停止自动恢复。\n"
+                    "点“重试”；如果持续出现，请把下面的诊断信息反馈给我们。");
     case FallbackKind::bridgeStalled:
     default:
         return utf8("页面已加载，但插件界面无法完成启动。\n"
@@ -86,6 +89,9 @@ juce::String messageEn(FallbackKind kind, WebEngine engine)
     case FallbackKind::navStalled:
         return "The page started loading but cannot finish loading.\n"
                "Click Retry, or close and reopen this plugin window.";
+    case FallbackKind::pageLost:
+        return "The plugin UI kept stopping, so it is no longer reloaded automatically.\n"
+               "Click Retry; if it keeps happening, report the diagnostics below.";
     case FallbackKind::bridgeStalled:
     default:
         return "The page loaded, but the plugin UI cannot finish starting up.\n"
@@ -133,6 +139,10 @@ juce::String messageFr(FallbackKind kind, WebEngine engine)
     case FallbackKind::navStalled:
         return utf8("La page a commencé à se charger, mais le chargement ne peut pas se terminer.\n"
                     "Cliquez sur Réessayer, ou fermez puis rouvrez la fenêtre du plugin.");
+    case FallbackKind::pageLost:
+        return utf8("L’interface du plugin s’est interrompue plusieurs fois et n’est plus rechargée automatiquement.\n"
+                    "Cliquez sur Réessayer" MICIRI_NNBSP
+                    "; si le problème persiste, envoyez-nous les informations de diagnostic ci-dessous.");
     case FallbackKind::bridgeStalled:
     default:
         return utf8("La page est chargée, mais l’interface du plugin ne parvient pas à finir de démarrer.\n"
