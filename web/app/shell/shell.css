@@ -1,15 +1,22 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* 外壳布局：设计盒、四个区域、模态层、提示条。设计盒内的坐标是设计 px，整体缩放由 shell-fit.js 用 zoom 完成。 */
 
+/* 只用来裁切的盒子一律写 overflow: clip，前面先写一行 hidden 给不认 clip 的旧引擎（Safari 16、Chromium 90 之前）。
+   hidden 只是没有滚动条：脚本、焦点和辅助功能照样能把里面的内容滚走，滚走以后用户自己滚不回来；clip 谁都滚不动。
+   macOS 上实测过：经辅助功能的“按下”按按钮，等于先把焦点放上去再点，WebKit 把“滚到焦点处”推迟到点完以后才做，
+   这时焦点已经在刚换上来、还带着翻页位移的卡片上，整张卡就被滚出了画面。
+   外壳、叠卡（flow.css 的 .stk）、电平管（meter.css 的 .lt__slot）都按这条写；冒烟 smoke-clip-page 逐个试着滚。 */
 html,
 body {
     height: 100%;
+    overflow: hidden;
 }
 body {
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
+    overflow: clip;
 }
 #shell {
     position: relative;
@@ -17,6 +24,15 @@ body {
     width: var(--design-w);
     height: var(--design-h);
     font-size: var(--fs-120);
+    overflow: hidden;
+    overflow: clip;
+}
+/* 不认 clip 的旧引擎：让外壳里没有东西伸出右边和下边，hidden 也就无处可滚。伸出去的只有右下角那团柔光（选语言页也有一团），挪进来贴着边 */
+@supports not (overflow: clip) {
+    #shell .sc-halo--2 {
+        right: 0;
+        bottom: 0;
+    }
 }
 #shell[data-keep-ftr="1"] .ftr {
     z-index: 65;

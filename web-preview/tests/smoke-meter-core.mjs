@@ -81,7 +81,7 @@ for (const peak of syllable) {
 run.check(oldMax < -2 - 10, "反例：按均方根喂液面，最高处低于真峰值一大截");
 
 // ---- ⑥ 管外的圆点：口水音、喷麦、齿音各自最响一次的峰值 ----
-const { markList, layoutLabels, ratio, LABEL_GAP, TUBE_PAD } = meter;
+const { markList, layoutLabels, ratio, LABEL_GAP, ZONE_GAP, TUBE_PAD } = meter;
 const sec = (extra) => ({ tone: "green", reliability: "trusted", retestReason: "none", stale: false, ...extra });
 const withSteps = (results, status = "done") => ({ steps: { position: { status } }, results });
 const DONE = {
@@ -254,10 +254,10 @@ run.eq(top[3], TUBE_PAD + ratio(-57) * (TUBE - 2 * TUBE_PAD), "离得远的标�
     );
 }
 
-// 绕开目标区的标签（−12..−6，中心 −9 dBFS，半高 17 px）：标签中心不落进它上下各加半个 LABEL_GAP 的范围
+// 绕开目标区的标签（−12..−6，中心 −9 dBFS，半高 17 px）：标签中心不落进它上下各加半个 LABEL_GAP 再加 ZONE_GAP 的范围
 const AV = { y: TUBE_PAD + ratio(-9) * (TUBE - 2 * TUBE_PAD), half: 17 };
-const BELOW = AV.y - AV.half - LABEL_GAP / 2;
-const ABOVE = AV.y + AV.half + LABEL_GAP / 2;
+const BELOW = AV.y - AV.half - LABEL_GAP / 2 - ZONE_GAP;
+const ABOVE = AV.y + AV.half + LABEL_GAP / 2 + ZONE_GAP;
 const clear = (ys) => ys.every((y) => y <= BELOW + 1e-9 || y >= ABOVE - 1e-9);
 const at = (db) => TUBE_PAD + ratio(db) * (TUBE - 2 * TUBE_PAD);
 run.check(at(-9.6) > BELOW && at(-9.6) < ABOVE, "前提：−9.6 dBFS 的标签不挪就压在目标区的标签上");

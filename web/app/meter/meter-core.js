@@ -20,9 +20,13 @@ export const TICKS = [0, -6, -12, -24, -36, -48, -60, -80];
 export const FALL_DB_S = 30;
 export const PEAK_HOLD_MS = 2200;
 export const PEAK_FALL_DB_S = 20;
-/** 管内上下各留的边（px），与 CSS 里 .lt__slot 的内缩一致；标签间的最小间距（px）。 */
+/**
+ * 管内上下各留的边（px），与 CSS 里 .lt__slot 的内缩一致；标签间的最小间距（px，中心到中心，行高是 14）；
+ * “目标电平”那两行字与上下相邻的标签之间另外再空出的距离（px）：不空开的话和下面的标记连成一片，分不出哪行是谁的。
+ */
 export const TUBE_PAD = 4;
-export const LABEL_GAP = 14;
+export const LABEL_GAP = 15;
+export const ZONE_GAP = 5;
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -238,7 +242,7 @@ export function layoutLabels(marks, tubeH, avoid = null) {
     }
     const over = order.filter((i) => ys[i] >= avoid.y);
     const under = order.filter((i) => ys[i] < avoid.y);
-    const gap = avoid.half + LABEL_GAP / 2;
+    const gap = avoid.half + LABEL_GAP / 2 + ZONE_GAP;
     place(under, -Infinity, avoid.y - gap);
     place(over, avoid.y + gap, Math.max(top, avoid.y + gap + (over.length - 1) * LABEL_GAP));
     return ys;

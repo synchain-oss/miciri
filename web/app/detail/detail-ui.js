@@ -164,7 +164,7 @@ export function createDetail(o) {
                       "p",
                       { class: "dt__stale", role: "status" },
                       ic("stale", 14),
-                      el("span", { text: t("detail.stale") }),
+                      el("span", { text: t("detail.stale", null, "nodes") }),
                   )
                 : null,
             el("p", { class: "dt__expl", text: t(d.expl.key, tv(t, d.expl.vars), "nodes") }),

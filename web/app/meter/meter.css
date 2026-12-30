@@ -103,6 +103,7 @@
     inset: 3px;
     border-radius: var(--r-micro);
     overflow: hidden;
+    overflow: clip; /* 只裁切，不能滚：见 shell.css 开头 */
 }
 .lt__liquid {
     position: absolute;

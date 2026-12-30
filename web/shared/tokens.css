@@ -584,13 +584,17 @@
     --eyebrow-tt: none;
     --label-ls: normal;
 }
-/* 英法的读数用等宽 Medium；字重跟 --fw-ui 走：浅玻璃面是 500，深色面（.dk）里 --fw-ui 是 400，读数和旁边的字一样轻。
-   数字和单位之间不换行，单位不单独掉到下一行。 */
+/* 不拆成两行的字：读数（数字和单位之间不换行，单位不单独掉到下一行），以及界面里点名要整个在一行的词，
+   比如中文警告里的步骤名、英文的 re-test（WebKit 和 Chromium 都会在连字符后面折行）。 */
+.num,
+.nobr {
+    white-space: nowrap;
+}
+/* 英法的读数用等宽 Medium；字重跟 --fw-ui 走：浅玻璃面是 500，深色面（.dk）里 --fw-ui 是 400，读数和旁边的字一样轻。 */
 .num:is(:lang(en), :lang(fr)) {
     font-family: var(--ff-mono);
     font-weight: var(--fw-ui);
     font-variant-numeric: tabular-nums lining-nums;
-    white-space: nowrap;
 }
 /* 读数里数字与单位之间的那一个空格、小数点和小数逗号（dom.js 的 unitGap 包成 .num__gap）用正文字体画：
    等宽字里它们和数字一样宽，空格看着像两个，“9,0” 看着像 “9 , 0”。只改字体，字符不变；数字与单位仍是等宽，整段读数仍不换行。中文不动。 */

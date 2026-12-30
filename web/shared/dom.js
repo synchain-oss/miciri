@@ -63,8 +63,19 @@ export function fmtNodes(text, vals, mode, defaults) {
         parts[i] =
             mode === "svg" ? svg("tspan", { class: "num" }, unitGap(reading + unit, "svg")) : num(reading + unit);
     }
-    return parts.filter((p) => p !== "");
+    const kids = parts.filter((p) => p !== "");
+    return mode === "nodes" ? kids.flatMap(keepWords) : kids;
 }
+
+// 英文的 re-test（re-testing）：连字符后面能折行，“re- / test”读着费劲。只把这个词包进不折行的 span（.nobr），文字不变。
+const KEEP_WORD = /\b(re-test(?:ing)?)\b/i;
+const keepWords = (part) =>
+    typeof part !== "string" || !KEEP_WORD.test(part)
+        ? [part]
+        : part
+              .split(new RegExp(KEEP_WORD, "gi"))
+              .map((s, i) => (i % 2 ? el("span", { class: "nobr" }, s) : s))
+              .filter((s) => s !== "");
 
 // 数字（或占位的 —）与紧跟的单位之间的那一个空格。后面必须是字母、%、°、× 或 /min 这类单位：
 // 法语五位数里的分组空格后面是数字，留在数字里；“1 / 5”这类分隔也不算。

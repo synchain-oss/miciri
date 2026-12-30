@@ -795,6 +795,15 @@ function gatePage(state, id, reason, ctx) {
 // ---------------------------------------------------------------------------------------------------------------------
 // 结果页
 
+/** 推荐距离那一句按标点分成小句，各自一个 span（中文的小句不折行，见 flow.css 的 .recd__part）；标点后面照旧能折。 */
+const clauseParts = (kids) => {
+    const parts = [[]];
+    for (const kid of clauseBreaks(kids))
+        if (kid.tagName === "WBR") parts.push([]);
+        else parts.at(-1).push(kid);
+    return parts.flatMap((p, i) => [i ? el("wbr") : null, el("span", { class: "recd__part" }, p)]);
+};
+
 /** 推荐距离：静态建议，不是测量值；没有（耳机麦）时不画。位置步的准备页与结果页共用（报告的距离卡另有一份短的）。 */
 export function recDistLine(rec, ctx) {
     if (!rec) return null;
@@ -805,7 +814,7 @@ export function recDistLine(rec, ctx) {
         el(
             "div",
             {},
-            el("b", { text: ctx.t(rec.key, rec.vars, "nodes") }),
+            el("b", {}, clauseParts(ctx.t(rec.key, rec.vars, "nodes"))),
             el("span", { text: ctx.t("flow.rd.note") }),
         ),
     );
@@ -838,13 +847,13 @@ export function resultCard(card, big, multi, ctx) {
             t("flow.cf.retry"),
             card.why ? t(card.why, { need: card.need }, "nodes") : null,
             // 结果页上既要再测、结论又因增益存疑：卡已经是灰的，原因也写上
-            card.doubtWhy ? t(card.doubtWhy) : null,
+            card.doubtWhy ? t(card.doubtWhy, null, "nodes") : null,
         ];
     } else if (card.doubt) {
         // 原本会写“可信”的卡，结论本身存疑（增益没调好时的底噪、房混、D/R）：底部写“存疑”、灰色；结果页的卡（带 doubtWhy）
         // 后面写原因，报告的卡只写“存疑”。过期、没测、需要重测的分支优先，上面已经处理
         confTone = "gray";
-        confText = [t(card.doubtWhy || "flow.cf.doubt")];
+        confText = [t(card.doubtWhy || "flow.cf.doubt", null, "nodes")];
     }
     return el(
         "div",
