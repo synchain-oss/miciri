@@ -188,6 +188,7 @@ TEST_CASE("speech read without pauses still counts the quieter syllables")
 {
     // 防什么：停顿不到一成时 P10 落在说话上，按它取底线只剩最响的几帧，说话电平读高（这里 -25.3 到 -23.0 dBFS）、
     // 有声只有 0 到 5 秒，读数还随起点跳
+    // -26.7 是这段信号不看底线、只按最响往下 15 dB（speech_within_top_db）取帧时的读数；改了那个阈值，这里要跟着重算
     const double fs = 48000.0;
     const std::vector<double> x = runOnSpeech(fs);
     for (int i = 0; i <= 27; ++i)
