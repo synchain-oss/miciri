@@ -116,6 +116,7 @@ try {
     };
 
     // ---- ① 前提：这样按，hidden 的盒子会被滚走，clip 的不会 ----
+    // 动画放得长，一直看到它滚或满 1 秒：动画短时，机器在点完以后卡一下，新卡片已经归位，就没有东西可滚了
     {
         const page = await browser.newPage({ viewport: { width: 600, height: 500 } });
         const got = {};
@@ -123,7 +124,7 @@ try {
             await page.setContent(`<style>
                 @keyframes up { from { transform: translateY(492px); } to { transform: none; } }
                 #box { position: relative; height: 400px; overflow: ${overflow}; }
-                #box > div { position: absolute; inset: 0; animation: up 0.3s both; }
+                #box > div { position: absolute; inset: 0; animation: up 3s both; }
             </style><button>next</button><div id="box"></div>`);
             got[overflow] = await page.evaluate(async () => {
                 const box = document.getElementById("box");
@@ -136,12 +137,10 @@ try {
                 };
                 b.focus();
                 b.click();
-                let far = 0;
-                for (let i = 0; i < 6; i++) {
+                const t0 = performance.now();
+                while (!box.scrollTop && performance.now() - t0 < 1000)
                     await new Promise((r) => requestAnimationFrame(r));
-                    far = Math.max(far, box.scrollTop);
-                }
-                return far;
+                return box.scrollTop;
             });
         }
         run.check(got.hidden > 100, `前提：先聚焦再点，hidden 的盒子会被滚走（滚了 ${got.hidden} px）`);
