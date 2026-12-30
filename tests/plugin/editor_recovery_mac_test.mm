@@ -75,6 +75,8 @@ double alphaOf(const OpenEditor& open)
 TEST_CASE("the page comes back where it was after its web process is killed", "[plugin][editor][recovery][mac]")
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    // ctest 只留通过的测试前面一小段输出；见到这个词就整份留着，CI 的报告里才看得出下面几例是跑了还是跳过了
+    std::cout << "CTEST_FULL_OUTPUT\n";
     if (!canOpenWebView())
         SKIP(kNoWindow);
 
@@ -180,7 +182,7 @@ TEST_CASE("diagnostic only: what WebKit does by itself when its web process is k
     if (!canOpenWebView())
         SKIP(kNoWindow);
 
-    // ctest 只留通过的测试前面一小段输出；见到这个词就整份留着，下面打印的对照结果才进得了 CI 的报告
+    // 整份输出留在 CI 的报告里，理由同上
     std::cout << "CTEST_FULL_OUTPUT\n";
     LogCapture log;
     auto config = realPageConfig();
